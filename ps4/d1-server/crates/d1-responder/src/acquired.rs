@@ -22,7 +22,7 @@ use std::sync::OnceLock;
 use d1_rsat::bits::BitWriter;
 
 /// The account's flags, 2 bits each: field [10] of `0x808018c7` (`ps4/fixtures/56578/rtti/fields.tsv`: offset 14396).
-const FIELD: usize = 10;
+pub const FIELD: usize = 10;
 #[cfg(test)]
 const FIELD_OFFSET: usize = 14396;
 const ACQUIRED: u8 = 2;
@@ -60,42 +60,45 @@ pub fn can_be_found(sub: u16) -> bool {
         .any(|l| l.split('\t').nth(2).and_then(|s| s.parse().ok()) == Some(sub))
 }
 
-/// The field's struct with `flags` set.
-fn image(flags: &BTreeSet<u16>) -> anyhow::Result<Vec<u8>> {
+/// The struct of the account's field `field`, all zero.
+pub fn empty_field(field: usize) -> anyhow::Result<Vec<u8>> {
     let s = d1_rsat::schemas()?;
-    let child = s.get(crate::account_user_data::ACCOUNT_TAG)?.fields.get(FIELD).ok_or_else(|| anyhow::anyhow!("the account has no field [{FIELD}]"))?.child;
-    let mut out = vec![0u8; s.get(child)?.struct_size as usize];
+    let child = s.get(crate::account_user_data::ACCOUNT_TAG)?.fields.get(field).ok_or_else(|| anyhow::anyhow!("the account has no field [{field}]"))?.child;
+    Ok(vec![0u8; s.get(child)?.struct_size as usize])
+}
+
+/// The field's struct with `flags` set.
+pub fn image(flags: &BTreeSet<u16>) -> anyhow::Result<Vec<u8>> {
+    let mut out = empty_field(FIELD)?;
     for f in flags {
         *out.get_mut(usize::from(*f)).ok_or_else(|| anyhow::anyhow!("account flag {f} is past its field"))? = ACQUIRED;
     }
     Ok(out)
 }
 
-/// The account to serve at sign-on: `account` with `flags`, or as it is when there are none or it can't take them.
-pub fn serve(account: Vec<u8>, flags: &BTreeSet<u16>) -> Vec<u8> {
-    if flags.is_empty() {
-        return account;
-    }
-    match image(flags).and_then(|i| crate::account_user_data::splice_field(&account, FIELD, &i)) {
+/// The account to serve at sign-on: `account` with its field `field` set to `image`, or as it is when it can't take it.
+pub fn serve(account: Vec<u8>, field: usize, image: anyhow::Result<Vec<u8>>) -> Vec<u8> {
+    match image.and_then(|i| crate::account_user_data::splice_field(&account, field, &i)) {
         Ok(a) => a,
         Err(e) => {
-            tracing::warn!("      ⛔ collections: the account is served without what it acquired: {e:#}");
+            tracing::warn!("      ⛔ the account is served without its flags (field [{field}]): {e:#}");
             account
         }
     }
 }
 
-/// An account object that says only `flags`: as a delta it leaves every other field of the game's as it is.
-pub fn delta(account: u64, flags: &BTreeSet<u16>) -> anyhow::Result<Vec<u8>> {
+/// An account object that says only `fields`, `(field, image)`: as a delta it leaves every other field of the game's as it is.
+pub fn delta(account: u64, fields: &[(usize, Vec<u8>)]) -> anyhow::Result<Vec<u8>> {
     let s = d1_rsat::schemas()?;
     let d = s.get(crate::account_user_data::ACCOUNT_TAG)?;
     let mut w = BitWriter::new();
     w.write_bit(true);
     (0..64).rev().for_each(|i| w.write_bit(account >> i & 1 == 1));
     for (i, f) in d.fields.iter().enumerate().skip(1) {
-        w.write_bit(i == FIELD);
-        if i == FIELD {
-            d1_rsat::Encoder::new(s).encode_into(&mut w, f.child, &image(flags)?)?;
+        let set = fields.iter().find(|n| n.0 == i);
+        w.write_bit(set.is_some());
+        if let Some((_, image)) = set {
+            d1_rsat::Encoder::new(s).encode_into(&mut w, f.child, image)?;
         }
     }
     Ok(w.finish().1)
@@ -145,12 +148,11 @@ mod tests {
         let acquired = flags([5058, 5072]);
         let stored = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../fixtures/56578/vendor/account-currencies.bin")).unwrap();
         for account in [stored, d1_bap::account_rsat(0xD100_0000_0000_0001, &[0xD100_0000_0000_0101, 0xD100_0000_0000_0111], 0xD100_0000_0000_0201)] {
-            assert_eq!(serve(account.clone(), &BTreeSet::new()), account, "nothing acquired: the same bytes");
-            let (before, after) = (object(&account), object(&serve(account, &acquired)));
+            let (before, after) = (object(&account), object(&serve(account, FIELD, image(&acquired))));
             let changed: Vec<(usize, u8)> = (0..before.len()).filter(|i| before[*i] != after[*i]).map(|i| (i - FIELD_OFFSET, after[i])).collect();
             assert_eq!(changed, [(1837, 2), (1852, 2)]);
         }
-        let only = object(&delta(0xD100_0000_0000_0001, &acquired).unwrap());
+        let only = object(&delta(0xD100_0000_0000_0001, &[(FIELD, image(&acquired).unwrap())]).unwrap());
         let set: Vec<usize> = (8..only.len()).filter(|i| only[*i] != 0).collect();
         assert_eq!((only[..8].to_vec(), set), (0xD100_0000_0000_0001u64.to_le_bytes().to_vec(), vec![FIELD_OFFSET + 1837, FIELD_OFFSET + 1852]));
     }

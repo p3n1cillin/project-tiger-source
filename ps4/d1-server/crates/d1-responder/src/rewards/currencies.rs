@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Materials and currencies: Glimmer, Legendary Marks and their weekly cap, Silver Dust, Motes of
+//! Materials and currencies: Glimmer, Legendary Marks, Silver Dust, Motes of
 //! Light, Strange Coins, planetary and upgrade materials; and what a dismantle gives back.
 //!
 //! The wallet caps are each item's `maxStackSize` in the manifest. The hashes below are the
@@ -11,7 +11,7 @@ use anyhow::{bail, Result};
 use d1_loadout::model::{Slot, Tier};
 
 use super::placeholders as ph;
-use super::store::{CharacterId, Owner, Period, RewardStore};
+use super::store::{CharacterId, Owner, RewardStore};
 use super::tables::{tables, ItemDef};
 
 pub const GLIMMER: u32 = 3_159_615_086;
@@ -70,24 +70,15 @@ pub struct Granted {
     pub rules: Vec<&'static str>,
 }
 
-/// Add `amount` of `item`, applying the wallet cap and, for Legendary Marks from activities, the
-/// weekly cap. Whatever does not fit is lost.
-pub fn grant(store: &mut dyn RewardStore, character: CharacterId, item: u32, amount: u32, source: &Source) -> Granted {
+/// Add `amount` of `item`, applying the wallet cap. Whatever does not fit is lost. Where it comes from
+/// makes no difference: The Taken King took the weekly cap on Legendary Marks away.
+pub fn grant(store: &mut dyn RewardStore, character: CharacterId, item: u32, amount: u32, _source: &Source) -> Granted {
     let (owner, scope_rule) = owner(store, character, item);
     let mut rules = vec![scope_rule, "currency.caps"];
-    let mut allowed = amount;
-    if item == LEGENDARY_MARKS && *source == Source::Activity {
-        rules.push("currency.marks_weekly_cap");
-        let earned = store.counter(owner, "marks.weekly", Period::Weekly);
-        allowed = allowed.min(ph::MARKS_WEEKLY_CAP.saturating_sub(earned));
-    }
     let have = store.quantity(owner, item);
-    let granted = allowed.min(cap(item).saturating_sub(have));
+    let granted = amount.min(cap(item).saturating_sub(have));
     if granted > 0 {
         store.set_quantity(owner, item, have + granted);
-        if item == LEGENDARY_MARKS && *source == Source::Activity {
-            store.add_counter(owner, "marks.weekly", Period::Weekly, granted);
-        }
     }
     if granted < amount {
         rules.push("currency.overflow");
@@ -206,25 +197,12 @@ mod tests {
     }
 
     #[test]
-    fn marks_respect_the_wallet_and_the_weekly_cap() {
+    fn only_the_wallet_limits_marks() {
         let mut s = store();
-        let account = Owner::Account(ACCOUNT);
-        let mut total = 0;
-        for _ in 0..12 {
-            total += grant(&mut s, CHARACTER, LEGENDARY_MARKS, 15, &Source::Activity).granted;
-        }
-        assert_eq!(total, ph::MARKS_WEEKLY_CAP, "weekly cap");
-        assert_eq!(grant(&mut s, CHARACTER, LEGENDARY_MARKS, 15, &Source::Activity).granted, 0);
-        // Dismantling is not capped weekly, only by the wallet.
-        let d = grant(&mut s, CHARACTER, LEGENDARY_MARKS, 150, &Source::Dismantle);
-        assert_eq!(d.granted, 200 - ph::MARKS_WEEKLY_CAP);
-        assert_eq!(s.quantity(account, LEGENDARY_MARKS), 200);
-        // A new week: spend some, then earn again.
-        s.now += 7 * 86_400;
+        let total: u32 = (0..14).map(|_| grant(&mut s, CHARACTER, LEGENDARY_MARKS, 15, &Source::Activity).granted).sum();
+        assert_eq!(total, 200);
         spend(&mut s, CHARACTER, LEGENDARY_MARKS, 120).unwrap();
-        assert_eq!(grant(&mut s, CHARACTER, LEGENDARY_MARKS, 15, &Source::Activity).granted, 15);
-        assert!(spend(&mut s, CHARACTER, LEGENDARY_MARKS, 1_000).is_err());
-        assert_eq!(s.quantity(account, LEGENDARY_MARKS), 95);
+        assert_eq!(grant(&mut s, CHARACTER, LEGENDARY_MARKS, 15, &Source::Activity).granted, 15, "the same week");
     }
 
     #[test]

@@ -965,7 +965,7 @@ static int local_url_port(const char* e) {
 void* d1w_open_url(const char* url);
 #define system_open d1w_open_url
 #endif
-static void open_in_browser(const char* url) {
+static int open_in_browser(const char* url) {
     if (fullscreen) set_fullscreen(0);  // the browser opens over the game
     int ok = pSDL_OpenURL && pSDL_OpenURL(url);
     if (!ok) {
@@ -977,8 +977,8 @@ static void open_in_browser(const char* url) {
         ok = p > 0;
 #endif
     }
-    d1_ui_items_status(ok ? "Opened in your browser." : "Could not open the browser (xdg-open).");
-    d1_log("[ui] item manager on 127.0.0.1:%s: %s", strrchr(url, ':') + 1, ok ? "opened" : "could not open the browser");
+    d1_log("[ui] %.100s: %s", url, ok ? "opened" : "could not open the browser");
+    return ok;
 }
 
 // F10 > Tester > Open item manager. Our servers: the server runs this session's item manager and
@@ -1015,7 +1015,7 @@ static void items_open(void) {
         return;
     }
     snprintf(url, sizeof url, "http://127.0.0.1:%d/", port);
-    open_in_browser(url);
+    d1_ui_items_status(open_in_browser(url) ? "Opened in your browser." : "Could not open the browser (xdg-open).");
 }
 
 // The prompts go back to the keyboard and mouse once the mouse has moved a little within a tenth of a
@@ -1062,6 +1062,9 @@ static int hotkey_press(u16 code) {
         else d1_shot_request();
         return 1;
     }
+    case D1_KEY_MARK:
+        d1_ui_mark();
+        return 1;
     default:
         return 0;
     }
@@ -1400,7 +1403,10 @@ shown:
         if (d1_ui_take_fullscreen_request()) set_fullscreen(!fullscreen);
         {
             char url[256];
-            if (d1_ui_take_url(url, sizeof url)) items_open();
+            if (d1_ui_take_url(url, sizeof url)) {
+                if (!strcmp(url, "items")) items_open();
+                else open_in_browser(url);
+            }
             char copy[1024];
             if (d1_ui_take_copy(copy, sizeof copy) && pSDL_SetClipboardText) pSDL_SetClipboardText(copy);
         }

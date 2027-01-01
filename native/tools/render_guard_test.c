@@ -214,7 +214,20 @@ static void test_stale_map(u8* code) {
     puts("56578 stale map passed: real maps answer as before, a size that cannot be is \"not found\"");
 }
 
+// F10 > Tester's last errors: the newest first, the same one once, the oldest gone.
+static void test_log_errors(void) {
+    char b[200];
+    assert(!d1_log_error(0, b, sizeof b));
+    d1_log("[vk] all is well");
+    assert(!d1_log_error(0, b, sizeof b));
+    for (int i = 0; i < 6; i++) d1_log("[test] try %d failed", i);
+    d1_log("[test] try %d failed", 4);
+    assert(d1_log_error(0, b, sizeof b) && strstr(b, "try 4") && d1_log_error(1, b, sizeof b) && strstr(b, "try 5"));
+    assert(d1_log_error(3, b, sizeof b) && strstr(b, "try 2") && !d1_log_error(4, b, sizeof b));
+}
+
 int main(void) {
+    test_log_errors();
     test_print_stack();
     const char* path = getenv("D1_EBOOT");
     if (!path || !*path || (access(path, F_OK) && errno == ENOENT)) {

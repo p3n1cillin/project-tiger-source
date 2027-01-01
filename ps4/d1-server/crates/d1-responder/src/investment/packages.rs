@@ -354,6 +354,10 @@ const OFFERS: [(u32, usize); 8] = [
     (1_357_277_120, 1177), // Crucible
 ];
 
+/// The same for the two whose flag is none of the character's: Variks (Judgment's Tribute, vendor 38's interaction 3) and Petra
+/// (the Queen's Blessing, 39's 6). They go in the account's list ([`crate::vendors::listed`]).
+const LISTED: [(u32, u16); 2] = [(3_641_985_238, 5602), (807_090_922, 3223)];
+
 /// The completion byte of flag 303. The Tower's node on the Director has its rewards marker while flag 2820 is on or 303 is off
 /// (56578, the Director's books), and nothing but the server writes 303: left off, everybody was told of rewards (#2173).
 /// Ours: what the original set it for is not known, so it is on for everybody.
@@ -361,13 +365,21 @@ const TOLD_OF_REWARDS: usize = 154;
 
 /// The completion bytes the vendors' offers and the Director's note read, `(byte, on)`: whether a package waits at each vendor of
 /// [`OFFERS`], by the rank and what `attributes` says is claimed.
-pub(crate) fn waiting(attributes: &std::collections::BTreeMap<String, serde_json::Value>, rank: impl Fn(&str) -> Option<u32>) -> Vec<(usize, bool)> {
-    let offers = OFFERS.iter().map(|&(progression, sub)| {
-        let claimed = attributes.get(&claimed_key(progression)).and_then(|x| x.as_u64()).unwrap_or(0);
-        let rank = crate::tables::tables().progressions.get(&progression).and_then(|p| rank(&p.name)).unwrap_or(0);
-        (sub, u64::from(rank) > claimed)
-    });
-    offers.chain([(TOLD_OF_REWARDS, true)]).collect()
+pub(crate) fn waiting(attributes: &Attributes, rank: impl Fn(&str) -> Option<u32>) -> Vec<(usize, bool)> {
+    OFFERS.iter().map(|&(progression, sub)| (sub, waits(attributes, &rank, progression))).chain([(TOLD_OF_REWARDS, true)]).collect()
+}
+
+/// The flags of [`LISTED`] with a package waiting.
+pub(crate) fn waiting_flags(attributes: &Attributes, rank: impl Fn(&str) -> Option<u32>) -> Vec<u16> {
+    LISTED.iter().filter(|o| waits(attributes, &rank, o.0)).map(|o| o.1).collect()
+}
+
+type Attributes = std::collections::BTreeMap<String, serde_json::Value>;
+
+fn waits(attributes: &Attributes, rank: impl Fn(&str) -> Option<u32>, progression: u32) -> bool {
+    let claimed = attributes.get(&claimed_key(progression)).and_then(|x| x.as_u64()).unwrap_or(0);
+    let rank = crate::tables::tables().progressions.get(&progression).and_then(|p| rank(&p.name)).unwrap_or(0);
+    u64::from(rank) > claimed
 }
 
 /// Turn the offers on and off in a profile. Whether one changed.
@@ -437,6 +449,12 @@ fn held_to_level(s: &Snapshot, vendor: u8, sale: u16, row: &crate::vendor::Sale)
     }
 }
 
+/// `D1_DECLINE_PUSH=1`: a declined quest offer sends the profile again (its own content, at a new
+/// version), as an Accept does. The profiles switch it on; that it closes the offer is a guess (#1502).
+fn decline_push() -> bool {
+    std::env::var("D1_DECLINE_PUSH").is_ok_and(|v| v.trim() == "1")
+}
+
 /// A vendor's conversation: the answer `b` to `a`, with the sale it names. Brother Vance sells the Trials Passage this way
 /// (56578, seen in game 30 December 2026: 904 for vendor 35, sale 32), not by a 901.
 pub fn interact(s: &mut Snapshot, vendor: i8, a: i16, b: i16, sale: i32, template: &[u8]) -> Result<String, Refusal> {
@@ -477,6 +495,13 @@ pub fn interact(s: &mut Snapshot, vendor: i8, a: i16, b: i16, sale: i32, templat
         if let Some(&line) = offers().get(&(v.index, a)) {
             // The offer's first reply accepts; any other gives nothing.
             if b != 0 {
+                // #1502: the offer stayed open after a Decline (13 declines in 6 s, one log). Every
+                // reply that closes its offer pushes the profile and bumps the version; a Decline
+                // pushed nothing, so the reply repeated the version. D1_DECLINE_PUSH sends the
+                // profile again, as an Accept does: the guess is that the newer version closes it.
+                if decline_push() {
+                    s.touch(Touch::Profile);
+                }
                 return Ok(format!("vendor {} interaction {a}: questline {line:#x} declined (reply {b}); nothing given", v.index));
             }
             return accept_quest(s, v.index, a, line, template);
@@ -718,6 +743,23 @@ mod tests {
         assert_eq!(offered(&s), 0);
     }
 
+    /// Variks (38) and Petra (39): offered while one waits, one a rank.
+    #[test]
+    fn the_reefs_rank_packages_are_offered_and_open() {
+        let t = crate::tables::tables();
+        for (vendor, a, sale, flag) in [(38, 3, 28, 5602), (39, 6, 8, 3223)] {
+            let mut s = snapshot();
+            s.class_type = 1;
+            s.reputation.insert(t.progressions[&t.vendors[&vendor].progression].name.clone(), (1_500, 1));
+            let now = |s: &Snapshot| waiting_flags(&s.attributes, |n| s.reputation.get(n).map(|r| r.1));
+            assert_eq!(now(&s), [flag]);
+            let what = interact(&mut s, vendor as i8, a, 0, sale, &T).unwrap();
+            assert!(!s.given.is_empty() && s.quantity(crate::content::item_index(GLIMMER).unwrap()) == 500, "{what}");
+            assert!(now(&s).is_empty(), "{what}");
+            assert_eq!(interact(&mut s, vendor as i8, a, 0, sale, &T).unwrap_err().status, Status::NotAvailable);
+        }
+    }
+
     #[test]
     fn every_vendor_with_a_package_has_an_offer() {
         let t = crate::tables::tables();
@@ -801,6 +843,19 @@ mod tests {
         assert!(again.contains("already held"), "{again}");
         assert_eq!(s.log, before);
         assert!(interact(&mut s, 9, 500, 0, -1, &[0; 0xB8]).unwrap().contains("no sale"));
+    }
+
+    #[test]
+    fn a_declined_offer_sends_the_profile_again_when_the_knob_is_on() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let mut s = snapshot();
+        let declined = interact(&mut s, 9, 55, 1, -1, &[0; 0xB8]).unwrap();
+        assert!(declined.contains("declined") && s.log.is_empty(), "the knob is off: no push, as before: {declined}");
+        std::env::set_var("D1_DECLINE_PUSH", "1");
+        let declined = interact(&mut s, 9, 55, 1, -1, &[0; 0xB8]).unwrap();
+        std::env::remove_var("D1_DECLINE_PUSH");
+        assert!(declined.contains("declined") && s.elements.is_empty(), "a Decline gives nothing: {declined}");
+        assert_eq!(s.log, vec![Touch::Profile], "the profile again, as an Accept pushes: {declined}");
     }
 
     #[test]

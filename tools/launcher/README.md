@@ -303,6 +303,9 @@ The sessions, and the scripts behind each (all in `tools/launcher/Start-D1Sessio
   release's own Node runs the scripts; the activity host starts one per activity and it ends with it. When anything is missing the session
   starts as `session-base.env` alone has it (missions load, nothing in them happens) and the launcher shows "Mission scripts: off" with the
   reason. The same on Linux and macOS (`mission_scripts` in `linux/d1-folders.sh`).
+  On Windows and macOS the same step reads the patrols' beacons, chests and material nodes into `sandbox/patrols`, once, some minutes
+  (`lab/script-runner/tools/worldexport.py`; the log is `patrol-content.log` in the run's folder). When that fails the missions and the
+  patrols' enemies still play. On Linux `d1-linux.sh` does it itself (`D1_PATROL_ENEMIES`).
   The pick starts on the Test server (the shared set of Our servers has no activity choice). A mission picked here has no Orbit to go on to (the Activity Rewards screen's hold-triangle wants it). On every route the launcher stays reachable
   while the game runs: it is minimised, not hidden (taskbar, Alt+Tab), and its Playing screen shows a hint and an **End session** button (plus **Items**
   on Our servers). End session stops the session's
@@ -544,7 +547,7 @@ folder the bug report reads the launcher's logs from); a bug report includes the
 static file over https and set `D1_NOTICE_URL` to its address.
 
 It also gets `D1_REPORT_REQUEST` (`report-request.json`) and `D1_REPORT_RESULT` (`report-result.json`), both in `%LOCALAPPDATA%\ProjectTiger`, for the F10
-panel's "Report a problem". Both files are deleted when a session starts and when it ends. The emulator writes the request atomically (`.tmp`, then rename):
+panel's "Report a problem" (d1native: "Send report with a picture"). Both files are deleted when a session starts and when it ends. The emulator writes the request atomically (`.tmp`, then rename):
 `{"schema":1,"requested_unix_ms":<int64>,"note":"<printable ASCII>","position":[x,y,z] or null,"screenshot_requested":true|false}`. While a session runs the
 launcher checks for it once a second on a worker thread, reads and deletes it, and sends a "bug" report the way the Report a problem button does, with the
 description `[in-game] <note>` (`(no note)` when empty; the position is added when given). The press in the game counts as the Send confirmation. With

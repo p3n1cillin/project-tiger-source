@@ -129,3 +129,38 @@ makes ([`WorldRestart`](../ps4/d1-server/crates/d1-activity-host/src/script_brid
   and 3874 and 3873, about a side, say that Alpha or Bravo wins by decision. Nothing sends these three yet.
 - **Open**: `0xD3320C25`, 7 in the round modes, 0 in Skirmish and Doubles, absent where nobody is revived.
   `minimum_seconds_to_resurrect` is 7; the client takes another number from the player's own record when the host gives one (`0x90A140`).
+
+## Ammunition
+
+Names of the options were found by trying words against their hashes; in every mode their values fit them (seconds):
+
+| Option | Most modes | Rounds | Mayhem | Inferno |
+|---|---|---|---|---|
+| `special_ammo_initial_respawn_warn_time`, `..._respawn_time` | 44, 60 | 14, 30 | 14, 30 | 44 or 104, 60 or 120 |
+| `special_ammo_respawn_warn_time`, `special_ammo_respawn_time` | 44, 60 | 29, 45 | 14, 30 | 44 or 104, 60 or 120 |
+| `heavy_ammo_warn_time`, `heavy_ammo_respawn_time` | 285, 300 | 1, 17 | 75, 90 | 284, 300 |
+| `neutral_heavy_ammo`, `heavy_ammo_score_threshold` | | yes, 3 | | |
+| `0x864BDD3B` (name not found): how often the heavy ammunition comes | 1 or 0 | 1 or 0 | 100 | 0 |
+
+- **The crates** are objects: three to five special ones a map, one place each; two heavy ones for the sides, two or three places each, and one in the
+  middle. The heavy ones' places carry weights (`+0x90` of the row's definition, class `0x808005CB`): with a place below 0 in the row's A (`+4`) the console that
+  simulates the match picks the best free one itself (`0x124A30`).
+- **Using one** is the client's (component `0x8080211F`, `0x3EC510`): once, then it is used up. What it gives (class `0x80800576`) goes to whoever
+  passes its content's filters (`s_object_filter_player`, `_faction_relationship` 2 and `_distance` in the executable's type names): players of one side,
+  within 75 m of a special one and 20 m of a heavy one. The heavy one's also says `pvp_heavy_picked_up` (3377).
+- **Shut or open.** The component is made of the interaction component `0x80802BB9`, which takes the interactable command `0x80802140` (`0x3C67B0`). The special crates have an
+  effect for the time they are shut, the hop-on row `special_ammo_manager.ho_locked_effect` with two filters, one for the crates and one that stays empty.
+- **The clock on the marker** is the countdown command `0x808027E9` (component `0x8080215B`), whose last bool shows it on the marker (`0x3CBA70`).
+  The crates' own effects are called `warn` and `available`: so a crate stands there while it is still coming, with its clock on, and the clock is switched off as it opens.
+- **Announcing it** is the host's: `pvp_special_ammo_warning` (1104), `pvp_special_ammo_spawn` (3793), `pvp_heavy_ammo_warning` (1797),
+  `pvp_heavy_ammo_spawn` (1202). Their hashes are nowhere in the executable; none of them is about anybody. The voice is an
+  object of its own, `pvp_controller.pvp_announcer_shaxx`, with the lines in its content (three more for the factions' people have next to none).
+- **What comes back** is the object's B (`0x80800387`, `0x123DB0`): `+0` which one, `+4` it stands.
+
+With `D1_AH_CRUCIBLE_ZONES` the match host does its part (`pvp_field.rs`). Ours, because the scripts that did it are not in the content: all
+crates of a kind come in one wave, the next one a `respawn_time` after the last; the threshold is the rounds the leading side has won; the heavy
+ammunition comes as often as `0x864BDD3B` says, in a match or in each round: once in most, as in [recorded matches](crucible-modes/README.md) on the last version, again and again in Mayhem, never in Inferno. Known from
+the host's logs of two private matches (native): in a Rift on Rusted Lands (28 December 2026) the client reported four special crates standing from 44 s on and
+two heavy ones from 285 s; one of each was gone once it was used, and that one alone came again with the next wave (the heavy one too, before it was made to come
+once). In a Skirmish on The Anomaly (30 December 2026) the special ones were there at 60 s. Nobody has looked at how a crate and its clock are drawn, or at what a
+player gets from one.

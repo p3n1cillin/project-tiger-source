@@ -107,7 +107,10 @@ player stood.
 
 ## Watch a running game
 
-On the computer that runs the servers, start them with `D1_SCRIPTS_STATE=<folder>` (off by default) and the sandbox
+**With the launcher:** play a mission in a **This PC** session, open the Mission sandbox and switch **Live** on. It finds the
+session by itself, and its buttons act in the game. Our servers and Test servers can't be watched.
+
+**From a checkout:** on the computer that runs the servers, start them with `D1_SCRIPTS_STATE=<folder>` (off by default) and the sandbox
 with `--state <folder>`, then switch **Live** on:
 
 ```sh

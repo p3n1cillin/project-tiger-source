@@ -8,6 +8,8 @@
 // (each action's keys: click and press a key, right-click to clear) and Overlay (stats). Every
 // change applies at once and is saved to settings.ini.
 #define _GNU_SOURCE
+#include <ctype.h>
+#include <stdatomic.h>
 #include <math.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -969,34 +971,66 @@ static void mission_section(const D1Mission* m) {
     snprintf(g_tester_status, sizeof g_tester_status, "%s: %s", names[hit], ok ? "asked for. Your Guardian stays where they are." : "the servers couldn't be reached.");
 }
 // what a report needs, in one line of text
-static void where_am_i(const float* p, const D1Mission* m, char* out, size_t n) {
-    char at[96] = "no position";
-    if (p) snprintf(at, sizeof at, "x %.2f y %.2f z %.2f", p[0], p[1], p[2]);
-    if (m) snprintf(out, n, "%s, step %d (%s), %s", m->world, m->step, m->name[m->step], at);
-    else snprintf(out, n, "%s", at);
+static void where_am_i(char* out, size_t n) {
+    static D1Mission m;
+    static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+    float p[3];
+    char at[96] = "no position", doing[260], name[300] = "";
+    if (d1_player_pos(p)) snprintf(at, sizeof at, "x %.2f y %.2f z %.2f", p[0], p[1], p[2]);
+    if (d1_doing(doing, sizeof doing)) snprintf(name, sizeof name, "%s, ", doing);
+    pthread_mutex_lock(&lock);
+    if (!d1_mission_now(&m)) snprintf(out, n, "%s%s", name, at);
+    else if (m.activity < 0) snprintf(out, n, "%s%s, step %d (%s), %s", name, m.world, m.step, m.name[m.step], at);
+    else snprintf(out, n, "%sactivity %d, %s, step %d (%s), %s", name, m.activity, m.world, m.step, m.name[m.step], at);
+    pthread_mutex_unlock(&lock);
+}
+void d1_ui_mark(void) {
+    static atomic_int marks;
+    char b[600], when[32];
+    time_t now = time(NULL);
+    struct tm tm;
+    strftime(when, sizeof when, "%Y-%m-%d %H:%M:%S", localtime_r(&now, &tm));
+    where_am_i(b, sizeof b);
+    d1_log("[mark] %d at %s: %s", atomic_fetch_add(&marks, 1) + 1, when, b);
+    d1_shot_request();
+}
+// The open issues that name where the player is; without a name (orbit, or the servers don't say) the testers' list.
+static void issues_url(const char* doing, char* out, size_t n) {
+    size_t name = strcspn(doing, "("), k;
+    while (name && doing[name - 1] == ' ') name--;
+    int known = name && strncmp(doing, "Orbit", name) && strncmp(doing, "In an activity", name);
+    snprintf(out, n, "https://github.com/p3n1cillin/project-tiger-source/issues?q=is%%3Aissue+is%%3Aopen+%s", known ? "%22" : "label%3Atester-visible");
+    if (!known) return;
+    k = strlen(out);
+    for (size_t i = 0; i < name && k + 8 < n; i++) k += (size_t)snprintf(out + k, n - k, isalnum((u8)doing[i]) ? "%c" : "%%%02X", (u8)doing[i]);
+    snprintf(out + k, n - k, "%%22");
 }
 static void tab_tester(void) {
     static D1Mission m;
     static float saved[3];
-    static int have_saved, marks;
+    static int have_saved;
     float p[3];
-    char b[400];
+    char b[1024], doing[260] = "", line[180];
     int here = d1_player_pos(p), mission = d1_mission_now(&m);
-    heading("Position");
+    heading("Where you are");
+    if (d1_doing(doing, sizeof doing)) label_wrap(doing, COL_TXT);
     if (here) snprintf(b, sizeof b, "x %.2f   y %.2f   z %.2f", p[0], p[1], p[2]);
-    else snprintf(b, sizeof b, "Not available right now (loading, or not in a world)");
+    else snprintf(b, sizeof b, "No position right now (loading, or not in a world)");
     label(b, COL_TXT);
-    static const char* const names[] = {"Mark problem", "Copy position", "Save place", "Back to it"};
+    static const char* const names[] = {"Mark problem", "Copy place", "Save place", "Back to it"};
     int hit = buttons(names, d1_teleport_on() ? 4 : 2);
-    where_am_i(here ? p : NULL, mission ? &m : NULL, b, sizeof b);
     if (hit == 0) {
-        d1_log("[mark] %d: %s", ++marks, b);
-        d1_shot_request();
-        snprintf(g_tester_status, sizeof g_tester_status, "Problem %d marked. Copy report in the launcher sends the place along; a screenshot is in your screenshots folder.", marks);
+        d1_ui_mark();
+        snprintf(g_tester_status, sizeof g_tester_status, "Marked: the place and the time are in the log, which every report takes along. The screenshot is in your screenshots folder.");
         close_panel();
     } else if (hit == 1) {
+        where_am_i(b, sizeof b);
+        for (int i = 0; d1_log_error(i, line, sizeof line); i++) {
+            size_t n = strlen(b);
+            snprintf(b + n, sizeof b - n, "\n%s", line);
+        }
         snprintf(g_copy_request, sizeof g_copy_request, "%s", b);
-        snprintf(g_tester_status, sizeof g_tester_status, "Copied.");
+        snprintf(g_tester_status, sizeof g_tester_status, "Copied, with the last errors.");
     } else if (hit == 2 && here) {
         memcpy(saved, p, sizeof saved);
         have_saved = 1;
@@ -1005,8 +1039,25 @@ static void tab_tester(void) {
         if (have_saved) d1_teleport_to(saved);
         snprintf(g_tester_status, sizeof g_tester_status, have_saved ? "Going back." : "No place saved yet.");
     }
-    if (mission) mission_section(&m);
+    static const char* const more[] = {"Known issues here", "Send report with a picture"};
+    hit = buttons(more, d1_report_ready() ? 2 : 1);
+    if (hit == 0) issues_url(doing, g_url_request, sizeof g_url_request);
+    else if (hit == 1) {
+        where_am_i(b, sizeof b);
+        int sent = d1_report_ask(here ? p : NULL, b);
+        snprintf(g_tester_status, sizeof g_tester_status, sent ? "Sending the report, with a screenshot ..." : "The launcher couldn't be reached.");
+        if (sent) {
+            d1_ui_mark();
+            close_panel();  // the picture is of the game
+        }
+    }
+    d1_report_answer(g_tester_status, sizeof g_tester_status);
     if (g_tester_status[0]) label_wrap(g_tester_status, COL_DIM);
+    if (mission) mission_section(&m);
+    if (d1_log_error(0, line, sizeof line)) {
+        heading("Last errors");
+        for (int i = 0; d1_log_error(i, line, sizeof line); i++) label_wrap(line, COL_DIM);
+    }
     if (d1_teleport_on()) {
         static int unhurt, one_hit;
         heading("Fighting (testing)");

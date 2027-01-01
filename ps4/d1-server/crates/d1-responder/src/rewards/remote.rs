@@ -631,15 +631,15 @@ fn raid_lot(cmd: &GrantCommand, character: u64, now: u64) -> Option<u64> {
 }
 
 /// What a Guardian of `class_type` gets of a raid encounter's list: `draws` pieces of the gear the class can use, one of the
-/// other pieces (a ship, a Sparrow, a shader, an emblem), each by lot and never one twice, and every stack as it is listed.
+/// other pieces (a ship, a Sparrow, a shader, an emblem) and one of its engrams, each by lot and never one twice, and every stack as it is listed.
 /// Both numbers are ours. An item the manifest table does not know stays in: [`place_items`] skips and notes it.
 fn drawn(items: &[u32], class_type: u32, draws: usize, rng: &mut super::Rng) -> Vec<u32> {
     let t = super::tables::tables();
-    let (mut gear, mut other, mut rest) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut gear, mut other, mut engrams, mut rest) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     for &h in items {
         match t.items.get(&h) {
             Some(d) if d.instanced => {
-                let pieces = if d.is_gear() { &mut gear } else { &mut other };
+                let pieces = if d.is_gear() { &mut gear } else if d.is_engram() { &mut engrams } else { &mut other };
                 if d.fits_class(class_type) && !pieces.contains(&h) {
                     pieces.push(h);
                 }
@@ -648,7 +648,7 @@ fn drawn(items: &[u32], class_type: u32, draws: usize, rng: &mut super::Rng) -> 
         }
     }
     let mut out = Vec::new();
-    for (mut left, draws) in [(gear, draws), (other, 1)] {
+    for (mut left, draws) in [(gear, draws), (other, 1), (engrams, 1)] {
         for _ in 0..draws.min(left.len()) {
             let at = rng.range(0, left.len() as u32 - 1) as usize;
             out.push(left.swap_remove(at));
@@ -781,10 +781,21 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
             Some(NamedItem::Hash(h)) => super::loot::grant_item(&mut a, own, *h, cmd.seed)?,
             Some(NamedItem::List(items)) => {
                 let completed = cmd.outcome == GrantOutcome::Completed;
+                let without_held_emblems = |a: &Adapter<'_>, items: &mut Vec<u32>| {
+                    items.retain(|&h| {
+                        !super::emblem_already_held(
+                            h,
+                            a.overlay.instances.values().map(|inst| inst.item_hash),
+                            a.store.items().iter().map(|it| it.element.as_slice()),
+                        )
+                    })
+                };
                 match (super::raid_loot_draws(), raid_lot(cmd, own, a.now())) {
                     (draws @ 1.., Some(lot)) => {
                         let mut rng = super::Rng::new(lot);
-                        let mut items = drawn(items, class_type, draws, &mut rng);
+                        let mut items = items.clone();
+                        without_held_emblems(&a, &mut items);
+                        let mut items = drawn(&items, class_type, draws, &mut rng);
                         // The Crux of Crota, from Crota at level 33 only.
                         let hard = super::tables::tables().activities.get(&cmd.activity_hash).is_some_and(|x| x.level == 33);
                         if hard && cmd.source.as_deref() == Some("encounter:crota") && rng.range(0, 99) < super::placeholders::CRUX_DROP_PER_CENT {
@@ -796,13 +807,7 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
                         let mut items = items.clone();
                         if chest || source == Some(trials::BONUS) {
                             items.extend(first_flawless);
-                            items.retain(|&h| {
-                                !super::emblem_already_held(
-                                    h,
-                                    a.overlay.instances.values().map(|inst| inst.item_hash),
-                                    a.store.items().iter().map(|it| it.element.as_slice()),
-                                )
-                            });
+                            without_held_emblems(&a, &mut items);
                         }
                         if chest {
                             let mut rng = super::Rng::new(cmd.seed.unwrap_or_else(clock_seed));
@@ -1717,8 +1722,8 @@ mod tests {
         }
     }
 
-    /// `D1_RAID_LOOT_DRAWS`, on every raid encounter's own list: so many pieces of gear and one of the others, each once and none
-    /// another class wears, and all of its stacks.
+    /// `D1_RAID_LOOT_DRAWS`, on every raid encounter's own list: so many pieces of gear, one of the others and one engram, each once and
+    /// none another class wears, and all of its stacks.
     #[test]
     fn a_raid_draw_gives_gear_one_other_piece_and_every_stack() {
         let t = tables();
@@ -1726,10 +1731,11 @@ mod tests {
         assert!(lists.len() > 15, "the four raids' encounters: {}", lists.len());
         for (activity, encounter, list) in &lists {
             for class in 0..3 {
-                let of = |gear: bool| -> std::collections::BTreeSet<u32> {
-                    list.iter().copied().filter(|h| t.items.get(h).is_some_and(|d| d.instanced && d.is_gear() == gear && d.fits_class(class))).collect()
+                let of = |gear: bool, engram: bool| -> std::collections::BTreeSet<u32> {
+                    let fits = |d: &crate::rewards::tables::ItemDef| d.instanced && d.is_gear() == gear && d.is_engram() == engram && d.fits_class(class);
+                    list.iter().copied().filter(|h| t.items.get(h).is_some_and(fits)).collect()
                 };
-                let (gear, other) = (of(true), of(false));
+                let (gear, other, engrams) = (of(true, false), of(false, false), of(false, true));
                 let stacks: Vec<u32> = list.iter().copied().filter(|h| !t.items.get(h).is_some_and(|d| d.instanced)).collect();
                 let mut seen = std::collections::BTreeSet::new();
                 for seed in 0..400 {
@@ -1739,11 +1745,12 @@ mod tests {
                     assert_eq!(once.len(), pieces.len(), "{activity} {encounter}: each piece once: {got:?}");
                     assert_eq!(once.intersection(&gear).count(), gear.len().min(2), "{activity} {encounter}: {got:?}");
                     assert_eq!(once.intersection(&other).count(), other.len().min(1), "{activity} {encounter}: {got:?}");
-                    assert_eq!(pieces.len(), gear.len().min(2) + other.len().min(1), "nothing else: {got:?}");
+                    assert_eq!(once.intersection(&engrams).count(), engrams.len().min(1), "{activity} {encounter}: {got:?}");
+                    assert_eq!(pieces.len(), gear.len().min(2) + other.len().min(1) + engrams.len().min(1), "nothing else: {got:?}");
                     assert_eq!(got[pieces.len()..], stacks, "every stack");
                     seen.extend(pieces);
                 }
-                assert_eq!(seen.len(), gear.len() + other.len(), "{activity} {encounter}: every piece the class can use comes up");
+                assert_eq!(seen.len(), gear.len() + other.len() + engrams.len(), "{activity} {encounter}: every piece the class can use comes up");
             }
         }
         assert_eq!(drawn(&[0xDEAD_BEEF], 1, 2, &mut Rng::new(7)), [0xDEAD_BEEF], "an unknown item is place_items' to note");
@@ -1789,7 +1796,7 @@ mod tests {
                 assert_eq!((a.0.len(), b.0.len()), (known(true).len(), known(true).len()), "{activity}: a chest is given whole");
                 continue;
             }
-            assert!(a.0.len() <= 3 && b.0.len() <= 3, "{activity} {encounter}: {a:?} {b:?}");
+            assert!(a.0.len() <= 4 && b.0.len() <= 4, "{activity} {encounter}: {a:?} {b:?}");
             assert_eq!(a, given(first, *activity, encounter, list), "{activity} {encounter}: the same line again");
             raids += 1;
             differ += usize::from(a.0 != b.0);

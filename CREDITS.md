@@ -26,11 +26,13 @@ Most of the PS4 work here is built on **aknumbers'** Destiny 1 Preservation Proj
 
 - `ps4/fixtures/56578/scripts/squad-sizes.tsv`: how many enemies the original sent with a squad, from its mission scripts.
 - `ps4/d1-server/crates/d1-responder/data/social/bounty-gear.tsv`: what the weekly bounties pay.
-- `ps4/d1-server/crates/d1-responder/src/investment/radiant_light.rs`: how much more experience a cleared Nightfall brings.
+- `ps4/d1-server/crates/d1-responder/src/investment/radiant_light.rs`: how much more experience a cleared Nightfall brings, and the flag that shows it.
 - `ps4/fixtures/56578/vendor/quest-xp.tsv`, `ps4/d1-server/crates/d1-responder/data/social/donations.tsv`: what quest steps and
   donations pay. The reputation of strikes, the Prison of Elders and decoded engrams is its as well.
+- `ps4/fixtures/56578/activities/definitions/raids.json`: what King's Fall and Wrath of the Machine pay below 390 Light, and where.
 - `ps4/d1-server/crates/d1-responder/src/investment/packages.rs`: what the Gunsmith's package gives, and that his test weapons pay reputation.
 - `ps4/d1-server/crates/d1-responder/data/social/objective-counts.tsv` and `kill-kinds.tsv`: what many bounties count, and how to read a kill.
+- `ps4/d1-server/crates/d1-responder/src/investment/mod.rs`: that a Jackolyte's head comes from a timed entry on the Guardian's card.
 - `ps4/fixtures/56578/progression/mission-gear.tsv`: the weapon and armour a campaign mission gives the first time.
 - `ps4/d1-server/crates/d1-responder/src/investment/bounties.rs`, `src/rewards/public_event.rs` and the patrol scripts in `ps4/scripts/56578/`:
   the experience of a bounty on gear, of a gold public event, of a patrol mission and of a round of the Prison of Elders.

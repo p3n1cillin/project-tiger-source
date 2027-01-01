@@ -1589,6 +1589,8 @@ if (WIN32)
     if (MSVC)
         # MSVC likes putting opinions on what people can use, disable:
         add_compile_definitions(_CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_DEPRECATE _SCL_SECURE_NO_WARNINGS)
+        # Without this every std::mutex crashes with a PC's own MSVCP140.dll from before 14.40
+        add_compile_definitions(_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR)
     endif()
 
     add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN)

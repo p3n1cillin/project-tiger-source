@@ -4,10 +4,10 @@
 their orders, and to know which object a player used (bundlexport.py, squadcells.py, squadorders.py, objectids.py, navpoints.py
 and lootplaces.py, in that order).
 
-    worldexport.py ORACLE EBOOT OUT PKGDIR[:PKGDIR...] WORLD [WORLD ...]
+    worldexport.py ORACLE EBOOT OUT PKGDIR[:PKGDIR...] [WORLD ...]
 
-PKGDIRs: the game's packages folders, a later one's file wins (the base game, then its update). They are joined in a
-folder of links for the oracle, which reads one folder. The squads the project's scripts name in these worlds are then
+PKGDIRs: the game's packages folders, separated as in PATH, a later one's file wins (the base game, then its update).
+No WORLD: the patrols' (PATROLS). The squads the project's scripts name in these worlds are then
 looked up in the export: one without its row, its cells or its objective's tasks is named, and it is a failure when none
 has a row and an objective. OUT/export.txt is written last; a run that finds it with the same first line does nothing. GAME DATA: OUT must be outside any repository; nothing here is ever committed."""
 import hashlib
@@ -16,7 +16,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -27,6 +26,9 @@ from d1script.runtime import Runtime  # noqa: E402
 REPO = HERE.parents[2]
 SCRIPTS = REPO / 'ps4' / 'scripts' / '56578'
 FIXTURES = REPO / 'ps4' / 'fixtures' / '56578'
+# The worlds of a player's own patrols: the public areas, and the patrols' own hosts with the beacons' terminals. d1-linux.sh has the same list.
+PATROLS = ('ambient_cosmo', 'ambient_moon', 'ambient_venus', 'ambient_mars', 'ambient_hiveship', 'ambient_cosmo_plaguelands', 'patrol_deltas_com01',
+           'patrol_accel_com01', 'patrol_shat_com01', 'patrol_plains_com01', 'hiveship_patrols_1', 'plaguelands_patrol')
 STEPS = ('bundlexport.py', 'squadcells.py', 'squadorders.py', 'objectids.py', 'navpoints.py', 'lootplaces.py')
 
 
@@ -72,19 +74,23 @@ def check(out, world):
 
 
 def refused(out):
-    """Whether OUT (resolved) lies in a checkout. d1-linux.sh's default folder never counts: a home folder can be one itself."""
+    """Whether OUT (resolved) lies in a checkout. The launchers' own folders never count: a home folder can be one itself."""
     data = os.environ.get('XDG_DATA_HOME') or Path.home() / '.local' / 'share'
-    if out in [(Path(data) / below / 'content-56578').resolve() for below in ('ProjectTiger/data', 'D1Reimagined')]:
+    own = [Path(data) / below / 'content-56578' for below in ('ProjectTiger/data', 'D1Reimagined')]
+    # d1-this-pc-scripts.py: Windows, then macOS
+    own += [Path(os.environ.get('LOCALAPPDATA') or Path.home() / 'AppData' / 'Local') / 'ProjectTiger' / 'sandbox' / 'patrols']
+    own += [Path.home() / 'Library' / 'Application Support' / below / 'sandbox' / 'patrols' for below in ('ProjectTiger/data', 'D1Reimagined')]
+    if out in [p.resolve() for p in own]:
         return False
     # REPO too: a downloaded release has no .git
     return any(p == REPO or (p / '.git').exists() for p in (out, *out.parents))
 
 
 def main(argv):
-    if len(argv) < 5:
+    if len(argv) < 4:
         print(re.search(r'worldexport\.py ORACLE.*', __doc__)[0], file=sys.stderr)
         return 2
-    oracle, eboot, out, pkgdirs, worlds = argv[0], argv[1], Path(argv[2]).resolve(), argv[3].split(os.pathsep), argv[4:]
+    oracle, eboot, out, pkgdirs, worlds = argv[0], argv[1], Path(argv[2]).resolve(), argv[3].split(os.pathsep), argv[4:] or list(PATROLS)
     if refused(out):
         print(f'{out} is inside a git checkout: the export is game data, name a folder outside it', file=sys.stderr)
         return 2
@@ -94,22 +100,18 @@ def main(argv):
         return 0
     out.mkdir(parents=True, exist_ok=True)
     done.unlink(missing_ok=True)
-    with tempfile.TemporaryDirectory(dir=out) as links:
-        files = {p.name: p.resolve() for d in pkgdirs for p in sorted(Path(d).glob('*.pkg'))}
-        if not files:
-            print(f'no .pkg files in {argv[3]}', file=sys.stderr)
+    if not any(p for d in pkgdirs for p in Path(d).glob('*.pkg')):
+        print(f'no .pkg files in {argv[3]}', file=sys.stderr)
+        return 1
+    shutil.rmtree(out / '_tags', ignore_errors=True)     # tags of an earlier run, perhaps of another game
+    for step in STEPS:
+        args = [argv[3], eboot] + ([str(FIXTURES)] if step == 'bundlexport.py' else []) + [str(out)]
+        print(f'{step}...', flush=True)
+        r = subprocess.run([sys.executable, str(HERE / step), oracle, *args, *worlds])
+        if r.returncode:
+            print(f'{step} failed ({r.returncode})', file=sys.stderr)
             return 1
-        for name, path in files.items():
-            os.symlink(path, Path(links) / name)
-        shutil.rmtree(out / '_tags', ignore_errors=True)     # tags of an earlier run, perhaps of another game
-        for step in STEPS:
-            args = [links, eboot] + ([str(FIXTURES)] if step == 'bundlexport.py' else []) + [str(out)]
-            print(f'{step}...', flush=True)
-            r = subprocess.run([sys.executable, str(HERE / step), oracle, *args, *worlds])
-            if r.returncode:
-                print(f'{step} failed ({r.returncode})', file=sys.stderr)
-                return 1
-        shutil.rmtree(out / '_tags', ignore_errors=True)
+    shutil.rmtree(out / '_tags', ignore_errors=True)
     bad, good, failed = [], 0, []
     for w in worlds:
         b, n = check(out, w)

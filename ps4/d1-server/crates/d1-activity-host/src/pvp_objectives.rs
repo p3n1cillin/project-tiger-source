@@ -32,21 +32,15 @@ pub struct ModeRows {
     /// Rift's Spark, and the two Rifts: each lies where the side of its number lands, and the other side ignites it (on all 31 maps).
     pub spark: Option<RowKey>,
     pub rifts: Vec<RowKey>,
-    /// The heavy ammo crates, each with its place: the two that go out together, and the one of the small modes.
-    pub heavy: Vec<(RowKey, u32)>,
+    /// The heavy ammo crates: one for each side, and the one in the middle.
+    pub heavy: Vec<RowKey>,
     pub heavy_alone: Option<RowKey>,
     /// The special ammo crates: every one of the map, each at its only place.
     pub special: Vec<RowKey>,
-}
-
-/// How often the map's ammo crates have been put out: each time is a new crate for who simulates them, there whether or not somebody took
-/// the one before.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Ammo {
-    pub heavy: u32,
-    /// The one crate in the middle, not the two.
-    pub alone: bool,
-    pub special: u32,
+    /// The lock on the special crates: the effect, the filter of those it is on, and the empty one.
+    pub special_lock: Option<(RowKey, RowKey, RowKey)>,
+    /// Who speaks: an object with the announcer's lines.
+    pub announcer: Option<RowKey>,
 }
 
 /// What is out on the map now.
@@ -150,9 +144,6 @@ pub fn rows(text: &str) -> Result<HashMap<String, ModeRows>, String> {
     Ok(named.into_iter().map(|(world, n)| {
         let list = |name: &str| (0..).map_while(|i| n.get(&format!("{name}[{i}]")).copied()).collect::<Vec<_>>();
         let one = |name: &str| n.get(name).copied();
-        // Both of the two have the same places: one goes to each end of them. Two maps have a third place between (Project Golden Age's reading
-        // of the content; which crate goes where is a guess).
-        let ends = [0, if ["pvp_cosmobattle", "pvp_marsbattle"].contains(&world.as_str()) { 2 } else { 1 }];
         (world, ModeRows {
             zones: list("dominion.zones"),
             // Skyshock's own list calls its script `elimination_mangle`.
@@ -163,9 +154,11 @@ pub fn rows(text: &str) -> Result<HashMap<String, ModeRows>, String> {
             probe_users: one("salvage.probe_interaction_filter"),
             spark: one("singularity.flag_object"),
             rifts: list("singularity.flag_capture_zones"),
-            heavy: list("heavy_ammo_manager.heavy_ammo_spawner").into_iter().zip(ends).collect(),
+            heavy: list("heavy_ammo_manager.heavy_ammo_spawner"),
             heavy_alone: one("heavy_ammo_manager.neutral_heavy_spawner"),
             special: list("special_ammo_manager.special_ammo"),
+            special_lock: one("special_ammo_manager.ho_locked_effect").zip(one("special_ammo_manager.of_ammo_filter")).zip(one("special_ammo_manager.of_empty_filter")).map(|((e, f), none)| (e, f, none)),
+            announcer: one("pvp_controller.pvp_announcer_shaxx"),
         })
     }).collect())
 }

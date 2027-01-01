@@ -474,7 +474,7 @@ mod tests {
         let want: u32 = tables().activities[&a].rewards.iter().filter(|(h, _)| *h == 3_510_203_897).map(|(_, v)| v).sum();
         let done = ActivityOutcome { completed: true, seed: Some(1), ..Default::default() };
         let g = grant_activity_rewards(&mut s, CHARACTER, a, &done).unwrap();
-        assert_eq!(s.quantity(Owner::Account(ACCOUNT), LEGENDARY_MARKS), want.min(ph::MARKS_WEEKLY_CAP));
+        assert_eq!(s.quantity(Owner::Account(ACCOUNT), LEGENDARY_MARKS), want);
         assert!(g.rules.contains(&"loot.display_map"));
     }
 

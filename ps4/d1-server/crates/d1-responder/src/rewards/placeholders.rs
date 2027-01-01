@@ -40,9 +40,6 @@ pub const LOW_LEVEL_ENGRAM_PER_MILLE: u32 = 400;
 pub const STRIKE_RARE_ENGRAMS: (u32, u32) = (2, 5);
 pub const STRIKE_LEGENDARY_ENGRAMS: usize = 3;
 
-/// `currency.marks_weekly_cap`: Legendary Marks a week from activities.
-pub const MARKS_WEEKLY_CAP: u32 = 100;
-
 /// `currency.dismantle.marks`: Legendary Marks for dismantling a Year 2/3 Legendary weapon, armour.
 /// **Live, not a placeholder** any more: 3 for both, in the 5 November Tower capture's legendary
 /// dismantles (`notes/d1-live-captures-patrol-tower-2026-11-06.md`, "Dismantle yields"); the same
@@ -71,11 +68,17 @@ pub const KILL_XP: u32 = 20;
 /// Counted: 2,046 credited kills in 34 live sessions (build 51539) gave 44 Rare and 2 Legendary
 /// engrams; slots look even (Rare: chest 11, head 7, heavy 7, special 6, legs 5, primary 4, class 3,
 /// arms 1). Finished gear came 4 times: it is dropped below level 40, where an Uncommon drop is worth its slot (level 40 turns
-/// it into materials, `engram.uncommon_convert`). Faction items (14) were seen too and are not dropped yet.
+/// it into materials, `engram.uncommon_convert`). Faction items came 14 times: taken as the four races' consumables (`glimmer_finds`).
 pub const KILL_DROP_OF: u32 = 2046;
 pub const KILL_DROP_RARE: u32 = 44;
 pub const KILL_DROP_LEGENDARY: u32 = 2;
 pub const KILL_DROP_UNCOMMON: u32 = 4;
+pub const KILL_DROP_FIND: u32 = 14;
+
+/// `find.glimmer`: what a kill pays while the race's consumable is on, and how often in 1000. ⚠ STAND-INS: recordings of the original
+/// have kills that now and then paid 3 to 30, in some activities only; that it was for these is our guess, one in three too.
+pub const FIND_GLIMMER: (u32, u32) = (3, 30);
+pub const FIND_GLIMMER_PER_MILLE: u32 = 333;
 
 /// The same up to level [`super::loot::LOW_LEVEL_MAX`]. ⚠ STAND-INS, ours: no capture has a Guardian of these levels. Common: one
 /// kill in 12 (a player remembers one in 10 to 15, #2043). Uncommon: the rate of the engrams above, reused.
@@ -115,7 +118,6 @@ pub const ALL: &[(&str, &str)] = &[
     ("loot.drop_chance", "Rare 400, Legendary 100, Exotic 10 per mille; level 15 or below: Uncommon 400 per mille (the Rare chance reused), nothing else"),
     ("loot.weekly_items", "once a week per character and activity"),
     ("arena.prize", "the chances and amounts by tier in rewards/arena.rs"),
-    ("currency.marks_weekly_cap", "MARKS_WEEKLY_CAP = 100"),
     ("grid.random_roll", "uniform over the node's steps"),
     ("grid.xp_share", "XP_SHARE_PER_MILLE = 1000"),
     ("kill.drops_low_level", "Common one kill in 12, Uncommon 46 in 2,046 (the engrams' rate above level 15, reused)"),

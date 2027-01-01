@@ -81,6 +81,7 @@ const D1Action d1_actions[D1_NACT] = {
     {"Screenshot",                          NULL,                0,             0,      0, {69, 0}, D1_CTX_HOT},      // F12
     {"Join fireteam invitation (hold)",     NULL,                0,             0,      0, {28, 0}, D1_CTX_HOT},      // Y
     {"Ignore fireteam invitation",          NULL,                0,             0,      0, {17, 0}, D1_CTX_HOT},      // N
+    {"Mark problem",                        NULL,                0,             0,      0, {66, 0}, D1_CTX_HOT},      // F9
 };
 #undef GUN
 #undef FOOT
@@ -118,7 +119,7 @@ static void keep_panel_key(void) {
     g_set.keys[D1_KEY_PANEL][0] = d1_actions[D1_KEY_PANEL].def[0];
 }
 int d1_hotkey(u16 code, int teleport_on) {
-    static const u8 order[] = {D1_KEY_PANEL, D1_KEY_TELEPORT, D1_KEY_FULLSCREEN, D1_KEY_SCREENSHOT};  // the panel first
+    static const u8 order[] = {D1_KEY_PANEL, D1_KEY_TELEPORT, D1_KEY_FULLSCREEN, D1_KEY_SCREENSHOT, D1_KEY_MARK};  // the panel first
     for (unsigned i = 0; code && i < sizeof order; i++) {
         if (order[i] == D1_KEY_TELEPORT && !teleport_on) continue;
         if (g_set.keys[order[i]][0] == code || g_set.keys[order[i]][1] == code) return order[i];

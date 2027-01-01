@@ -325,6 +325,7 @@ Move left / Move right keys always side-dodges like Destiny 2 PC, even when the 
 | Screenshot | F12 |
 | Join fireteam invitation (hold) | Y |
 | Ignore fireteam invitation | N |
+| Mark problem | F9 |
 
 A shortcut takes two keys, of the keyboard or mouse 4 / 5 (not Esc). The first four do only the shortcut, even if a
 game action has the key too; a key moves only from another shortcut. So F1 is the teleport on the Test servers, where
@@ -355,9 +356,12 @@ clearing it or giving its only key to another shortcut brings F10 back. Join and
   ticks per second, the frame rate and a graph of the last 240 frame times (0 to 50 ms, with a line
   at the set rate). `D1_OVERLAY=1` turns the full box on: the Windows launcher and the emulator's Linux
   launcher set it with "Show the frame rate".
-- **Tester**: the mission and step you are in and what it waits for; the Guardian's position; **Copy position**; **Mark problem**
-  (writes where you are, the mission and the step to the log and takes a screenshot: press it when something is wrong). On This PC
-  also **Step back**, **Restart step**, **Next step**, **Clear enemies** and **Reload scripts** (your changed script files, without
+- **Tester**: what you are playing, as the servers say it for the Discord status (so not with that status off), the Guardian's
+  position and the last four errors in the log. **Mark problem** (also on **F9** by default) writes the time and where you are to the
+  log and takes a screenshot: press it when something is wrong. **Copy place** copies all of that as text. **Known issues here** opens the
+  open issues that name this mission in your browser. **Send report with a picture** (started from the Windows launcher) sends a bug report with a
+  screenshot of the moment, as the launcher's own button does without one. On This PC
+  also the mission's step, what it waits for, **Step back**, **Restart step**, **Next step**, **Clear enemies** and **Reload scripts** (your changed script files, without
   leaving the mission; `D1_MISSION_STATE` and `D1_MISSION_CONTROL`, which the launcher sets). With teleport also **Save place**,
   **Back to it**, **Enemies can't hurt me** and **One hit kills** (until the game closes). **Teleport forward** (1 to 30 m along the facing, also on
   **F1** by default; for testing, it moves the physics body and both transform positions together; there only

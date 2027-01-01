@@ -788,7 +788,11 @@ void removeNoticeFile() {
     if (clearNoticeFile(path)) noticeFileLast = std::string();
 }
 
-// The in-game report request and result files (D1_REPORT_REQUEST, D1_REPORT_RESULT) beside the launcher's logs, and the emulator's screenshots folder.
+// "Run without the emulator": bin\native of this start ("" = the emulator). The two variables below reach only the processes of that start: D1_SHADPS4 says
+// where the emulator is (d1native stands under its file name there) and D1_LAUNCHER_NATIVE is the start script's word for "this start runs d1native".
+std::wstring g_nativeDir;
+// The in-game report request and result files (D1_REPORT_REQUEST, D1_REPORT_RESULT) beside the launcher's logs, and the folder of the screenshots: the
+// emulator's, or d1native's own (its user folder, native/src/loader.c).
 d1_ingame::Paths inGameReportPaths() {
     d1_ingame::Paths p;
     const std::wstring folder = d1_report::launcherLogFolder();
@@ -796,13 +800,14 @@ d1_ingame::Paths inGameReportPaths() {
         p.request = folder + L"\\" + widen(d1l::kReportRequestFileName);
         p.result = folder + L"\\" + widen(d1l::kReportResultFileName);
     }
-    if (!app.emulatorDir.empty()) p.screenshots = app.emulatorDir + L"\\user\\screenshots";
+    if (!g_nativeDir.empty()) {
+        if (const std::wstring local = d1lw::envVar(L"LOCALAPPDATA"); !local.empty()) p.screenshots = local + L"\\d1native\\screenshots";
+    } else if (!app.emulatorDir.empty()) {
+        p.screenshots = app.emulatorDir + L"\\user\\screenshots";
+    }
     return p;
 }
 
-// "Run without the emulator": bin\native of this start ("" = the emulator). The two variables below reach only the processes of that start: D1_SHADPS4 says
-// where the emulator is (d1native stands under its file name there) and D1_LAUNCHER_NATIVE is the start script's word for "this start runs d1native".
-std::wstring g_nativeDir;
 struct ScopedNativeEnv {  // this process' environment for the length of one check (the scripts it runs read it); put back by the destructor
     std::wstring old;
     bool on = !g_nativeDir.empty();

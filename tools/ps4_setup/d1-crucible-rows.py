@@ -10,20 +10,25 @@ world). Every map of build 56578 holds every mode's own objects and objectives u
 world, the list's group, the row's kind and index, and its name."""
 import argparse
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 # The names of the modes' own scripts on the maps; `slayer` is Clash, `singularity` Rift, `kill_confirmed` Supremacy,
 # `elimination_mangle` Skyshock's Elimination.
-MODES = {'dominion', 'slayer', 'slayer_3v3', 'slayer_ffa', 'slayer_artifact', 'salvage', 'elimination', 'elimination_mangle', 'singularity',
-         'kill_confirmed', 'heavy_ammo_manager', 'special_ammo_manager', 'checkpoint_racing', 'race_controller'}
+MODES = {'pvp_controller', 'dominion', 'slayer', 'slayer_3v3', 'slayer_ffa', 'slayer_artifact', 'salvage', 'elimination', 'elimination_mangle',
+         'singularity', 'kill_confirmed', 'heavy_ammo_manager', 'special_ammo_manager', 'checkpoint_racing', 'race_controller'}
 KINDS = {4, 24, 28, 32, 33}  # objects, hop-ons, player monitors, player objectives, object filters
+
+
+def wanted(row):
+    script = re.split(r'[.\[]', row['name'])[0]
+    return script in MODES and row['typeId'] in KINDS
 
 
 def rows(world):
     """(group, kind, index, name) of `world`'s mode rows."""
-    return sorted((b['bundle'], r['typeId'], r['typeIndex'], r['name']) for b in world['bundles'] for r in b['rows']
-                  if r['typeId'] in KINDS and r['name'].split('.')[0] in MODES)
+    return sorted((b['bundle'], r['typeId'], r['typeIndex'], r['name']) for b in world['bundles'] for r in b['rows'] if wanted(r))
 
 
 def main():

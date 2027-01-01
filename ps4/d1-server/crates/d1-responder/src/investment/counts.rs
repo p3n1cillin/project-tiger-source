@@ -168,8 +168,8 @@ pub enum Event<'a> {
     /// (`pvp_driver.rs` DEEDS, `completion.rs` patrol_kind). `fireteam_kill:N,N` and `team_kill:N,N`: a kill of theirs, and what
     /// it was. `died`: the player died.
     Medal(&'a str),
-    /// Reputation earned, as said by its progression's name.
-    Reputation(&'a str, u32),
+    /// Reputation earned, as said by its progression's name, and the rank it has now.
+    Reputation(&'a str, u32, u32),
     /// A fight somebody called with an item, won (`rewards::arena`'s words: `court:2`).
     Arena(&'a str),
     /// Experience earned.
@@ -220,7 +220,8 @@ pub fn is_listed(objective: u32) -> bool {
 
 /// Whether an objective counts the reputation of this progression.
 pub fn asks_for_reputation(name: &str) -> bool {
-    on() && rules().iter().any(|r| r.event.strip_prefix("reputation:") == Some(name))
+    let asks = |event: &str| event.strip_prefix("reputation:") == Some(name) || event.strip_prefix("rank:").and_then(|r| r.split_once('=')).is_some_and(|r| r.0 == name);
+    on() && rules().iter().any(|r| asks(r.event))
 }
 
 /// The word for a Rare or Legendary weapon taken apart, of a kind the Gunsmith's quests ask parts of.
@@ -286,7 +287,11 @@ impl Rule {
             }
             (Event::Patrol, "patrol") | (Event::Finished, "finish") | (Event::Public(_), "event") | (Event::Public(true), "event:gold") | (Event::PrisonChest, "chest") => 1,
             (Event::Xp(n), "xp") => n,
-            (Event::Reputation(of, n), rule) if rule.strip_prefix("reputation:") == Some(of) => n,
+            (Event::Reputation(of, n, _), rule) if rule.strip_prefix("reputation:") == Some(of) => n,
+            (Event::Reputation(of, _, rank), rule) => {
+                let asked = rule.strip_prefix("rank:").and_then(|r| r.split_once('='));
+                asked.is_some_and(|(name, n)| name == of && n.parse().is_ok_and(|n: u32| rank >= n)).into()
+            }
             (Event::Gathered(stacks), rule) if rule == "gather" || rule.starts_with("gather:") => {
                 let asked = rule.strip_prefix("gather:").and_then(|h| h.parse::<u32>().ok());
                 let wanted = |h: &u32| asked.map_or_else(|| crate::rewards::currencies::PLANETARY.contains(h), |a| a == *h);
@@ -307,7 +312,10 @@ impl Rule {
                 }
                 (faction.is_some() && t.bounties.get(&content).is_some_and(|b| b.rewards.iter().any(|r| crate::bounties::reward_progression(t, r.0) == faction))).into()
             }
-            (Event::Medal(name), rule) => rule.strip_prefix("medal:").is_some_and(|m| m.split('/').any(|m| m == name)).into(),
+            (Event::Medal(name), rule) => {
+                let (asked, each) = each_kill(rule.strip_prefix("medal:").unwrap_or_default());
+                if asked.split('/').any(|m| m == name) { each } else { 0 }
+            }
             (Event::Encounter(id), rule) => (rule.strip_prefix("encounter:") == Some(id)).into(),
             (Event::Match(word), rule) => {
                 let mut words = word.split(':').skip(1);
@@ -464,6 +472,15 @@ mod tests {
         assert!(!Loadout::equipped(&s).matches(&[678], "weapon", "arc"));
     }
 
+    /// In Pursuit of Light's three ranks (8522, 8524, 8526): each from its rank on, whatever was earned.
+    #[test]
+    fn the_iron_banners_ranks_end_their_steps() {
+        let of = |name, rank| items(Event::Reputation(name, 50, rank), "Control");
+        let steps = |rank| [8522, 8524, 8526].map(|c| of("faction_event_iron_banner", rank).contains(&c));
+        assert_eq!([0, 1, 2, 3, 5].map(steps), [[false; 3], [true, false, false], [true, false, false], [true, true, false], [true; 3]]);
+        assert!(!of("faction_pvp", 5).contains(&8522));
+    }
+
     #[test]
     fn medals_and_orbs_count_where_their_bounty_says() {
         // 7778 Strike Elite, 7770 Queen's Grace
@@ -535,7 +552,7 @@ mod tests {
             assert!(["best", "fireteam:best", "fireteam:podium", "balance", "kills:15", "win+primary:9", "match:3", "ib", "rounds=5", "xp", "gather", "gather:3164836592", "chest", "event:gold"].contains(&r.event)
                 || asked == Some("")
                 || ["kill", "patrol", "finish", "win", "match", "trials", "played", "assists", "rounds", "event", "fireteam", "fireteam:win"].contains(&r.event)
-                || r.event == "trials/ib" || r.event.strip_prefix("reputation:").is_some_and(|n| include_str!("../rewards/tables/progressions.tsv").contains(n)) || r.event.strip_prefix("turnin:vendor=").is_some_and(|v| v.parse::<u8>().is_ok()) || r.event.starts_with("trials:") || r.event.starts_with("encounter:") || r.event.starts_with("medal:") || ["place:", "top:", "score:", "win:", "turnin:", "played="].iter().any(|p| r.event.strip_prefix(p).is_some_and(|n| n.parse::<u32>().is_ok()))
+                || r.event == "trials/ib" || r.event.strip_prefix("reputation:").or_else(|| r.event.strip_prefix("rank:")?.split('=').next()).is_some_and(|n| include_str!("../rewards/tables/progressions.tsv").contains(n)) || r.event.strip_prefix("turnin:vendor=").is_some_and(|v| v.parse::<u8>().is_ok()) || r.event.starts_with("trials:") || r.event.starts_with("encounter:") || r.event.starts_with("medal:") || ["place:", "top:", "score:", "win:", "turnin:", "played="].iter().any(|p| r.event.strip_prefix(p).is_some_and(|n| n.parse::<u32>().is_ok()))
                 || matches!(r.event, "ability:solar" | "ability:void" | "ability:solar+guardian" | "ability:void+guardian" | "ability:arc" | "weapon:arc" | "weapon:solar" | "weapon:void" | "damage:arc+fallen" | "damage:arc" | "damage:solar" | "damage:void" | "damage:void+guardian")
                 || ["arc", "solar", "void"].iter().any(|e| r.event == format!("ability:{e}+grenade+guardian"))
                 || asked.is_some_and(|k| k == "guardian" || k.trim_start_matches("guardian+").split(['+', '/']).all(|w| kinds().values().flatten().any(|x| *x == w) || MATCH_FACTS.iter().any(|f| f.1 == w))), "{}", r.event);
@@ -594,6 +611,12 @@ mod tests {
         let vandal = [Kills { count: 2, of: vec![812, 2920], playlist: 0 }];
         assert_eq!(counts(8240, Event::Kills(&vandal), &[at("Patrol Venus")]), [(0, 8)]);
         assert!(counts(8240, Event::Kills(&three), &[at("Patrol Venus")]).is_empty() && counts(8240, Event::Kills(&vandal), &[at("Patrol the Moon")]).is_empty());
+        // And twenty of a Fallen chest there; the Reconnaissance bounties take any chest and node of their place.
+        let gathers = |content: u16, word, place| counts(content, Event::Medal(word), &[at(place)]);
+        assert_eq!(gathers(8240, "chest_fallen", "Patrol Venus"), [(0, 20)]);
+        assert!(gathers(8240, "chest", "Patrol Venus").is_empty() && gathers(8240, "chest_fallen", "Patrol the Moon").is_empty());
+        let recon = crate::content::item_index(4_085_991_205).unwrap();
+        assert!(["chest", "chest_fallen", "node"].iter().all(|w| gathers(recon, w, "Patrol Venus") == [(0, 1)] && gathers(recon, w, "Patrol the Moon").is_empty()));
         assert!(counts(mars[0], Event::Kills(&three), &[]).is_empty(), "nowhere known: not counted");
     }
 

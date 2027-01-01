@@ -25,10 +25,11 @@
 #   xp       experience from kills and finished activities                 gather, gather:H   planetary materials from nodes and chests
 #   chest    the large chest of the Prison of Elders     event:gold   a public event that ended in gold
 #   medal:NAME   a strike medal, or `orb`: an Orb of Light (names: `MEDALS` in the activity host's script_bridge.rs, `/` or)
-#   also medal: salvage_KIND (weapon-kinds.tsv), mote, calcified_fragment, strike_hoard, engram (one taken up), arrived (in an activity),
-#            infused_N (the item with content index N), iron_rank_N (reputation earned with that Iron Banner rank), brutal_efficiency (150 kills
-#            in a finished strike), indestructible (finished without a death); telemetry_KIND in a kill: that telemetry is on
-#   reputation:NAME   reputation earned, by its progression's name
+#            `=N` behind it: each counts N
+#   also medal: chest, chest_fallen, node (opened in the open world), salvage_KIND (weapon-kinds.tsv), mote, calcified_fragment, strike_hoard, engram (one taken up), arrived (in an activity),
+#            infused_N (the item with content index N), brutal_efficiency (150 kills in a finished strike), indestructible (finished without a
+#            death); telemetry_KIND in a kill: that telemetry is on
+#   reputation:NAME   reputation earned, by its progression's name      rank:NAME=N   reputation earned at rank N or above
 #   encounter:ID   a won raid encounter (activities/definitions/raids.json)
 #   trials/ib   a match with a Trials card, or an Iron Banner match
 #   trials:WHAT   of a match with a Trials card: won=5 (1, or 5 for a won one), revives, fireteam (the team's kills),
@@ -77,15 +78,24 @@ objective	event	where	text
 916986374	match	Skirmish	Skirmish: wins are worth 3, match completions 1
 282498491	match	Elimination	Elimination: wins are worth 3, match completions 1
 3651277476	match	Crimson Doubles	Crimson Doubles: wins are worth 3, match completions 1
-3051317521	kill	4072959335	Mars: kill enemies (nodes and chests are not counted yet)
+3051317521	kill	4072959335	Mars: kill enemies
+3051317521	medal:chest/chest_fallen/node	4072959335	Mars: open chests and collect nodes (how much each is worth is not known: 1)
 3817195044	kill	4072959335	Mars: kill enemies
+3817195044	medal:chest/chest_fallen/node	4072959335	Mars: open chests and collect nodes (how much each is worth is not known: 1)
 1796406026	kill	518553403	Venus: kill enemies
+1796406026	medal:chest/chest_fallen/node	518553403	Venus: open chests and collect nodes (how much each is worth is not known: 1)
 1981326108	kill	518553403	Venus: kill enemies
+1981326108	medal:chest/chest_fallen/node	518553403	Venus: open chests and collect nodes (how much each is worth is not known: 1)
 2599425842	kill	3393213630	Cosmodrome: kill enemies
+2599425842	medal:chest/chest_fallen/node	3393213630	Cosmodrome: open chests and collect nodes (how much each is worth is not known: 1)
 1583240464	kill	3393213630	Cosmodrome: kill enemies
+1583240464	medal:chest/chest_fallen/node	3393213630	Cosmodrome: open chests and collect nodes (how much each is worth is not known: 1)
 3434882140	kill	2897855902	Dreadnaught: kill enemies
+3434882140	medal:chest/chest_fallen/node	2897855902	Dreadnaught: open chests and collect nodes (how much each is worth is not known: 1)
 3869815938	kill	4233735899	Moon: kill enemies
+3869815938	medal:chest/chest_fallen/node	4233735899	Moon: open chests and collect nodes (how much each is worth is not known: 1)
 3254281137	kill	4233735899	Moon: kill enemies
+3254281137	medal:chest/chest_fallen/node	4233735899	Moon: open chests and collect nodes (how much each is worth is not known: 1)
 3497361438	patrol	2468353467	Complete Patrols in the Plaguelands
 2919219181	patrol	2468353467	Complete Patrols in the Plaguelands
 465233505	patrol	2897855902	Complete 5 Patrol activities on the Dreadnaught
@@ -343,7 +353,8 @@ objective	event	where	text
 3445810964	arena	court	Court of Oryx Complete
 2381005628	arena	court:3	Court of Oryx Champions
 1640698415	arena	court:3	Champions Killed (summoned by Antiquated Runes in the Court of Oryx)
-2309900462	kill:fallen+vandal=4	518553403	Scattered Pack: Fallen Shiplinks from Vandals on Venus, 4 each (cheatcc.com/?p=115744; its 20 of a Fallen chest are not counted)
+2309900462	kill:fallen+vandal=4	518553403	Scattered Pack: Fallen Shiplinks from Vandals on Venus, 4 each (cheatcc.com/?p=115744)
+2309900462	medal:chest_fallen=20	518553403	Scattered Pack: 20 from a Fallen chest on Venus (the same page)
 921286677	kill:taken	518553403	Gather Taken Chronoshards: Taken on patrol on Venus (how many each gave is not known: 1)
 2419786644	kill:fallen	2468353467	Parts of a Whole: Fallen in the Plaguelands (how many each gave is not known: 1)
 1145734307	kill:guardian+pulse_rifle	*	Burst of Victory: Pulse Rifle Kills
@@ -701,10 +712,6 @@ objective	event	where	text
 2381005628	event	2897855902	Call Out Their Mightiest: Court of Oryx Champions (a placeholder: a public event aboard)
 1558092893	event	2897855902	Gather the Essence: Court of Oryx Champions (a placeholder: a public event aboard)
 1881000304	kill:fallen+ultra	4072959335	Hunt the Archon: the Archon Priest (a placeholder: any Fallen Ultra on Mars)
-387258142	medal:iron_rank_2/iron_rank_3/iron_rank_4/iron_rank_5	*	Polishing Iron: Iron Banner Rank 2 (told with the next reputation earned)
-2977079936	medal:iron_rank_1/iron_rank_2/iron_rank_3/iron_rank_4/iron_rank_5	*	In Pursuit of Light: Iron Banner Rank 1
-3150292496	medal:iron_rank_3/iron_rank_4/iron_rank_5	*	In Pursuit of Light: Iron Banner Rank 3
-3952467896	medal:iron_rank_5	*	In Pursuit of Light: Iron Banner Rank 5
 4202708813	kill:=100	SIVA Crisis|SIVA Crisis Heroic	Vanguard Elite: Strike Score (100 points a kill is ours)
 4171558293	medal:brutal_efficiency	SIVA Crisis|SIVA Crisis Heroic	Strike Efficient: 150 kills in a strike, and finish it
 1018601909	medal:indestructible	SIVA Crisis|SIVA Crisis Heroic	Look, No Ghost: a strike without dying
@@ -783,3 +790,7 @@ objective	event	where	text
 1715744898	arena	court:1	Challenge the Court: a Reciprocal Rune (the time is not asked for)
 839033504	arena	court:2	Challenge the Court: a Stolen Rune (the same)
 2414105502	arena	court:3	Challenge the Court: an Antiquated Rune (the same)
+2977079936	rank:faction_event_iron_banner=1	*	An Oath Fulfilled: rank 1 in the Iron Banner
+3150292496	rank:faction_event_iron_banner=3	*	Dragon of Light: rank 3 in the Iron Banner
+3952467896	rank:faction_event_iron_banner=5	*	Dragon of Light: rank 5 in the Iron Banner
+387258142	rank:faction_event_iron_banner=2	*	Polishing Iron: rank 2 in the Iron Banner

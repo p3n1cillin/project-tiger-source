@@ -846,6 +846,7 @@ int main() {
         EXPECT(has(windowFailureText("", "", "", "log.txt", true, false, none, ud2), "The game stopped itself after an error."));
         // specific only: the generic entry alone gives nothing, the specific one still does
         EXPECT(fatalExplanation(ud2, true).empty() && fatalExplanation(sku + ud2, true) == fatalExplanation(sku) && fatalExplanation(ud2) == "The game stopped itself after an error.");
+        EXPECT(has(fatalExplanation("d1native: fatal: cannot map eboot.bin at 0x400000: File exists\n", true), "Restart the PC"));
         EXPECT(fatalExplanation("[Core] <Critical> crash: mnemonic: ud2 at 0x0\n") == "The game stopped itself after an error.");
         EXPECT(fatalExplanation("[Core] <Critical> illegal instruction, mnemonic: vpermd\n").empty());
 

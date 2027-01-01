@@ -54,10 +54,12 @@ that needs it. With it the Director also shows the Dreadnaught.
 | 5015, 5987, 6018 | No activity rule reads them; part of the tested set. |
 | 5021 | Needed by 117 activities (the later story missions, strikes and patrols). |
 | 303 | Not in the list: byte 154 of the character's completion record, on for everybody since #2173. With it off, or with 2820 on (no item, vendor or investment table turns that one on), the Tower's node on the Director has its rewards marker. No item or vendor reads either. |
+| 2211 | Not in the list: Radiant Light, until the week's reset after a Nightfall. Byte 464 of the character's completion record; the character screen shows the effect by it (`investment/radiant_light.rs`; not seen in the game yet). |
 | 4810, 4811, 4812 | Not in the list: this week's allegiance, to Dead Orbit, the Future War Cult and New Monarchy. Bytes 1066 to 1068 of the character's completion record; the badge offers read them (`investment/allegiance.rs`). |
+| 3916 to 3937 | Not in the list: the Iron Banner's. 3916 opens the Iron Temple with its banners up (activity 399) and Efrideet's stock, the others are the match type and the week's stock. On in the weeks the client's calendar had them, a year of 52 weeks later each time (`d1_bap::iron_banner`). |
 | 4915 to 4922 | Not in the list: a rank's package waits at the Cryptarch, Dead Orbit, Eris Morn, the Future War Cult, the Gunsmith, New Monarchy, the Vanguard, the Crucible. Bytes 1170 to 1177 of the same record; without its flag the vendor does not offer the package (`investment/packages.rs`). |
 | 4780, 5075 to 5077, 5086, 5159, 5161 to 5163, 6107, 6207 | Not in the list: each makes a vendor offer one quest, and the server adds it while its reason holds and the quest is neither held nor finished (`offered` in `investment/starter_quest.rs`; 6107 in `frontier.rs`). Shattered Past (a Calcified Fragment found), the three Hunger Pangs (15, 30 and 33 of them: the last asked for 45, the map places 33), Not Forged in Light (Paradox finished), A Sword Reforged (an Arc, Sol or Void Edge held; 5159 once its first quest is done), A Light in the Dark (a Jagged Purpose held), Echoes of the Past (Rise of Iron finished). The vendors' definitions name the flags; the reasons are ours, from guides of the time. |
-| 1164, 5092, 5099, 5100, 5104, 5173, 5969 to 5976, 6291, 6784 | Not in the list: the same, added last and only while there is room (`late_offers` in `investment/starter_quest.rs`). Jolly Holliday (The Last Word held), Blighted Worlds (a Taken War patrol line begun or done), The Court of Oryx (Regicide done), Lost and Found (The Vanguard's Hand done), A Tale of Two Guardians (the first subclass quest done), the eight Attune Memory quests (The Iron Tomb done, one at a time, another each week), We Found a Rifle (The Iron Tomb done), Saladin's part of Old Wolf, New Tricks (his mask on). The vendors' definitions name the flags; the reasons are ours. |
+| 1164, 5092, 5099, 5100, 5104, 5173, 5969 to 5976, 6291, 6784 | Always in the account's own list, and in this one while there is room, after all others (`late_offers` in `investment/starter_quest.rs`): each makes a vendor offer one quest. Jolly Holliday (The Last Word held), Blighted Worlds (a Taken War patrol line begun or done), The Court of Oryx (Regicide done), Lost and Found (The Vanguard's Hand done), A Tale of Two Guardians (the first subclass quest done), the eight Attune Memory quests (The Iron Tomb done, one at a time, another each week), We Found a Rifle (The Iron Tomb done), Saladin's part of Old Wolf, New Tricks (his mask on). The vendors' definitions name the flags; the reasons are ours. |
 | 5998, 6029 | Needed by about 70 activities each, among them Rise of Iron's (The Plaguelands, Blighted Chalice, A Khvostov Rising). |
 
 ## The list of 50 and the profile's list
@@ -75,8 +77,14 @@ pass 5) is no use for them: the short build leaves it out, and with the flags on
 A vendor's definition has conditions for when the client lists a sale at all, beside those for buying it. With `D1_SOCIAL=1` the
 frontier adds two such flags when there is room after the missions: 4146 (the Gunsmith's Foundry Orders, Wednesday to Sunday
 09:00 UTC, as in the client's calendar until June 2016) and 1763 (Petra's bounties, once The Taken War: Petra is done). Neither
-has been seen working in the game. Not served, as where the client keeps them is not known: 4791 and 3223 (the rank packages of
-Variks and Petra), 3285 (Petra's Etheric Light donation) and 776 (Xûr's one Exotic a slot; without it he lists all of them).
+has been seen working in the game.
+
+The rest go into the account's own list (field [12], `vendors/listed.rs`), which the game reads whatever kind a flag is. Not
+seen in the game yet: 5602 and 3223 (the rank packages of Variks and Petra, while one waits), 3285 (Petra's Etheric Light
+donation), 776 with one flag for each of Xûr's lists on his weekend (without 776 he lists all of them), 6691 to 6694 (Zavala's
+SIVA Crisis bounties), 5804, 5810, 5842 and 5871 (Lord Shaxx's bounties of one match type each), one of each of Tyra Karn's
+three lists of artifacts (5985 to 5992) and 6929 (Shiro-4's trade of Age of Triumph ornaments). Which of a list a week has is
+ours. 4791 is not a rank package, as this page had it: with it Variks offers the choice of weapon for an Elder Cipher.
 
 ## The week's modifiers
 

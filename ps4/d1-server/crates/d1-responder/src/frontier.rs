@@ -295,15 +295,31 @@ pub fn serve_flags(s: &Store, mut list: Vec<u16>) -> Vec<u16> {
     // Last, so that no mission loses its place to a counter.
     let petra = s.chr().profile_object.as_deref().and_then(crate::investment::starter_quest::petras_bounties);
     let orders = crate::vendors::armsday::open(crate::tables::tables(), d1_bap::modifier_weeks::now());
-    for f in petra.into_iter().chain(orders).filter(|_| crate::social_hooks::enabled()) {
+    // The Iron Banner's two that more than its vendor reads: the event and its match type.
+    let banner = d1_bap::iron_banner::flags(d1_bap::modifier_weeks::now().unsigned_abs()).into_iter().take(2);
+    for f in banner.chain(petra).chain(orders).filter(|_| crate::social_hooks::enabled()) {
         if !hold(&mut out, &[f]) {
             tracing::warn!("      ⛔ {KNOB}: no room for the vendors' flag {f} ({LIST_MAX} taken)");
         }
     }
     for group in crate::investment::starter_quest::late_offers(s, crate::player_store::unix_now()) {
-        hold(&mut out, &group); // no room: offered once a mission or another quest is done
+        hold(&mut out, &group); // no room: the account's own list has them too (`Store::listed_now`)
     }
     out
+}
+
+/// The attribute with the week the Prison's weekly marks are of.
+pub(crate) const PRISON_WEEK: &str = "frontier.prison_week";
+
+/// The weekly arenas' completion marks (flags 2978 to 2983: Broken Legion, The Forever Eater, Machine Wrath, Cult of the Worm,
+/// Urrox's Grudge, Skolas's Revenge) go at the weekly reset (the reset itself is ours: no record of it). Whether there were any.
+// shortcut: cleared at sign-on only; who stays signed on over the reset loses that evening's mark at the next one. Worth more once the
+// session follows the reset itself.
+pub(crate) fn forget_prison(profile: &mut [u8]) -> bool {
+    let marks = &mut profile[layout::COMPLETIONS + 722..=layout::COMPLETIONS + 727];
+    let any = marks.iter().any(|&m| m != 0);
+    marks.fill(0);
+    any
 }
 
 /// The Prison of Elders' challenges, for who has finished its level 28 (completion [`PRISON_DONE`]; the arenas' rules ask for the same

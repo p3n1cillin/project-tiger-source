@@ -14,7 +14,9 @@ const GATHER_MATERIAL: u32 = 1851;
 /// 0xa618ca58), and the Hive chest of the Dreadnaught (0x567f0bad, 9 of its 11). An object names its incident itself (56578: at +0x674 of the
 /// interactable's definition): every chest and node of the six ambient worlds has one of these or of [`NODES`], but the
 /// Dreadnaught's nodes: theirs (0xc85133b0) is not in the client's table, so only the place says what was opened (`world_loot.rs`).
-const CHESTS: [u32; 5] = [1879, 2402, 3451, 2545, 1292];
+const CHESTS: [u32; 5] = [1879, FALLEN_CHEST, 3451, 2545, 1292];
+/// 0x9c385120 is the name hash of `container_chest_fallen`. The same name with `vex`, `cabal` and `hive` is 3451's, 2545's and 1292's.
+const FALLEN_CHEST: u32 = 2402;
 /// The twenty gold chests, five a planet: four runs of name hashes, each one number apart (0xcb7fe033..37 the Cosmodrome's,
 /// 0x4b782d90..96, 0x37b82862..67, 0x12fc8748..4c), whose counters 352 to 371 stand in one row in the incident table. The
 /// next counters are the dead Ghosts' (375 to 460): they pay nothing, and the account keeps them ([`found`]).
@@ -63,6 +65,9 @@ pub fn found(types: &[u32]) -> Option<u16> {
 /// and the two small ones beside it (0x73fda075, at -5.0 and 2.6, -421.6).
 const PRISON_BIG_CHEST: u32 = 1741;
 const PRISON_CHEST: u32 = 1742;
+/// The level 28 Prison of Elders (activity 27). Its three chests together always pay 3 to this many Strange Coins; the amounts are ours.
+pub const PRISON_28: u32 = 0xca47_5a4c;
+const PRISON_28_COINS: u32 = 7;
 /// The chest that opens with a Skeleton Key where a strike's boss fell, seen in a run on 56578 (Shield Brothers). All sixteen strikes
 /// with one place the same object (0x80aae35e).
 const HOARD: u32 = 3755;
@@ -115,6 +120,16 @@ pub fn opened(types: &[u32]) -> Option<Result<Opened, &[u32]>> {
     } else {
         Err(types)
     })
+}
+
+/// The word for what was opened, for the goals that count it (`medal:` in the responder's `objective-counts.tsv`).
+pub fn word(opened: Opened, types: &[u32]) -> Option<&'static str> {
+    match opened {
+        Opened::Node => Some("node"),
+        Opened::Chest if types.contains(&FALLEN_CHEST) => Some("chest_fallen"),
+        Opened::Chest => Some("chest"),
+        _ => None,
+    }
 }
 
 /// What the Lighthouse's chest pays for each opening; all of it saved to the character. All empty: nothing.
@@ -243,6 +258,12 @@ pub fn pays(opened: Opened, destination: Option<Destination>, roll: u64) -> Vec<
     out
 }
 
+/// The Strange Coins of one chest of [`PRISON_28`], after `paid` from the others of this visit: 1 or 2, the large one 1 to 4.
+pub fn prison_28_coins(opened: Opened, paid: u32, roll: u64) -> u32 {
+    let most = if opened == Opened::PrisonBigChest { 4 } else { 2 };
+    (1 + ((roll >> 16) % most) as u32).min(PRISON_28_COINS.saturating_sub(paid).max(1))
+}
+
 /// The planetary material of `destination`. The Plaguelands have the Cosmodrome's: their nodes are its Spinmetal nodes, by
 /// name and by the incident they send (3418).
 pub fn material_of(destination: Option<Destination>) -> Option<u32> {
@@ -324,6 +345,13 @@ mod tests {
             assert!((37..=50).contains(&chest[0].1) && (1..=2).contains(&chest[1].1), "{chest:?}");
         }
         assert_eq!(pays(Opened::Node, Some(Destination::Venus), 0), [(2_254_123_540, 1)]);
+        let named = |race: &str| format!("container_chest_{race}").bytes().fold(0x811c_9dc5u32, |h, b| h.wrapping_mul(0x0100_0193) ^ u32::from(b));
+        let table = include_str!("../../../../fixtures/56578/incidents-56578.tsv");
+        for (race, index) in [("fallen", FALLEN_CHEST), ("vex", 3451), ("cabal", 2545), ("hive", 1292)] {
+            assert!(table.contains(&format!("\n{index}\t{:#010x}\t", named(race))), "{race}");
+        }
+        assert_eq!([word(Opened::Chest, &[1851, 2402]), word(Opened::Chest, &[1851, 3451]), word(Opened::Node, &[1851, 433]), word(Opened::Hoard, &[1851, 3755])],
+            [Some("chest_fallen"), Some("chest"), Some("node"), None]);
         // #1321: the Dreadnaught's Hive chest, and every destination has a material.
         assert_eq!(opened(&[1851, 1292]), Some(Ok(Opened::Chest)));
         assert_eq!(pays(Opened::Chest, Some(Destination::Dreadnaught), 0).last(), Some(&(HADIUM_FLAKE, 2)));
@@ -345,5 +373,23 @@ mod tests {
         assert_eq!(pays(Opened::PrisonChest, None, 7 << 8).len(), 1, "Glimmer alone");
         assert_eq!(pays(Opened::PrisonChest, None, 199 << 48 | 7 << 8).iter().map(|s| s.0).collect::<Vec<_>>(), [GLIMMER, TREASURE_KEY, VARIKS_TOKENS[(199 << 8) % 3]]);
         assert_eq!(pays(Opened::PrisonChest, None, 9 << 48 | 7 << 8).last(), Some(&(TREASURE_KEY, 1)));
+    }
+
+    #[test]
+    fn the_level_28_prison_pays_three_to_seven_coins_in_any_order() {
+        use Opened::{PrisonBigChest as Big, PrisonChest as Small};
+        let mut totals = std::collections::BTreeSet::new();
+        for order in [[Big, Small, Small], [Small, Big, Small], [Small, Small, Big]] {
+            for rolls in 0..64u64 {
+                let mut paid = 0;
+                for (k, chest) in order.into_iter().enumerate() {
+                    let n = prison_28_coins(chest, paid, (rolls >> (2 * k) & 3) << 16);
+                    assert!((1..=if chest == Big { 4 } else { 2 }).contains(&n), "{order:?} {rolls}: {n}");
+                    paid += n;
+                }
+                totals.insert(paid);
+            }
+        }
+        assert_eq!(totals.into_iter().collect::<Vec<_>>(), [3, 4, 5, 6, 7]);
     }
 }

@@ -34,6 +34,7 @@ pub mod allegiance;
 pub mod bounties;
 pub mod coins;
 pub mod counts;
+pub mod glimmer_finds;
 pub mod husk;
 pub mod infusion;
 pub mod item_lock;
@@ -161,6 +162,11 @@ const SYNTHESES: [i16; 3] = [714, 716, 718];
 /// `consumable_ammo`. Until it ends the client shows the seconds left and doesn't offer the use.
 const SYNTHESIS_ROW: usize = 0;
 const SYNTHESIS_SECONDS: i64 = 300;
+/// The pumpkin heads, Jackolyte and Chromatic Jackolyte: the row of that list and 1,800 seconds, from their definitions' action.
+/// The row's effect is the head. That the client puts it on from the Guardian's card, and wears one at a time by itself, was
+/// seen in Project Golden Age's runs.
+const HEADS: [(i16, usize); 2] = [(721, 19), (6479, 35)];
+const HEAD_SECONDS: i64 = 1_800;
 /// The client's clock was given in whole seconds and travelled: ours, so that no use the client allows is refused.
 const CLOCK_SLACK: i64 = 2;
 
@@ -195,7 +201,7 @@ fn reputation_of(content: i16) -> Option<(&'static str, u32)> {
 /// The same form dismantles one of a stack whose own action is that (native run, 31 December 2026: a Flawless Vigil Ornament, ten held).
 fn stack_use(item: &ops::ItemSelector, n: i32, on: bool) -> bool {
     let content = item.index as u16;
-    let used = || SYNTHESES.contains(&item.index) || [MOTE, coins::COINS].contains(&item.index) || reputation_of(item.index).is_some() || packages::is_bag(content) || dismantles(content) || reputation_boost::faction(item.index).is_some() || telemetry::is_one(item.index);
+    let used = || SYNTHESES.contains(&item.index) || [MOTE, coins::COINS].contains(&item.index) || reputation_of(item.index).is_some() || packages::is_bag(content) || dismantles(content) || reputation_boost::faction(item.index).is_some() || telemetry::is_one(item.index) || head_row(item.index).is_some() || glimmer_finds::is_one(item.index);
     on && !item.instanced && item.instance == 0 && n > 0 && used()
 }
 
@@ -205,16 +211,20 @@ fn dismantles(content: u16) -> bool {
     tables().items.get(&content).is_some_and(|r| r.action == ItemAction::Shard && r.max_stack > 1)
 }
 
-/// Starts the syntheses' cooldown at `now` (`crate::live_clock`); refused while it runs. Without a clock the client can compare it
+fn head_row(content: i16) -> Option<usize> {
+    HEADS.iter().find(|h| h.0 == content).map(|h| h.1)
+}
+
+/// Starts the cooldown of `row`, `seconds` long, at `now` (`crate::live_clock`); refused while it runs. Without a clock the client can compare it
 /// with there is none.
-fn start_synthesis_cooldown(after: &mut snapshot::Snapshot, now: Option<i64>) -> Result<(), Refusal> {
-    let at = crate::progression::layout::COOLDOWNS + 8 * SYNTHESIS_ROW;
+fn start_cooldown(after: &mut snapshot::Snapshot, row: usize, seconds: i64, now: Option<i64>) -> Result<(), Refusal> {
+    let at = crate::progression::layout::COOLDOWNS + 8 * row;
     let (Some(now), Some(end)) = (now, after.profile.get_mut(at..at + 8)) else { return Ok(()) };
     let left = i64::from_le_bytes((&*end).try_into().unwrap()).saturating_sub(now);
-    if (CLOCK_SLACK + 1..=SYNTHESIS_SECONDS).contains(&left) {
-        return Err(Refusal::new(Status::NotAvailable, format!("an ammo synthesis was used: {left} s left")));
+    if (CLOCK_SLACK + 1..=seconds).contains(&left) {
+        return Err(Refusal::new(Status::NotAvailable, format!("one like it was used: {left} s left")));
     }
-    end.copy_from_slice(&(now + SYNTHESIS_SECONDS).to_le_bytes());
+    end.copy_from_slice(&(now + seconds).to_le_bytes());
     after.touch(snapshot::Touch::Profile);
     Ok(())
 }
@@ -296,14 +306,25 @@ fn answer(service: u16, job: Job, version: u32) -> Served {
                 let used = use_one(&mut after, item)?;
                 format!("{used}, {}", bounties::mote_xp(&mut after, store_io::curves().as_ref())?)
             }
+            Job::Consume(item) if head_row(item.index).is_some() => {
+                let now = crate::live_clock().ok_or_else(|| Refusal::new(Status::NotAvailable, "no clock for the head"))?;
+                start_cooldown(&mut after, head_row(item.index).unwrap_or_default(), HEAD_SECONDS, Some(now))?;
+                use_one(&mut after, item)?
+            }
             Job::Consume(item) if telemetry::is_one(item.index) => {
+                // The client shows the time left, and keeps the next one back until then.
+                start_cooldown(&mut after, telemetry::row(item.index), telemetry::SECONDS as i64, crate::live_clock())?;
                 let used = use_one(&mut after, item)?;
                 format!("{used}, {}", telemetry::used(&mut after, item.index, crate::player_store::unix_now()).unwrap_or_default())
+            }
+            Job::Consume(item) if glimmer_finds::is_one(item.index) => {
+                let used = use_one(&mut after, item)?;
+                format!("{used}, {}", glimmer_finds::used(&mut after, item.index, crate::live_clock())?)
             }
             Job::Consume(item) if item.index == coins::COINS => format!("{}, {}", use_one(&mut after, item)?, coins::used(&mut after)),
             Job::Consume(item) => {
                 if SYNTHESES.contains(&item.index) {
-                    start_synthesis_cooldown(&mut after, crate::live_clock())?;
+                    start_cooldown(&mut after, SYNTHESIS_ROW, SYNTHESIS_SECONDS, crate::live_clock())?;
                 }
                 let mut used = use_one(&mut after, item)?;
                 if let Some((faction, amount)) = reputation_of(item.index) {
@@ -328,6 +349,13 @@ fn answer(service: u16, job: Job, version: u32) -> Served {
             let done = run();
             if let Err(e) = crate::player_store::cards_follow_level(level) {
                 tracing::warn!("the cards' level not changed: {e:#}");
+            }
+            if let (Job::Consume(item), true, Some(now)) = (&job, done.is_ok(), crate::live_clock()) {
+                if let Some(row) = head_row(item.index) {
+                    if let Err(e) = crate::player_store::card_effect(row as u8, now, now + HEAD_SECONDS) {
+                        tracing::warn!("the head is not on the card: {e:#}");
+                    }
+                }
             }
             drop(turn);
             done
@@ -517,6 +545,21 @@ mod tests {
             assert!(refused.push.is_none() && refused.what.contains("s left"), "{}", refused.what);
         }
         assert_eq!(held(), (1, 2), "a refused use takes nothing");
+
+        // A Jackolyte and a telemetry hold back the next one the same way, each on its own row.
+        let before = store_io::load(&[], 0).unwrap();
+        let mut seeded = before.clone();
+        for content in [721, 725] {
+            seeded.give(content, 2, 100).unwrap();
+        }
+        store_io::commit(&before, &seeded, "seed").unwrap();
+        for (content, row) in [(721, 19), (725, 6)] {
+            assert!(stack_use(&ops::ItemSelector { instanced: false, instance: 0, index: content }, 2, true));
+            assert!(used(content).push.is_some() && used(content).push.is_none(), "{content}");
+            let now = store_io::load(&[], 0).unwrap();
+            let end = i64::from_le_bytes(now.profile[0x6DC0 + 8 * row..][..8].try_into().unwrap());
+            assert!((start + 1_800..start + 1_900).contains(&end) && now.quantity(content as u16) == 1, "{content}: {end}");
+        }
         match was {
             Some(v) => std::env::set_var("D1_UNLOCK_CLOCK", v),
             None => std::env::remove_var("D1_UNLOCK_CLOCK"),
@@ -528,13 +571,13 @@ mod tests {
     #[test]
     fn a_cooldown_ends() {
         let mut s = snapshot();
-        assert!(start_synthesis_cooldown(&mut s, None).is_ok() && s.log.is_empty());
-        start_synthesis_cooldown(&mut s, Some(1_000)).unwrap();
+        assert!(start_cooldown(&mut s, SYNTHESIS_ROW, SYNTHESIS_SECONDS, None).is_ok() && s.log.is_empty());
+        start_cooldown(&mut s, SYNTHESIS_ROW, SYNTHESIS_SECONDS, Some(1_000)).unwrap();
         assert_eq!(s.log, vec![snapshot::Touch::Profile]);
         let running = s.clone();
         for (now, allowed) in [(1_000, false), (1_297, false), (1_298, true), (1_300, true), (500, true)] {
             let mut s = running.clone();
-            assert_eq!(start_synthesis_cooldown(&mut s, Some(now)).is_ok(), allowed, "{now}");
+            assert_eq!(start_cooldown(&mut s, SYNTHESIS_ROW, SYNTHESIS_SECONDS, Some(now)).is_ok(), allowed, "{now}");
             assert_eq!(s != running, allowed, "{now}: a refused one changes nothing");
         }
     }

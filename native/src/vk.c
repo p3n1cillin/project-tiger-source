@@ -105,12 +105,34 @@ int d1_vk_enabled(void) {
         if (r_) { if (n_++ < 8) d1_log("[vk] %s failed: %d%s", #x, r_, n_ == 8 ? " (not said again)" : ""); return -1; } \
     } while (0)
 
+#ifdef VK_EXT_device_fault
+static PFN_vkGetDeviceFaultInfoEXT g_fault_info;
+// What the driver says stopped the card: a message, the addresses it touched and the maker's own codes.
+static void log_fault(void) {
+    VkDeviceFaultAddressInfoEXT at[8];
+    VkDeviceFaultVendorInfoEXT own[8];
+    VkDeviceFaultCountsEXT n = {.sType = VK_STRUCTURE_TYPE_DEVICE_FAULT_COUNTS_EXT, .addressInfoCount = 8, .vendorInfoCount = 8};
+    VkDeviceFaultInfoEXT f = {.sType = VK_STRUCTURE_TYPE_DEVICE_FAULT_INFO_EXT, .pAddressInfos = at, .pVendorInfos = own};
+    if (!g_fault_info) return;
+    VkResult r = g_fault_info(vk.dev, &n, &f);
+    if (r < 0) { d1_log("[vk] the driver has nothing to say about it (%d)", r); return; }
+    d1_log("[vk] the driver says: %.255s", f.description);
+    for (u32 i = 0; i < n.addressInfoCount; i++)
+        d1_log("[vk]   address 0x%llx, to within 0x%llx, kind %d", (unsigned long long)at[i].reportedAddress, (unsigned long long)at[i].addressPrecision, at[i].addressType);
+    for (u32 i = 0; i < n.vendorInfoCount; i++)
+        d1_log("[vk]   %.255s: code 0x%llx, data 0x%llx", own[i].description, (unsigned long long)own[i].vendorFaultCode, (unsigned long long)own[i].vendorFaultData);
+}
+#endif
+
 // A card that stopped, or a submit that failed, can't be recovered from and the picture would only freeze.
 // No exit summaries: they take renderer locks the calling thread may hold.
 void d1_gpu_gone(const char* what, int vk_result) {
     static atomic_flag once = ATOMIC_FLAG_INIT;
     if (atomic_flag_test_and_set(&once)) for (;;) sleep(1);  // the first caller's box is up; it ends the process
     d1_log("[vk] the graphics card stopped responding (%s, VkResult %d): closing", what, vk_result);
+#ifdef VK_EXT_device_fault
+    if (vk_result == VK_ERROR_DEVICE_LOST) log_fault();
+#endif
     d1_input_rumble_stop();
     d1_error_box("The graphics card stopped responding. Your progress is kept on the server. Start the game again; "
                  "if it keeps happening, update the graphics driver and send a bug report from the launcher.");
@@ -1349,6 +1371,15 @@ static int dev_init(void) {
             if (m8.on) { dext[ndext++] = "VK_KHR_maintenance8"; m8.next = en.pNext; en.pNext = &m8; g_depth_copy = 1; }
             d1_log("[vk] a depth buffer and a colour target hand over %s", g_depth_copy ? "directly" : "through a buffer");
         }
+#ifdef VK_EXT_device_fault
+        static VkPhysicalDeviceFaultFeaturesEXT fault = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_EXT};
+        if (has_ext(dx, ndx, VK_EXT_DEVICE_FAULT_EXTENSION_NAME)) {
+            VkPhysicalDeviceFeatures2 q = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &fault};
+            vkGetPhysicalDeviceFeatures2(vk.pd, &q);
+            fault.deviceFaultVendorBinary = 0;  // a dump nobody asks for
+            if (fault.deviceFault) { dext[ndext++] = VK_EXT_DEVICE_FAULT_EXTENSION_NAME; fault.pNext = en.pNext; en.pNext = &fault; }
+        }
+#endif
 #ifdef VK_EXT_attachment_feedback_loop_layout
         // D1_FEEDBACK_LOOP=1: tell the driver when a draw samples an attachment it writes (off: nothing changes)
         static VkPhysicalDeviceAttachmentFeedbackLoopLayoutFeaturesEXT fb = {
@@ -1435,6 +1466,10 @@ static int dev_init(void) {
 #define X(n) { PFN_vkVoidFunction f = gdpa && device_level(#n) ? gdpa(vk.dev, #n) : NULL; if (f) n = (PFN_##n)f; }
     FUNCS(X)
 #undef X
+#ifdef VK_EXT_device_fault
+    for (u32 i = 0; i < ndext && gdpa; i++)
+        if (!strcmp(dext[i], VK_EXT_DEVICE_FAULT_EXTENSION_NAME)) g_fault_info = (PFN_vkGetDeviceFaultInfoEXT)gdpa(vk.dev, "vkGetDeviceFaultInfoEXT");
+#endif
 #ifdef VK_EXT_extended_dynamic_state3
     if (g_eds3 && gdpa) {
         g_eds3_fns.color_blend_enable = (PFN_vkCmdSetColorBlendEnableEXT)gdpa(vk.dev, "vkCmdSetColorBlendEnableEXT");

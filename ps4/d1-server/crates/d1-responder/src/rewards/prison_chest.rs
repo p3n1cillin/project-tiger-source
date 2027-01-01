@@ -45,6 +45,9 @@ const FIRST_EXOTIC: u32 = 900;
 const HALF: u32 = 500;
 const TAKEN_ENGRAM: u32 = 250;
 
+/// The level 28 Prison: the activity host pays its Strange Coins, over all three chests (`gather::prison_28_coins` there).
+const LEVEL_28: u32 = 0xca47_5a4c;
+
 const THIS_WEEK: &str = "prison.big_chest";
 const SKOLAS: &str = "prison.skolas";
 
@@ -118,7 +121,7 @@ pub fn grant(store: &mut dyn RewardStore, character: u64, class: u32, activity: 
             Err(e) => tracing::warn!("rewards: the Prison's chest, {item:#010x}: {e}"),
         }
     }
-    for (item, n) in stacks {
+    for (item, n) in stacks.into_iter().filter(|s| !(activity == LEVEL_28 && s.0 == STRANGE_COIN)) {
         g.currencies.push(currencies::grant(store, character, item, n, &Source::Activity));
     }
     g
@@ -153,7 +156,6 @@ mod tests {
     fn the_level_41_prison_pays_its_own_list() {
         use crate::rewards::store::MemoryStore;
         const TAKEN: u32 = 604_017_503;
-        const LEVEL_28: u32 = 3_393_673_804;
         let t = tables();
         for class in 0..3 {
             let mut s = MemoryStore::with_character(1, 2, class, 40);
@@ -173,6 +175,8 @@ mod tests {
             assert_eq!(s.counter(Owner::Character(2), THIS_WEEK, Period::Weekly), 0, "the week's first chest, with its Exotic, is still to come");
             grant(&mut s, 2, class, LEVEL_28, Some(1));
             assert_eq!(s.counter(Owner::Character(2), THIS_WEEK, Period::Weekly), 1);
+            let coins = |s: &mut MemoryStore, of: u32| (0..20).any(|seed| grant(s, 2, class, of, Some(seed)).currencies.iter().any(|c| c.item == STRANGE_COIN));
+            assert!(!coins(&mut s, LEVEL_28) && coins(&mut s, 0x8aa7_cde7), "the host pays the level 28 coins");
         }
     }
 }

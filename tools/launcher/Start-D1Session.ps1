@@ -655,7 +655,11 @@ if (($Session -in 'orbit', 'tower' -or $shared) -and -not $missionTower) {
             try {
                 $game = Get-D1Path Game
                 $dump = Resolve-D1Dump $game
+                # d1-oracle and the plain ELF: for the patrols' beacons and chests
+                $oracle = Get-D1ServerBin
+                if ($oracle) { $oracle = Join-Path $oracle 'd1-oracle.exe' }
                 & $python -I (Join-Path $Setup 'd1-this-pc-scripts.py') --node $node --run $stage --out $out `
+                    "--oracle=$oracle" "--eboot=$(if ($oracle) { Get-D1Path Elf })" `
                     --game $(if ($dump.Base) { $dump.Base } else { $game }) "--update=$($dump.Update)" | Out-Host
                 if ($LASTEXITCODE -eq 0) { $scriptsProfile = [IO.File]::ReadAllText($out) }
                 elseif ($LASTEXITCODE -ne 3) { "Mission scripts: off for this session. Their setup stopped (exit $LASTEXITCODE)." }   # 3: it said why itself

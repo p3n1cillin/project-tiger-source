@@ -13,6 +13,8 @@ endif()
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+# The C++ runtime is part of Destiny.exe: with the PC's own MSVCP140.dll from before 14.40 the first std::mutex ended the program (#1237).
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
 option(D1L_BUILD_TESTS "Build the launcher's unit tests" ON)
