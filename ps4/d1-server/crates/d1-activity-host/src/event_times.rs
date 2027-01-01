@@ -162,6 +162,20 @@ pub const AREAS: &[Area] = &[
         windows: &[21],
         kinds: &[(WARSAT, &[("pf_event_countdown_dropship_only", 1)]), (TARGET, &[("pf_event_patrol", 2)])],
     },
+    // The Plaguelands and the Dreadnaught: the players' timers stop before them, so their windows are ours. The names are inferred from the
+    // areas' own row names (lookout, foundry, tank yard, dock) and Destinypedia, which has the Walker in Lords' Watch and the Warsat in the Keep.
+    Area { bundle: 0xE677_23AB, name: "Lords' Watch", windows: &[5, 35], kinds: &[(WALKER, &[("pf_event_tank_drop", 2)])] },
+    Area { bundle: 0x16AA_40C4, name: "The Archon's Keep", windows: &[18, 48], kinds: &[(WARSAT, &[("pf_event_countdown_dropship_only", 1)])] },
+    Area {
+        bundle: 0xA423_77F3,
+        name: "Rocketyard of the Plaguelands",
+        windows: &[10, 40],
+        kinds: &[(WARSAT, &[("pf_event_countdown_dropship_only", 1)]), (WALKER, &[("pf_event_tank_drop", 2)])],
+    },
+    Area { bundle: 0xB2B8_5B56, name: "Foundry 113", windows: &[25, 55], kinds: &[(WARSAT, &[("pf_event_countdown_dropship_only", 1)])] },
+    Area { bundle: 0x50B4_5965, name: "Doomed Sea", windows: &[0, 30], kinds: &[(WALKER, &[("pf_event_tank_drop", 1)])] },
+    Area { bundle: 0x175F_7BF1, name: "Hull Breach", windows: &[8, 38], kinds: &[(FIGHT, &[("pf_event_skirmish", 2)])] },
+    Area { bundle: 0xCEEB_875E, name: "The Mausoleum", windows: &[22, 52], kinds: &[(FIGHT, &[("pf_event_skirmish", 1)])] },
 ];
 
 /// The name the rows of an invasion's middle begin with, whose scripts hear of it.
@@ -391,7 +405,7 @@ mod tests {
     fn an_areas_events_are_the_ones_its_scripts_have() {
         let scripts = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../scripts/56578");
         let mut theirs = BTreeMap::new();
-        for world in ["ambient_cosmo", "ambient_moon", "ambient_venus", "ambient_mars"] {
+        for world in ["ambient_cosmo", "ambient_moon", "ambient_venus", "ambient_mars", "ambient_cosmo_plaguelands", "ambient_hiveship"] {
             for f in std::fs::read_dir(scripts.join(format!("{world}/es/{world}/{world}"))).unwrap() {
                 let text = std::fs::read_to_string(f.unwrap().path()).unwrap();
                 if !text.contains("script sc_public_events()") {
@@ -434,7 +448,7 @@ mod tests {
     #[test]
     fn the_launcher_shows_the_events_that_come() {
         let scripts = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../scripts/56578");
-        let planets = [("ambient_cosmo", "Earth"), ("ambient_moon", "Moon"), ("ambient_venus", "Venus"), ("ambient_mars", "Mars")];
+        let planets = [("ambient_cosmo", "Earth"), ("ambient_moon", "Moon"), ("ambient_venus", "Venus"), ("ambient_mars", "Mars"), ("ambient_cosmo_plaguelands", "Plaguelands"), ("ambient_hiveship", "Dreadnaught")];
         let of: BTreeMap<u32, &str> = planets
             .iter()
             .flat_map(|(world, planet)| std::fs::read_dir(scripts.join(format!("{world}/es/{world}/{world}"))).unwrap().map(move |f| (f.unwrap().path(), *planet)))
@@ -478,7 +492,7 @@ mod tests {
     fn the_taken_invade_the_areas_that_have_scripts_for_it_and_no_public_event_at_the_time() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
         let mut theirs = BTreeSet::new();
-        for world in ["ambient_cosmo", "ambient_moon", "ambient_venus", "ambient_mars"] {
+        for world in ["ambient_cosmo", "ambient_moon", "ambient_venus", "ambient_mars", "ambient_cosmo_plaguelands", "ambient_hiveship"] {
             for f in std::fs::read_dir(root.join(format!("scripts/56578/{world}/es/{world}/{world}"))).unwrap() {
                 let text = std::fs::read_to_string(f.unwrap().path()).unwrap();
                 if text.contains(&format!("{TAKEN_ROWS}.is_due():")) {

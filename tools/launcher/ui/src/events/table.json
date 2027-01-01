@@ -26,7 +26,14 @@
     {"bundle":1803001440,"kinds":["The enemy is moving against each other"],"name":"Ishtar Commons","planet":"Venus","windows":[20,50]},
     {"bundle":2902945092,"kinds":["Eliminate the Target"],"name":"Rubicon Wastes","planet":"Mars","windows":[10]},
     {"bundle":2673093029,"kinds":["Defend the Warsat","Eliminate the Target","The enemy is moving against each other"],"name":"The Barrens","planet":"Mars","windows":[2,32]},
-    {"bundle":3295573487,"kinds":["Defend the Warsat","Eliminate the Target"],"name":"Buried City","planet":"Mars","windows":[21]}
+    {"bundle":3295573487,"kinds":["Defend the Warsat","Eliminate the Target"],"name":"Buried City","planet":"Mars","windows":[21]},
+    {"bundle":3866567595,"kinds":["Destroy the Fallen Walker"],"name":"Lords' Watch","planet":"Plaguelands","windows":[5,35]},
+    {"bundle":380256452,"kinds":["Defend the Warsat"],"name":"The Archon's Keep","planet":"Plaguelands","windows":[18,48]},
+    {"bundle":2753787891,"kinds":["Defend the Warsat","Destroy the Fallen Walker"],"name":"Rocketyard of the Plaguelands","planet":"Plaguelands","windows":[10,40]},
+    {"bundle":2998426454,"kinds":["Defend the Warsat"],"name":"Foundry 113","planet":"Plaguelands","windows":[25,55]},
+    {"bundle":1353996645,"kinds":["Destroy the Fallen Walker"],"name":"Doomed Sea","planet":"Plaguelands","windows":[0,30]},
+    {"bundle":392133617,"kinds":["The enemy is moving against each other"],"name":"Hull Breach","planet":"Dreadnaught","windows":[8,38]},
+    {"bundle":3471542110,"kinds":["The enemy is moving against each other"],"name":"The Mausoleum","planet":"Dreadnaught","windows":[22,52]}
   ],
   "invaded": [
     {"beside":3535941071,"bundle":4000174579,"name":"Skywatch","planet":"Earth"},

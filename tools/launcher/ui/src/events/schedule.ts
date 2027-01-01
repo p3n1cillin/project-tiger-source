@@ -6,7 +6,7 @@
 import table from "./table.json";
 
 export const TAKEN = "The Taken invade";
-export const PLANETS = ["Earth", "Moon", "Venus", "Mars"] as const;
+export const PLANETS = ["Earth", "Moon", "Venus", "Mars", "Plaguelands", "Dreadnaught"] as const;
 export type Planet = (typeof PLANETS)[number];
 // public: the game announces it, with an objective and a reward; moves: "enemies are moving against each other"; taken: an invasion.
 export type EventSort = "public" | "moves" | "taken";
