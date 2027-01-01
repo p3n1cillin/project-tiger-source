@@ -3440,8 +3440,8 @@ impl ActivityInstance {
 
             // udt 25 abandon_entity_slots / 26 request_purge_entity_slots, answered with 23 / 24
             // when D1_AH_SLOT_HANDOVER=1, on a public instance (see [`Self::answer_slot_handover`]) and
-            // where a fireteam shares the mission.
-            ClientMessage::Other { user_defined_type: udt @ (25 | 26), struct_image } if self.slot_handover || self.group.as_ref().is_some_and(|g| g.hands_over()) => {
+            // where a fireteam shares the mission; in a wipe also for a lone player.
+            ClientMessage::Other { user_defined_type: udt @ (25 | 26), struct_image } if self.slot_handover || self.restarting() || self.group.as_ref().is_some_and(|g| g.hands_over()) => {
                 self.answer_slot_handover(*udt, struct_image).into_iter().collect()
             }
 
@@ -4661,12 +4661,15 @@ impl ActivityInstance {
     ///
     /// In a shared instance the answers are the instance's ([`crate::slot_handover`]): every member gets its own, in order
     /// ([`Self::slot_orders`]).
+    ///
+    /// What a game lets go of while its world starts again (a wipe) is for nobody: what the dead dropped, a Swordbearer's sword.
+    /// Unpurged it is made anew in every later try, one more each wipe.
     fn answer_slot_handover(&mut self, udt: u32, image: &[u8]) -> Option<AhPush> {
         const SET: std::ops::Range<usize> = 4..0x604;
         if let Some(link) = self.group.as_ref().filter(|g| g.slot().is_some()) {
             let slots = crate::slot_handover::slots_of(image)?;
             let (area, n) = (usize::from(*image.first()?), slots.count());
-            if udt == 25 {
+            if udt == 25 && !self.restarting() {
                 let heir = link.abandon_slots(area, &slots);
                 tracing::info!("⭐ shared instance {:#018x}: peer slot {:?} left {n} entities behind in area {area}: peer slot {heir:?} carries on with them: {slots}", self.ah_id, link.slot());
             } else {
@@ -4679,14 +4682,14 @@ impl ActivityInstance {
         self.slot_handover_seq = self.slot_handover_seq.wrapping_add(1);
         let seq = self.slot_handover_seq;
         let (answer, bytes) = match udt {
-            25 => {
+            25 if !self.restarting() => {
                 let mut b = vec![0u8; 0x608];
                 b[0] = seq;
                 b[SET].copy_from_slice(set);
                 b[0x604] = 4;
                 (23, b)
             }
-            26 => {
+            25 | 26 => {
                 let mut b = vec![0u8; 0x604];
                 b[0] = 4;
                 b[1] = seq;
@@ -4697,6 +4700,11 @@ impl ActivityInstance {
         };
         tracing::info!("⭐ udt {udt} from the client: answering udt {answer} with its slot set, counter {seq}");
         Some(AhPush::new(self.ah_id, AhMessage::Opaque { user_defined_type: answer, bytes }))
+    }
+
+    /// The client's world starts again (see [`crate::script_bridge::ClientRestart`]).
+    fn restarting(&self) -> bool {
+        self.client_restart.state != 0
     }
 
     /// Two or more players share the enemies of this instance: a mission's or a public area's, not a match (one area that
@@ -6888,6 +6896,24 @@ mod tests {
         assert!(steps(b.on_client_message(&says(32, 13), now)).is_empty() && a.slot_orders(now).is_empty());
         in_area(&mut b, 7);
         assert_eq!(steps(a.slot_orders(now)), [(23, 5, 3)]);
+        // A wipe: what the dead and the enemies dropped goes, for everybody, and for a lone player too.
+        let restarts = |i: &mut ActivityInstance, state: u8| {
+            let mut udt21 = vec![0u8; 0x220];
+            udt21[0xB8..0xBC].copy_from_slice(&(13u32 << 3).to_le_bytes());
+            udt21[0xBC..0xC0].copy_from_slice(&1u32.to_le_bytes());
+            udt21[ReplicateMembership::CLIENT_RESTART] = state;
+            i.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: udt21 }, now);
+        };
+        b.slot_orders(now);
+        restarts(&mut a, 2);
+        assert_eq!(steps(a.on_client_message(&says(25, 13), now)), [(24, 6, 3)]);
+        assert_eq!(steps(b.slot_orders(now)), [(24, 6, 3)]);
+        drop((a, b));
+        let (mut a, ..) = member(3);
+        restarts(&mut a, 2);
+        assert_eq!(steps(a.on_client_message(&says(25, 13), now)), [(24, 1, 3)]);
+        restarts(&mut a, 0);
+        assert!(steps(a.on_client_message(&says(25, 13), now)).is_empty(), "only in a wipe");
     }
 
     /// #1347: whoever leaves the Tower is gone for the others too. Their games keep all that the leaver's ran, the
