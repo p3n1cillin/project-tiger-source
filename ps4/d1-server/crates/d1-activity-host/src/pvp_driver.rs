@@ -2446,7 +2446,7 @@ pub(crate) mod tests {
             assert_eq!(worth(&mut m, 1, 2), more, "{} zones", z + 1);
             assert_eq!(worth(&mut m, 2, 1), 100.0, "the other side holds none");
         }
-        m.zone(1, 3, None, 12_000);
+        m.zone(1, 3, None, 13_000);
         assert_eq!(worth(&mut m, 1, 2), 200.0, "a zone nobody has is nobody's");
         // Zone Control pays nothing for a kill, with zones or without.
         let mut m = play(0x5DBE_3FC3);
