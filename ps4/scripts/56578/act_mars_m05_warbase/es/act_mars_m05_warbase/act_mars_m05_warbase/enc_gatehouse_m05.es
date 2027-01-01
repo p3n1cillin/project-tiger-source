@@ -53,6 +53,10 @@ act_mars_m05_warbase_squadwait cw_5
 
 # The wait on a squad (ours, see act_mars_m05_warbase_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 static_array<object, 20> dynamics
+sequence seq_alarm  # recorded sequences
+sequence seq_wave_announce2  # recorded sequences
+sequence seq_wave_announce1  # recorded sequences
+sequence seq_wave_announce3  # recorded sequences
 def carry_mark(sq):
     if sq == sq_wave_1_a:
         cw_0.mark()
@@ -350,3 +354,40 @@ def make_area():
 @startup()
 script sc_area():
     make_area()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_wave_1_a.was_reported_alive())
+    seq_alarm.cue_start()
+    seq_wave_announce1.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(sq_wave_2_a.was_reported_alive())
+    seq_wave_announce2.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(sq_wave_3_a.was_reported_alive())
+    seq_wave_announce3.cue_start()
+
+@startup()
+script seq_cue_4():
+    sleep_until(sq_wave_1_a.was_reported_alive())
+    sleep(7)
+    seq_alarm.cue_stop()
+    seq_wave_announce1.cue_stop()
+
+@startup()
+script seq_cue_5():
+    sleep_until(sq_wave_2_a.was_reported_alive())
+    sleep(7)
+    seq_wave_announce2.cue_stop()
+
+@startup()
+script seq_cue_6():
+    sleep_until(sq_wave_3_a.was_reported_alive())
+    sleep(7)
+    seq_wave_announce3.cue_stop()
+# end of recorded sequences

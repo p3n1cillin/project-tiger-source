@@ -1701,14 +1701,31 @@ static void do_valu(T* t, const Valu* v) {
     else if (!strcmp(nm, "v_rndne_f32")) E1(GLSLRoundEven);
     else if (!strcmp(nm, "v_floor_f32")) E1(GLSLFloor);
     else if (!strcmp(nm, "v_exp_f32") || !strcmp(nm, "v_exp_legacy_f32")) E1(GLSLExp2);
-    else if (!strcmp(nm, "v_log_f32") || !strcmp(nm, "v_log_clamp_f32") || !strcmp(nm, "v_log_legacy_f32")) E1(GLSLLog2);
-    else if (!strcmp(nm, "v_rcp_f32") || !strcmp(nm, "v_rcp_iflag_f32") || !strcmp(nm, "v_rcp_legacy_f32") ||
-             !strcmp(nm, "v_rcp_clamp_f32")) {
+    else if (!strcmp(nm, "v_log_f32") || !strcmp(nm, "v_log_legacy_f32")) E1(GLSLLog2);
+    else if (!strcmp(nm, "v_log_clamp_f32")) {  // GCN: the -inf of a zero input is clamped to -MAX_FLOAT
+        SpvId zero = emit(t, SpvOpFOrdEqual, t->t_bool, 2, FS(0), t->cf0);
+        r = sel(t, t->t_f32, zero, kf(t, -3.4028235e38f), ext(t, t->t_f32, GLSLLog2, 1, FS(0)));
+    } else if (!strcmp(nm, "v_rcp_f32") || !strcmp(nm, "v_rcp_iflag_f32")) {
         r = emit(t, SpvOpFDiv, t->t_f32, 2, t->cf1, FS(0));
-        if (strstr(nm, "clamp")) r = ext(t, t->t_f32, GLSLFClamp, 3, r, kf(t, -3.4028235e38f), kf(t, 3.4028235e38f));
-    } else if (!strcmp(nm, "v_rsq_f32") || !strcmp(nm, "v_rsq_legacy_f32")) E1(GLSLInverseSqrt);
-    else if (!strcmp(nm, "v_rsq_clamp_f32")) {
-        r = ext(t, t->t_f32, GLSLFClamp, 3, ext(t, t->t_f32, GLSLInverseSqrt, 1, FS(0)), kf(t, -3.4028235e38f), kf(t, 3.4028235e38f));
+    } else if (!strcmp(nm, "v_rcp_legacy_f32")) {  // GCN: the infinite result of a zero input becomes 0
+        SpvId zero = emit(t, SpvOpFOrdEqual, t->t_bool, 2, FS(0), t->cf0);
+        r = sel(t, t->t_f32, zero, t->cf0, emit(t, SpvOpFDiv, t->t_f32, 2, t->cf1, FS(0)));
+    } else if (!strcmp(nm, "v_rcp_clamp_f32")) {  // GCN: a zero input clamps to the limit, and -0 keeps its sign
+        SpvId zero = emit(t, SpvOpFOrdEqual, t->t_bool, 2, FS(0), t->cf0);
+        SpvId sign = emit(t, SpvOpINotEqual, t->t_bool, 2,
+                          emit(t, SpvOpShiftRightLogical, t->t_u32, 2, U(t, FS(0)), ku(t, 31)), t->c0);
+        SpvId lim = sel(t, t->t_f32, sign, kf(t, -3.4028235e38f), kf(t, 3.4028235e38f));
+        SpvId div = emit(t, SpvOpFDiv, t->t_f32, 2, t->cf1, FS(0));
+        r = sel(t, t->t_f32, zero, lim, ext(t, t->t_f32, GLSLFClamp, 3, div, kf(t, -3.4028235e38f), kf(t, 3.4028235e38f)));
+    } else if (!strcmp(nm, "v_rsq_f32")) E1(GLSLInverseSqrt);
+    else if (!strcmp(nm, "v_rsq_legacy_f32")) {  // GCN: the infinite result of a zero input becomes 0
+        SpvId zero = emit(t, SpvOpFOrdEqual, t->t_bool, 2, FS(0), t->cf0);
+        r = sel(t, t->t_f32, zero, t->cf0, ext(t, t->t_f32, GLSLInverseSqrt, 1, FS(0)));
+    } else if (!strcmp(nm, "v_rsq_clamp_f32")) {  // GCN: the infinite result of a zero input is clamped to +MAX_FLOAT
+        SpvId zero = emit(t, SpvOpFOrdEqual, t->t_bool, 2, FS(0), t->cf0);
+        r = sel(t, t->t_f32, zero, kf(t, 3.4028235e38f),
+                ext(t, t->t_f32, GLSLFClamp, 3, ext(t, t->t_f32, GLSLInverseSqrt, 1, FS(0)),
+                    kf(t, -3.4028235e38f), kf(t, 3.4028235e38f)));
     } else if (!strcmp(nm, "v_sqrt_f32")) E1(GLSLSqrt);
     else if (!strcmp(nm, "v_sin_f32") || !strcmp(nm, "v_cos_f32")) {
         SpvId a = emit(t, SpvOpFMul, t->t_f32, 2, FS(0), kf(t, 6.28318530718f));

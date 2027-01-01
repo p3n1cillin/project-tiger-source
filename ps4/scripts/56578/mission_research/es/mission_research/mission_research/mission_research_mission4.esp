@@ -10,7 +10,10 @@
 # then ends the game after the results (30 follows the #506 scripts' usage, unverified).
 
 mission_research_objective pobj_boss
+sequence s_boss_dead
+sequence s_mission_complete
 encounter_handle bundle_c7ffb218
+encounter_handle mission_research
 
 script init(): pass
 
@@ -21,6 +24,7 @@ script main():
     pobj_boss.announce()
     bundle_c7ffb218.begin_boss()
     sleep_until(bundle_c7ffb218.boss_cleared())
+    mission_research.reach(14)
     pobj_boss.finish()
     sleep(3)  # open value: ours
     set_activity_complete()

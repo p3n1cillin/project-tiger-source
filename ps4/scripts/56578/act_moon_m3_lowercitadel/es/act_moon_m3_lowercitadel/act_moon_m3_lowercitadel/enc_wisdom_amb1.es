@@ -34,6 +34,7 @@ trigger_volume tv_dont_spawn_thrall
 player_trigger pt_dont_spawn_thrall bind(tv_dont_spawn_thrall)
 objective obj_wisdom_amb1
 c_command_script __cs
+encounter_handle bundle_e2388efa  # recorded sequences
 
 def arm_squad(sq):
     sq.set_objective(obj_wisdom_amb1)
@@ -155,3 +156,16 @@ def top_up(sq):
         sleep_until(sq.alive_count() > 1)  # the squad is up: a count of 0 before its first report is not a squad thinned to one
         sleep_until(sq.alive_count() <= 1)
         sq.respawn()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_bridge_thrall.was_reported_alive())
+    bundle_e2388efa.seq_wis_wave_announce1.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(sq_bridge_thrall.was_reported_alive())
+    sleep(7)
+    bundle_e2388efa.seq_wis_wave_announce1.cue_stop()
+# end of recorded sequences

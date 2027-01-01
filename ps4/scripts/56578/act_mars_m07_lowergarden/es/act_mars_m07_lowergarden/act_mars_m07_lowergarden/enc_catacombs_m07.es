@@ -32,6 +32,7 @@ squad sq_pit_cloud
 squad sq_foyer_minotaur_a
 squad sq_foyer_goblin_b
 squad sq_foyer_hobgoblin
+sequence seq_vex_announce  # recorded sequences
 encounter_handle bundle_e44359c7  # recorded sequences
 
 def place_group(squads):
@@ -102,6 +103,17 @@ def passed():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
+    sleep_until(sq_foyer_minotaur_a.was_reported_alive())
+    seq_vex_announce.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(sq_foyer_minotaur_a.was_reported_alive())
+    sleep(7)
+    seq_vex_announce.cue_stop()
+
+@startup()
+script seq_cue_3():
     sleep_until(sq_hall_anchor_harpy.was_reported_alive())
     bundle_e44359c7.seq_dialog_catacombs_statues.cue_stop()
 # end of recorded sequences

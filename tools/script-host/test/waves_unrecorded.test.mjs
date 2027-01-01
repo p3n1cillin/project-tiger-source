@@ -25,6 +25,10 @@ describe("waves of a world without a recording", () => {
       "sleep_until(squads_dead([sq_captain_boss, sq_a, sq_b, sq_c], []) or (squads_low([sq_a, sq_b, sq_c], [], 2) and squads_dead([sq_captain_boss], [])))");
     assert.equal(waits(`    sleep_until(squads_dead([sq_a, sq_b], []))${next}`)[0], "sleep_until(squads_dead([sq_a, sq_b], []))");
   });
+  it("a mission that is told how far it has come stands between two waves as well", () => {
+    assert.equal(waits("    sleep_until(squads_dead([sq_a, sq_b, sq_c], []))\n    mission_fireworks.reach(3)\n    place_squads([sq_d], [])")[0],
+      "sleep_until(squads_dead([sq_a, sq_b, sq_c], []) or squads_low([sq_a, sq_b, sq_c], [], 2))");
+  });
   it("not in front of a step, and once only", () => {
     const step = script("    sleep_until(squads_dead([sq_a, sq_b, sq_c], []))\n    door_done = true\n    place_squads([sq_d], [])");
     assert.equal(easeUnrecorded(step), step);

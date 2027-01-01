@@ -1745,6 +1745,11 @@ static int film_camera(void) {
     return kind == EB + 0x1949DF0;
 }
 
+// An in-engine film is the view: Esc skips it (circle), though no screen may be up for d1_mouse_ui_mode to tell.
+int d1_mouse_film(void) {
+    return g_cui_ok && d1_mem_valid(EB + 0x273C150, 8) && film_camera();
+}
+
 // The first view after a film. When it goes on from where the film left it, the field of view opens from the film's to the
 // player's in half a second; after a cut it is the player's at once.
 static void film_over(u64 cam) {

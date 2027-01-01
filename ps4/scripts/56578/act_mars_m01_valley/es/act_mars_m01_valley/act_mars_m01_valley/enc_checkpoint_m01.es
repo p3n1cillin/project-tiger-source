@@ -71,6 +71,7 @@ act_mars_m01_valley_squadwait cw_3
 # The wait on a squad (ours, see act_mars_m01_valley_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 static_array<object, 10> can_objects_dynamic
 encounter_handle bundle_11b7a83e  # recorded sequences
+sequence seq_cabal_announce  # recorded sequences
 def carry_mark(sq):
     if sq == sq_boss_phalanx_a:
         cw_0.mark()
@@ -411,4 +412,15 @@ script seq_cue_1():
     sleep_until(sp_placement_console.used())
     sleep(1.9)
     bundle_11b7a83e.seq_dialog_checkpoint_console_complete.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(sq_bunker_legionary_c.was_reported_alive())
+    seq_cabal_announce.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(sq_bunker_legionary_c.was_reported_alive())
+    sleep(7)
+    seq_cabal_announce.cue_stop()
 # end of recorded sequences

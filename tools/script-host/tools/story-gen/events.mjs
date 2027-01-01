@@ -70,7 +70,7 @@ export const FODDER = [6, 4]; // open values (ours): enemies that a ship brings,
 export const BETWEEN = 60; // open value (ours): the longest wait from one ship with enemies to the next
 export const PAUSE = 15; // open value (ours): and the shortest, once the last ones are beaten
 // by world and bundle: how many places it has for it
-export const WALKERS = { ambient_cosmo: { "7c2845cf": 3 }, ambient_moon: { c37ff456: 1 }, ambient_venus: { "5617fd19": 1 } };
+export const WALKERS = { ambient_cosmo: { "7c2845cf": 3 }, ambient_cosmo_plaguelands: { "e67723ab": 2, a42377f3: 2, "50b45965": 1 }, ambient_moon: { c37ff456: 1 }, ambient_venus: { "5617fd19": 1 } };
 const WALKER = "pf_event_tank_drop";
 
 // The target ("Eliminate the Target").
@@ -140,7 +140,7 @@ export const HIDES = 60; // ours: what is left of a wave after so long fades awa
 // The names' hashes of the two lines (content: a text of the game's is filed under the hash of the incident that shows it).
 export const SAYS = { begins: "0xA2DD920A", ends: "0x8753E5BA" };
 const SIDES = [["a", "a_wave_fight_1", "a_wave_retreat"], ["b", "b_wave_fight", "b_wave_retreat"]];
-export const SKIRMISHES = { ambient_cosmo: { d2c22dcf: 1, "3d2fa81a": 1 }, ambient_venus: { "6b779e60": 1 }, ambient_mars: { "9f5429a5": 1 } };
+export const SKIRMISHES = { ambient_cosmo: { d2c22dcf: 1, "3d2fa81a": 1 }, ambient_venus: { "6b779e60": 1 }, ambient_mars: { "9f5429a5": 1 }, ambient_hiveship: { "175f7bf1": 2, ceeb875e: 1 } };
 const SKIRMISH = "pf_event_skirmish";
 
 // The roving band of Pikes. As the fight of two factions no public event to the players: the game's own lines (the incidents 153, 154, 155 and
@@ -203,6 +203,13 @@ export const WARSATS = {
     "9f5429a5": [{ ...drops(1, HARVESTER, 3, IN), others: [[[2, SHORT]]] }],
     a15f3eaf: [factions([HARVESTER, 2, 0], [CLOUD])],
     c46e75ef: [only(1, HARVESTER, 3, IN)],
+  },
+  // The same Warsat event in each of the Plaguelands' three bundles (rows <event>.*): one of it, its three ships each have
+  // their own rows, eight waves. Its ship and the way its ships come in are ours; the order is the one its kin share.
+  ambient_cosmo_plaguelands: {
+    "16aa40c4": [only(1, SKIFF, 3, IN)],
+    a42377f3: [only(1, SKIFF, 3, IN)],
+    b2b85b56: [only(1, SKIFF, 3, IN)],
   },
 };
 // How a ship comes to its one place and goes again: the "dropship" ability's names, as in ambient.mjs. A cloud only stands there.
@@ -2001,6 +2008,8 @@ export function eventFiles(world, place, regions, patrol) {
     ...(WALKERS[world] ? [
       [`${world}_event_walker_preset.esu`, walkerPreset(world)],
       [`${world}_event_walker.esu`, walkerText(world)],
+      // a world whose Walker has no crews event has no skiff class of its own: the walker's pf_skiffs need it
+      ...(!drills.length ? [[`${world}_event_crews_skiff.esu`, skiffText(world)]] : []),
     ] : []),
     ...(TARGETS[world] ? [
       [`${world}_event_target_preset.esu`, targetPreset(world)],

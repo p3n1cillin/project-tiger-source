@@ -14,6 +14,7 @@
 
 mission_marathon_hunter_objective_nav pf_obj_tevis_interact
 encounter_handle bundle_def1e620
+encounter_handle bundle_f6c84b0c
 
 script init(): pass
 
@@ -22,6 +23,7 @@ script complete(): pass
 script main():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
+    bundle_f6c84b0c.reach(1)
     pf_obj_tevis_interact.announce()
     bundle_def1e620.begin_way()
     bundle_def1e620.begin_push()

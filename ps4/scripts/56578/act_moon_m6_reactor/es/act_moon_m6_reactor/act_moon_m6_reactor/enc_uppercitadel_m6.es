@@ -63,6 +63,7 @@ control_point_set cps_dropship_window_exit
 object o_door
 c_command_script __cs
 act_moon_m6_reactor_squadwait cw_0
+sequence seq_fallen_announce  # recorded sequences
 
 def arm_squad(sq):
     sq.set_objective(obj_uppercitadel_m6)
@@ -296,3 +297,18 @@ script sc_fly_sq_dropship_window():
     sleep(2)
     sleep_until_timeout(sq_dropship_window__pilot.get_command_script_state() != e_command_script_state.executing, 40)
     sq_dropship_window__pilot.remove()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_entry_trooper_b.was_reported_alive())
+    sleep_until(sq_entry_trooper_b.alive_count() == 0)
+    seq_fallen_announce.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(sq_entry_trooper_b.was_reported_alive())
+    sleep_until(sq_entry_trooper_b.alive_count() == 0)
+    sleep(7)
+    seq_fallen_announce.cue_stop()
+# end of recorded sequences

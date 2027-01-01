@@ -35,7 +35,7 @@
 //! | `D1_AH_CRUCIBLE_COLUMNS` | The scoreboard's column table ([`crate::scoreboard_rows::Columns`]) |
 //! | `D1_AH_CRUCIBLE_SCORE_TO_WIN` | The int typed value's tag: send `score_to_win` (needs `D1_RSAT_NATIVE=1`; the client's codec has no int typed value registered) |
 //! | `D1_AH_CRUCIBLE_COUNTDOWN_LIFETIME=0`, `_COUNTDOWN_MS`, `_REMATCH_MS`, `_TRIALS_TICKET` | [`crate::pvp_driver::DriverConfig`] |
-//! | `D1_AH_CRUCIBLE_ZONES` | `crucible-rows.tsv`, each map's rows by the mode they belong to: what a mode plays for is put out when play starts ([`crate::pvp_objectives`]), and scores by what its objects report. In a mode that plays for zones, the map's own three (`dominion.zones`); in Salvage a Relic, its zone and its probe; in a mode played in rounds the zone that decides one once its time is over (`elimination.tiebreaker`). Unset: a map has none |
+//! | `D1_AH_CRUCIBLE_ZONES` | `crucible-rows.tsv`, each map's rows by the mode they belong to: what a mode plays for is put out when play starts ([`crate::pvp_objectives`]), and scores by what its objects report. In a mode that plays for zones, the map's own three (`dominion.zones`); in Salvage a Relic, its zone and its probe; in Rift the Spark and both Rifts; in a mode played in rounds the zone that decides one once its time is over (`elimination.tiebreaker`). Unset: a map has none |
 //! | `D1_AH_CRUCIBLE_ANNOUNCE=1` | The mode's name and its beginning are said to every client ([`crate::pvp_objectives::announcements`]) |
 //! | `D1_AH_CRUCIBLE_IS_FFA=1` | A free-for-all launch's activity state sets the client's `is_ffa` option (off by default) |
 //! | `D1_AH_CRUCIBLE_PLAYER_TEAM` | One spawn team (player bundle A `+0x38`) for every player; unset: each player's match team |
@@ -473,7 +473,7 @@ impl CrucibleConn {
                             d.set_physics_host(Some(me));
                         }
                         if let Some(m) = line.as_ref().and_then(|l| self.config.objects.get(&l.world.world)) {
-                            d.set_places(m.relics.len());
+                            d.set_places(if d.mode().objective.as_deref() == Some("sparks") { usize::from(m.spark.is_some() && m.rifts.len() == 2) } else { m.relics.len() });
                         }
                     }
                     Ok(())
@@ -840,6 +840,7 @@ impl CrucibleConn {
                         self.round_begins(now);
                         if !self.rounds {
                             self.put_zones();
+                            self.put_rifts();
                         }
                     }
                     let row = self.lifetime_row(state, score_to_win);
@@ -872,7 +873,60 @@ impl CrucibleConn {
     fn show(&mut self, s: Shown) {
         if let Some(map) = self.plays_for("relic").cloned() {
             self.show_salvage(&map, s);
+        } else if let Some(spark) = self.plays_for("sparks").and_then(|m| m.spark) {
+            self.show_rift(spark, s);
         }
+    }
+
+    /// Both Rifts, each its own side's, for the whole match.
+    fn put_rifts(&mut self) {
+        use crate::row_encoders as re;
+        let Some((spark, rifts)) = self.plays_for("sparks").and_then(|m| Some((m.spark?, m.rifts.clone()))) else { return };
+        for (side, key) in rifts.iter().enumerate() {
+            let mut image = re::object_at(1, 0, true);
+            re::push_side_command(&mut image, scoreboard_rows::CRUCIBLE_TEAM_BASE + side as i8, 1);
+            if self.put_row(*key, re::TAG_OBJECT, image) {
+                tracing::info!("⭐ crucible: Rift {key} is side {side}'s");
+            }
+        }
+        self.put_rift_hud(spark, 0, None);
+    }
+
+    fn put_rift_hud(&mut self, spark: RowKey, result: u8, runner: Option<RowKey>) {
+        let name = crate::incident_catalog::fnv1;
+        let [a, b] = pvp_objectives::HUD_RUNNER_NUMBERS;
+        self.put_hud(&[(a, 0.0), (b, 0.0), (name(pvp_objectives::HUD_CARRY_RESULT), f32::from(result))],
+            &[(name(pvp_objectives::HUD_RUNNER), runner), (name(pvp_objectives::HUD_SPARK), Some(spark))]);
+    }
+
+    /// Rift: the Spark from when its coming shows until somebody has it; then the HUD has them in its place.
+    fn show_rift(&mut self, spark: RowKey, s: Shown) {
+        use crate::row_encoders as re;
+        let now = Instant::now();
+        let is = if matches!(s.stage, Stage::SparkComing { .. } | Stage::Spark) { re::Turn::There } else { re::Turn::Gone };
+        let mut image = is.object(s.turn, 0);
+        let mut runner = None;
+        match s.stage {
+            Stage::SparkComing { at, wait } => {
+                let left = at.saturating_sub(self.config.ms(now)).min(wait);
+                let stamp = self.stamp(now);
+                re::push_wait_command(&mut image, wait as f64 / 1000.0, (wait - left) as f64 / 1000.0, stamp);
+                re::push_users_command(&mut image, re::Users::Nobody, 1);
+                re::push_marker_number(&mut image, 0);
+            }
+            Stage::Spark => {
+                re::push_users_command(&mut image, re::Users::Everybody, 2);
+                re::push_marker_number(&mut image, 1);
+            }
+            Stage::Runner { who, .. } => {
+                let slot = self.config.registry.lock().ok().and_then(|r| r.get(self.host?)?.member(who).map(|m| m.slot));
+                let group = self.activity.as_ref().map(|a| a.world.lifetime.group);
+                runner = slot.zip(group).and_then(|(slot, group)| player_row(&self.rows, group, slot));
+            }
+            _ => {}
+        }
+        self.put_row(spark, re::TAG_OBJECT, image);
+        self.put_rift_hud(spark, s.result, runner);
     }
 
     /// Salvage: the Relic at its place while it is to be had or a probe works at it; its zone while nobody has it; the probe, of the side
@@ -884,7 +938,7 @@ impl CrucibleConn {
             Stage::Relic { place } => (Some(place), true, None),
             Stage::Probe { place, side } => (Some(place), false, Some((place, Some(side)))),
             Stage::Over { place } => (None, false, Some((place, None))),
-            Stage::Nothing => (None, false, None),
+            _ => (None, false, None),
         };
         for (i, key) in map.relics.iter().enumerate() {
             let is = match relic {
@@ -900,7 +954,7 @@ impl CrucibleConn {
             Some((_, Some(side))) => {
                 let mut image = re::Turn::There.object(s.turn, at);
                 re::push_side_command(&mut image, scoreboard_rows::CRUCIBLE_TEAM_BASE + side as i8, 1);
-                re::push_users_command(&mut image, Some(re::MappedRef { group: users.group, kind: users.kind, index: users.index }), 1);
+                re::push_users_command(&mut image, re::Users::These(re::MappedRef { group: users.group, kind: users.kind, index: users.index }), 1);
                 self.put_row(probe, re::TAG_OBJECT, image);
             }
             // It folds itself up: it stays as it is until its time is over.
@@ -1249,6 +1303,14 @@ impl CrucibleConn {
         self.rows.align_to(tick, at);
     }
 
+    /// The host's stamp at `now`, by which the client's clocks count: the session's, else this table's own.
+    fn stamp(&mut self, now: Instant) -> u32 {
+        match self.session_stamp {
+            Some((t, at)) => t + (now.saturating_duration_since(at).as_millis() / 100) as u32,
+            None => self.rows.tick(now),
+        }
+    }
+
     /// the match's time left on the frame group's timer row.
     fn match_clock_row(&mut self, now: Instant) {
         use crate::row_encoders as re;
@@ -1269,10 +1331,7 @@ impl CrucibleConn {
         // rate 3 at one second a second.
         let per_s = world_ticks_per_second();
         let left = (ends.saturating_sub(ms) as f64 / 1000.0 * per_s).min(f64::from(i32::MAX)) as i32;
-        let start = match self.session_stamp {
-            Some((t, at)) => t + (now.saturating_duration_since(at).as_millis() / 100) as u32,
-            None => self.rows.tick(now),
-        };
+        let start = self.stamp(now);
         let rate = (per_s / STAMPS_PER_SECOND) as f32;
         let img = timer_image(left, start, rate);
         self.rows.set(key, Row { has_a: true, has_b: false, a: Some((re::TAG_TIMER, img)), b: None });
@@ -1648,7 +1707,7 @@ mod tests {
         use crate::row_encoders as re;
         let mut b = Bench::new(mode, None, DriverConfig { countdown_ms: 1_000, announce: true, ..DriverConfig::default() });
         let players = (0..2).map(|index| RowKey { group: GROUP, kind: re::KIND_PLAYER_BUNDLE, index: 7 + index });
-        let own = map.relics.iter().chain(&map.capture_zone).chain(&map.probe).chain(&map.probe_users).copied();
+        let own = map.relics.iter().chain(&map.capture_zone).chain(&map.probe).chain(&map.probe_users).chain(&map.spark).chain(&map.rifts).copied();
         for k in own.chain(players).chain([RowKey { group: GROUP, kind: re::KIND_HUD, index: 0 }]) {
             b.line.world.rows.push((k, Row { has_a: true, has_b: true, a: None, b: None }));
         }
@@ -1785,6 +1844,49 @@ mod tests {
         }
         run(&b, &mut conns, 50_600, 55_500);
         assert!(conns.iter().all(|c| !there(c, probe)));
+    }
+
+    /// Rift on every client: both Rifts from the start, the Spark with its clock before anybody can take it, then its runner on the HUD.
+    #[test]
+    fn a_rifts_spark_and_its_runner_are_shown() {
+        use crate::row_encoders as re;
+        let object = |index| RowKey { group: GROUP, kind: re::KIND_OBJECT, index };
+        let (spark, rifts) = (object(0), vec![object(5), object(6)]);
+        let (b, mut conns) = on_a_map_with("rift", ModeRows { spark: Some(spark), rifts: rifts.clone(), ..ModeRows::default() });
+        let hud = RowKey { group: GROUP, kind: re::KIND_HUD, index: 0 };
+        for c in &conns {
+            for (side, k) in rifts.iter().enumerate() {
+                let r = a_of(c, *k);
+                assert_eq!((r[8], i32_at(&r, 0x20), i32_at(&r, 0x30) as u32, r[0x40]), (1, 1, re::TAG_SIDE_COMMAND, 16 + side as u8));
+            }
+            let h = a_of(c, hud);
+            assert_eq!((h[4], h[0x48], h[0x54], h[0x62]), (3, 2, 0xFF, 0), "nobody runs, and the Spark's row");
+        }
+        let users = |c: &CrucibleConn| {
+            let s = a_of(c, spark);
+            (0..i32_at(&s, 0x20) as usize).map(|i| 0x30 + 0x40 * i).find(|at| i32_at(&s, *at) as u32 == re::TAG_INTERACTABLE_COMMAND).map(|at| s[at + 0x10])
+        };
+        run(&b, &mut conns, 1_600, 11_500);
+        assert!(conns.iter().all(|c| a_of(c, spark)[8] == 1 && users(c) == Some(1)), "seen after 10 s, and nobody's to take");
+        assert_eq!(i32_at(&a_of(&conns[0], spark), 0x4C), (15.0 * world_ticks_per_second()) as i32);
+        run(&b, &mut conns, 11_600, 26_500);
+        assert!(conns.iter().all(|c| users(c) == Some(2)), "everybody's after 25 s");
+        // Player 2 takes it: the client says so of them, whoever's console it is.
+        let about = |n: u64, t: u32| ClientMessage::Other { user_defined_type: 18, struct_image: Bits::head().player(crate::pvp_driver::tests::id(n), 17).image(&[t]) };
+        conns[0].on_client_message(&about(2, 2986), HOST, 470, Some(0), true, b.at(30_000));
+        run(&b, &mut conns, 30_000, 30_500);
+        for c in &conns {
+            assert_eq!(a_of(c, spark)[8], 0);
+            assert_eq!((a_of(c, hud)[0x54], a_of(c, hud)[0x56]), (12, 8), "their own row");
+        }
+        conns.iter_mut().for_each(|c| while c.take_said().is_some() {});
+        conns[0].on_client_message(&about(2, 1020), HOST, 470, Some(0), true, b.at(40_000));
+        run(&b, &mut conns, 40_000, 40_500);
+        for c in &mut conns {
+            assert_eq!((f32_at(&a_of(c, hud), 0x1C), a_of(c, hud)[0x54]), (1.0, 0xFF), "ignited, and nobody runs");
+            let (t, body) = c.take_said().expect("the host says who did it");
+            assert_eq!((t, crate::state::incident_player(&crate::state::incident_image(t, &body))), (0, Some(crate::pvp_driver::tests::id(2).to_be_bytes())));
+        }
     }
 
     /// ⭐ A whole synthetic Elimination match: three a side, no respawns, rounds from the deaths
