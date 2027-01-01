@@ -381,7 +381,7 @@ if [[ $together == 1 ]]; then
   # #1255 together-new.on: Our servers are only the shared set, so a player with no Guardian yet makes one here and plays
   # A Guardian Rises first, as an orbit set with new-guardian-orbit.on does; a returning player stops at character select.
   if [[ $testset == 1 ]] || d1h_flag together-new.on; then
-    printf '%s\n' D1_CREATE_IF_NEW=1 D1_CHARACTER_SELECT=1 > "$RUN/together-new.env"
+    printf '%s\n' D1_CREATE_IF_NEW=1 D1_CHARACTER_SELECT=1 D1_GUARDIANS=3 > "$RUN/together-new.env"
     merge_env "$RUN/together-new.env"
     new_guardian_env
     CHARSEL=1
