@@ -13,8 +13,8 @@ The grid table is content tag 0x80A5E227: 24-byte rows after its header, the def
 (0x40 bytes each). A node's step data starts at node +0x20 + the u64 there; its exclusive set is the
 u32 at node +0x38, where 0x811C9DC5 (the hash of nothing) means none. In the step data, a
 0x808018E8 list carries ability entries of 16 bytes {u32 option hash, u32 whose low byte is the row
-the option applies to, u32 with the slot's ability row in its top byte, u32 slot} and a 0x80804628
-list the perk indices (u16; 256 is none).
+the option applies to, three bytes naming the entry an override replaces (ff ff ff: none) with the
+row in the top byte, u32 slot} and a 0x80804628 list the perk indices (u16; 256 is none).
 
 A node's content step count is at +0x18 and its steps are 0x90 bytes each, 0x10 past the start above.
 +0x28 is a self-relative pointer (0: none) to one signed byte: which of the element's 8 bytes at +0x7E
@@ -174,6 +174,21 @@ def parse_active(text):
     return indices
 
 
+def named_entry(d, nodes, node, step, entry):
+    """Offset of entry `entry` of the `step`-th ability list of `node`, or None."""
+    if not 0 <= node < len(nodes):
+        return None
+    n = nodes[node]
+    lists = [l for l in lists_in(d, n['steps'], n['end']) if l[0] == ABILITY_LIST]
+    if step >= len(lists):
+        return None
+    _, at, count = lists[step]
+    if entry >= count:
+        return None
+    e = at + 16 * entry
+    return e if e + 16 <= len(d) else None
+
+
 def abilities(grid, active=None):
     """The rows, options and perks of the ACTIVE nodes: the grid's defaults unless `active` names
     them (a subclass whose player picked other nodes)."""
@@ -195,8 +210,19 @@ def abilities(grid, active=None):
                 for k in range(count):
                     e = at + 16 * k
                     option, target, row, slot = u32(d, e), d[e + 4], d[e + 0xB], u32(d, e + 0xC)
-                    if row != NO_ABILITY and slot < SLOTS:
-                        rows.setdefault(slot, row)
+                    key = d[e + 8:e + 0xB]
+                    if key == b'\xff\xff\xff':
+                        if row != NO_ABILITY and slot < SLOTS:
+                            rows.setdefault(slot, row)
+                    elif key[0] in active:
+                        # An override names the entry it replaces by {node, step, entry}: its row
+                        # goes into that entry's slot, whatever the order of the active nodes, and
+                        # its own +0xC slot is not touched (Blink: issue 1986, 1512).
+                        named = named_entry(d, nodes, key[0], key[1], key[2])
+                        if named is not None:
+                            named_slot = u32(d, named + 0xC)
+                            if row != NO_ABILITY and named_slot < SLOTS:
+                                rows[named_slot] = row
                     if option != NO_SET and target != NO_ABILITY:
                         options.append((option, target))   # an option names the row it applies to
             elif ltag == PERK_LIST:

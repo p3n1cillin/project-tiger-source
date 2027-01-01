@@ -507,6 +507,17 @@ fn perks_from_parsed(
     Ok(dedup_perks(&collected, limit))
 }
 
+/// The offset of entry `entry` of the `step`-th ability list of `node`, or None.
+fn named_entry(d: &[u8], nodes: &[GridNode], node: usize, step: usize, entry: usize) -> Option<usize> {
+    let n = nodes.get(node)?;
+    let (_, at, count) = lists_in(d, n.steps, n.end)
+        .into_iter()
+        .filter(|&(ltag, _, _)| ltag == TAG_ABILITY_LIST)
+        .nth(step)?;
+    let e = at + 16 * entry;
+    (entry < count && e + 16 <= d.len()).then_some(e)
+}
+
 fn abilities_from_parsed(
     d: &[u8],
     nodes: &[GridNode],
@@ -532,8 +543,21 @@ fn abilities_from_parsed(
                 let target = d[e + 4];
                 let row = d[e + 0xB];
                 let slot = u32_le(d, e + 0xC).unwrap_or(u32::MAX) as usize;
-                if row != NO_ABILITY && slot < ABILITY_SLOTS {
-                    rows.entry(slot).or_insert(row);
+                let key = [d[e + 8], d[e + 9], d[e + 0xA]];
+                if key == [0xFF; 3] {
+                    if row != NO_ABILITY && slot < ABILITY_SLOTS {
+                        rows.entry(slot).or_insert(row);
+                    }
+                } else if active.contains(&(key[0] as usize)) {
+                    // An override names the entry it replaces by {node, step, entry}: its row goes
+                    // into that entry's slot, whatever the order of the active nodes, and its own
+                    // +0xC slot is not touched (Blink: issue 1986, 1512).
+                    if let Some(named) = named_entry(d, nodes, key[0] as usize, key[1] as usize, key[2] as usize) {
+                        let named_slot = u32_le(d, named + 0xC).unwrap_or(u32::MAX) as usize;
+                        if row != NO_ABILITY && named_slot < ABILITY_SLOTS {
+                            rows.insert(named_slot, row);
+                        }
+                    }
                 }
                 if option != NO_SET && target != NO_ABILITY {
                     options.push((option, target));
@@ -1000,10 +1024,29 @@ mod tests {
             let mut e = [0u8; 16];
             e[0..4].copy_from_slice(&opt.to_le_bytes());
             e[4] = target;
+            e[8..0xB].copy_from_slice(&[0xFF; 3]);
             e[0xB] = row;
             e[0xC..0x10].copy_from_slice(&slot.to_le_bytes());
             buf.extend_from_slice(&e);
         }
+    }
+
+    /// One ability list with a single override entry: it names the entry it replaces by
+    /// {node, step, entry} and carries the row that replaces the named entry's row.
+    fn append_override_list(buf: &mut Vec<u8>, names: [u8; 3], row: u8, own_slot: u32) {
+        while buf.len() % 4 != 0 {
+            buf.push(0);
+        }
+        buf.extend_from_slice(&1u64.to_le_bytes());
+        buf.extend_from_slice(&TAG_ABILITY_LIST.to_le_bytes());
+        buf.extend_from_slice(&0u32.to_le_bytes());
+        let mut e = [0u8; 16];
+        e[0..4].copy_from_slice(&NO_SET.to_le_bytes());
+        e[4] = NO_ABILITY;
+        e[8..0xB].copy_from_slice(&names);
+        e[0xB] = row;
+        e[0xC..0x10].copy_from_slice(&own_slot.to_le_bytes());
+        buf.extend_from_slice(&e);
     }
 
     fn append_stat_list(buf: &mut Vec<u8>, entries: &[(u8, u8, f32, f32)]) {
@@ -1199,6 +1242,132 @@ mod tests {
         }
         eprintln!("every ability: {grids} grids walked, {with} with such options, {nodes_with} nodes, {options} options");
         assert!(nodes_with > 0, "the walk was vacuous");
+    }
+
+    /// A grid like the Voidwalker's: node 0 the grenade, node 1 the movement node with the glide's
+    /// options, node 2 an override naming the movement entry.
+    fn blink_grid(names: [u8; 3]) -> Vec<u8> {
+        let grenade = {
+            let mut b = Vec::new();
+            append_ability_list(&mut b, &[(0x0A11_0001, 5, 5, 0)]);
+            b
+        };
+        let movement = {
+            let mut b = Vec::new();
+            append_ability_list(&mut b, &[(0x0A11_0010, 13, 13, 3), (0x0A11_0011, 13, 13, 3), (0x0A11_0012, 13, 13, 3)]);
+            b
+        };
+        let blink = {
+            let mut b = Vec::new();
+            append_override_list(&mut b, names, 1, 0);
+            b
+        };
+        make_grid_def(&[(&grenade, 1, None), (&movement, 1, None), (&blink, 1, None)])
+    }
+
+    #[test]
+    fn an_override_after_the_grenade_takes_the_movement_row() {
+        let d = blink_grid([1, 0, 0]);
+        let nodes = parse_grid_nodes(&d).unwrap();
+        let got = abilities_from_parsed(&d, &nodes, &[0, 1, 2]).unwrap();
+        assert_eq!(got[0].1, 5, "the grenade keeps its row");
+        assert_eq!(got[3].1, 1, "the override takes the movement slot whatever the order");
+        assert!(got[3].2.is_empty(), "no option targets the override's row");
+    }
+
+    #[test]
+    fn an_override_before_the_grenade_takes_the_movement_row() {
+        let d = blink_grid([1, 0, 0]);
+        let nodes = parse_grid_nodes(&d).unwrap();
+        let got = abilities_from_parsed(&d, &nodes, &[2, 1, 0]).unwrap();
+        assert_eq!(got[0].1, 5, "the grenade keeps its row");
+        assert_eq!(got[3].1, 1, "the override takes the movement slot whatever the order");
+    }
+
+    #[test]
+    fn a_normal_glide_is_unchanged_without_an_override() {
+        let d = blink_grid([1, 0, 0]);
+        let nodes = parse_grid_nodes(&d).unwrap();
+        let got = abilities_from_parsed(&d, &nodes, &[0, 1]).unwrap();
+        assert_eq!(got[0].1, 5);
+        assert_eq!(got[3].1, 13);
+        assert_eq!(got[3].2, vec![0x0A11_0010, 0x0A11_0011, 0x0A11_0012]);
+    }
+
+    #[test]
+    fn an_override_whose_key_is_invalid_is_ignored() {
+        let d = blink_grid([99, 0, 0]);
+        let nodes = parse_grid_nodes(&d).unwrap();
+        let got = abilities_from_parsed(&d, &nodes, &[2]).unwrap();
+        assert_eq!(got[0].1, NO_ABILITY, "a key past the nodes touches nothing");
+        let d = blink_grid([1, 0, 0]);
+        let nodes = parse_grid_nodes(&d).unwrap();
+        let got = abilities_from_parsed(&d, &nodes, &[2]).unwrap();
+        assert_eq!(got[0].1, NO_ABILITY, "a key naming an inactive node touches nothing");
+    }
+
+    /// Issue 1986/1512: on the real subclass grids an override entry (its three key bytes not all
+    /// 0xFF) replaces the row in the slot of the entry it names. Needs the game's talent grids.
+    #[test]
+    fn subclass_overrides_replace_the_named_entrys_row() {
+        let cached = std::env::var_os("D1_CONTENT_CACHE").is_some_and(|d| Path::new(&d).join(format!("{GRID_TABLE_TAG:08x}.bin")).is_file())
+            || ContentCacheLoader::cache_dir().join(format!("{GRID_TABLE_TAG:08x}.bin")).is_file();
+        if !cached {
+            eprintln!("SKIP: set D1_CONTENT_CACHE, or D1_PKGDIR, D1_ORACLE and D1_EBOOT, to read the game's talent grids");
+            return;
+        }
+        let table = ContentCacheLoader.load_entry(GRID_TABLE_TAG).unwrap();
+        let (mut grids, mut overrides, mut checked) = (0, 0, 0);
+        for grid in [130u16, 131, 132, 133, 134, 135, 888, 889, 890] {
+            let Ok(tag) = definition_tag(&table, grid) else { continue };
+            let Ok(d) = ContentCacheLoader.load_entry(tag) else { continue };
+            let Ok(nodes) = parse_grid_nodes(&d) else { continue };
+            grids += 1;
+            for ni in 0..nodes.len() {
+                for (ltag, at, count) in lists_in(&d, nodes[ni].steps, nodes[ni].end) {
+                    if ltag != TAG_ABILITY_LIST {
+                        continue;
+                    }
+                    for k in 0..count {
+                        let e = at + 16 * k;
+                        if e + 16 > d.len() {
+                            break;
+                        }
+                        let key = [d[e + 8], d[e + 9], d[e + 0xA]];
+                        if key == [0xFF; 3] {
+                            continue;
+                        }
+                        let row = d[e + 0xB];
+                        overrides += 1;
+                        let Some(named) = named_entry(&d, &nodes, key[0] as usize, key[1] as usize, key[2] as usize) else { continue };
+                        let named_slot = u32_le(&d, named + 0xC).unwrap_or(u32::MAX) as usize;
+                        if named_slot >= ABILITY_SLOTS || row == NO_ABILITY {
+                            continue;
+                        }
+                        let mut active = vec![ni, key[0] as usize];
+                        active.sort();
+                        active.dedup();
+                        let got = abilities_from_parsed(&d, &nodes, &active).unwrap();
+                        assert_eq!(got[named_slot].1, row, "grid {grid}: the override on node {ni} must set slot {named_slot}");
+                        if key[0] as usize != ni && key[1] == 0 && key[2] == 0 {
+                            let without = abilities_from_parsed(&d, &nodes, &[key[0] as usize]).unwrap();
+                            assert_eq!(without[named_slot].1, d[named + 0xB], "grid {grid}: without the override, slot {named_slot} keeps the named entry's row");
+                        }
+                        checked += 1;
+                    }
+                }
+            }
+        }
+        if grids == 0 {
+            eprintln!("SKIP: no subclass grid definition in the content cache");
+            return;
+        }
+        // The cache holds only the grids already read: how many overrides it has depends on the machine.
+        if overrides == 0 {
+            eprintln!("SKIP: no override entry on the {grids} cached subclass grids");
+            return;
+        }
+        assert!(checked > 0, "no override resolved");
     }
 
     #[test]
