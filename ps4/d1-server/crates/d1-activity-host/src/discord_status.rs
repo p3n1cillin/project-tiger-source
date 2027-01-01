@@ -180,7 +180,7 @@ mod tests {
         let board = Board::new(None);
         let lead = board.join(1, "a", 1);
         let _guest = board.join(1, "b", 1);
-        lead.pvp_fill(d1_status::PvpFill { mode: "trials".into(), count: 5, leader: true, round_id: 1 });
+        lead.pvp_fill(d1_status::PvpFill { mode: "trials".into(), count: 5, leader: true, round_id: 1, ..Default::default() });
         assert_eq!(ask(&board, &["a"])["pvp_fill"]["count"], 5);
         assert!(ask(&board, &["b"])["pvp_fill"].is_null());
     }

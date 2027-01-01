@@ -417,10 +417,12 @@ impl CrucibleConn {
         let game = registry.get(self.host?)?;
         let seats = game.automatic_seats()?;
         let count = game.members().filter(|m| m.present && m.character.identity.starts_with(crate::pvp_driver::BOT)).count();
-        Some((seats, d1_status::PvpFill {
+        let told = d1_status::PvpFill {
             mode: game.mode().id.clone(), leader, round_id: game.serial(),
             count: if seats == 0 { 0 } else { count.min(11) as u8 },
-        }))
+            ..Default::default()
+        };
+        Some((seats, game.tell_bots(self.me?, told)))
     }
 
     /// Whether `playlist_hash` plays a free-for-all mode.

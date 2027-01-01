@@ -927,6 +927,14 @@ impl CrucibleMatch {
         }
     }
 
+    /// The countdown starts with `n` players from now on.
+    pub fn open(&mut self, n: usize) -> Vec<MatchEffect> {
+        self.timings.min_players = n;
+        let mut fx = Vec::new();
+        self.count_down(&mut fx);
+        fx
+    }
+
     /// Hold the countdown back, or let it start.
     pub fn hold(&mut self, on: bool) -> Vec<MatchEffect> {
         self.held = on;

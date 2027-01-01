@@ -41,12 +41,27 @@ pub struct Status {
     pub pvp_fill: Option<PvpFill>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PvpFill {
     pub mode: String,
     pub count: u8,
     pub leader: bool,
     pub round_id: u64,
+    /// The side of each bot, by its number: 0 is this player's, 1 the other. Empty without sides.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sides: Vec<u8>,
+    /// In a mode of rounds: the round, and whether it is being played (else it is over). 0: none yet.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub round: u32,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub playing: bool,
+    /// What there is to play for, by its place: whose it is, as in [`Self::sides`]; -1: nobody's; -2: not in play now.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub goals: Vec<i8>,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 /// The small picture of a player with no fireteam.
