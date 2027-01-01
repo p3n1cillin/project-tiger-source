@@ -161,7 +161,10 @@ impl PlaylistEntries {
             let p = dir.join(name);
             std::fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))
         };
-        let set = std::env::var("D1_UNLOCK_FLAGS").unwrap_or_default().split(',').filter_map(|f| f.trim().parse().ok()).collect();
+        let mut set: HashSet<u16> = std::env::var("D1_UNLOCK_FLAGS").unwrap_or_default().split(',').filter_map(|f| f.trim().parse().ok()).collect();
+        // shortcut: as the responder serves them at this moment; a host that stays up into or out of the Iron Banner's week keeps the
+        // Iron Temple it started with.
+        set.extend(d1_bap::iron_banner::flags(u64::try_from(d1_bap::modifier_weeks::now()).unwrap_or(0)));
         Self::parse(&read("playlist-entries.tsv")?, &read("playlist-flags.tsv")?, wanted, set)
     }
 

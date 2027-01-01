@@ -26,7 +26,7 @@
 #   medal:NAME   a strike medal, or `orb`: an Orb of Light (names: `MEDALS` in the activity host's script_bridge.rs, `/` or)
 #            `=N` behind it: each counts N
 #   also medal: chest, chest_fallen, node (opened in the open world), salvage_KIND (weapon-kinds.tsv), mote, calcified_fragment, strike_hoard; telemetry_KIND in a kill: that telemetry is on
-#   reputation:NAME   reputation earned, by its progression's name
+#   reputation:NAME   reputation earned, by its progression's name      rank:NAME=N   reputation earned at rank N or above
 #   encounter:ID   a won raid encounter (activities/definitions/raids.json)
 #   trials/ib   a match with a Trials card, or an Iron Banner match
 #   trials:WHAT   of a match with a Trials card: won=5 (1, or 5 for a won one), revives, fireteam (the team's kills),
@@ -709,3 +709,7 @@ objective	event	where	text
 2381005628	event	2897855902	Call Out Their Mightiest: Court of Oryx Champions (a placeholder: a public event aboard)
 1558092893	event	2897855902	Gather the Essence: Court of Oryx Champions (a placeholder: a public event aboard)
 1881000304	kill:fallen+ultra	4072959335	Hunt the Archon: the Archon Priest (a placeholder: any Fallen Ultra on Mars)
+2977079936	rank:faction_event_iron_banner=1	*	An Oath Fulfilled: rank 1 in the Iron Banner
+3150292496	rank:faction_event_iron_banner=3	*	Dragon of Light: rank 3 in the Iron Banner
+3952467896	rank:faction_event_iron_banner=5	*	Dragon of Light: rank 5 in the Iron Banner
+387258142	rank:faction_event_iron_banner=2	*	Polishing Iron: rank 2 in the Iron Banner

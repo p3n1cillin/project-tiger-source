@@ -15,7 +15,8 @@
 //! - one flag for each of Tyra Karn's three lists of Iron Lord artifacts, a new one every week. Which ones is ours. 5987 is on
 //!   for everybody already, so Memory of Felwinter is always there;
 //! - **776** and one flag for each of Xûr's Exotic Gear lists, on his weekend: a weapon, a piece of armour for each class, an
-//!   Exotic engram and a Legacy engram. Without 776 he lists all of them. Which ones is ours: what he had is in no data.
+//!   Exotic engram and a Legacy engram. Without 776 he lists all of them. Which ones is ours: what he had is in no data;
+//! - in the Iron Banner's week what [`d1_bap::iron_banner`] says: the event, and what its vendor sells.
 
 use std::collections::BTreeMap;
 
@@ -57,6 +58,7 @@ pub fn flags(attributes: &BTreeMap<String, Value>, rank: impl Fn(&str) -> Option
     }
     let week = super::schedule::period(now / 60, 7 * 1440, WEEKLY_RESET);
     out.extend(TYRAS_ARTIFACTS.iter().map(|list| list[week.rem_euclid(list.len() as i64) as usize]));
+    out.extend(d1_bap::iron_banner::flags(u64::try_from(now).unwrap_or(0)));
     out
 }
 
@@ -87,7 +89,7 @@ mod tests {
         assert!(!at(WEDNESDAY).contains(&XUR_PICKS));
         for week in 0..60 {
             let now = at(SATURDAY + week * WEEK);
-            assert!(now.contains(&XUR_PICKS) && now.len() == ALWAYS.len() + 10, "{now:?}");
+            assert!(now.contains(&XUR_PICKS) && now.len() < PLACES, "{now:?}");
             assert!(xur_lists().iter().all(|l| l.iter().filter(|f| now.contains(f)).count() == 1), "{now:?}");
         }
         assert_eq!(at(SATURDAY), at(SATURDAY + 36_000));
@@ -96,7 +98,7 @@ mod tests {
 
     #[test]
     fn tyra_karn_has_one_artifact_of_each_list_a_week() {
-        let week = |w| at(WEDNESDAY + w * WEEK).split_off(ALWAYS.len());
+        let week = |w| at(WEDNESDAY + w * WEEK)[ALWAYS.len()..][..3].to_vec();
         assert!((0..6).all(|w| TYRAS_ARTIFACTS.iter().zip(week(w)).all(|(list, f)| list.contains(&f))));
         assert_eq!((0..6).flat_map(week).collect::<std::collections::BTreeSet<u16>>().len(), 7, "every one has its week");
     }
