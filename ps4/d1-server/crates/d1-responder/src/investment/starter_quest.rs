@@ -473,6 +473,14 @@ fn quest_slots(s: &Snapshot) -> impl Iterator<Item = (u16, u64)> + '_ {
     bucket_slots(s, 0x25)
 }
 
+/// The activities the quest steps held in this profile ask for.
+pub(crate) fn asked_missions(profile: &[u8]) -> Vec<u16> {
+    let s = Snapshot { profile: profile.to_vec(), ..Default::default() };
+    let steps = &crate::rewards::tables::tables().quests;
+    let held = quest_slots(&s).filter_map(|(content, _)| steps.get(&crate::content::item_hash(content)?)).map(|d| (d.questline, d.position as u32));
+    held.flat_map(|at| quests().missions.get(&at).into_iter().flatten().copied().chain(super::sleeper::first_mission(at))).collect()
+}
+
 pub(super) fn bucket_slots(s: &Snapshot, bucket: u8) -> impl Iterator<Item = (u16, u64)> + '_ {
     let (first, count, _) = crate::vendor::bucket(bucket).unwrap_or_default();
     (first..first + count).filter_map(move |slot| {
