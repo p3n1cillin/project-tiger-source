@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[Unit]
+Description=Send changed Guardians every five minutes
+[Timer]
+OnBootSec=120
+OnUnitActiveSec=300
+AccuracySec=15
+[Install]
+WantedBy=timers.target

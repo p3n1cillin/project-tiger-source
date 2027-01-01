@@ -12,6 +12,8 @@ import {issueKey,revokeKeys} from '../worker/tester-keys.mjs';
 import {pruneWebSessions} from '../worker/web-session.mjs';
 import {zoneOf} from '../worker/companion.mjs';
 import {eventsFrom} from '../worker/patrol-events.mjs';
+import {moment,times,pruneFireteams} from '../worker/fireteams.mjs';
+import {pruneGuardians} from '../worker/guardians.mjs';
 
 const stub={type:'ESModule',path:fileURLToPath(new URL('./companion-stub.mjs',import.meta.url)),contents:'export default {fetch(){return new Response("")}}'};
 const mf=new Miniflare(convertV4MiniflareOptions({modules:[stub],scriptPath:stub.path,d1Databases:['DB'],compatibilityDate:'2026-10-05'}));
@@ -147,4 +149,56 @@ test('the patrol events are the launcher’s own (run npm run build when this fa
  assert.deepEqual(eventsFrom(sample.from,sample.seconds).filter(e=>e.at>=sample.from).map(e=>[e.at,e.area,e.kind]),sample.events);
  const built=await readFile(new URL('../worker/patrol-events.mjs',import.meta.url),'utf8');
  assert.ok(built.includes(`const table = ${JSON.stringify(JSON.parse(await readFile(new URL('table.json',from),'utf8')))};`));
+});
+
+const accountOf=async name=>(await DB.prepare('SELECT account FROM tester_accounts WHERE name=?').bind(name).first()).account;
+const GUARDIAN={class:'Titan',level:34,light:300,gear:[['Helmet','Made <b>up</b>']],factions:[['Vanguard',3]],quests:['A quest'],bounties:[],finished:[['Strike','Dust Palace',4]]};
+const FEED='f'.repeat(40),feed=(guardians,token=FEED,extra={})=>worker.fetch(new Request(ORIGIN+'/api/internal/guardians',{method:'PUT',headers:{Authorization:'Bearer '+token,...extra},body:JSON.stringify({guardians})}),{...env,TESTER_KEYS_TOKEN:FEED},{waitUntil(){}});
+
+test('My Guardian: from the servers’ feed only, seen by its owner only, gone with the save, the account or 90 days',async()=>{
+ const gil=await player('Gil'),hal=await player('Hal'),account=await accountOf('Gil');
+ assert.match(await gil.page('/guardian'),/Nothing of your Guardian has arrived/);
+ assert.equal((await feed({[account]:[GUARDIAN]},'w'.repeat(40))).status,401);assert.equal((await feed({[account]:[GUARDIAN]},FEED,{Origin:ORIGIN})).status,403);
+ for(const bad of [{},{nobody:[GUARDIAN]},{[account]:[{...GUARDIAN,more:1}]},{[account]:[{...GUARDIAN,level:'34'}]},{[account]:[{...GUARDIAN,class:'King'}]},{[account]:[{...GUARDIAN,quests:['x'.repeat(81)]}]},{[account]:Array(4).fill(GUARDIAN)}])assert.equal((await feed(bad)).status,400,JSON.stringify(bad).slice(0,80));
+ assert.deepEqual(await (await feed({[account]:[GUARDIAN],affffffffffff:[GUARDIAN]})).json(),{ok:true,changed:1});
+ const r=await call('/guardian',{cookie:gil.cookie}),html=await r.text();
+ assert.equal(r.headers.get('x-robots-tag'),'noindex');assert.match(r.headers.get('cache-control'),/no-store/);
+ assert.match(html,/Level 34, Light 300/);assert.match(html,/Made &lt;b&gt;up&lt;\/b&gt;/);assert.match(html,/Dust Palace/);
+ assert.doesNotMatch(await hal.page('/guardian'),/Dust Palace/);assert.doesNotMatch(await (await call('/guardian')).text(),/Dust Palace|Gil/);
+ await pruneGuardians(env,Date.now()+89*86400000);assert.match(await gil.page('/guardian'),/Dust Palace/);
+ await pruneGuardians(env,Date.now()+91*86400000);assert.match(await gil.page('/guardian'),/Nothing of your Guardian/);
+ await feed({[account]:[GUARDIAN]});await feed({[account]:[]});assert.match(await gil.page('/guardian'),/Nothing of your Guardian/);
+});
+
+test('fireteams: one post each, joined until full, left, taken down and over by itself',async()=>{
+ const [ida,jon,kim,lee]=[await player('Ida'),await player('Jon'),await player('Kim'),await player('Lee')],path='/fireteams';
+ const post={action:'post',activity:'Vault <i>now</i>',note:'',wanted:'1',starts:'now',zone:'Europe/London'};
+ for(const [change,said] of [[{activity:'x'},/3 to 40/],[{note:'x'.repeat(141)},/140/],[{wanted:'6'},/1 to 5/],[{zone:'Nowhere/Land'},/time zone/],[{starts:'at',at:'soon'},/day and the time/],[{starts:'at',at:'2020-01-01T10:00'},/week ahead/],[{starts:'later'},/Choose when/]]){const r=await refused(await ida.post({...post,...change},path));assert.equal(r.status,400);assert.match(r.text,said);}
+ assert.equal((await ida.post(post,path)).status,303);
+ assert.match((await refused(await ida.post(post,path))).text,/open post already/);
+ const {id}=await DB.prepare('SELECT id FROM fireteams').first();
+ assert.match((await refused(await ida.post({action:'join',id},path))).text,/full or over/);
+ assert.equal((await jon.post({action:'join',id},path)).status,303);
+ assert.match((await refused(await kim.post({action:'join',id},path))).text,/full or over/);
+ const html=await kim.page(path);assert.match(html,/Vault &lt;i&gt;now/);assert.match(html,/1 of 1: Jon/);
+ const guest=await (await call(path)).text(),stranger=await (await player()).page(path);
+ for(const page of [guest,stranger])assert.doesNotMatch(page,/Ida|Jon|Vault/);
+ assert.equal((await jon.post({action:'leave',id},path)).status,303);assert.equal((await kim.post({action:'join',id},path)).status,303);
+ // Nobody takes down a post of somebody else: it is always one's own.
+ await kim.post({action:'close',id},path);assert.match(await lee.page(path),/Ida/);
+ await pruneFireteams(env,Date.now()+3600000);assert.match(await lee.page(path),/Ida/);
+ await pruneFireteams(env,Date.now()+2*3600000+1000);
+ assert.deepEqual([await DB.prepare('SELECT COUNT(*) n FROM fireteams').first('n'),await DB.prepare('SELECT COUNT(*) n FROM fireteam_members').first('n')],[0,0]);
+ for(let i=0;i<6;i++){await lee.post(post,path);await lee.post({action:'close'},path);}
+ assert.match((await refused(await lee.post(post,path))).text,/enough posts/);
+});
+
+test('fireteams: times are the player’s own, over a change of the clocks too',()=>{
+ const iso=ms=>new Date(ms).toISOString(),now=Date.parse('2027-03-27T20:30:00Z');
+ assert.equal(iso(moment('2027-03-27T12:00','Europe/London')),'2027-03-27T12:00:00.000Z');
+ assert.equal(iso(moment('2027-03-28T12:00','Europe/London')),'2027-03-28T11:00:00.000Z');
+ assert.equal(iso(moment('2027-03-28T12:00','Asia/Kolkata')),'2027-03-28T06:30:00.000Z');
+ assert.equal(iso(times('tonight','','America/New_York',now).starts_at),'2027-03-27T23:00:00.000Z');
+ assert.equal(iso(times('tonight','','Europe/London',now).starts_at),iso(now));
+ assert.ok(Number.isNaN(moment('2027-13-01T10:00','UTC')));
 });

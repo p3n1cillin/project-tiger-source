@@ -339,6 +339,15 @@ name, so they keep their Guardians; whoever takes a freed name starts their own.
 root, make the folder once: `install -d -o d1relay -g d1srv -m 0755 <D1H_STORE_ROOT>/.names`. A Guardian reset asked for
 under the old name and not applied yet is not carried over: ask again under the new one.
 
+### Guardians on the website
+
+`d1-guardians-sync` (`systemd/d1-guardians-sync.timer`, every five minutes) sends the website what a player's own page shows:
+class, level, Light, worn gear, faction ranks, quests and bounties held, finished raids and strikes, for each tester account
+whose save in `<store root>/together` changed. It only reads the saves, with the current release's `tools/item_manager`; it needs
+the public item names (`<D1H_PRIVATE>/item-names`) and no game file. It goes by the owner in `identities.json`, so a player whose
+owner the relay never wrote (`.names`, above) has no page. Remove `/var/lib/d1-guardians/sent.json` to send everything again.
+Switch it on once: `systemctl daemon-reload && systemctl enable --now d1-guardians-sync.timer`.
+
 ### Playing together
 
 The relay's `together` session is one shared set for everybody who picks it (`sessions/together.env` makes it offered). `d1-set-run`
@@ -452,7 +461,7 @@ Host-side scripts of the hosted server, kept here so the host can deploy this fo
 - `d1-autodeploy`: every few minutes, builds the newest green commit on `main`, stages it, runs a headless canary, syncs
   `sessions/*.env`, flips `current`, then watches the next three sets and rolls back on a panic.
   `/etc/d1-autodeploy.mode` is `dry`, `live` or `off`. While `/etc/d1-autodeploy.scripts-sync` exists it also installs
-  the commit's slot scripts, `activities.allow` and the friends-sync and retention units (without it, the deploy feed
+  the commit's slot scripts, `activities.allow` and the friends-sync, guardians-sync and retention units (without it, the deploy feed
   only lists what differs). It replaces `d1-autodeploy`, `d1-deploy` and `d1-rollback` themselves only if that file
   has a line `self`.
 - `d1-deploy`: the same build and publish by hand, for one commit (`--dry-run` only resolves it).

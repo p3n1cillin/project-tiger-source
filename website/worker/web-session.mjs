@@ -15,7 +15,7 @@ import {ORIGIN,b64url,callback,discordUser,enabled,page} from './tester-link.mjs
 import {readLimited} from './validation.mjs';
 
 const LIFE=86400,SIGNIN_LIFE=600,SESSION='__Host-pt_session',STATE='__Host-pt_signin';
-const STATE_RE=/^web\.(clans)\.[A-Za-z0-9_-]{43}$/,TOKEN_RE=/^[A-Za-z0-9_-]{43}$/;
+const STATE_RE=/^web\.(clans|guardian|fireteams)\.[A-Za-z0-9_-]{43}$/,TOKEN_RE=/^[A-Za-z0-9_-]{43}$/;
 const note=outcome=>console.log(JSON.stringify({event:'web_session',outcome}));
 const cookieOf=(request,name)=>(request.headers.get('cookie')||'').split(/;\s*/).find(c=>c.startsWith(name+'='))?.slice(name.length+1)||'';
 const setCookie=(name,value,age)=>`${name}=${value}; Path=/; Max-Age=${age}; HttpOnly; Secure; SameSite=Lax`;

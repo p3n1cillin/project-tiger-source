@@ -1,11 +1,13 @@
 // SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The players' pages: /clans and /week. scripts/build.mjs makes each page with an empty <div data-companion>, filled here
+// The players' pages: /clans, /week, /guardian and /fireteams. scripts/build.mjs makes each page with an empty <div data-companion>, filled here
 // for whoever asks. Plain HTML and forms, so they work without a script: a form posts to its own page, which answers
 // with a redirect (?done=) or with itself and what went wrong.
 // Signed out, no page shows a player's name. Everything a player typed goes through escape().
 import {clanState,clanAction} from './clans.mjs';
 import {rotation} from './friends.mjs';
+import {guardiansOf} from './guardians.mjs';
+import {fireteams,fireteamAction,ACTIVITY_MAX,NOTE_MAX,MOST_WANTED} from './fireteams.mjs';
 import {eventsFrom} from './patrol-events.mjs';
 import {overLimit} from './tester-relay.mjs';
 import {webSession,webForm} from './web-session.mjs';
@@ -33,7 +35,7 @@ const signInBar=(s,page)=>!s?`<div class="actions"><a class="button primary" hre
 
 const clans={
  done:{create:'Your clan is there.',join:'You’re in.',leave:'You left your clan.',invite:'Invited. They join from this page, the launcher or Discord.',kick:'Done.',open:'Anyone can join your clan now.',close:'Your clan is by invitation now.',signout:'You are signed out.'},
- async act(env,s,fields,now){
+ async act(env,s,fields,{now}){
   const action=fields.get('action');
   if(!CLAN_ACTIONS.has(action))return 'That request was not understood.';
   return clanAction(env,s.me.account,action,{name:fields.get('name')||'',tag:fields.get('tag')||''},now);
@@ -72,7 +74,45 @@ const week={
  }
 };
 
-const pages={'/clans':clans,'/week':week};
+const guardian={
+ noindex:true,
+ done:{},
+ act:()=>'That request was not understood.',
+ async view(env,s,{zone}){
+  if(!s?.me)return s?'':'<p>Sign in to see your own Guardians on our servers: class, level, Light, what they wear, faction ranks, quests, bounties and the raids and strikes they finished. Nobody else sees them here.</p>';
+  const mine=await guardiansOf(env,s.me.account);
+  if(!mine)return '<p class="notice">Nothing of your Guardian has arrived here yet. It comes some minutes after you played on our servers.</p>';
+  const names=list=>list.length?`<ul>${list.map(x=>`<li>${escape(x)}</li>`).join('')}</ul>`:'<p>None.</p>';
+  return mine.guardians.map((g,i)=>`<section aria-labelledby="guardian-${i}"><h2 id="guardian-${i}">${escape(g.class||'Guardian')}</h2><p>Level ${g.level}${g.light===null?'':`, Light ${g.light}`}</p>`+
+   `<h3>Worn</h3>${g.gear.length?table(['Slot','Item'],g.gear.map(row=>row.map(escape)),'Worn gear'):'<p>Nothing.</p>'}`+
+   `<h3>Faction ranks</h3>${g.factions.length?table(['Faction','Rank'],g.factions.map(row=>row.map(escape)),'Faction ranks'):'<p>None yet.</p>'}`+
+   `<h3>Quests</h3>${names(g.quests)}<h3>Bounties</h3>${names(g.bounties)}`+
+   `<h3>Raids and strikes finished</h3>${g.finished.length?table(['Activity','Kind','Times'],g.finished.map(([kind,what,n])=>[escape(what),escape(kind),n]),'Raids and strikes finished'):'<p>None yet.</p>'}</section>`).join('')+
+   `<p class="caption">As saved on our servers and sent here on ${time(Date.parse(mine.updated_at),zone,DAY)}. Only you see this page.</p>`;
+ }
+};
+
+const teams={
+ noindex:true,
+ done:{post:'Your post is up.',join:'You joined. Meet them in the game.',leave:'You left.',close:'Your post is down.'},
+ act:(env,s,fields,ctx)=>fireteamAction(env,s.me.account,fields,ctx),
+ async view(env,s,{now,zone}){
+  if(!s?.me)return s?'':'<p>Sign in to see who is looking for players on our servers, join them, or post what you want to play.</p>';
+  const all=await fireteams(env,s.me.account,now),own=all.some(p=>p.mine),act=(action,inner)=>form(s,'/fireteams',action,inner);
+  const when=p=>p.starts==='tonight'?`Tonight, from ${time(Date.parse(p.starts_at),zone,DAY)}`:Date.parse(p.starts_at)<=now?'Now':time(Date.parse(p.starts_at),zone,DAY);
+  const change=p=>p.mine?act('close','<button class="button sm">Take it down</button>'):p.joined?act('leave',hidden('id',p.id)+`<button class="button sm" aria-label="Leave ${escape(p.name)}’s fireteam">Leave</button>`)
+   :p.members.length<p.wanted?act('join',hidden('id',p.id)+`<button class="button sm" aria-label="Join ${escape(p.name)}’s fireteam">Join</button>`):'Full';
+  const choice=(value,label,more='')=>`<label><input type="radio" name="starts" value="${value}"${more}> ${label}</label>`;
+  return `<h2>Looking for players</h2>`+(all.length?table(['What','When','Who','Joined','Change'],all.map(p=>[`${escape(p.activity)}${p.note?`<br><span class="caption">${escape(p.note)}</span>`:''}`,`${when(p)}<br><span class="caption">ends ${time(Date.parse(p.ends_at),zone,DAY)}</span>`,escape(p.name),`${p.members.length} of ${p.wanted}${p.members.length?': '+p.members.map(escape).join(', '):''}`,change(p)]),'Open posts'):'<p>Nobody is looking right now.</p>')+
+   `<p class="caption">Times are for ${escape(zone.replaceAll('_',' '))}.</p>`+
+   (own?'':`<h2>Post your own</h2>${act('post',field('activity','What do you want to play?',`minlength="3" maxlength="${ACTIVITY_MAX}"`)+
+    `<fieldset><legend>When</legend>${choice('now','Now',' checked')}${choice('tonight','Tonight, from 19:00')}${choice('at','At this time:')}<label for="at">Day and time</label><input id="at" name="at" type="datetime-local"></fieldset>`+
+    field('zone','Your time zone',`value="${escape(zone)}" maxlength="40"`)+field('wanted','How many players do you look for?',`type="number" min="1" max="${MOST_WANTED}" value="2"`)+
+    `<label for="note">Note, if you like (one line)</label><input id="note" name="note" maxlength="${NOTE_MAX}" autocomplete="off">`+button('Post',true))}<p class="caption">A post ends by itself: 2 hours after its start, or 5 hours for tonight. Signed-in players see it with your Guardian’s name.</p>`);
+ }
+};
+
+const pages={'/clans':clans,'/week':week,'/guardian':guardian,'/fireteams':teams};
 export const isCompanion=path=>Object.hasOwn(pages,path);
 
 const text=(status,message)=>new Response(message,{status,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}});
@@ -80,16 +120,16 @@ export async function companion(request,env,{now=Date.now()}={}){
  const url=new URL(request.url),path=url.pathname,page=pages[path],post=request.method==='POST';
  const real=url.hostname==='d1reimagined.com';// preview hosts run on the real database: nobody is signed in there
  if(!['GET','HEAD'].includes(request.method)&&!(post&&page.act&&real))return text(405,'This page does not take that.');
- const s=page.act&&real?await webSession(request,env,now):null,zone=zoneOf(request);
+ const s=page.act&&real?await webSession(request,env,now):null,zone=zoneOf(request),ip=request.headers.get('cf-connecting-ip')||'unknown';
  let status=200,wrong='';
  if(post){
   const fields=s&&await webForm(request,s);
   if(!s)[status,wrong]=[401,'You are not signed in any more. Sign in again.'];
   else if(!fields)[status,wrong]=[403,'That did not come from this page. Try again.'];
   else if(!s.me)[status,wrong]=[403,'You need a Guardian on our servers for that.'];
-  else if(await overLimit(env,request.headers.get('cf-connecting-ip')||'unknown',s.token,now,{bucket:'wfo',perKey:PER_SESSION_HOUR,perIp:PER_IP_HOUR}).catch(()=>0))[status,wrong]=[429,'Too many tries. Wait a while and try again.'];
+  else if(await overLimit(env,ip,s.token,now,{bucket:'wfo',perKey:PER_SESSION_HOUR,perIp:PER_IP_HOUR}).catch(()=>0))[status,wrong]=[429,'Too many tries. Wait a while and try again.'];
   else{
-   wrong=await page.act(env,s,fields,now,zone);
+   wrong=await page.act(env,s,fields,{now,ip});
    if(!wrong)return new Response(null,{status:303,headers:{Location:`${path}?done=${fields.get('action')}`,'Cache-Control':'no-store'}});
    status=400;
   }
@@ -99,5 +139,5 @@ export async function companion(request,env,{now=Date.now()}={}){
  const asset=await env.ASSETS.fetch(new Request(new URL(path+'/index.html',url),{headers:{Accept:'text/html'}}));
  if(!asset.ok)return asset;
  const html=(await asset.text()).replace('<div data-companion></div>',()=>`<div data-companion>${body}</div>`);
- return new Response(request.method==='HEAD'?null:html,{status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':page.act?'private, no-store':'private, max-age=60'}});
+ return new Response(request.method==='HEAD'?null:html,{status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':page.act?'private, no-store':'private, max-age=60',...page.noindex?{'X-Robots-Tag':'noindex'}:{}}});
 }
