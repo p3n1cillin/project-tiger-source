@@ -87,6 +87,7 @@ void d1_camera_apply(u64 camera, u8* stack, float* fov) { (void)camera, (void)st
 u8* d1_detour_stack(u64* regs) { return (u8*)regs; }
 void d1_damage(int dealt, int taken) { (void)dealt; (void)taken; }
 void d1_shot_request(void) {}
+void d1_shot_key(void) {}
 void d1_ui_mark(void) {}
 
 static void key(u32 type, u32 sc, int repeat) {
