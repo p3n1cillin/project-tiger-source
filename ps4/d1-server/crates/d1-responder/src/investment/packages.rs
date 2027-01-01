@@ -438,7 +438,7 @@ fn held_to_level(s: &Snapshot, vendor: u8, sale: u16, row: &crate::vendor::Sale)
 }
 
 /// `D1_DECLINE_PUSH=1`: a declined quest offer sends the profile again (its own content, at a new
-/// version), as an Accept does. Off by default: what closes the offer is a guess (#1502).
+/// version), as an Accept does. The profiles switch it on; that it closes the offer is a guess (#1502).
 fn decline_push() -> bool {
     std::env::var("D1_DECLINE_PUSH").is_ok_and(|v| v.trim() == "1")
 }
