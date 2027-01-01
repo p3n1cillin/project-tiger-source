@@ -28,6 +28,7 @@
 #include "render_int.h"
 #include "recpool.h"
 #include "d1precomp.h"
+#include "d1scene.h"
 #include "spirv.h"
 #include "vk_int.h"
 #include "target_pick.h"
@@ -2703,10 +2704,13 @@ static Target* get_target(u64 addr, u32 w, u32 h, VkFormat fmt, int depth, u32 l
     if (layers < 1) layers = 1;
     if (layers > 64) layers = 64;
     if (!w || !h || w > 16384 || h > 16384 || fmt == VK_FORMAT_UNDEFINED) return NULL;
+    // A scene a few lines smaller than the display (anti-aliasing at full size): images of exactly its size, or every texture of it is a copy
+    u32 sw, sh;
+    int full_aa = d1_scene_frame(&sw, &sh) && sh * 20 >= (u32)d1_render_height() * 19;
     Target* newest = find_target(addr);
     for (int i = tg_at(addr, 0); i >= 0; i = tg_at(addr, i + 1)) {
         Target* t = &D.tg[i];
-        if (t->kw == w && t->kh == h && t->fmt == fmt && t->depth == depth) {
+        if (t->kw == w && t->kh == h && t->fmt == fmt && t->depth == depth && !(full_aa && target_other_scene(t->w, t->h, ew, eh))) {
             if (t->layers < layers) promote_layers(t, layers);
             if (ew > t->w || eh > t->h) grow_extent(t, ew, eh);
             if (newest && newest != t && newest->wstamp > t->wstamp) carry_alias(newest, t);
@@ -2825,7 +2829,7 @@ static Target* sampled_target(u64 base, const u32 t[8]) {
     Target* own = NULL;
     for (int i = tg_at(base, 0); i >= 0; i = tg_at(base, i + 1)) {
         Target* c = &D.tg[i];
-        if (c->kw == pitch && c->w == w && c->h == h && !c->fresh && (!own || c->stamp > own->stamp)) own = c;
+        if (target_own(c->kw, c->w, c->h, pitch, w, h) && !c->fresh && (!own || c->stamp > own->stamp)) own = c;
     }
     if (!own) return newest;
     static int said;

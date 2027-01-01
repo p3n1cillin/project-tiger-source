@@ -23,6 +23,19 @@ void lab_tick(void) {
     static int n;
     float p[3], to[3], f[2];
     u64 player, unit;
+    if (!(n % 15)) {  // `width height` in $D1_LAB_DIR/scene: the size the scene is drawn at from now on (d1scene.c)
+        int w, h;
+        FILE* z = fopen(file("scene"), "r");
+        if (z) {
+            if (fscanf(z, "%d %d", &w, &h) == 2) {
+                *(u16*)(D1_EBOOT + 0x18DCC58) = (u16)w;
+                *(u16*)(D1_EBOOT + 0x18DCC5C) = (u16)h;
+                api->log("[lab] scene %dx%d", w, h);
+            }
+            fclose(z);
+            remove(file("scene"));
+        }
+    }
     if (++n % 15 || !api->unit(&player, &unit) || !api->pos(p)) return;
     FILE* q = fopen(file("go"), "r");
     if (q) {

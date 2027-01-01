@@ -49,7 +49,7 @@ void d1_scene_want(int height) {
     u32 dh = (u32)d1_render_height(), dw = (u32)d1_render_width(), h = (u32)height >= dh ? dh : (u32)height, w = h == dh ? dw : h * 16 / 9;
     // Eight lines less than the display, which nobody sees, and the scene goes to the upscaler in place of the game's anti-aliasing: it smooths the edges
     // over several frames. The width stays, for the GPU's tiles. Eight, so that the half, quarter and eighth of the scene
-    // are whole lines too: with two less, a tester's 4K picture had a strip of wrong pixels at the bottom edge (not seen on our own card).
+    // are whole lines too.
     if (h == dh && g_set.full_aa && d1_up_temporal(d1_upscale_kind())) h -= 8;
     u32 s = h == dh ? 0 : w << 16 | h;
     if (atomic_exchange(&g_scene, s) == s) return;
