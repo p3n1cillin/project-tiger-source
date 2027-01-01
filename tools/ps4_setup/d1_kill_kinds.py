@@ -24,11 +24,16 @@ FILTER = 0x18
 ENEMY, RACE_AT, KILLER_ANY, KILLER_ALL, CLASS, RANK = 0x24, 0x34, 0x60, 0xE0, 0x2C8, 0x2D8
 LABEL_LIST = 0x80800365
 RACES = {1: "cabal", 2: "fallen", 4: "hive", 6: "vex"}   # the Taken are a class label
-# the label -> our word. Left out: what is only reported for some of its kills (pulse rifle, sidearm, sword, launchers).
+# the label -> our word. Left out: what is only reported for some of its kills (pulse rifle, sidearm, launchers).
 WORDS = {"taken": "taken", "precision": "precision", "primary weapon": "primary", "special weapon": "special",
          "heavy weapon": "heavy", "auto rifle": "auto_rifle", "hand cannon": "hand_cannon", "scout rifle": "scout_rifle",
          "shotgun": "shotgun", "sniper rifle": "sniper_rifle", "energy weapon": "fusion_rifle", "melee": "melee",
-         "grenade": "grenade", "super": "super"}
+         "grenade": "grenade", "super": "super",
+         # Of an enemy the sword is told beside its rank alone: of every other kill with one nothing says so. The names of the
+         # content: "attached" is a grenade that sticks, "axe" the Iron Battle Axe.
+         "sword": "sword", "attached": "attached", "axe": "relic_axe",
+         # Supers of the content's own names, an enemy's and a Guardian's defeat alike
+         "ghost gun": "golden_gun", "shadow strike": "arc_blade", "radiance": "radiance"}
 # the enemy itself, by the name the game's content gives it: with its race before it or without (the Acolyte is a trooper, the
 # Colossus a gladiator, the Cyclops a titan, the Shrieker most likely the nightmask)
 UNITS = ("dreg", "shank", "servitor", "vandal", "captain", "invisible", "thrall", "trooper", "knight", "wizard", "ogre", "nightmask",
@@ -38,8 +43,8 @@ WORDS |= {race + unit: unit for unit in UNITS for race in ("", "fallen_", "hive_
 LABELS = {fnv1(k.encode()): v for k, v in WORDS.items()} | {0xA4FB017C: "major", 0x8AA6EBC8: "ultra"}
 # of a player's death every weapon is reported, and the ability by its name
 ABILITIES = ("blink strike", "throwing knife", "shoulder charge", "disintegrate", "burning punch", "arc lightning", "scorch",
-             "fist of havoc", "thermal hammer", "nova bomb", "radiance")
-PLAYER_LABELS = {k: v for k, v in LABELS.items() if v not in UNITS} | {fnv1(k.encode()): k.replace(" ", "_") for k in ("pulse rifle", *ABILITIES)}
+             "fist of havoc", "thermal hammer", "nova bomb", "void bow", "smoke bomb")
+PLAYER_LABELS = {k: v for k, v in LABELS.items() if v not in UNITS} | {fnv1(k.encode()): k.replace(" ", "_") for k in ("pulse rifle", "sidearm", *ABILITIES)}
 
 
 def kinds(data):

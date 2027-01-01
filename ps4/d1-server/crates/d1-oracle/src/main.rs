@@ -2694,7 +2694,6 @@ const SERVE_END: &str = "\u{1}D1-ORACLE-END";
 /// `d1-oracle serve`: run one command per stdin line in this process (see [`Cmd::Serve`]).
 fn serve() -> anyhow::Result<ExitCode> {
     use std::io::{BufRead, Write};
-    d1_eboot::image::cache_opened_images(true);
     let stdin = std::io::stdin();
     for line in stdin.lock().lines() {
         let line = line?;

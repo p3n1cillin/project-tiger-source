@@ -1530,6 +1530,7 @@ dependencies = [
  "d1-build",
  "d1-eboot",
  "d1-pkg",
+ "libc",
  "serde",
  "serde_json",
  "unicorn-engine",

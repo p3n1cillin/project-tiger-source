@@ -36,6 +36,9 @@ d1-eboot = { path = "../d1-eboot" } # GPL-2.0-or-later, this workspace
 # the GPL-2.0 `unicorn-engine` to a second crate; `d1-oracle -> d1-pkg` keeps it confined to one.
 d1-pkg = { path = "../d1-pkg" }     # GPL-2.0-or-later, this workspace
 
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"                       # MIT OR Apache-2.0 - one guest window shared by every harness
+
 [lib]
 name = "d1_oracle"
 path = "src/lib.rs"
