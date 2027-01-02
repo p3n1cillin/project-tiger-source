@@ -678,12 +678,27 @@ class SetRunDryRun(unittest.TestCase):
         text = (logs / 'server-environment.txt').read_text(encoding='utf-8')
         return dict(l.split('=', 1) for l in text.splitlines()), (logs / 'set.log').read_text(encoding='utf-8'), r.stdout
 
-    def test_together_imports_each_players_guardian_unless_fresh(self):
-        env, _, _ = self.run_set('together')
-        self.assertEqual(env['D1_MP_ONE_PLAYER'], '0')   # or everyone would share one account
+    def test_only_test_together_ever_takes_a_guardian_from_another_store(self):
+        for flags in ([], ['items.on', 'store-lab.on', 'chat.on'], ['together-new.on']):
+            for session in ('together', 'modded'):
+                env, _, _ = self.run_set(session, tester=session, tier='tester', flags=flags)
+                self.assertEqual(env['D1_STORE_IMPORT'], '', (session, flags))
+                self.assertEqual(env['D1_MP_ONE_PLAYER'], '0')   # or everyone would share one account
+        env, _, _ = self.run_set('test-together', tester='test-together', tier='tester')
         self.assertTrue(env['D1_STORE_IMPORT'].endswith('1.players.tsv'), env['D1_STORE_IMPORT'])
-        env, _, _ = self.run_set('together', flags=['together-fresh.on'])
-        self.assertEqual(env['D1_STORE_IMPORT'], '')   # Our servers' own Guardians: no copy of the Test server's
+
+    def test_a_shared_set_has_tim_and_never_the_item_manager_that_gives(self):
+        for session in ('together', 'test-together', 'modded'):
+            env, log, out = self.run_set(session, tester=session, tier='tester', flags=['items.on', 'store-lab.on', 'store-saved-orbit.on'])
+            self.assertEqual(env['D1_TIM_BIND'], '127.77.1.1:8777', session)
+            self.assertTrue(env['D1_TIM_SECRET_FILE'].endswith('1.seat'), env['D1_TIM_SECRET_FILE'])
+            self.assertTrue(env['D1_TIM_PAGE'].endswith('/private/tim') and env['D1_TIM_NAMES'].endswith('/private/item-names'), session)
+            self.assertNotIn('item_manager.py', out, session)
+            self.assertIn('never in a shared set', log)
+            env, _, _ = self.run_set(session, tester=session, tier='tester')
+            self.assertNotIn('D1_TIM_BIND', env, session)
+        env, _, _ = self.run_set('mission1', flags=['items.on', 'store-lab.on'])   # a tester's own set: the item manager, with TIM in it
+        self.assertNotIn('D1_TIM_BIND', env)
 
     def test_crucible_fill_can_be_limited_to_the_test_servers(self):
         for session, flags, expected in (
@@ -727,17 +742,17 @@ class SetRunDryRun(unittest.TestCase):
 
     def test_test_together_is_the_shared_set_with_testers_own_guardians_and_no_item_manager(self):
         ours, _, _ = self.run_set('together')
-        flags = ['together-fresh.on', 'items.on', 'store-lab.on']
+        flags = ['store-lab.on']
         env, log, out = self.run_set('test-together', tester='test-together', tier='tester', flags=flags)
         self.assertEqual(env['D1_MP_ONE_PLAYER'], '0')
         self.assertEqual(env['D1_STORE_DIR'], self.store.as_posix())   # the relay's own folder for this set
-        self.assertTrue(env['D1_STORE_IMPORT'].endswith('1.players.tsv'), env['D1_STORE_IMPORT'])   # not about together-fresh
+        self.assertTrue(env['D1_STORE_IMPORT'].endswith('1.players.tsv'), env['D1_STORE_IMPORT'])
         self.assertEqual((env['D1_CREATE_IF_NEW'], env['D1_CHARACTER_SELECT']), ('1', '1'))
         self.assertIn('test-together: the shared set', log)
         self.assertNotIn('item-manager:', out)
         # together-new.on is Our servers' flag: test-together has it either way, and is otherwise the same server set
         new, _, _ = self.run_set('together', flags=['together-new.on'])
-        same = lambda e: {k: v.replace('test-together', 'talice') for k, v in e.items() if '/logs/' not in v}
+        same = lambda e: {k: v.replace('test-together', 'talice') for k, v in e.items() if '/logs/' not in v and k != 'D1_STORE_IMPORT'}
         self.assertEqual(same(env), same(new))
         self.assertNotIn('D1_CREATE_IF_NEW', ours)   # and together without its flag is as before
         for tier in ('public', None):

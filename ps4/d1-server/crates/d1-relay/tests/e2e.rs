@@ -3344,6 +3344,46 @@ async fn a_shared_seat_is_vouched_on_shadnets_seat_port_only() {
     tokio::time::timeout(Duration::from_secs(20), plain.accept()).await.unwrap().unwrap();
 }
 
+/// The items stream of a shared set begins with whose it is, in the relay's words; a tester's own set gets nothing in front.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_items_stream_of_a_shared_set_says_whose_it_is() {
+    for (session, vouched) in [("together", true), ("test-together", true), ("modded", true), ("orbit", false)] {
+        let port = items_free_port();
+        let (url, _) = items_server(TARGET_LOOP, Some(port)).await;
+        let items = TcpListener::bind((ip(TARGET_LOOP), port)).await.unwrap();
+        let (mut sink, mut stream) = raw_connect(&url).await;
+        let ack = raw_hello_as(&mut sink, &mut stream, KEY, session).await;
+        assert_eq!(ack["items"], true, "{session}: {ack}");
+        raw_open_items(&mut sink, 1).await;
+        let (mut s, _) = tokio::time::timeout(Duration::from_secs(10), items.accept()).await.unwrap().unwrap();
+        // What a client sends first is never taken for the relay's line.
+        sink.send(Message::Binary(Frame::Data { id: 1, data: b"{\"name\":\"bob\"}\n".to_vec() }.encode().into())).await.unwrap();
+        let mut line = Vec::new();
+        while line.last() != Some(&b'\n') {
+            line.push(tokio::time::timeout(Duration::from_secs(10), s.read_u8()).await.unwrap().unwrap());
+        }
+        let line: serde_json::Value = serde_json::from_slice(&line).unwrap();
+        if vouched {
+            assert_eq!((&line["name"], &line["tester"]), (&ack["player"], &serde_json::json!("alice")), "{session}");
+        } else {
+            assert_eq!(line, serde_json::json!({ "name": "bob" }), "{session}");
+        }
+    }
+}
+
+/// A Guardian played on somebody's PC while Our servers were away never comes back: sending one ends the session.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_client_can_hand_the_server_a_guardian() {
+    let (url, _) = items_server(TARGET_LOOP, None).await;
+    for session in ["together", "orbit"] {
+        let (mut sink, mut stream) = raw_connect(&url).await;
+        assert_eq!(raw_hello_as(&mut sink, &mut stream, KEY, session).await["ok"], true);
+        sink.send(Message::Binary(Frame::Guardian { last: true, data: b"{}".to_vec() }.encode().into())).await.unwrap();
+        let ended = async { while let Some(Ok(m)) = stream.next().await { if matches!(m, Message::Close(_)) { break; } } };
+        tokio::time::timeout(Duration::from_secs(10), ended).await.expect("the session goes on");
+    }
+}
+
 // ---- "reset my Guardian" ----
 
 /// `POST /relay/v1` with a bearer key: (status, body).

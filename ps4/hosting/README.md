@@ -245,7 +245,7 @@ Files in `D1H_FLAGS_DIR` (the scripts' own folder on the hosted server; `<home>/
 | `store-pick.on` | the store stays on in sets that play a picked activity (otherwise they run on the shared fixture Guardian, armed from sign-in) |
 | `pick-arm.off` | revert a store-off pick to the plain tutorial profile |
 | `mission-gear.off` | a store-off pick's shared Guardian wears the tutorial gear only, not a full set (#966) |
-| `items.on` | every set with a store also runs one hosted item manager (below); the relay is given `--items-port` (`up` passes it when the flag exists, `install-systemd` renders it into the relay unit when the flag exists at render time). Absent: nothing changes anywhere |
+| `items.on` | every tester's own set with a store also runs one hosted item manager, and the shared sets have TIM (both below); the relay is given `--items-port` (`up` passes it when the flag exists, `install-systemd` renders it into the relay unit when the flag exists at render time). Absent: nothing changes anywhere |
 | `chat.on` | the chat mod's server side in `together` and `test-together` (below). Absent: nothing changes |
 
 ### The item manager of a set (`items.on`)
@@ -271,6 +271,17 @@ read-only for the service user only if you make it so (`d1-release` as root does
 a separate uid per set (or a firewall rule on the owner uid) and `IPAddressDeny=any` with `IPAddressAllow=localhost` on the set unit. Until
 those are in place another set's process of the same user can reach this port on a neighbour's loopback address, so turn `items.on` on
 only where you accept that.
+
+### TIM in the shared sets (`items.on`)
+
+`together`, `test-together` and `modded` never run the item manager. Their responder answers TIM itself on the same address and
+port (`D1_TIM_BIND`, `crates/d1-responder/src/tim.rs`): the `/tim/` page, reading, moving between a Guardian and the vault,
+equipping and locking, by the rules of the game's own requests. It has no call that gives, edits or deletes anything. Whose
+Guardians a connection sees is what the relay says in front of it, with the set's secret (`<slot>.seat`), never what the page asks.
+
+The page is not part of a release. Build it once (Node 22 with corepack, internet), readable by the service user, and again when
+`tools/tim/` changes: `python3 tools/tim/build.py --out <D1H_PRIVATE>/tim`. It also needs `<D1H_PRIVATE>/item-names` (above).
+`set.log` says which file is missing. With the page there, the item manager of a tester's own set shows it at `/tim/` too.
 
 ### Public events (off with `public-events.off`)
 
@@ -353,18 +364,19 @@ Switch it on once: `systemctl daemon-reload && systemctl enable --now d1-guardia
 
 The relay's `together` session is one shared set for everybody who picks it (`sessions/together.env` makes it offered). `d1-set-run`
 runs it as an orbit set with its own store (`D1H_STORE_ROOT/together`), the shared-instance and social knobs, and ShadNet in
-per-client identity mode with invitations pushed to the games. At each start `d1-slot` lists every key's player name and store
-folder (`d1-together-players`, from the relay's `keys.json`; `D1H_KEYS_FILE` if it is not `<D1H_STORE_ROOT>/../keys.json`) and the
-set imports a copy of each Guardian; their own stores are only read. Accounts made while it runs join at its next start.
+per-client identity mode with invitations pushed to the games. A new player makes a new Guardian: nothing from any other store
+comes into `together` or `modded`, and there is no switch for it.
 
 `modded` (`sessions/modded.env`) is a third set like `test-together` below: the Modded servers, where players bring the mods that change how
 the game plays, with their own Guardians. `sessions/modded.lab-only` keeps it to the dev keys.
 
 `test-together` (`sessions/test-together.env`) is the same thing for the Test servers: a second set with its own players,
 store (`D1H_STORE_ROOT/test-together`) and logs, for tester keys only (`d1-slot` and `d1-set-run` refuse any other tier).
-It ignores `together-fresh.on` and `together-new.on`: each player starts from a copy of their own Test server Guardian,
-and makes a new one when they have none. Like `together` it takes one slot and runs no item manager, which edits one
-store per set and could not keep players out of each other's Guardians. `D1R_PAUSE_FILE` holds off starts of it too. While the file `D1R_DIRECT_FILE` names exists,
+It ignores `together-new.on`: each player starts from a copy of their own Test server Guardian,
+and makes a new one when they have none. At each start `d1-slot` lists every key's player name and store folder
+(`d1-together-players`, from the relay's `keys.json`; `D1H_KEYS_FILE` if it is not `<D1H_STORE_ROOT>/../keys.json`) and the set
+copies from there; those stores are only read. Accounts made while it runs join at its next start. Like `together` it takes one
+slot and has TIM but no item manager that gives. `D1R_PAUSE_FILE` holds off starts of it too. While the file `D1R_DIRECT_FILE` names exists,
 its players' own UDP goes straight from PC to PC where that works (`crates/d1-relay/src/direct.rs`).
 While the file `D1R_TAKEOVER_FILE` names exists, the players of `together` can go on without us when we are gone
 ([docs/players-pcs-take-over.md](../../docs/players-pcs-take-over.md)). Before an update write the time it is over at the latest into it
