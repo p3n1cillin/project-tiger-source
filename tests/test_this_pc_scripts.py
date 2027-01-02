@@ -8,6 +8,7 @@ import io
 import json
 import os
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -97,9 +98,19 @@ class ThisPcScripts(unittest.TestCase):
         self.assertEqual(here['D1_SANDBOX'], '1')
         self.assertEqual(json.loads((Path(here['D1_SCRIPTS_MOD']) / 'mod.json').read_text(encoding='utf-8')), {'missions': []})     # no draft
         self.assertEqual(hosted.get('D1_SCRIPTS_MOD', ''), '')
-        keys = set(keys) - {'D1_SCRIPTS_STATE', 'D1_SANDBOX', 'D1_SCRIPTS_MOD'}
+        self.assertTrue(here['D1_SCRIPTS_RECORD'].endswith('/recordings'), here['D1_SCRIPTS_RECORD'])    # our servers' is beside their logs
+        keys = set(keys) - {'D1_SCRIPTS_RECORD', 'D1_SCRIPTS_STATE', 'D1_SANDBOX', 'D1_SCRIPTS_MOD'}
         self.assertGreater(len(keys), 60)
         self.assertEqual({k: (here.get(k, ''), hosted.get(k, '')) for k in sorted(keys) if here.get(k, '') != hosted.get(k, '')}, {}, '(This PC, hosted)')
+
+    def test_our_servers_never_load_a_draft_or_mod_even_when_a_session_names_one(self):
+        tool = runpy.run_path(str(HOSTING / 'd1-render-env'))
+        sessions = self.run_dir / 'sessions'
+        sessions.mkdir(exist_ok=True)
+        (sessions / 'base.env').write_text('D1_SCRIPTS_MOD=/opt/mods/theirs\n', encoding='utf-8')
+        (sessions / 'orbit.env').write_text('D1_SCRIPTS_MOD=/opt/mods/theirs\n', encoding='utf-8')
+        tool['render'].__globals__['SESSIONS'] = str(sessions)
+        self.assertEqual(tool['render']('orbit', {})['D1_SCRIPTS_MOD'], '')
 
     def test_a_picked_mission_starts_in_it_with_a_ready_made_guardian(self):
         code, said, out = self.tool(lambda *_: self.got, '--activity', '213')

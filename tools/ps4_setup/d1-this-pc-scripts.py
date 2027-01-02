@@ -130,6 +130,7 @@ def knobs(node, run, got, activity=0):
     out['server', 'D1_SANDBOX'] = '1'
     out['sidecar', 'D1_SCRIPTS_STATE'] = out['emulator', 'D1_MISSION_STATE'] = '${RUN}/mission-state'
     out['sidecar', 'D1_SCRIPTS_MOD'], phase = draft(got['bundles'], activity)
+    out['sidecar', 'D1_SCRIPTS_RECORD'] = '${RUN}/recordings'     # for the sandbox's "My last runs"; on our servers too
     if phase:
         out['server', 'D1_AH_SCRIPTS_START_PHASE'] = f'{activity}:{phase}'
     out['emulator', 'D1_MISSION_CONTROL'] = '${RUN}/ah-control.txt'

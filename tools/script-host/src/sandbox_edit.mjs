@@ -100,6 +100,7 @@ export function summary(draft, info) {
   const itemsOf = (p) => p?.steps.filter((s) => !s.off).flatMap((s) => s.items) ?? [];
   const out = [];
   for (const p of draft.phases) {
+    if (itemsOf(p).length === 0) continue; // left out: the last line says which are played
     const before = itemsOf(original.phases.find((x) => x.phase === p.phase));
     const after = itemsOf(p);
     const was = new Map(before.map((item) => [item.id, item]));

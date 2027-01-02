@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { $, act, api, app, el, place, say } from "./common.js";
+import { $, act, api, app, button, el, place, say, select } from "./common.js";
 import { plain } from "./draft_ops.js";
 import { initList, refreshList, drawList, showRow } from "./list.js";
 import * as map2d from "./map2d.js";
-import { openShared, shareDraft, toProject } from "./share.js";
+import { areaOf, challenge, CHALLENGES, possible } from "./challenges.js";
+import { closeDialog, dialog, openShared, shareDraft, toProject } from "./share.js";
 import { checkChange, exportPatch, dropRow, editor, follow, markRunning, openMission, playInGame, render, renderInspector, takeApart, undo } from "./strip.js";
 import { createView3d } from "./view3d.js";
 
@@ -378,6 +379,69 @@ $("drafts").onchange = async () => {
 $("playdraft").onclick = async () => {
   if (await api("/api/open", { draft: editor.mission.draft.name })) act("play");
 };
+// ---- New challenges, and how far each mission gets ----------------------------------------------------------------
+
+$("newchallenge").onclick = async () => {
+  if (!editor.mission) return say("open a world first");
+  const world = editor.mission.draft.world;
+  const { draft, uses } = (await api(`/api/mission?world=${encodeURIComponent(world)}`)) ?? {}; // the world's own, whatever draft is open
+  if (!draft) return undefined;
+  const areas = draft.phases.map((p) => [p.phase, areaOf(draft, p.phase, uses, app.rows, place)]);
+  const make = async (kind, phase) => {
+    closeDialog();
+    const title = CHALLENGES[kind].title;
+    const taken = [...$("drafts").options].map((o) => o.value);
+    const base = `${kind}-${world}`.replaceAll("_", "-").slice(0, 28);
+    let name = base;
+    for (let n = 2; taken.includes(name); n++) name = `${base}-${n}`;
+    if (!(await takeApart(name, challenge(draft, kind, phase, new Map(areas).get(phase)), title))) return;
+    await openDraft(name);
+    say(`${title}: play it in the simulation with Play draft, or for real with Play in the game`);
+  };
+  return dialog("New challenge", ...Object.entries(CHALLENGES).map(([kind, c]) => {
+    const fit = areas.filter(([, area]) => possible(kind, area));
+    const line = el("p", {}, el("strong", { textContent: c.title }), ` ${c.text} `);
+    if (!fit.length) return (line.append("No area of this mission has enough for it."), line);
+    let phase = fit[0][0];
+    line.append(select(fit.map(([p, a]) => [p, `${p}: ${a.squads.length} groups, ${a.triggers.length} points`]), phase, (v) => (phase = v), `Area for ${c.title}`), button("Make", () => make(kind, phase)));
+    return line;
+  }), el("p", {}, button("Close", closeDialog)));
+};
+
+$("plays").onclick = async () => {
+  const show = async (found) => {
+    if (!found) return;
+    const order = (w) => (w.error ? 0 : w.outcome === "complete" ? 2 : 1);
+    const rows = [...found.worlds].sort((a, b) => order(a) - order(b) || a.world.localeCompare(b.world));
+    const box = dialog("How far each mission gets", el("p", { textContent: "The simulated player alone, without the game: what stands still here is worth a look, what gets to the end can still stand still in the game." }),
+      el("p", {}, button(found.running ? `Running: ${found.worlds.length} of ${found.of ?? "all"}` : "Run them all (some minutes, in the background)", async () => show(await api("/api/plays", {})), { disabled: found.running }), button("Close", closeDialog)),
+      el("table", {}, ...rows.map((w) => el("tr", {}, el("td", {}, button(w.world, async () => { closeDialog(); $("world").value = w.world; $("open").click(); })),
+        el("td", { textContent: w.error ? `did not run: ${w.error}` : w.outcome === "complete" ? `✔ to the end in ${Math.round(w.seconds / 60)} min` : `✖ stops at step ${w.step}, ${w.name}` })))));
+    if (found.running) setTimeout(async () => box.open && box.querySelector("table") && show(await api("/api/plays")), 5000);
+  };
+  await show(await api("/api/plays"));
+};
+
+// The last runs of This PC, and what the scripts of now make of one.
+$("recordings").onclick = async () => {
+  const runs = await api("/api/recordings");
+  if (!runs) return;
+  const said = (r) => [`${Math.round(r.seconds / 60)} min, ${r.scripts}. Then: ${r.then === "stood" ? `stood still ${r.seconds_there} s in ${r.step}` : "went on"}. Now: ${r.now}${r.now === "stands" ? ` in ${r.at}` : ""}.`,
+    ...(r.still?.waits ?? []).map((w) => `longest wait, ${r.still.seconds} s in ${r.still.step}: ${w}`)].join("\n");
+  dialog("My last runs", el("p", { textContent: runs.length ? "Every mission played on This PC is recorded. Replay plays one again with the scripts of now, without the game, and says where it stands still." : "No recording yet: play a mission on This PC first." }),
+    el("ul", {}, ...runs.map((run) => {
+      const note = el("pre");
+      const go = button("Replay", async () => {
+        Object.assign(go, { disabled: true });
+        note.textContent = "Playing it again…";
+        const r = await api("/api/replay", { id: run.id });
+        note.textContent = r ? said(r) : $("status").textContent;
+        go.disabled = false;
+      });
+      return el("li", {}, `${run.activity}, ${new Date(run.at).toLocaleString()} `, go, note);
+    })), el("p", {}, button("Close", closeDialog)));
+};
+
 const openDraft = async (name) => {
   await drafts();
   if (await api("/api/open", { draft: name })) await openMission(undefined, name);

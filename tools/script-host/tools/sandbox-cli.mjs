@@ -5,7 +5,7 @@
 // The mission sandbox without its page, with JSON for other tools. Offline, synthetic: not in-game.
 //
 //   sandbox-cli.mjs check --world W | --all [--json] [--no-wipe] [--jobs 2] [--out FILE]
-//   sandbox-cli.mjs play --world W [--from N] [--limit SECONDS] [--json]
+//   sandbox-cli.mjs play --world W | --all [--from N] [--limit SECONDS] [--json] [--jobs 2]
 //   sandbox-cli.mjs back <activity-host.log> [--at SECONDS] [--run N] [--json]
 //   sandbox-cli.mjs take --world W --draft NAME         a draft: a copy of the mission to change
 //   sandbox-cli.mjs steps --draft NAME                  its steps and items, with their ids
@@ -44,24 +44,39 @@ export async function check({ world, maps = mapsDir(), wipe = true, scripts = jo
 export const jobsOf = (jobs) => Math.max(1, Math.trunc(jobs) || 2);
 
 // Every world, each in a process of its own (a world's script options are read from the environment).
-export async function checkAll({ maps = mapsDir(), wipe = true, jobs = 2, say = () => {} }) {
+async function everyWorld({ args, maps, jobs, failed, say, each = () => {} }) {
   const worlds = listWorlds(maps).map((w) => w.world);
   const results = new Array(worlds.length);
   let next = 0;
   const one = async () => {
     for (let i = next++; i < worlds.length; i = next++) {
-      const args = [CLI, "check", "--world", worlds[i], "--maps", maps, "--json", ...(wipe ? [] : ["--no-wipe"])];
-      results[i] = await new Promise((done) => execFile(process.execPath, args, { maxBuffer: 1 << 26, timeout: 10 * 60 * 1000 }, (error, out, err) => {
+      const [command, ...more] = args;
+      const argv = [CLI, command, "--world", worlds[i], "--maps", maps, "--json", ...more];
+      results[i] = await new Promise((done) => execFile(process.execPath, argv, { maxBuffer: 1 << 26, timeout: 10 * 60 * 1000 }, (error, out, err) => {
         try {
           done(JSON.parse(out));
         } catch {
-          done({ world: worlds[i], problems: [], skipped: [], error: String(err || error?.message || "no answer").trim().split("\n").at(-1) });
+          done({ world: worlds[i], ...failed, error: String(err || error?.message || "no answer").trim().split("\n").at(-1) });
         }
       }));
       say(`${i + 1}/${worlds.length} ${worlds[i]}`);
+      each(results.filter(Boolean), worlds.length);
     }
   };
   await Promise.all(Array.from({ length: jobsOf(jobs) }, one));
+  return results;
+}
+
+// How far the simulated player gets in every mission; `plays.json`, which the page shows, grows with each.
+export async function playAll({ maps = mapsDir(), jobs, limit = 1800, out, say = () => {} }) {
+  const write = (list, of) => writeFileSync(out, JSON.stringify({ at: Date.now(), of, worlds: list.map(({ world, summary, error }) => (error ? { world, error }
+    : { world: summary.summary, outcome: summary.outcome, step: summary.step, seconds: summary.seconds, name: summary.steps_walked.at(-1)?.name })) }));
+  mkdirSync(dirname(out), { recursive: true });
+  await everyWorld({ args: ["play", "--limit", String(limit)], maps, jobs, say, each: write });
+}
+
+export async function checkAll({ maps = mapsDir(), wipe = true, jobs = 2, say = () => {} }) {
+  const results = await everyWorld({ args: ["check", ...(wipe ? [] : ["--no-wipe"])], maps, jobs, failed: { problems: [], skipped: [] }, say });
   const counts = {};
   for (const p of results.flatMap((r) => r.problems)) {
     const id = `${p.kind} ${p.sure}${p.likely ? " (probably on purpose)" : ""}`;
@@ -198,9 +213,12 @@ async function main([command, ...argv]) {
     return undefined;
   }
   if (command === "play") {
-    if (!world) throw new Error("play wants --world");
+    if (argv.includes("--all")) {
+      return playAll({ maps, jobs: Number(option(argv, "--jobs") ?? 2), limit: Number(option(argv, "--limit") ?? 1800), out: resolve(option(argv, "--out") ?? join(dataDir(), "plays.json")), say: (l) => console.error(l) });
+    }
+    if (!world) throw new Error("play wants --world W or --all");
     const from = option(argv, "--from") === undefined ? undefined : Number(option(argv, "--from"));
-    const result = await headless({ world, maps, from, limit: Number(option(argv, "--limit") ?? 1800) });
+    const result = await headless({ world, maps, from, scripts: option(argv, "--scripts"), limit: Number(option(argv, "--limit") ?? 1800) });
     if (json) return print(result);
     console.log(`${world}: ${result.summary.outcome} after ${result.summary.seconds} s of simulation, step ${result.summary.step}`);
     for (const f of result.findings) console.log(`  [${f.t} s] ${f.finding}: ${f.text}`);

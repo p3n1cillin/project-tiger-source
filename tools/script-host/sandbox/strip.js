@@ -5,6 +5,7 @@
 // mission is read-only until it is taken apart.
 import { $, act, api, app, button, el, place, say, select } from "./common.js";
 import * as ops from "./draft_ops.js";
+import { closeDialog, dialog } from "./share.js";
 
 const TRACKS = [["goals", "Goal"], ["squads", "Enemies"], ["triggers", "Triggers"], ["objects", "Consoles, doors"], ["lines", "Talk, music"], ["films", "Films"]];
 const TRACK_OF = { squad: "squads", objective: "goals", sequence: "lines", film: "films", object: "objects", trigger: "triggers", member: "squads" };
@@ -55,9 +56,9 @@ export function undo(redo = false) {
   save(from.pop());
 }
 
-export async function takeApart(name) {
+export async function takeApart(name, made = editor.mission?.draft, title = name) {
   if (!editor.mission) return say("open a world first");
-  const answer = await api("/api/draft", { draft: { ...editor.mission.draft, name, title: name } });
+  const answer = await api("/api/draft", { draft: { ...made, name, title } });
   if (!answer) return undefined;
   Object.assign(editor, { mission: answer, editing: true, past: [], future: [] });
   render();
@@ -91,12 +92,18 @@ export async function playInGame() {
 export async function checkChange() {
   await saving;
   const draft = editor.mission.draft;
-  say("checking your change (the world's own mission is run too)...");
+  say("checking your change (the world's own mission is run too; about a minute)...");
   const answer = await api("/api/check", { draft: draft.name });
   if (!answer || editor.mission.draft !== draft) return;
   editor.check = answer;
+  const went = ({ outcome, seconds, step }) => (outcome === "complete" ? `plays to the end in ${Math.round(seconds / 60 * 10) / 10} min` : `stops at step ${step}`);
   say(answer.problems.length ? `${answer.problems.length} new problem(s)` : "the check found nothing new");
   render();
+  dialog("Check my change",
+    el("p", { textContent: `${answer.changed.outcome === "complete" ? "✔" : "✖"} Your change ${went(answer.changed)} in the simulation. The world's own mission ${went(answer.own)}.` }),
+    el("p", { textContent: answer.problems.length ? `✖ ${answer.problems.length} new problem(s) the world's own mission does not have:` : "✔ No new problem against the world's own mission." }),
+    el("ul", {}, ...answer.problems.map((p) => el("li", {}, p.text, el("small", { textContent: ` ${p.file ? `${p.file.split("/").at(-1)}:${p.line}` : p.sure}` })))),
+    el("p", {}, button("Close", closeDialog)));
 }
 
 // ---- What a row becomes when it is dropped on a step ----------------------------------------------------------------
