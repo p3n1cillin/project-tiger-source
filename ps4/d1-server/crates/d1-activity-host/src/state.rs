@@ -7113,7 +7113,7 @@ mod tests {
         assert!(told(&mut a).is_empty() && told(&mut c).is_empty(), "once");
         let (mut b, epoch, again) = member(3, "city_tower_d1");
         assert_eq!((epoch, again), (1, b_ran), "the place is free for the next one, who starts where the others are");
-        // Whoever ran the hall walks out of it: one who is there goes on with its people, or each of them stands there twice.
+        // Whoever ran the hall walks out of it: the next one's game makes its people anew, so the old ones go first, or each of them stands there twice.
         let in_area = |i: &mut ActivityInstance, area: u32, at: Instant| {
             let mut udt21 = vec![0u8; 0x220];
             udt21[0xB8..0xBC].copy_from_slice(&(area << 3).to_le_bytes());
@@ -7129,9 +7129,8 @@ mod tests {
         image[4..].copy_from_slice(&hall.to_struct_bytes());
         a.on_client_message(&ClientMessage::Other { user_defined_type: 32, struct_image: image }, now);
         in_area(&mut a, 0, now); // answered with A's own step
-        let none = crate::entity::EntitySlotMask::empty();
-        assert_eq!((told(&mut b), told(&mut c)), (vec![(23, 2, hall.clone())], vec![(23, 2, none)]));
-        // The first member leaves, with all it still ran: the hall's people stay.
+        assert_eq!((told(&mut b), told(&mut c)), (vec![(24, 2, hall.clone())], vec![(24, 2, hall.clone())]));
+        // The first member leaves, with all it still ran.
         drop(a);
         let mut rest = a_ran;
         rest.subtract(&hall);
