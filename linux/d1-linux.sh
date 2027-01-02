@@ -261,7 +261,8 @@ friends_env() { # as the set of Our servers (ps4/hosting/d1-set-run, together); 
         D1_AH_SHARED_INSTANCES=1 D1_AH_DISTINCT_HOST_IDS=1 D1_AH_PUBLIC_GROW=1 D1_SOCIAL=1 D1_SOCIAL_STOCK=0 D1_CREATE_IF_NEW=1 D1_CHARACTER_SELECT=1 D1_SHADNET_PUSH=127.0.0.1:31316
     unset D1_STORE_IMPORT D1_MM_MIN_PLAYERS D1_MM_START_WAIT_S
     # Somebody was playing: straight on with the Guardian they had. The relay asks the activity host what they do, and goes back only from orbit.
-    [[ -z "$SERVE" ]] || export D1_CHARACTER_SELECT=0 D1_DISCORD_STATUS_QUERY=1
+    # A mission that ran goes on here (docs/the-mission-goes-on.md).
+    [[ -z "$SERVE" ]] || export D1_CHARACTER_SELECT=0 D1_DISCORD_STATUS_QUERY=1 D1_AH_GOES_ON="$store/.goes-on"
 }
 
 # -- this PC's servers for the players of Our servers while those are gone (docs/players-pcs-take-over.md): d1-relay starts them and ends them
@@ -1407,7 +1408,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together, $2 = an activity inde
             case "$bad" in
                 *"refused: unknown session"*) [[ "$session" != together ]] || die "$TOGETHER_UNSUPPORTED"; die "Hosted servers: $bad" ;;
                 *"refused: server full"*) say "Hosted servers: $bad"; say "The servers are full or being updated: wait a while and start again."; exit 75 ;;
-                *"refused: unknown key"*) say "Hosted servers: $bad"; say "Our servers do not know the Guardian on this PC. Press Play in the launcher: it asks whether to sign in with Discord or to start new."; exit 76 ;;   # as Start-D1ContainedBoot.ps1:108
+                *"refused: unknown key"*) say "Hosted servers: $bad"; say "Our servers do not know the Guardian on this PC. Press Play in the launcher: it asks whether to sign in or to start new."; exit 76 ;;   # as Start-D1ContainedBoot.ps1:108
                 *"cannot bind"*) die "Hosted servers: $bad (a port below 1024 needs: d1-linux.sh net-up ports; or a build with the contained network)" ;;
                 *) die "Hosted servers: $bad (the relay's own lines are in $out/relay.log and relay.err.log; they may name our servers, so do not post them as they are)" ;;
             esac
