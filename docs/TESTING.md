@@ -176,7 +176,7 @@ Guardian's carried items with names and icons, and Give, Equip, Remove, currency
 **Our servers**, where your Guardian is stored on the VPS (hover it to see why). Nothing to install: the release brings its
 own Python (`bin/python`, the official python.org embeddable package) and the launcher starts the tool without a console
 window and stops it when you close the launcher. To have it start by itself each time the launcher starts on This PC, turn on
-**Start the item manager with the launcher** in Settings (off by default). Start the game on This PC and sign in once first, so a Guardian exists;
+**F10 > Tester > Open item manager** in the game (it starts with every Play on This PC). Start the game on This PC and sign in once first, so a Guardian exists;
 changes reach the game while it runs (the servers must be up). The first time, it downloads the public item names and
 descriptions once (about 3 MB, from the Destiny Item Manager project's archive of Bungie's Destiny 1 data, checked against a
 pinned SHA-256) into your data folder, and fetches each icon from Bungie's public site the first time you look at it.
