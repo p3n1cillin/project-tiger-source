@@ -21,6 +21,7 @@
 //! - **776** and one flag for each of Xûr's Exotic Gear lists, on his weekend: a weapon, a piece of armour for each class, an
 //!   Exotic engram and a Legacy engram. Without 776 he lists all of them. Which ones is ours: what he had is in no data;
 //! - the quests [`crate::investment::starter_quest::late_offers`] and `offer_flags` open, added by the store;
+//! - the week's modifiers (`D1_MODIFIER_FLAGS`), for the Director's cards, added by the store. Not seen in the game yet;
 //! - in the Iron Banner's week what [`d1_bap::iron_banner`] says: the event, and what its vendor sells;
 //! - while a seasonal event is on what [`d1_bap::seasons`] says: the event's quests and goods at Eva Levante, Amanda Holliday and
 //!   Lord Shaxx, and the Festival's at a dozen others.

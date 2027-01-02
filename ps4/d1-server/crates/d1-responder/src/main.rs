@@ -4004,15 +4004,19 @@ fn unlock_flag_override() -> Option<(Vec<u8>, Vec<u8>)> {
     Some((b503, b205))
 }
 
+fn modifier_flags_on() -> bool {
+    std::env::var("D1_MODIFIER_FLAGS").is_ok_and(|v| v.trim() == "1")
+}
+
 /// `D1_MODIFIER_FLAGS=1`: the flags of the week's modifiers besides, as far as the container's 50 have room, so that the
 /// Director's cards list the modifiers the activity host puts in force ([`d1_bap::modifier_weeks`], #2148).
 fn with_modifier_flags(indices: Vec<u16>) -> Vec<u16> {
-    if !std::env::var("D1_MODIFIER_FLAGS").is_ok_and(|v| v.trim() == "1") {
+    if !modifier_flags_on() {
         return indices;
     }
     let (out, left) = d1_bap::modifier_weeks::with_week(&indices, 50, d1_bap::modifier_weeks::now(), unlock_clock());
     for g in left {
-        warn!("      D1_MODIFIER_FLAGS: no room for the modifiers of activities {:?}; they are in force, but not on the cards", g.activities);
+        warn!("      D1_MODIFIER_FLAGS: no room in the 50 for the modifiers of activities {:?}; the cards have them from the account's own list", g.activities);
     }
     out
 }

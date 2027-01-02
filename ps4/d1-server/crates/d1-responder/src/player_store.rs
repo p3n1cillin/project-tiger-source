@@ -1483,8 +1483,14 @@ impl Store {
         out.extend(crate::investment::starter_quest::late_offers(self, now).into_iter().flatten());
         out.extend(crate::investment::hand_ins::flags(self.chr().profile_object.as_deref().unwrap_or_default()));
         // These are in the 50 of the 503 too, but that one only goes out with the next loading.
-        let room = crate::vendors::listed::PLACES.saturating_sub(out.len());
-        out.extend(crate::investment::starter_quest::offer_flags(self).into_iter().take(room));
+        out.extend(crate::investment::starter_quest::offer_flags(self));
+        // The week's modifiers, which find no room in the 50 once the story is done: the Heroic strikes' card named none.
+        if crate::modifier_flags_on() {
+            out.extend(d1_bap::modifier_weeks::groups().iter().flat_map(|g| g.flags(now as i64)));
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        out.retain(|f| seen.insert(*f));
+        out.truncate(crate::vendors::listed::PLACES);
         out
     }
 
@@ -2665,6 +2671,10 @@ pub trait PlayerStore {
     fn gear_light(&self) -> Option<u32> {
         None
     }
+    /// Whether the played character's profile has the progress byte `sub` on.
+    fn discovered(&self, _sub: u16) -> bool {
+        false
+    }
     /// The account's Grimoire score (the sum of its cards' scores).
     fn grimoire_score(&self) -> u32;
     /// Whether the card is new.
@@ -2851,6 +2861,9 @@ impl PlayerStore for Store {
 
     fn gear_light(&self) -> Option<u32> {
         store_gear_light(self)
+    }
+    fn discovered(&self, sub: u16) -> bool {
+        self.chr().summary.as_ref().is_some_and(|m| m.completion_subs.get(&sub) == Some(&2))
     }
 
     fn grimoire_score(&self) -> u32 {
@@ -12854,6 +12867,25 @@ mod tests {
     }
 
     /// #2173: a new rank turns its vendor's offer on, and a store from before the offers gets them at sign-on.
+    #[test]
+    fn the_accounts_list_names_the_weeks_modifiers() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let d = tempdir("modifiers");
+        let s = open(&d.0, &Sources::default());
+        std::env::set_var("D1_MODIFIER_FLAGS", "1");
+        let (week, listed) = (d1_bap::modifier_weeks::now(), s.listed_now());
+        std::env::remove_var("D1_MODIFIER_FLAGS");
+        assert!(d1_bap::modifier_weeks::groups().iter().all(|g| g.flags(week).iter().all(|f| listed.contains(f))), "{listed:?}");
+        assert!(!s.listed_now().contains(&7162) && !s.listed_now().contains(&7161));
+        // The fullest day of the next year leaves ten places for what a Guardian's own packages, hand-ins and quests add.
+        let fullest = (0..365).map(|day| {
+            let now = week + day * 86_400;
+            let other = crate::vendors::listed::flags(&BTreeMap::new(), |_| None, now).len();
+            other + d1_bap::modifier_weeks::groups().iter().map(|g| g.flags(now).len()).sum::<usize>()
+        }).max().unwrap();
+        assert!(fullest + 10 <= crate::vendors::listed::PLACES, "{fullest}");
+    }
+
     #[test]
     fn a_new_rank_offers_its_package() {
         let d = tempdir("offers");

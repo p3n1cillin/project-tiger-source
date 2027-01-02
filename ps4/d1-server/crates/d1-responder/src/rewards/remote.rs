@@ -1060,6 +1060,11 @@ mod tests {
             execute(&mut s, &c, &index, 0, true).unwrap().items
         });
         assert_eq!(opened, [1, 1, 0]);
+        // Two of Mars's were opened before they gave anything: the third brings all three things.
+        s.chr_mut().summary.get_or_insert_default().completion_subs.extend([(281, 2), (283, 2), (284, 1), (286, 2)]);
+        let c = parse(&["0x1", "0", "completed", "source=gold-chest", "chest=gold:mars:282"]).unwrap();
+        let c = GrantCommand { target: GrantTarget::Key(s.identity().character), ..c };
+        assert_eq!([(); 2].map(|()| execute(&mut s, &c, &index, 0, true).unwrap().items), [3, 0]);
         assert!(parse(&["0x1", "0", "completed", "chest=gold:earth:300"]).is_err());
         assert!(parse(&["0x1", "0", "completed", "xp=10001"]).is_err());
     }

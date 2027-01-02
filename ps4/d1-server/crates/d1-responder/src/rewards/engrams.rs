@@ -118,6 +118,9 @@ pub fn band_pool(tier: Tier, bucket: u32, class_type: u32, level: u32) -> Vec<u3
 /// the highest one. A slot without one yet drops nothing (no Common heavy weapon before level 7).
 pub fn dropped_gear(rng: &mut Rng, tier: Tier, class_type: u32, level: u32) -> Option<u32> {
     let t = tables();
+    // Strike's bands have one thing for level 1, a class's first gauntlets: every white drop of the first mission was those. That mission
+    // gives gear for level 2 in the recordings of the original too (mission-gear.tsv).
+    let level = level.max(2);
     let mut slots: BTreeMap<u32, (u32, Vec<u32>)> = BTreeMap::new();
     for (hash, bands) in &t.drop_bands {
         let Some(d) = t.items.get(hash).filter(|d| d.tier == tier && d.fits_class(class_type)) else { continue };
@@ -247,6 +250,14 @@ mod tests {
     }
 
     /// A dropped engram is one a Cryptarch takes: the price of a decode sale.
+    #[test]
+    fn no_level_has_only_one_thing_to_drop() {
+        for (level, tier, class) in (1..40).flat_map(|l| (0..3).map(move |c| (l, if l > 15 { Tier::Uncommon } else { Tier::Common }, c))) {
+            let drops: std::collections::BTreeSet<u32> = (0..300).filter_map(|n| dropped_gear(&mut Rng::new(n), tier, class, level)).collect();
+            assert!(drops.len() >= 8, "class {class}, level {level}: {drops:x?}");
+        }
+    }
+
     #[test]
     fn a_dropped_engram_can_be_decrypted() {
         for slot in [Slot::Primary, Slot::Special, Slot::Heavy, Slot::Head, Slot::Arms, Slot::Chest, Slot::Legs, Slot::ClassItem] {

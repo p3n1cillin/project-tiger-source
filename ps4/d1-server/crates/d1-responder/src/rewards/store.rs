@@ -45,6 +45,10 @@ pub trait RewardStore {
     fn gear_light(&self) -> Option<u32> {
         None
     }
+    /// Whether the Guardian opened the gold chest with the progress byte `sub`, also before it gave anything.
+    fn discovered(&self, _sub: u16) -> bool {
+        false
+    }
 
     fn quantity(&self, owner: Owner, item: u32) -> u32;
     fn set_quantity(&mut self, owner: Owner, item: u32, quantity: u32);

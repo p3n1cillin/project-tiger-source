@@ -138,6 +138,9 @@ impl RewardStore for Adapter<'_> {
     fn gear_light(&self) -> Option<u32> {
         self.store.gear_light()
     }
+    fn discovered(&self, sub: u16) -> bool {
+        self.store.discovered(sub)
+    }
 
     fn quantity(&self, owner: Owner, item: u32) -> u32 {
         match self.index.content_index(item) {

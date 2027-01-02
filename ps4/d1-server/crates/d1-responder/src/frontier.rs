@@ -150,11 +150,19 @@ fn hold_of(max: usize, list: &mut Vec<u16>, new: &[u16]) -> bool {
 ///
 /// Every unfinished row holds its places in table order, locked or not, and the first that does not
 /// fit ends the holding: a row's places only depend on the unfinished rows before it, so a mission
-/// that is open never closes later. Finished rows (kept for replay) fill what is left,
-/// those a held quest asks for first.
+/// that is open never closes later. Finished rows (kept for replay) fill what is left.
+/// What a held quest asks for comes before all of them, finished or not and whatever else would open it: taking a quest
+/// can so cost the last rows their places until its step is done.
 pub fn open_flags(base: Vec<u16>, p: &Progress) -> (Vec<u16>, Vec<&'static str>) {
     let live = || rows().iter().filter(|r| r.class_of(p) && !reached(r.flags_until, p));
     let (mut held, mut out, mut dropped, mut full) = (base.clone(), base, Vec::new(), false);
+    let wanted = |r: &&Row| r.done.iter().any(|f| p.wanted.contains(f));
+    for r in live().filter(wanted) {
+        let flags = [&r.needs[..], &r.open[..]].concat();
+        if hold(&mut held, &flags) {
+            hold(&mut out, &flags);
+        }
+    }
     for r in live().filter(|r| !r.is_done(p)) {
         if !r.needs.iter().all(|f| held.contains(f)) {
             continue;
@@ -170,11 +178,8 @@ pub fn open_flags(base: Vec<u16>, p: &Progress) -> (Vec<u16>, Vec<&'static str>)
             hold(&mut out, &r.open);
         }
     }
-    let wanted = |r: &&Row| r.done.iter().any(|f| p.wanted.contains(f));
-    let done = || live().filter(|r| r.is_done(p));
-    let replays = done().filter(wanted).map(|r| (r, LIST_MAX)).chain(done().filter(|r| !wanted(r)).map(|r| (r, LIST_MAX - p.spare)));
-    for (r, max) in replays {
-        if r.needs.iter().all(|f| held.contains(f)) && hold_of(max, &mut held, &r.open) {
+    for r in live().filter(|r| r.is_done(p)) {
+        if r.needs.iter().all(|f| held.contains(f)) && hold_of(LIST_MAX - p.spare, &mut held, &r.open) {
             hold(&mut out, &r.open);
         }
     }
@@ -605,17 +610,21 @@ mod tests {
 
     /// The Sleeper Stirs needs The First Firewall, which many have finished before they held it (a tester's report, 1 January 2027).
     #[test]
-    fn a_finished_mission_a_held_quest_asks_for_is_open_before_other_replays() {
+    fn a_mission_a_held_quest_asks_for_is_open_before_all_others() {
         for class in 0..3 {
             let done: BTreeSet<u16> = rows().iter().flat_map(|r| r.done.iter().copied()).collect();
             let p = Progress { done, level: Some(40), class: Some(class), spare: 5, ..Default::default() };
             let firewall = |p: &Progress| {
                 let served = open_flags(base(), p).0;
-                assert!(served.len() + p.spare <= LIST_MAX, "the Prison's flags fit: {}", served.len());
+                assert!(served.len() + p.spare <= LIST_MAX || p.spare == 0, "the Prison's flags fit: {}", served.len());
                 [3409, 4821].iter().all(|f| served.contains(f))
             };
             assert!(!firewall(&p), "the list is full before its row");
             assert!(firewall(&Progress { wanted: [3843].into(), ..p }));
+            // Not finished, at any point of the story: a full list had no place for it (the same tester, that evening).
+            for (done, level) in [(vec![], 40), (vec![BLACK_GARDEN, 3849], 40), (vec![], 20)] {
+                assert!(firewall(&Progress { done: done.into_iter().collect(), level: Some(level), class: Some(class), wanted: [3843].into(), spare: 0 }));
+            }
         }
     }
 

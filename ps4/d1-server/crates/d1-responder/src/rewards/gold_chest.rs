@@ -68,22 +68,31 @@ pub fn parse(word: &str) -> Option<(&'static str, u16)> {
     Some((*name, chest.parse().ok().filter(|c| (276..=295).contains(c))?))
 }
 
-/// Each chest counts once for a character. One who opened some before this was here starts with the first thing all the same.
+/// Each chest counts once for a character. One that was opened before this was here is gone for good: what it would have given
+/// comes with the next of its planet.
 pub fn grant(store: &mut dyn RewardStore, character: u64, class: u32, (planet, chest): (&str, u16), seed: Option<u64>) -> RewardGrant {
-    let me = Owner::Character(character);
     let seed = seed.unwrap_or_else(|| std::hash::BuildHasher::hash_one(&std::collections::hash_map::RandomState::new(), store.now()));
     let mut g = RewardGrant { character, seed, rules: vec!["gold.chest"], ..Default::default() };
+    let mut rng = Rng::new(seed);
+    let first = chest - (chest - 276) % 5;
+    for owed in (first..first + 5).filter(|c| *c == chest || store.discovered(*c)).collect::<Vec<_>>() {
+        one(store, (character, class), (planet, owed), &mut rng, &mut g);
+    }
+    g
+}
+
+fn one(store: &mut dyn RewardStore, (character, class): (u64, u32), (planet, chest): (&str, u16), rng: &mut Rng, g: &mut RewardGrant) {
+    let me = Owner::Character(character);
     let (this, found) = (format!("gold_chest.{chest}"), format!("gold_chests.{planet}"));
     let nth = store.counter(me, &found, Period::Forever) as usize;
     let gives = PLANETS.iter().find(|(name, _)| *name == planet).and_then(|(_, five)| five.get(nth).copied());
-    let (0, Some(gives)) = (store.counter(me, &this, Period::Forever), gives) else { return g };
+    let (0, Some(gives)) = (store.counter(me, &this, Period::Forever), gives) else { return };
     store.add_counter(me, &this, Period::Forever, 1);
     store.add_counter(me, &found, Period::Forever, 1);
-    let mut rng = Rng::new(seed);
     let item = match gives {
         One(item) => Some(item),
         Each(items) => items.get(class as usize).copied(),
-        Engram => super::enemy_drops::engram(&mut rng, Tier::Uncommon),
+        Engram => super::enemy_drops::engram(rng, Tier::Uncommon),
         Stack(item, n) => {
             g.currencies.push(currencies::grant(store, character, item, n, &Source::Other));
             None
@@ -94,7 +103,6 @@ pub fn grant(store: &mut dyn RewardStore, character: u64, class: u32, (planet, c
         Some(Err(e)) => tracing::warn!("rewards: gold chest {chest} ({planet}, number {}): {e}", nth + 1),
         None => {}
     }
-    g
 }
 
 #[cfg(test)]
