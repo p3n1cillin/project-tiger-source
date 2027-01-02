@@ -700,7 +700,8 @@ static void tab_video(void) {
         if (options("Render size", names, 5, &pick)) d1_scene_want(g_set.resolution = heights[pick]);
         if (d1_scene_ready() ? g_set.resolution > d1_render_height() : g_set.resolution != d1_scene_height()) label("Starts with the next launch.", COL_DIM);
     }
-    if (d1_scene_ready()) {
+    if (d1_settings_wide()) label("21:9 (D1_ASPECT, experimental): drawn at 2560x1080 at most.", COL_DIM);
+    else if (d1_scene_ready()) {
         static const char* const outs[] = {"1080p", "1440p", "4K"};
         int now = d1_settings_display(), o = now == 2160 ? 2 : now == 1440;
         if (!getenv("D1_DISPLAY") && options("Interface and output size", outs, 3, &o)) g_set.display = o == 2 ? 2160 : o ? 1440 : 1080;

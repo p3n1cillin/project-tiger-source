@@ -106,6 +106,7 @@ enum {
     CUI_INFUSION_BOX   = 0xD8,      // Infusion popup container c_cui_widget* (0x9f6d7a / 0x9f694f)
     CUI_INFUSION_FLAGS = 0xF4,      // bit 0x01 = has eligible infusion items (0x9f7d62..0x9f7d95)
     CUI_INFUSION_STATE = 0x2F4,     // 0=closed, 1=opening, 2=open, 3=closing (0x9f6dc3 / 0x9f70cd)
+    CUI_BITMAP_WIDGET_VT = 0x194D2E0, CUI_CROSSFADE_WIDGET_VT = 0x1967E90, CUI_CINEMATIC_BITMAP_VT = 0x195A020,  // c_bitmap_widget and two of its kind
     CUI_VIDEO_WIDGET_VT = 0x1969550, // cui::c_video_widget vtable VA (build 56578)
     LOOK_RECORD_BIAS   = 0x20,
     LOOK_PITCH_OFFSET  = 0x3C,
@@ -161,7 +162,7 @@ static u64 g_kbm_last_ms;
 // Live modal clickable buttons (extracted from top CUI screen's c_text_widget tree) and cursor handoff.
 #define MAX_MODAL_BTNS 8
 typedef struct {
-    float x0, y0, x1, y1; // normalized [0..1] in 16:9 CUI canvas
+    float x0, y0, x1, y1; // normalized [0..1] in the CUI canvas, which has the display's shape
     u32 button;           // PS4 pad bit (B_CROSS=0x4000, B_CIRCLE=0x2000, B_SQUARE=0x8000, B_TRIANGLE=0x1000)
 } ModalBtn;
 
@@ -915,7 +916,7 @@ static void cui_update_modal_buttons(u64 top, u64 scan_root, D1MouseUiMode mode,
     float cw = cui_widget_prop(top, 3);
     float ch = cui_widget_prop(top, 4);
     // Build 56578 0x987888: when prop 3/4 are 0, CUI falls back to the display canvas: 1920x1080 on a PS4, here what the interface is drawn at.
-    if (!(cw >= 100.0f && cw <= 8192.0f)) cw = (float)d1_render_height() * 16.0f / 9.0f;
+    if (!(cw >= 100.0f && cw <= 8192.0f)) cw = (float)d1_render_width();
     if (!(ch >= 100.0f && ch <= 8192.0f)) ch = (float)d1_render_height();
     float ox = cui_widget_prop(top, 1);
     float oy = cui_widget_prop(top, 2);
@@ -1190,6 +1191,243 @@ static void refresh_ctrl_layout_flag(u64 mgr, u64 top) {
                on_ctrl ? "entered" : "left", on_ctrl ? "PS4" : "PC");
 }
 
+// ---- 21:9 (D1_ASPECT): what the interface lays out for the whole of a 16:9 screen ----
+// The interface is laid out for the real width, but some of it is made for 16:9 and begins at the left edge. Three kinds, each where it is drawn:
+//  - a picture of the whole screen (a backdrop, a fade, a shade) is enlarged until it covers the display, its top and bottom cut; one of a part of
+//    its height is only made wider;
+//  - a video goes to the middle, with black beside it (vk.c);
+//  - while the game starts up or loads, a block around the middle of a 16:9 screen (a logo, the loading screens' art) goes to the middle with all that
+//    is in it, unless something in it is laid out for the whole display or takes the cursor: the game looks for the cursor where its own data has the
+//    button, not where it is drawn. In the world and in the menus such blocks are only frames: what is in them (the reticle) has its right place;
+//  - a part drawn to an image of its own first (the curved HUD) gets one as wide as what is in it, which would be cut off at 1920 (the death banner).
+// Nothing of the game's own is written.
+enum {
+    CUI_WIDGET_PARENT = 0x30,
+    CUI_INPUT_CONTAINER_VT = 0x196A360,  // c_input_event_container_widget (build 56578)
+    CUI_HOLD_BUTTON_VT = 0x19682F0,      // cui::c_hold_button_event_widget
+};
+static atomic_ullong g_wide_ms;  // when a video in the middle was last drawn
+static int near_to(float a, float b) { return fabsf(a - b) < 1.5f; }
+static float wide_w169(void) { return (float)d1_render_height() * 16 / 9; }
+static float wide_side(void) { return ((float)d1_render_width() - wide_w169()) / 2; }
+static int wide_full(float w, float h) { return near_to(h, (float)d1_render_height()) && near_to(w, wide_w169()); }
+static u64 cui_vt(u64 w) { u64 vt = 0; memcpy(&vt, (const void*)w, 8); return vt - EB; }
+static u64 cui_parent(u64 w) {
+    u64 p = 0;
+    if (!d1_mem_valid(w + CUI_WIDGET_PARENT, 8)) return 0;
+    memcpy(&p, (const void*)(w + CUI_WIDGET_PARENT), 8);
+    return p && d1_mem_valid(p, 0xB8) ? p : 0;
+}
+// Where the game has what this widget is in. Returns how many widgets it is in.
+static int wide_origin(u64 widget, float* x, float* y) {
+    int n = 0;
+    *x = *y = 0;
+    for (u64 p = widget; n < 24 && (p = cui_parent(p)) != 0; n++) {
+        if (!(*(const u8*)(p + CUI_WIDGET_FLAGS) & 1)) continue;  // a component, without a place
+        *x += cui_widget_prop(p, 1);
+        *y += cui_widget_prop(p, 2);
+    }
+    return n;
+}
+static int wide_takes_cursor(u64 widget) { u64 vt = cui_vt(widget); return vt == CUI_INPUT_CONTAINER_VT || vt == CUI_HOLD_BUTTON_VT; }
+// Something in it is to stay where the game has it. left: how many more widgets to look at; when they run out, so is this.
+static int wide_holds_fixed(u64 widget, int depth, int* left) {
+    if (depth > 16) return 1;
+    u64 head = widget + CUI_WIDGET_CHILDS, node = 0;
+    memcpy(&node, (const void*)head, 8);
+    while (node && node != head) {
+        if (--*left < 0) return 1;
+        u64 w = node - CUI_WIDGET_NODE;
+        if (!d1_mem_valid(w, 0xB8)) return 1;
+        if (*(const u8*)(w + CUI_WIDGET_FLAGS) & 1) {
+            if (wide_takes_cursor(w) || cui_widget_prop(w, 3) > (wide_w169() + (float)d1_render_width()) / 2) return 1;
+            if (wide_holds_fixed(w, depth + 1, left)) return 1;
+        }
+        memcpy(&node, (const void*)node, 8);
+    }
+    return 0;
+}
+static int wide_block(u64 widget, float x, float y, float w, float h) {
+    float ax, ay, sw = wide_w169(), sh = (float)d1_render_height();
+    if (w < sw / 2 || h < sh / 2 || w > (sw + (float)d1_render_width()) / 2) return 0;
+    int video = cui_vt(widget) == CUI_VIDEO_WIDGET_VT, depth = wide_origin(widget, &ax, &ay);
+    if (!near_to(ax + x + w / 2, sw / 2) || !near_to(ay + y + h / 2, sh / 2)) return 0;
+    if (video) return 1;
+    if (!d1_mods_loading()) return 0;
+    if (depth < 1 || depth > 2) return 0;  // deeper ones slide about, and pass the middle
+    for (u64 p = widget; p; p = cui_parent(p)) if (wide_takes_cursor(p)) return 0;
+    int left = 600;
+    return !wide_holds_fixed(widget, 0, &left);
+}
+// It is in something that goes to the middle
+static int wide_inside(u64 widget) {
+    u64 p = widget;
+    for (int i = 0; i < 24 && (p = cui_parent(p)) != 0; i++)
+        if ((*(const u8*)(p + CUI_WIDGET_FLAGS) & 1) && wide_block(p, cui_widget_prop(p, 1), cui_widget_prop(p, 2), cui_widget_prop(p, 3), cui_widget_prop(p, 4))) return 1;
+    return 0;
+}
+// A picture of a whole 16:9 screen at the left edge, other than a video
+static int wide_covers(u64 widget, float x, float y, float w, float h) {
+    float ax, ay;
+    if (!wide_full(w, h) || cui_vt(widget) == CUI_VIDEO_WIDGET_VT) return 0;
+    wide_origin(widget, &ax, &ay);
+    return near_to(ax + x, 0) && near_to(ay + y, 0);
+}
+static int wide_is_picture(u64 widget) {  // draws itself (0x95C780, 0x9D6F20): enlarged there
+    u64 vt = cui_vt(widget);
+    return vt == CUI_BITMAP_WIDGET_VT || vt == CUI_CROSSFADE_WIDGET_VT || vt == CUI_CINEMATIC_BITMAP_VT;
+}
+static void wide_note(u64 widget, float x, float y, float w, float h, const char* what) {  // each large widget once, for what still looks wrong
+    static struct { u64 vt; const char* what; s16 w, h; } seen[160];
+    static int n;
+    if (n == 160 || w > 8192 || h > 8192) return;
+    u64 vt = cui_vt(widget);
+    for (int i = 0; i < n; i++) if (seen[i].vt == vt && seen[i].what == what && seen[i].w == (s16)w && seen[i].h == (s16)h) return;
+    seen[n].vt = vt; seen[n].what = what; seen[n].w = (s16)w; seen[n++].h = (s16)h;
+    float ax, ay;
+    int depth = wide_origin(widget, &ax, &ay);
+    d1_log("[wide] widget eboot+0x%lx at %.0f,%.0f in %.0f,%.0f, %.0fx%.0f, depth %d, alpha %.2f: %s", vt, x, y, ax, ay, w, h, depth, cui_widget_prop(widget, 0), what);
+}
+// 0x98EF18, every widget: r14 it, xmm2 and xmm3 its place, xmm1 and xmm0 its size
+static void on_widget_place(u64* r, float* x) {
+    u64 widget = r[2];
+    float w = x[1 * 8], h = x[0], px = x[2 * 8], py = x[3 * 8];
+    if (!(h >= (float)d1_render_height() / 2 && w >= 300) && !(w >= wide_w169() * 0.9f && h > 0)) return;  // nearly all of them
+    const char* what = "stays";
+    if (wide_is_picture(widget) && wide_full(w, h)) {
+        what = wide_covers(widget, px, py, w, h) ? "covers the display" : what;
+    } else if (wide_block(widget, px, py, w, h) && !wide_inside(widget)) {
+        what = "to the middle";
+        x[2 * 8] = px + wide_side();
+    }
+    if (cui_vt(widget) == CUI_VIDEO_WIDGET_VT && wide_full(w, h) && cui_widget_prop(widget, 0) > 0.99f && wide_block(widget, px, py, w, h))
+        atomic_store_explicit(&g_wide_ms, now_ms(), memory_order_relaxed);
+    wide_note(widget, px, py, w, h, what);
+}
+// 0x95C90C, a picture's own rectangle: r14 the widget, r15 left, right, top, bottom; xmm0 and xmm1 are added to it after
+static void on_picture_rect(u64* r, float* x) {
+    u64 widget = r[2];
+    float w = cui_widget_prop(widget, 3), h = cui_widget_prop(widget, 4);
+    if (!near_to(w, wide_w169()) || !wide_is_picture(widget) || cui_vt(widget) == CUI_CINEMATIC_BITMAP_VT) return;
+    int band = h < (float)d1_render_height() - 1.5f;
+    float ax, ay;
+    wide_origin(widget, &ax, &ay);
+    if (band ? !near_to(ax + cui_widget_prop(widget, 1), 0) : !wide_covers(widget, cui_widget_prop(widget, 1), cui_widget_prop(widget, 2), w, h)) return;
+    float* q = (float*)r[1];
+    float s = (float)d1_render_width() / w, up = h * (s - 1) / 2, back = wide_inside(widget) ? wide_side() : 0;
+    q[0] = q[0] * s - back; q[1] = q[1] * s - back;
+    x[0] *= s;
+    if (band) return;
+    q[2] = q[2] * s - up;   q[3] = q[3] * s - up;
+    x[1 * 8] *= s;
+}
+// How far to the right what is in a widget goes, from the widget's own left edge. left: as in wide_holds_fixed.
+static float wide_extent(u64 widget, float at, int depth, int* left) {
+    float far = 0;
+    u64 head = widget + CUI_WIDGET_CHILDS, node = 0;
+    memcpy(&node, (const void*)head, 8);
+    while (depth < 16 && node && node != head && --*left >= 0) {
+        u64 w = node - CUI_WIDGET_NODE;
+        if (!d1_mem_valid(w, 0xB8)) break;
+        if ((*(const u8*)(w + CUI_WIDGET_FLAGS) & 1) && (*(const u8*)(w + CUI_SCREEN_FLAGS) & 3)) {
+            float x = at + cui_widget_prop(w, 1);
+            far = fmaxf(far, fmaxf(x + cui_widget_prop(w, 3), wide_extent(w, x, depth + 1, left)));
+        }
+        memcpy(&node, (const void*)node, 8);
+    }
+    return far;
+}
+// The width of the image a widget is drawn to first. Only one about as wide as a 16:9 screen, and not past the display's right edge.
+static float wide_image(u64 widget, float w, float h) {
+    if (w < wide_w169() * 0.9f || w >= (float)d1_render_width() - 1.5f) return w;
+    float ax, ay;
+    int left = 600;
+    wide_origin(widget, &ax, &ay);
+    float room = (float)d1_render_width() - ax - cui_widget_prop(widget, 1), to = fminf(wide_extent(widget, 0, 0, &left), room);
+    float is = to > w + 1.5f ? ceilf(to) : w;
+    wide_note(widget, cui_widget_prop(widget, 1), cui_widget_prop(widget, 2), w, h, is > w ? "its image is made wider" : "its image stays");
+    return is;
+}
+static void wide_image_at(u64 widget, u64 width, u64 height) {
+    float w, h;
+    memcpy(&w, (const void*)width, 4);
+    memcpy(&h, (const void*)height, 4);
+    w = wide_image(widget, w, h);
+    memcpy((void*)width, &w, 4);
+}
+// 0x98BC1D, a container with a transformation: rbx it, r13b whether it has an image; the width at rbp-0xC4, the height at rbp-0xC8 (both the function's own)
+static void on_transform_image(u64* r, float* x) {
+    (void)x;
+    if (r[3] & 0xFF) wide_image_at(r[12], r[11] - 0xC4, r[11] - 0xC8);
+}
+// 0x98F2EB, every widget: r14 it, [rbp-0x1C4] whether it has an image, [rbp-0x1A0] the width, [rbp-0x1B4] the height
+static void on_widget_image(u64* r, float* x) {
+    (void)x;
+    if (*(const u8*)(r[11] - 0x1C4)) wide_image_at(r[2], r[11] - 0x1A0, r[11] - 0x1B4);
+}
+// 0x9D70EA, a picture behind a scene's figures, which places its corners itself: r12 the widget, xmm1 and xmm5 across, xmm4 and xmm2 down
+static void on_cinematic_rect(u64* r, float* x) {
+    u64 widget = r[4];
+    float *l = &x[1 * 8], *rt = &x[5 * 8], *t = &x[4 * 8], *b = &x[2 * 8];
+    float w = fabsf(*rt - *l), h = fabsf(*b - *t);
+    if (!wide_covers(widget, fminf(*l, *rt), fminf(*t, *b), w, h)) return;
+    float s = (float)d1_render_width() / w, up = h * (s - 1) / 2;
+    *l *= s; *rt *= s;
+    *t = *t * s - up; *b = *b * s - up;
+}
+// A menu's layers are somewhat wider than a 16:9 screen and slide against the cursor: at centre + cursor * (display - layer) / 2, the centre being
+// (display - layer) / 2 (0x98E510). On a wider display a layer is the narrower one: it slid with the cursor, and the orbit's Launch button away from it.
+// These two are put right in the game's own sum, so what a layer holds is where the game looks for it under the cursor.
+// Its page is laid out for the whole display (the orbit's, 2330 wide in a layer of 2016): a row that begins near its left edge and is as wide
+static int wide_page(u64 widget, float at, int depth, int* left) {
+    u64 head = widget + CUI_WIDGET_CHILDS, node = 0;
+    memcpy(&node, (const void*)head, 8);
+    while (depth < 8 && node && node != head && --*left >= 0) {
+        u64 w = node - CUI_WIDGET_NODE;
+        if (!d1_mem_valid(w, 0xB8)) break;
+        if (*(const u8*)(w + CUI_WIDGET_FLAGS) & 1) {
+            float x = at + cui_widget_prop(w, 1), ww = cui_widget_prop(w, 3);
+            if (x >= 0 && x < (float)d1_render_width() / 10 && ww > (wide_w169() + (float)d1_render_width()) / 2 && ww <= (float)d1_render_width()) return 1;
+            if (wide_page(w, x, depth + 1, left)) return 1;
+        }
+        memcpy(&node, (const void*)node, 8);
+    }
+    return 0;
+}
+static int wide_is_page(u64 layer, float w) {
+    int left = 600;
+    return w > wide_w169() + 1.5f && w < (float)d1_render_width() && wide_page(layer, 0, 0, &left);
+}
+static float wide_layer_centre(u64 layer, float w) {
+    return ((wide_is_page(layer, w) ? wide_w169() : (float)d1_render_width()) - w) / 2;
+}
+// How far it slides with the cursor at the right edge; less than 0 is to the left
+static float wide_layer_slide(u64 layer, float w) {
+    float sw = wide_w169(), dw = (float)d1_render_width();
+    if (w >= dw) return (dw - w) / 2;
+    if (w <= sw || wide_is_page(layer, w)) return (sw - w) / 2;
+    return -fminf(w - sw, dw - w) / 2;  // not past the display's edge
+}
+// 0x98E6B2 and 0x98E88F: r12 the layer, r13 its settings (+0xC: how the cursor slides it, or -1), [rbp-0xA0] (display - layer) / 2, read next
+static void on_layer_centre(u64* r, float* x) {
+    (void)x;
+    u32 slides;
+    memcpy(&slides, (const void*)(r[3] + 0xC), 4);
+    float c = wide_layer_centre(r[4], cui_widget_prop(r[4], 3));
+    if (slides != ~0u) memcpy((void*)(r[11] - 0xA0), &c, 4);
+}
+static void on_layer_slide(u64* r, float* x) {
+    (void)x;
+    float w = cui_widget_prop(r[4], 3), s = wide_layer_slide(r[4], w);
+    memcpy((void*)(r[11] - 0xA0), &s, 4);
+    if (w > 0) wide_note(r[4], cui_widget_prop(r[4], 1), cui_widget_prop(r[4], 2), w, cui_widget_prop(r[4], 4), wide_is_page(r[4], w) ? "slides, a page as wide as the display" : "slides");
+}
+// The sides of the display are to be black: a video is in the middle
+int d1_mouse_wide_sides(void) {
+    u64 t = atomic_load_explicit(&g_wide_ms, memory_order_relaxed);
+    return t && now_ms() - t < 150;
+}
+
 static void on_cui_update(u64* r, float* x) {
     (void)x;
     u64 mgr = r[1]; // r15 = CUI manager singleton
@@ -1294,7 +1532,7 @@ static void on_cursor(u64* r, float* x) {
     float ch = cui_widget_prop(root, 4);
     // No size of its own: the menu is as large as what the game renders
     if (!(ch >= 100.0f && ch <= 8192.0f)) ch = (float)d1_render_height();
-    if (!(cw >= 100.0f && cw <= 8192.0f)) cw = (float)d1_render_height() * 16.0f / 9.0f;
+    if (!(cw >= 100.0f && cw <= 8192.0f)) cw = (float)d1_render_width();
 
     // If a modal popup just closed, sync the restored menu cursor to where the pointer ended up.
     int synced = 0;
@@ -1895,6 +2133,21 @@ void d1_mouse_install(void) {
     int gpl = d1_detour(0x746A81, s_gp_lay, 7, on_gameplay_layout_flags);
     int c = d1_detour(0x985D00, s_cursor, 7, on_cursor);
     g_cui_ok = u;
+    if (d1_render_width() * 9 > d1_render_height() * 16) {
+        static const u8 s_place[7] = {0x41, 0x8B, 0x86, 0xA8, 0x00, 0x00, 0x00};                                        // mov eax,[r14+0xA8]
+        static const u8 s_rect[8] = {0x4C, 0x89, 0xFF, 0x48, 0x83, 0xC4, 0x18, 0x5B};                                   // mov rdi,r15; add rsp,0x18; pop rbx
+        static const u8 s_cine[12] = {0xC5, 0xF0, 0x14, 0xDC, 0xC5, 0xF8, 0x29, 0x9D, 0x60, 0xFF, 0xFF, 0xFF};          // vunpcklps xmm3,xmm1,xmm4; vmovaps [rbp-0xA0],xmm3
+        int wp = d1_detour(0x98EF18, s_place, 7, on_widget_place), wr = d1_detour(0x95C90C, s_rect, 8, on_picture_rect);
+        int wc = d1_detour(0x9D70EA, s_cine, 12, on_cinematic_rect);
+        static const u8 s_timg[7] = {0x48, 0x8D, 0xB3, 0x20, 0x01, 0x00, 0x00};                                         // lea rsi,[rbx+0x120]
+        static const u8 s_wimg[7] = {0x80, 0xBD, 0x3C, 0xFE, 0xFF, 0xFF, 0x00};                                         // cmp byte [rbp-0x1C4],0
+        int wi = d1_detour(0x98BC1D, s_timg, 7, on_transform_image) + d1_detour(0x98F2EB, s_wimg, 7, on_widget_image);
+        static const u8 s_lctr[8] = {0xC5, 0xF9, 0x6F, 0x8D, 0x60, 0xFF, 0xFF, 0xFF};                                   // vmovdqa xmm1,[rbp-0xA0]
+        static const u8 s_lsld[8] = {0xC5, 0xF8, 0x28, 0x85, 0x60, 0xFF, 0xFF, 0xFF};                                   // vmovaps xmm0,[rbp-0xA0]
+        int wl = d1_detour(0x98E6B2, s_lctr, 8, on_layer_centre) + d1_detour(0x98E88F, s_lsld, 8, on_layer_slide);
+        d1_log("[wide] 16:9 parts of the interface: blocks and videos %d, pictures %d, backdrops %d, images %d of 2, layers %d of 2 (0: unexpected code, they stay as they are)",
+               wp, wr, wc, wi, wl);
+    }
     g_cui_vis_ok = d1_module_by_addr(EB + 0x98D150ull) &&
                    memcmp((const void*)(EB + 0x98D150ull), s_set_vis, sizeof s_set_vis) == 0;
     g_cui_set_visible_fn = g_cui_vis_ok ? cui_set_visible_eboot : NULL;

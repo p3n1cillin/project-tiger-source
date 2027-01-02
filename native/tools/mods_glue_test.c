@@ -58,6 +58,7 @@ void d1_teleport(float m, char *status, int n) { (void)m; (void)status; (void)n;
 int d1_teleport_on(void) { return 0; }
 int d1_mem_valid(u64 addr, u64 len) { (void)addr; (void)len; return 0; }
 int d1_render_height(void) { return 1080; }
+int d1_render_width(void) { return 1920; }
 void d1_prompts_input(int pad) { (void)pad; }
 int d1_prompts_orbit_visible(void) { return 0; }
 static char buttons[32];  // the controller whose buttons the prompts show (tools/pad_icons_test.c)

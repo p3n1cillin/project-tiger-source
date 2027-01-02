@@ -2124,11 +2124,12 @@ static int modal_border_record(VkCommandBuffer cb, u32 idx, VkImage sc) {
     if (!W || !H) return 0;
 
     float vx0, vy0, vdw, vdh;
-    if (W * 9 > H * 16) {
-        vdh = (float)H; vdw = (float)H * (16.0f / 9.0f);
+    float shape = (float)d1_render_width() / (float)d1_render_height();  // the picture's, in the window
+    if ((float)W > (float)H * shape) {
+        vdh = (float)H; vdw = (float)H * shape;
         vx0 = ((float)W - vdw) * 0.5f; vy0 = 0.0f;
     } else {
-        vdw = (float)W; vdh = (float)W * (9.0f / 16.0f);
+        vdw = (float)W; vdh = (float)W / shape;
         vx0 = 0.0f; vy0 = ((float)H - vdh) * 0.5f;
     }
 
@@ -2227,6 +2228,39 @@ static int modal_border_record(VkCommandBuffer cb, u32 idx, VkImage sc) {
     }
     vkCmdEndRendering(cb);
     return 1;
+}
+
+// 21:9 with a loading screen or a video, which the game has in 16:9: black beside it, where the scene would show. sc is a transfer target before and after.
+static void wide_sides_record(VkCommandBuffer cb, u32 idx, VkImage sc) {
+    if (d1_render_width() * 9 <= d1_render_height() * 16 || !d1_mouse_wide_sides() || !ui_rect_init()) return;
+    u32 W = vk.sc_extent.width, H = vk.sc_extent.height;
+    if (!W || !H) return;
+    float shape = (float)d1_render_width() / (float)d1_render_height(), ph = fminf((float)H, (float)W / shape);
+    float side = floorf(((float)W - ph * 16 / 9) / 2);
+    if (side < 1) return;
+    if (!vk.sc_view[idx]) {
+        VkImageViewCreateInfo vi = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, NULL, 0, sc, VK_IMAGE_VIEW_TYPE_2D,
+                                    vk.sc_format, {0}, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+        if (vkCreateImageView(vk.dev, &vi, NULL, &vk.sc_view[idx]) != VK_SUCCESS) return;
+    }
+    barrier(cb, sc, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+            VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT);
+    VkRenderingAttachmentInfo ca = {.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO, .imageView = vk.sc_view[idx],
+                                    .imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                                    .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD, .storeOp = VK_ATTACHMENT_STORE_OP_STORE};
+    VkRenderingInfo ri = {.sType = VK_STRUCTURE_TYPE_RENDERING_INFO, .renderArea = {{0, 0}, {W, H}}, .layerCount = 1,
+                          .colorAttachmentCount = 1, .pColorAttachments = &ca};
+    vkCmdBeginRendering(cb, &ri);
+    VkViewport vp = {0.0f, 0.0f, (float)W, (float)H, 0.0f, 1.0f};
+    VkRect2D scis = {{0, 0}, {W, H}};
+    vkCmdSetViewport(cb, 0, 1, &vp);
+    vkCmdSetScissor(cb, 0, 1, &scis);
+    vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_ui_rect.pipe);
+    ui_rect_emit(cb, (float)W, (float)H, 0, 0, side, (float)H, 0, 0, 0, 1);
+    ui_rect_emit(cb, (float)W, (float)H, (float)W - side, 0, (float)W, (float)H, 0, 0, 0, 1);
+    vkCmdEndRendering(cb);
+    barrier(cb, sc, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+            VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_TRANSFER_WRITE_BIT);
 }
 
 // What the mods draw (ui.c paints it): premultiplied pixels in a buffer per frame slot, blended
@@ -2743,6 +2777,7 @@ static int present_frame(u64 addr, u32 w, u32 h, u32 pitch, const D1PresentTimin
             if (!warned++) d1_log("[vk] display buffer 0x%lx is outside imported guest memory", addr);
         }
     }
+    if (shown) wide_sides_record(cb, idx, sc);
     if (mods_drawn) mod_record(cb, f, idx, sc);
     overlay(cb, f, sc);
     if (modal_border_record(cb, idx, sc)) {

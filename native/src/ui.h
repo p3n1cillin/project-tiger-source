@@ -44,6 +44,8 @@ void d1_mouse_cursor_norm(float* nx, float* ny);
 void d1_mouse_sync_cursor_norm(float nx, float ny);
 void d1_mouse_modal_set_cursor(float nx, float ny);
 void d1_mouse_modal_clear_cursor(void);
+int d1_mods_loading(void);      // the game starts up or loads (d1mods.c)
+int d1_mouse_wide_sides(void);  // 21:9: only the middle 16:9 of the picture is to be seen
 int d1_mouse_modal_cursor(float* nx, float* ny);
 u32 d1_mouse_modal_hit_button(void);
 int d1_mouse_modal_bare(void);  // 1: a pop-up is up and none of its buttons were found

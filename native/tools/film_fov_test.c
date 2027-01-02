@@ -19,12 +19,14 @@ static int test_clock(clockid_t id, struct timespec* t) {
 }
 #define clock_gettime test_clock
 #include "../src/d1mouse.c"
+int d1_mods_loading(void) { return 0; }
 
 D1Settings g_set;
 static int g_pokes;
 void d1_kbm_get(D1KbmGameplayState* out) { memset(out, 0, sizeof *out); }
 void d1_log(const char* fmt, ...) { (void)fmt; }
 int d1_render_height(void) { return 1080; }
+int d1_render_width(void) { return 1920; }
 int d1_interp_enabled(void) { return 0; }
 int d1_mem_valid(u64 addr, u64 len) { return addr >= 0x10000 && len != 0; }
 Module* d1_module_by_addr(u64 a) { (void)a; return NULL; }

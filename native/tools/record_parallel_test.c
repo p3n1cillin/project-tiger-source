@@ -17,6 +17,7 @@ void d1_log(const char* fmt, ...) { (void)fmt; }
 void d1_gpu_gone(const char* what, int r) { fprintf(stderr, "%s: %d\n", what, r); abort(); }
 int d1vk_depth_bounds(void) { return 1; }
 int d1_render_height(void) { return 1080; }
+int d1_render_width(void) { return 1920; }
 int d1_scene_frame(u32* w, u32* h) { (void)w; (void)h; return 0; }
 u32 d1vk_queue_family(void) { return 0; }
 VkQueue d1vk_queue(void) { return NULL; }

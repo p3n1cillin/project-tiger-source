@@ -881,9 +881,9 @@ static int res_put(u64 va, u64 want_old, u64 val, int bytes, int dry) {
 // The Director's map (found and fixed first in that fork, d1_video.cpp): most of it scales with the
 // screen height, but the nodes for the Tower, the events and a few more are placed at plain 1080p
 // pixels (eboot+0x9DEC60). x, then y, is in xmm0 on its way to the frame there.
-static int g_render_h = 1080;
+static int g_render_w = 1920, g_render_h = 1080;
 int d1_render_height(void) { return g_render_h; }
-int d1_render_width(void) { return g_render_h * 16 / 9; }
+int d1_render_width(void) { return g_render_w; }
 static void on_node(u64* r, float* x) { (void)r; x[0] = roundf(x[0] * (float)g_render_h / 1080.0f); }
 
 static int res_all(u32 w, u32 h, u32 pool_mb, u32 arena_mb, int dry) {
@@ -920,6 +920,13 @@ static int res_all(u32 w, u32 h, u32 pool_mb, u32 arena_mb, int dry) {
     ok &= res_put(0x81A8FA, (450u << 20) + 0x10000, ((u64)pool_mb << 20) + 0x10000, 4, dry);  // render-target pool
     ok &= res_put(0x81A921, 450u << 20, (u64)pool_mb << 20, 4, dry);
     ok &= res_put(0xB45A3, 2900ull << 20, (u64)arena_mb << 20, 4, dry);  // GPU memory arena
+    // The shape of the picture the game's cameras are made for is a size of its own, 1280x720 (read by 0x7EDF80 alone, for 0x80F680, 0x80F730 and
+    // 0x80FA46). From it the director widens the field of view itself: 0x8F0B32 takes the camera's as one for 16:9, keeps its height and works out the
+    // width for the real shape, the weapon's too (0x8F0C98). So nothing else has to know.
+    if (w * 9 != h * 16) {
+        ok &= res_put(0x18DCC60, 1280, w, 4, dry);
+        ok &= res_put(0x18DCC64, 720, h, 4, dry);
+    }
     return ok;
 }
 #ifdef _WIN32
@@ -931,15 +938,16 @@ static void apply_resolution(void) {
     int sw, sh;
     if (d1w_screen(&sw, &sh) && d1_up_present()) d1_settings_screen(sw, sh);
 #endif
-    u32 h = (u32)d1_settings_display(), w = h * 16 / 9;
+    u32 h = (u32)d1_settings_display(), w = (u32)d1_settings_display_width();
     d1_settings_resolution(&fixed);
-    if (h == 1080) return;  // (a scene smaller than the display: d1scene.c)
+    if (w == 1920 && h == 1080) return;  // (a scene smaller than the display: d1scene.c)
     u32 pool = h > 1440 ? 1152 : 512, arena = h > 1440 ? 3600 : 2900;
     if (!res_all(w, h, pool, arena, 1)) {
         d1_log("[res] render resolution not changed: this eboot is not the one these places were found in (build 56578)");
         return;
     }
     res_all(w, h, pool, arena, 0);
+    g_render_w = (int)w;
     g_render_h = (int)h;
     static const u8 store[] = {0xC5, 0xFA, 0x11, 0x85, 0x78, 0xFF, 0xFF, 0xFF};  // vmovss [rbp-0x88], xmm0
     int nodes = d1_detour(0x9DEDA3, store, sizeof store, on_node) && d1_detour(0x9DEE01, store, sizeof store, on_node);

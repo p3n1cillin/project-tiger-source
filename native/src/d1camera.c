@@ -137,7 +137,7 @@ void d1_camera_apply(u64 camera, u8* stack, float* fov) {
         // ahead, right, behind, left, up, down; level, however the camera is tilted. Upright pictures join at the edges.
         static const float k_yaw[6] = {0, -90, 180, 90, 0, 0}, k_pitch[6] = {0, 0, 0, 0, 90, -90};
         look(g_yaw + k_yaw[face - 1] * DEGREE, k_pitch[face - 1] * DEGREE, ahead, up);
-        *fov = 2 * atanf((float)d1_render_width() / (float)d1_render_height()) / DEGREE;  // across; a square from the middle has 90 degrees
+        *fov = 2 * atanf(16.0f / 9.0f) / DEGREE;  // across at 16:9, which the game takes every field of view for; a square from the middle has 90 degrees
         if (g_wait) g_wait--;
         else if (!g_asked) {
             d1_shot_square();

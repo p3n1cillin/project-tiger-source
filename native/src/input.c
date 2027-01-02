@@ -392,7 +392,7 @@ static int g_menu_compare_stale;      // Q held since before entering a cursor m
 
 static void modal_mouse_step(float dx, float dy) {
     // Match on_cursor's exact cursor_sens speed (independent of OS pointer sensitivity/accel).
-    float nx = g_modal_last_nx + dx * g_set.cursor_sens / 1920.0f;
+    float nx = g_modal_last_nx + dx * g_set.cursor_sens * (float)d1_render_height() / (1080.0f * (float)d1_render_width());  // 1920 at 16:9
     float ny = g_modal_last_ny + dy * g_set.cursor_sens / 1080.0f;
     if (nx < 0.0f) nx = 0.0f; else if (nx > 1.0f) nx = 1.0f;
     if (ny < 0.0f) ny = 0.0f; else if (ny > 1.0f) ny = 1.0f;

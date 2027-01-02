@@ -46,7 +46,10 @@ void d1_scene_again(void) { d1_scene_want(atomic_load_explicit(&g_want, memory_o
 void d1_scene_want(int height) {
     if (!g_ready) return;
     atomic_store_explicit(&g_want, height, memory_order_relaxed);
-    u32 dh = (u32)d1_render_height(), dw = (u32)d1_render_width(), h = (u32)height >= dh ? dh : (u32)height, w = h == dh ? dw : h * 16 / 9;
+    u32 dh = (u32)d1_render_height(), dw = (u32)d1_render_width(), h = (u32)height >= dh ? dh : (u32)height;
+    // In the display's shape, in whole GPU tiles (128 pixels). At 21:9 that can be a little narrow (1664x720); the cameras go by the display's shape, so
+    // the picture is stretched back to the right one.
+    u32 w = h == dh ? dw : h * dw / dh / 128 * 128;
     // Eight lines less than the display, which nobody sees, and the scene goes to the upscaler in place of the game's anti-aliasing: it smooths the edges
     // over several frames. The width stays, for the GPU's tiles. Eight, so that the half, quarter and eighth of the scene
     // are whole lines too.

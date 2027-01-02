@@ -31,6 +31,7 @@
 int d1_upscale_kind(void), d1_upscale_offered(int kind);  // d1upscale.h: windows.h has "near" and "far" for itself
 
 static int g_on, g_capture, g_net_up, g_where;
+static int g_loading = 1;  // the game starts up or loads: neither a menu nor the world is there
 static bool g_held_back[512]; // consumed keys that are still down (input thread only)
 
 static const char* const k_where[] = {"title", "select", "orbit", "loading", "world"};
@@ -241,13 +242,14 @@ void d1_mods_unavailable(void) {
     d1_mods_net((const u8*)json, sizeof json - 1);
 }
 
+int d1_mods_loading(void) { return __atomic_load_n(&g_loading, __ATOMIC_RELAXED); }
+
 // "world_controller:state_manager: Entering state 'activity:in_world' ..."
 void d1_mods_game_log(const void* text, size_t n) {
     static const char k_mark[] = "state_manager: Entering state '";
     const size_t m = sizeof k_mark - 1;
     const char* s = text;
     if (d1_again_on()) d1_again_log(s, n);
-    if (!d1_mods_on()) return;
     for (const char* p = s; n >= m && (p = memchr(p, 's', n - (size_t)(p - s))) && (size_t)(p - s) + m <= n; p++) {
         if (memcmp(p, k_mark, m)) continue;
         const char* name = p + m;
@@ -255,6 +257,8 @@ void d1_mods_game_log(const void* text, size_t n) {
         if (!end) return;
         char state[64];
         snprintf(state, sizeof state, "%.*s", (int)(end - name), name);
+        __atomic_store_n(&g_loading, !strncmp(state, "bootflow:", 9) || strstr(state, "loading") || strstr(state, "transition"), __ATOMIC_RELAXED);
+        if (!d1_mods_on()) continue;
         int where = !strcmp(state, "activity:in_world") ? 4
                   : !strcmp(state, "setup:orbit") ? 2
                   : !strcmp(state, "character:signin") ? 1

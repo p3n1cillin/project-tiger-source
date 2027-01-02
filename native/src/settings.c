@@ -904,6 +904,16 @@ int d1_settings_resolution(int* fixed) {
     if (!said++) d1_log("[res] D1_RESOLUTION=%s: use 720p, 864p, 1080p, 1440p or 4k", e);
     return 1080;
 }
+// D1_ASPECT=21:9 (experimental): the game draws 2560x1080. Other sizes of that shape need more memory for the game's surfaces than was measured, so
+// D1_DISPLAY and F10's output size don't count with it, and a larger scene is drawn at 1080 lines.
+int d1_settings_wide(void) {
+    const char* e = envs("D1_ASPECT", NULL);
+    if (!e || !strcmp(e, "16:9")) return 0;
+    if (!strcmp(e, "21:9")) return 1;
+    static int said;
+    if (!said++) d1_log("[res] D1_ASPECT=%s: use 16:9 or 21:9", e);
+    return 0;
+}
 // D1_DISPLAY: 1080p, 1440p or 4k, for a scene smaller than the display. Without it, and without a choice in F10, the display is as large as the screen
 // when FSR 3.1 or 4 can bring the scene up to that (d1_settings_screen), else as large as the scene, but not under 1080p.
 static int g_screen;
@@ -912,12 +922,14 @@ void d1_settings_screen(int w, int h) {
     g_screen = !g_set.fsr || !d1_up_temporal(g_set.upscale) || g_set.fullscreen <= 0 ? 0 : h >= 2160 ? 2160 : h >= 1440 ? 1440 : 0;
 }
 int d1_settings_display(void) {
+    if (d1_settings_wide()) return 1080;
     int fixed, scene = d1_settings_resolution(&fixed), h = g_set.display ? g_set.display : g_screen;
     const char* e = envs("D1_DISPLAY", NULL);
     if (e) h = !strcasecmp(e, "1440p") ? 1440 : !strcasecmp(e, "4k") || !strcasecmp(e, "2160p") ? 2160 : 1080;
     if (h < scene) h = scene;
     return h < 1080 ? 1080 : h;
 }
+int d1_settings_display_width(void) { return d1_settings_wide() ? 2560 : d1_settings_display() * 16 / 9; }
 
 static void write_ini(void) {
     char p[SETTINGS_PATH_CAP], tmp[SETTINGS_PATH_CAP + 4];

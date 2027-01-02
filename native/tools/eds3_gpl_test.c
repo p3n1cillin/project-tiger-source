@@ -19,6 +19,7 @@ int d1vk_depth_bounds(void) { return 0; }
 int d1vk_cache_control(void) { return 1; }
 int d1vk_bias_clamp(void) { return 0; }
 int d1_render_height(void) { return 1080; }
+int d1_render_width(void) { return 1920; }
 int d1_scene_frame(u32* w, u32* h) { (void)w; (void)h; return 0; }
 u32 d1vk_find_mem(u32 bits, VkMemoryPropertyFlags want) { (void)bits; (void)want; return 0; }
 void d1_geo_drop(u64 addr, u64 len) { (void)addr; (void)len; }

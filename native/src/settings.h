@@ -118,6 +118,8 @@ void d1_settings_load(void);  // once at start (environment variables still win 
 int d1_settings_resolution(int* fixed);  // the scene's height; *fixed: D1_RESOLUTION (the launcher) says so, not F10
 void d1_settings_screen(int w, int h);  // the screen's size, before the first question for the display's: only where FSR 3.1 or 4 can be loaded
 int d1_settings_display(void);           // the height of the display buffers and the interface to start with: 1080, 1440 or 2160, never less than the scene's
+int d1_settings_display_width(void);     // its width: 16:9, or 2560 with D1_ASPECT=21:9
+int d1_settings_wide(void);              // D1_ASPECT=21:9 (experimental)
 void d1_settings_save(void);  // writes settings.ini and Destiny 2 cvars.xml (called after each change)
 int d1_cvars_load(const char* path);     // reads Destiny 2 cvars.xml key_bindings into g_set.keys
 int d1_cvars_save(const char* path);     // writes g_set.keys in Destiny 2 cvars.xml format

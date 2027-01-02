@@ -3,6 +3,7 @@
 // No guest image or GPU needed.
 #include "../src/d1interp.c"
 #include "../src/d1mouse.c"
+int d1_mods_loading(void) { return 0; }
 #include <assert.h>
 #include <errno.h>
 #include <sched.h>

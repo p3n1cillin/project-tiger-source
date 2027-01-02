@@ -8,9 +8,9 @@
 #include <stdlib.h>
 #include <sys/mman.h>
 
-static int g_height = 1080;
+static int g_height = 1080, g_width;
 int d1_render_height(void) { return g_height; }
-int d1_render_width(void) { return g_height * 16 / 9; }
+int d1_render_width(void) { return g_width ? g_width : g_height * 16 / 9; }
 void d1_log(const char* f, ...) { va_list a; va_start(a, f); vprintf(f, a); va_end(a); puts(""); }
 D1Settings g_set;
 static int g_kind;
@@ -77,6 +77,16 @@ int main(void) {
     assert(is(1920, 1080, 0));  // without an upscaler over time every line is drawn again
     d1_scene_want(720);
     assert(is(1280, 720, 1));
+    // 21:9: a smaller scene has the display's shape, in whole tiles
+    g_width = 2560;
+    d1_scene_want(1080);
+    assert(is(2560, 1080, 0));
+    d1_scene_want(1440);  // more than it has
+    assert(is(2560, 1080, 0));
+    d1_scene_want(864);
+    assert(is(2048, 864, 1));
+    d1_scene_want(720);
+    assert(is(1664, 720, 1));
     puts("scene_test: PASS");
     return 0;
 }

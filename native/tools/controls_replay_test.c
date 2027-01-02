@@ -12,6 +12,7 @@ static int replay_time(clockid_t id,struct timespec *t) { (void)id; t->tv_sec=10
 #define clock_gettime replay_time
 #include "../src/input.c"
 #include "../src/d1mouse.c"
+int d1_mods_loading(void) { return 0; }
 #include "../src/settings.c"
 #undef clock_gettime
 
@@ -27,6 +28,7 @@ static bool keys[512];
 static int panel;
 static int render_h=1080;
 int d1_render_height(void) { return render_h; }
+int d1_render_width(void) { return render_h * 16 / 9; }
 static int prompts_pad=-1; // what the prompts were last told was used
 void d1_prompts_input(int pad) { prompts_pad=pad; }
 static int orbit_vis;

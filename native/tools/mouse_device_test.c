@@ -9,6 +9,8 @@
 #include <sys/mman.h>
 
 #include "../src/d1mouse.c"
+static int game_loading;
+int d1_mods_loading(void) { return game_loading; }
 
 D1Settings g_set = {.mouse = 1, .look_sens = 1.0f, .ads_mult = 1.0f, .cursor_sens = 1.0f};
 static D1KbmGameplayState g_test_kbm;
@@ -16,6 +18,8 @@ void d1_kbm_get(D1KbmGameplayState* out) { *out = g_test_kbm; }
 void d1_log(const char* fmt, ...) { (void)fmt; }
 static int render_h = 1080;
 int d1_render_height(void) { return render_h; }
+static int render_w;
+int d1_render_width(void) { return render_w ? render_w : render_h * 16 / 9; }
 int d1_abilities_sunbreaker(void) { return 0; }
 int d1_interp_enabled(void) { return 1; }
 int d1_mem_valid(u64 addr, u64 len) { return addr >= 0x10000 && len != 0; }
@@ -824,7 +828,155 @@ static void test_kbm_gameplay_and_layout_immunity(void) {
     assert(d1_mouse_controller_layout_active() == 0);
 }
 
+// 21:9: 16:9 blocks go to the middle once, pictures cover the display, and what has buttons or the full width stays
+static _Alignas(16) u8 ww[5][0x200];
+static u64 wp[5][16];
+static void wide_set(int i, int parent, u64 vt, float x, float y, float w, float h) {
+    float v[5] = {1, x, y, w, h};
+    memset(ww[i], 0, sizeof ww[i]);
+    for (int k = 0; k < 5; k++) { wp[i][k] = 0; memcpy(&wp[i][k], &v[k], 4); }
+    *(u64*)ww[i] = EB + vt;
+    *(u64*)(ww[i] + CUI_WIDGET_PROPS) = (u64)(uintptr_t)wp[i];
+    ww[i][CUI_WIDGET_FLAGS] = 1;
+    u64 head = (u64)(uintptr_t)(ww[i] + CUI_WIDGET_CHILDS);
+    *(u64*)head = head;
+    if (parent < 0) return;
+    u64 ph = (u64)(uintptr_t)(ww[parent] + CUI_WIDGET_CHILDS), node = (u64)(uintptr_t)(ww[i] + CUI_WIDGET_NODE);
+    *(u64*)(ww[i] + CUI_WIDGET_PARENT) = (u64)(uintptr_t)ww[parent];
+    *(u64*)node = *(u64*)ph;
+    *(u64*)ph = node;
+}
+static float wide_drawn(int i) {  // how far it is moved
+    u64 r[16] = {0};
+    float x[16 * 8] = {0}, v[5];
+    for (int k = 0; k < 5; k++) memcpy(&v[k], &wp[i][k], 4);
+    r[2] = (u64)(uintptr_t)ww[i];
+    x[0] = v[4]; x[8] = v[3]; x[16] = v[1]; x[24] = v[2];
+    on_widget_place(r, x);
+    assert(x[0] == v[4] && x[8] == v[3] && x[24] == v[2]);
+    return x[16] - v[1];
+}
+static void wide_rect(int i, float l, float rt, float t, float b) {
+    u64 r[16] = {0};
+    float x[16 * 8] = {0}, q[4] = {0, 1920, 0, 1080};
+    r[1] = (u64)(uintptr_t)q;
+    r[2] = (u64)(uintptr_t)ww[i];
+    on_picture_rect(r, x);
+    assert(near_to(q[0], l) && near_to(q[1], rt) && near_to(q[2], t) && near_to(q[3], b));
+}
+static void wide_widgets(void) {
+    const u64 BOX = 0x1951770;  // c_cui_container_widget
+    int was = render_h;
+    render_h = 1080;
+    render_w = 2560;
+    game_loading = 1;
+    // a loading screen: the page goes, what is in it goes with it, its backdrop covers the display
+    wide_set(0, -1, BOX, 0, 0, 0, 0);
+    wide_set(1, 0, BOX, 0, 0, 1920, 1080);
+    wide_set(2, 1, CUI_BITMAP_WIDGET_VT, 0, 0, 1920, 1080);
+    wide_set(3, 1, 0x1951CA0, -3, -423, 1926, 1926);
+    assert(wide_drawn(1) == 320 && wide_drawn(2) == 0 && wide_drawn(3) == 0);
+    wide_rect(2, -320, 2240, -180, 1260);
+    // with a part laid out for the whole display it stays, and so does one with a button; the backdrop still covers
+    wide_set(3, 1, BOX, 64, 27, 2432, 1026);
+    assert(wide_drawn(1) == 0 && wide_drawn(3) == 0);
+    wide_rect(2, 0, 2560, -180, 1260);
+    wide_set(1, 0, BOX, 0, 0, 1920, 1080);
+    wide_set(3, 1, CUI_HOLD_BUTTON_VT, 0, 0, 1920, 1080);
+    assert(wide_drawn(1) == 0 && wide_drawn(3) == 0);
+    wide_set(1, 0, CUI_INPUT_CONTAINER_VT, 0, 0, 1920, 1080);
+    wide_set(2, 1, BOX, 0, 0, 1920, 1080);
+    assert(wide_drawn(1) == 0 && wide_drawn(2) == 0);
+    // a logo's box; what the game has in the middle already; something that slides past
+    wide_set(1, 0, 0x1952200, 192, 108, 1536, 864);
+    assert(wide_drawn(1) == 320);
+    wide_set(1, 0, 0x1952200, 272, -27, 2016, 1134);
+    assert(wide_drawn(1) == 0);
+    wide_set(1, 0, BOX, 320, 0, 1920, 1080);
+    wide_set(2, 1, CUI_BITMAP_WIDGET_VT, 0, 0, 1920, 1080);
+    assert(wide_drawn(1) == 0);
+    wide_rect(2, 0, 1920, 0, 1080);
+    wide_set(1, 0, BOX, 0, 0, 0, 0); wide_set(2, 1, BOX, 0, 0, 0, 0); wide_set(3, 2, BOX, 0, 0, 1920, 1080);
+    assert(wide_drawn(3) == 0);
+    // a video: to the middle, black beside it, also with a button to skip it
+    assert(!d1_mouse_wide_sides());
+    wide_set(1, 0, CUI_INPUT_CONTAINER_VT, 0, 0, 1920, 1080);
+    wide_set(2, 1, CUI_VIDEO_WIDGET_VT, 0, 0, 1920, 1080);
+    assert(wide_drawn(2) == 320 && d1_mouse_wide_sides());
+    wide_rect(2, 0, 1920, 0, 1080);
+    // the picture behind the characters, mirrored as well
+    wide_set(1, 0, CUI_CINEMATIC_BITMAP_VT, 0, 0, 1920, 1080);
+    u64 r[16] = {0};
+    float x[16 * 8] = {0};
+    r[4] = (u64)(uintptr_t)ww[1];
+    x[1 * 8] = 1920; x[5 * 8] = 0; x[4 * 8] = 0; x[2 * 8] = 1080;
+    on_cinematic_rect(r, x);
+    assert(near_to(x[1 * 8], 2560) && near_to(x[5 * 8], 0) && near_to(x[4 * 8], -180) && near_to(x[2 * 8], 1260));
+    // the HUD's frame, in the world: what is in it has its right place
+    wide_set(1, 0, 0x1952200, 0, 0, 1920, 1080);
+    assert(wide_drawn(1) == 320);
+    game_loading = 0;
+    assert(wide_drawn(1) == 0);
+    // a shade of a part of the height is made wider, no higher
+    wide_set(1, 0, CUI_BITMAP_WIDGET_VT, 0, 700, 1920, 380);
+    float q[4] = {0, 1920, 0, 380}, z[16 * 8] = {0};
+    u64 g[16] = {0};
+    g[1] = (u64)(uintptr_t)q; g[2] = (u64)(uintptr_t)ww[1];
+    on_picture_rect(g, z);
+    assert(near_to(q[0], 0) && near_to(q[1], 2560) && near_to(q[2], 0) && near_to(q[3], 380));
+    // the image of a banner that goes past 1920; of one that doesn't; of one that goes past the display; of a small one
+    wide_set(1, 0, 0x1951CA0, 0, 75, 1920, 200);
+    wide_set(2, 1, BOX, 1800, 0, 600, 100);
+    *(u32*)(ww[2] + CUI_SCREEN_FLAGS) = 2;
+    assert(wide_image((u64)(uintptr_t)ww[1], 1920, 200) == 2400);
+    memcpy(&wp[2][1], &(float){2300}, 4);
+    assert(wide_image((u64)(uintptr_t)ww[1], 1920, 200) == 2560);
+    memcpy(&wp[2][1], &(float){100}, 4);
+    assert(wide_image((u64)(uintptr_t)ww[1], 1920, 200) == 1920);
+    memcpy(&wp[2][1], &(float){1800}, 4);
+    assert(wide_image((u64)(uintptr_t)ww[1], 600, 200) == 600);
+    *(u32*)(ww[2] + CUI_SCREEN_FLAGS) = 0;  // not seen
+    assert(wide_image((u64)(uintptr_t)ww[1], 1920, 200) == 1920);
+    *(u32*)(ww[2] + CUI_SCREEN_FLAGS) = 2;
+    u8 frame[0x400] = {0};
+    u64 fr = (u64)(uintptr_t)(frame + 0x300);
+    g[2] = g[12] = (u64)(uintptr_t)ww[1]; g[11] = fr;
+    *(float*)(fr - 0xC4) = *(float*)(fr - 0x1A0) = 1920;
+    *(float*)(fr - 0xC8) = *(float*)(fr - 0x1B4) = 200;
+    on_widget_image(g, z); on_transform_image(g, z);  // neither has an image
+    assert(*(float*)(fr - 0xC4) == 1920 && *(float*)(fr - 0x1A0) == 1920);
+    frame[0x300 - 0x1C4] = 1; g[3] = 1;
+    on_widget_image(g, z); on_transform_image(g, z);
+    assert(*(float*)(fr - 0xC4) == 2400 && *(float*)(fr - 0x1A0) == 2400 && *(float*)(fr - 0xC8) == 200);
+    // the orbit's page in its layer: as on a 16:9 screen; a layer with a map: around the middle, against the cursor, and not off the display
+    wide_set(1, 0, 0x1952200, 272, -27, 2016, 1134);
+    wide_set(2, 1, BOX, 64, 52, 2432, 1026);
+    wide_set(3, 2, BOX, 51, 768, 2330, 201);
+    u64 page = (u64)(uintptr_t)ww[1];
+    assert(wide_layer_centre(page, 2016) == -48 && wide_layer_slide(page, 2016) == -48);
+    wide_set(1, 0, 0x1952200, 272, -27, 2016, 1134);
+    wide_set(2, 1, BOX, 418, 162, 1275, 864);
+    assert(wide_layer_centre(page, 2016) == 272 && wide_layer_slide(page, 2016) == -48);
+    assert(wide_layer_slide(page, 2496) == -32 && wide_layer_slide(page, 3000) == -220 && wide_layer_slide(page, 1800) == 60);
+    u8 how[16] = {0};
+    g[4] = page; g[3] = (u64)(uintptr_t)how; g[11] = fr;
+    *(float*)(fr - 0xA0) = 272; *(float*)(fr - 0x9C) = -27;
+    on_layer_centre(g, z);
+    assert(*(float*)(fr - 0xA0) == 272);
+    on_layer_slide(g, z);
+    assert(*(float*)(fr - 0xA0) == -48 && *(float*)(fr - 0x9C) == -27);
+    wide_set(2, 1, BOX, 64, 52, 2432, 1026);
+    *(float*)(fr - 0xA0) = 272;
+    memset(how + 12, 0xFF, 4);  // one that doesn't slide
+    on_layer_centre(g, z);
+    assert(*(float*)(fr - 0xA0) == 272);
+    atomic_store(&g_wide_ms, 0);
+    render_h = was;
+    render_w = 0;
+}
+
 int main(void) {
+    wide_widgets();
     test_active_device();
     test_cui_focus_and_modals();
     test_kbm_gameplay_and_layout_immunity();

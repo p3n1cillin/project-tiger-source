@@ -260,7 +260,7 @@ int main(void) {
         d1_settings_save();
         if (shows[i].env) setenv("D1_DISPLAY", shows[i].env, 1);
         d1_settings_load();
-        assert(d1_settings_display() == shows[i].height);
+        assert(d1_settings_display() == shows[i].height && d1_settings_display_width() == shows[i].height * 16 / 9);
         unsetenv("D1_DISPLAY");
     }
     g_set.resolution = 1080;
@@ -302,6 +302,17 @@ int main(void) {
         d1_settings_screen(screens[i].w, screens[i].h);
         assert(d1_settings_display() == screens[i].height);
     }
+    // 21:9 is asked for by name, and has one size whatever else is chosen
+    setenv("D1_ASPECT", "21:9", 1);
+    setenv("D1_DISPLAY", "4k", 1);
+    assert(d1_settings_wide() && d1_settings_display() == 1080 && d1_settings_display_width() == 2560);
+    setenv("D1_ASPECT", "32:9", 1);
+    assert(!d1_settings_wide() && d1_settings_display() == 2160 && d1_settings_display_width() == 3840);
+    unsetenv("D1_DISPLAY");
+    setenv("D1_ASPECT", "16:9", 1);
+    assert(!d1_settings_wide());
+    unsetenv("D1_ASPECT");
+    assert(!d1_settings_wide());
     d1_settings_screen(0, 0);
     g_set.fsr = 1; g_set.upscale = best; g_set.fullscreen = full; g_set.display = 0;
 
