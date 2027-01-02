@@ -246,6 +246,32 @@ class MacWithoutTheEmulator(unittest.TestCase):
         p.h, p.k = 1, mock.Mock(VirtualQueryEx=query)
         self.assertEqual([r.start for r in p.regions()], [0x1000, 0x5000])
 
+    def test_what_is_read_twice_in_a_moment_is_asked_of_the_game_once(self):
+        memory, asked, clock = bytearray(range(256)) * 32, [], [1.0]
+
+        class Game(guest._Proc):
+            def some(self, addr, n):
+                asked.append((addr, n))
+                return bytes(memory[addr:addr + n])
+            read = some
+
+            def write(self, addr, data):
+                memory[addr:addr + len(data)] = data
+
+            def patch(self, addr, data):
+                self.write(addr, data)
+        p = Game()
+        with mock.patch.object(guest.time, 'perf_counter', lambda: clock[0]):
+            guest.share_reads(p)
+            self.assertEqual((p.u(16, 'B'), p.read(32, 2), asked), (16, b'\x20\x21', [(0, 4096)]))
+            self.assertEqual(p.read(4095, 2), b'\xff\x00')                     # over two pages: as it was
+            p.write(16, b'\x07')
+            self.assertEqual(p.u(16, 'B'), 7, 'its own writes are seen at once')
+            memory[16] = 9
+            self.assertEqual(p.u(16, 'B'), 7)
+            clock[0] += 0.0031
+            self.assertEqual(p.u(16, 'B'), 9, 'and those of the game 3 ms later')
+
     def test_windows_starts_them_for_shadps4_on_hosted_servers(self):
         boot = (ROOT / 'tools/ps4_setup/Start-D1ContainedBoot.ps1').read_text(encoding='utf-8-sig')
         self.assertLess(boot.index('$receipt.emulatorPid = $emu.Id'), boot.index("'server-fill') -WindowStyle Hidden"))

@@ -262,6 +262,49 @@ class _Proc:
             return b''
 
 
+PAGE, AS_NEW = 0x1000, 0.003
+
+
+def share_reads(p):
+    """From now on p.read takes a page of the game at a time and answers what else is asked of it for the next 3 ms (a fifth of a frame) from that.
+    The brains ask for the same few numbers thousands of times a round, and every question to another program holds that one's memory up as well."""
+    read, some, write, patch = p.read, p.some, p.write, p.patch
+    pages, born = {}, [0.0]
+
+    def shared(addr, n):
+        now = time.perf_counter()
+        if now - born[0] > AS_NEW:
+            pages.clear()
+            born[0] = now
+        at = addr & -PAGE
+        if addr + n > at + PAGE:
+            return read(addr, n)
+        page = pages.get(at)
+        if page is None:
+            page = pages[at] = some(at, PAGE)
+        return page[addr - at:addr - at + n] if len(page) == PAGE else read(addr, n)
+
+    def wrote(addr, data):
+        write(addr, data)
+        for at in range(addr & -PAGE, addr + len(data), PAGE):
+            pages.pop(at, None)
+
+    def patched(addr, data):
+        patch(addr, data)
+        pages.clear()
+    p.read, p.write, p.patch = shared, wrote, patched
+
+
+def behind_the_game():
+    """This program gets the processor when the game does not want it."""
+    if WINDOWS:
+        k = ctypes.WinDLL('kernel32')
+        k.GetCurrentProcess.restype, k.SetPriorityClass.argtypes = ctypes.c_void_p, [ctypes.c_void_p, ctypes.c_uint32]
+        k.SetPriorityClass(k.GetCurrentProcess(), 0x4000)           # BELOW_NORMAL_PRIORITY_CLASS
+    else:
+        os.nice(5)
+
+
 # -- Windows -------------------------------------------------------------------------------------------------------------------------------------
 def _k32():
     from ctypes import wintypes as wt

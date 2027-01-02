@@ -6441,9 +6441,8 @@ def aim_again(memory):
 
 
 def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, shot_fn=None, watch=None):
-    # 13 Dec 21:10: the aim error left at trigger pulls is the brain's own rate (25 Hz vs the game's 30) - the body
-    # turns in one frame. 45 Hz by default (CB_HZ); the loop runs as fast as it can when it cannot keep up.
-    hz = hz or float(os.environ.get('CB_HZ', '45'))
+    # As often as the game ticks (CB_HZ); the aim itself is turned in the game, every tick (godaim.py).
+    hz = hz or float(os.environ.get('CB_HZ', '30'))
     try:
         memory = json.load(open(MEM))
     except (OSError, ValueError):
