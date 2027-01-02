@@ -551,7 +551,8 @@ BODY_TEAM_FN = None     # or a function index -> slot
 _LAST_XF = None
 
 
-def spawn_body(game, index, say, offset=(3.0, 0.0), at=None):
+def spawn_body(game, index, say, offset=(3.0, 0.0), at=None, call=None):
+    """call: how it is run on the game's own thread while the brains' hook is in (actions.Actions.call); without one, call_live."""
     p, base = game.p, game.base
     code = bytearray(SPAWN_CODE)
     # 15:10: comp B ("team entry") takes its team hash from [0x26C2214 + 4 * def byte +9]; every player shares one
@@ -613,7 +614,9 @@ def spawn_body(game, index, say, offset=(3.0, 0.0), at=None):
         say(f'  not building player {index}: handle {handle:#x} is not a live player handle')
         return None
     say(f'  building player {index} (handle {handle:#x}) a body ' + (f'at {[round(v, 1) for v in at]}' if at is not None else f'at offset {offset} from you'))
-    res = call_live(game, fn, 0, say, rsi=data, absolute=True)
+    res = call_live(game, fn, 0, say, rsi=data, absolute=True) if call is None else call(fn, data, timeout=10)
+    if res is None:
+        raise OSError('the game did not run it')
     obj = p.u(data + 0x174, 'I')
     if p.u(data + 0x160, 'I') != handle:
         say(f'  WARNING: the player handle in the call data changed to {p.u(data + 0x160, "I"):#x} during the build')

@@ -847,4 +847,5 @@ def main():
 
 
 if __name__ == '__main__':
+    guest.behind_the_game()                     # (and so is everything it starts)
     main() if 'once' in sys.argv[1:] else keep_going()

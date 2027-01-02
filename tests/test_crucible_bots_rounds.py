@@ -198,6 +198,7 @@ class Acts:
     def los_results(self, n):
         raise OSError('nothing answers')
 
+    call = lambda self, *a, **k: 0
     set = install = uninstall = on = off = los_request = lambda self, *a, **k: None
 
 
@@ -247,7 +248,7 @@ class Match(Folder):
                    (brain, 'match_join', lambda *a, **k: None), (brain, 'PVE_ONLY', False), (brain, 'PVE', False), (brain, 'FOLLOW', False),
                    (brain.Brain, 'step', lambda b, now: None), (brain, 'SC', copy.deepcopy(brain.SC)), (brain, 'WHO', {}), (actions, 'Actions', Acts), (actions, 'pose', lambda g, i: self.bodies.get(i) and (self.bodies[i], 0.0)),
                    (firetest, 'drop', lambda g, i: self.falls.setdefault(i, self.now + 1.0)), (firetest, 'unlocalize', lambda g, i: False),
-                   (phantom, 'spawn_body', lambda g, i, say, offset=None, at=None: self.change(i, body(i))), (hostlog, 'path', lambda: str(self.log))]
+                   (phantom, 'spawn_body', lambda g, i, say, offset=None, at=None, call=None: self.change(i, body(i))), (hostlog, 'path', lambda: str(self.log))]
         for where, name, value in patches:
             self.enterContext(mock.patch.object(where, name, value))
         brain.run_team(Gone(), list(bots), self.said.append, secs=secs, hz=10)

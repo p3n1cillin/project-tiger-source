@@ -6990,8 +6990,7 @@ def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, sho
                         firetest.refill(game, b.i, heavy=(now < b.heavy_until) and not UNLIMITED)
                     except Exception:  # noqa: BLE001  (dead / no body right now)
                         pass
-            # dead bots: after 6 s without a body, build a new one (the hook site is shared, so the actions hook
-            # comes out for the call and goes back in after)
+            # dead bots: after 6 s without a body, build a new one
             try:
                 fl0 = game.p.u(game.base + actions.UPDATE + 0x20 + 4, 'I')
                 if fl0 & FIRE:
@@ -7899,8 +7898,8 @@ def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, sho
                                 spot = sp_; RAY_STATS['spawn_ok'] += 1
                             else:
                                 RAY_STATS['spawn_unchecked'] += 1
-                        act.off(); act.uninstall()
-                        phantom.spawn_body(game, b.i, say, offset=off, at=spot)
+                        # (through the hook that is in: taking it out and putting it back stopped every thread of the game six times for each body, and it jerked)
+                        phantom.spawn_body(game, b.i, say, offset=off, at=spot, call=act.call)
                         respawns[b.i] = respawns.get(b.i, 0) + 1
                         learner.start(b, time.time())
                         if due_ == rounds.LIES:              # got up: the host counts who still stands
@@ -7913,7 +7912,6 @@ def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, sho
                         respawns[b.i] = respawns.get(b.i, 0) + 1
                     finally:
                         dead_since[b.i] = time.time()
-                        act.install(); act.p.write(act.data, b'\x01')
             # 05:10: line of sight for every bot and its target, answered by the game each tick (actions.LOS_CAVE)
             # 05:32: OFF by default (USE_LOS): a 10-min run with it crashed the game at eboot 0x7D6737 when all bots
             # lost their bodies at once; likely a request naming a body destroyed that tick. Needs a handle check.
