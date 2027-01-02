@@ -36,6 +36,8 @@ ALLOWED = {
     'ps4/d1-server/crates/d1-mp/src/store_dir.rs': RUST,
     'ps4/d1-server/crates/d1-responder/src/player_store.rs': RUST,
     'ps4/d1-server/crates/d1-responder/src/main.rs': RUST,
+    'ps4/d1-server/crates/d1-item-manager/src/paths.rs': ['"d1reimagined"'],
+    'ps4/d1-server/crates/d1-item-manager/src/state.rs': ['".d1reimagined"'],
     'README.md': ['former `d1reimagined`'],
     'data/README.md': ['[d1reimagined]', '`d1reimagined`'],
     'docs/REPOSITORY-CONSOLIDATION.md': ['d1reimagined/master', 'd1reimagined/preserve', 'd1reimagined-master'],
