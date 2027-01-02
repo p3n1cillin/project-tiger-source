@@ -496,6 +496,9 @@ const GraphicsPipeline* PipelineCache::GetGraphicsPipeline(const DrawIndirectPar
         D1AsyncPipelines::NoteLeftOut();
         return nullptr;
     }
+    if (!pipeline->Handle()) {
+        return nullptr; // the driver refused it
+    }
     if (d1_fast) {
         d1_last_key = graphics_key;
         d1_last_pipeline = pipeline;
@@ -526,7 +529,7 @@ const ComputePipeline* PipelineCache::GetComputePipeline() {
             module_related_pipelines[m].emplace_back(compute_key);
         }
     }
-    return it->second.get();
+    return it->second->Handle() ? it->second.get() : nullptr;
 }
 
 static DirectPrimitive SelectDirectPrimitive(const AmdGpu::Regs& regs,

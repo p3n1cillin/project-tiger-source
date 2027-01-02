@@ -1336,6 +1336,7 @@ set(VIDEO_CORE src/video_core/amdgpu/cb_db_extent.h
                src/video_core/renderer_vulkan/d1_device_fault.h
                src/video_core/renderer_vulkan/d1_draw_perf.cpp
                src/video_core/renderer_vulkan/d1_draw_perf.h
+               src/video_core/d1_saved_spirv.h
                src/video_core/renderer_vulkan/d1_native_pass.cpp
                src/video_core/renderer_vulkan/d1_native_pass.h
                src/video_core/renderer_vulkan/d1_proc_profile.cpp

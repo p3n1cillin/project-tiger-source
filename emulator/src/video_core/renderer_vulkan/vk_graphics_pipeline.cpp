@@ -472,8 +472,12 @@ GraphicsPipeline::GraphicsPipeline(
     const auto create_pipeline = [this, device, storage, debug_str, pipeline_cache] {
         auto [pipeline_result, pipe] =
             device.createGraphicsPipelineUnique(pipeline_cache, storage->pipeline_info);
-        ASSERT_MSG(pipeline_result == vk::Result::eSuccess,
-                   "Failed to create graphics pipeline: {}", vk::to_string(pipeline_result));
+        if (pipeline_result != vk::Result::eSuccess) {
+            // Without a handle its draws are left out: better than closing the game.
+            LOG_ERROR(Render_Vulkan, "Failed to create graphics pipeline {}: {}", debug_str,
+                      vk::to_string(pipeline_result));
+            return;
+        }
         pipeline = std::move(pipe);
         SetObjectName(device, *pipeline, "Graphics Pipeline {}", debug_str);
     };

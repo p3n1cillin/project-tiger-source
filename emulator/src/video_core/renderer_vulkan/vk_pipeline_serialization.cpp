@@ -6,6 +6,7 @@
 #include "shader_recompiler/frontend/fetch_shader.h"
 #include "shader_recompiler/info.h"
 #include "video_core/cache_storage.h"
+#include "video_core/d1_saved_spirv.h"
 #include "video_core/renderer_vulkan/d1_native_pass.h"
 #include "video_core/renderer_vulkan/vk_instance.h"
 #include "video_core/renderer_vulkan/vk_pipeline_cache.h"
@@ -177,11 +178,15 @@ bool PipelineCache::LoadComputePipeline(Serialization::Archive& ar) {
     it.value() =
         std::make_unique<ComputePipeline>(instance, scheduler, desc_heap, profile, *pipeline_cache,
                                           compute_key, *infos[0], modules[0], sdata, true);
+    const bool built = bool(it->second->Handle());
+    if (!built) {
+        compute_pipelines.erase(it); // it is tried again when the game asks for it
+    }
 
     infos.fill(nullptr);
     modules.fill(nullptr);
 
-    return true;
+    return built;
 }
 
 void GraphicsPipelineKey::Serialize(Serialization::Archive& ar) const {
@@ -259,12 +264,16 @@ bool PipelineCache::LoadGraphicsPipeline(Serialization::Archive& ar) {
     it.value() = std::make_unique<GraphicsPipeline>(
         instance, scheduler, desc_heap, profile, graphics_key, *pipeline_cache, infos,
         runtime_infos, fetch_shader, modules, sdata, true);
+    const bool built = bool(it->second->Handle());
+    if (!built) {
+        graphics_pipelines.erase(it); // it is tried again when the game asks for it
+    }
 
     infos.fill(nullptr);
     modules.fill(nullptr);
     fetch_shader = nullptr;
 
-    return true;
+    return built;
 }
 
 bool PipelineCache::LoadPipelineStage(Serialization::Archive& ar, size_t stage) {
@@ -281,6 +290,11 @@ bool PipelineCache::LoadPipelineStage(Serialization::Archive& ar, size_t stage) 
                                        fmt::format("{:#018x}_{}", program->info.pgm_hash, perm_idx),
                                        spv);
     if (spv.empty()) {
+        return false;
+    }
+    if (!VideoCore::IsWholeSpirv(spv)) {
+        LOG_WARNING(Render_Vulkan, "The saved shader {:#018x}_{} is damaged, it is built again",
+                    program->info.pgm_hash, perm_idx);
         return false;
     }
 
