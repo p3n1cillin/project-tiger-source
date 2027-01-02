@@ -110,9 +110,9 @@ pub fn licences() -> anyhow::Result<Vec<u8>> {
 const REEF_ONLY: [(u16, u16); 3] = [(1997, 2259), (2003, 2265), (2006, 2252)]; // Graven Codex, Archival Files, Warmind Cell
 const TOWERS: std::ops::RangeInclusive<u16> = 0..=7;
 
-/// The flags of [`REEF_ONLY`] to turn off: of what this profile holds, while the Guardian is in the Tower.
-pub fn off_in_the_tower(activity: Option<u16>, profile: &[u8]) -> Vec<u16> {
-    if !activity.is_some_and(|a| TOWERS.contains(&a)) {
+/// The flags of [`REEF_ONLY`] to turn off: of what this profile holds, when the `space` the Guardian last arrived in is the Tower.
+pub fn off_in_the_tower(space: Option<u16>, profile: &[u8]) -> Vec<u16> {
+    if !space.is_some_and(|a| TOWERS.contains(&a)) {
         return Vec::new();
     }
     let held = crate::investment::hand_ins::held(profile);
