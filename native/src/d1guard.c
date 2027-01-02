@@ -70,6 +70,9 @@
 //                  the game halts ("Injecting an update into gameworld with a blank update mask", one player in a mission). Its own
 //                  request (0xB56538) never asks for such an update; what blanks one that waits is not known. The wait is called
 //                  off: there is nothing in it to send.
+//   handle's owner 0xBA7EA0 / 0xBA7F59 and rsi,[rdx+rax+8]: two functions take a handle to its object and give back the handle at
+//                  +0xB8 of it, or -1. The handle they find can be a stale one (fault addresses 0xDEADBEF7 and 0x14FEFE0FC6, two
+//                  players within a few minutes). Unreadable: an object whose +0xB8 is -1.
 // D1_CRASH_GUARDS=0 leaves them all out. Each logs the first time and every 100th time it catches one.
 #define _GNU_SOURCE
 #include <stdlib.h>
@@ -79,7 +82,7 @@
 #include "d1rules.h"
 
 static u64* g_counts;  // near the eboot (the stubs count with rip-relative increments)
-#define NGUARDS 18
+#define NGUARDS 19
 static u64 g_seen[NGUARDS];
 static const char* k_names[NGUARDS] = {"entity bucket (eboot+0x4cd7ea)", "handle slot loop (eboot+0x336b67)",
                                        "handle slot object (eboot+0xd2348)", "ground-probe result store (eboot+0x20f34f)",
@@ -89,7 +92,7 @@ static const char* k_names[NGUARDS] = {"entity bucket (eboot+0x4cd7ea)", "handle
                                        "session result (eboot+0x2b6294)", "list count past its room (eboot+0x1022d00)",
                                        "copied list count past its room (eboot+0x102e472)", "definition that is not there (eboot+0x274c4a)",
                                        "definition map that is gone (eboot+0x324870)", "missing callback (eboot+0x1cfca0)",
-                                       "blank update (eboot+0xb54d3f)"};
+                                       "blank update (eboot+0xb54d3f)", "owner of a stale handle (eboot+0xba7f59)"};
 
 // 56578: the job dispatched at 0x83943C walks handles at [rbx+0x18C].
 // The -1 branch skips empty entries, but during world cleanup a queued
@@ -138,6 +141,22 @@ static void on_unhook(u64* r, float* x) {
     r[15] = (u64)&g_unhook_sink - r10 * 8 - 0x14;  // the displaced load then reads the sink
     r[8] = (r10 + 1) & 0xFFFFFFFF;                 // and the loop ends after this pass
     count(6);
+}
+
+static _Alignas(16) const u32 g_owner_sink[0x30] = {[0xB8 / 4] = 0xFFFFFFFF};  // +8: the object is this slot itself
+static void on_handle_owner(u64* r, float* x) {
+    (void)x;
+    u64 slot = r[13] + r[15];
+    if (d1_mem_valid(slot, 16) && d1_mem_valid(slot - (r[10] & *(u64*)(slot + 8)) + 0xB8, 4)) return;
+    r[13] = (u64)g_owner_sink - r[15];
+    count(18);
+}
+static int handle_owner(void) {  // both sites or neither
+    static const u64 site[2] = {0xBA7EA0, 0xBA7F59};
+    static const u8 span[5] = {0x48, 0x23, 0x74, 0x02, 0x08}, next[6] = {0x48, 0x01, 0xC2, 0x48, 0x29, 0xF2};  // add rdx,rax; sub rdx,rsi
+    for (int i = 0; i < 2; i++)
+        if (memcmp((void*)(D1_EBOOT + site[i]), span, sizeof span) || memcmp((void*)(D1_EBOOT + site[i] + 5), next, sizeof next)) return 0;
+    return d1_detour(site[0], span, 5, on_handle_owner) && d1_detour(site[1], span, 5, on_handle_owner);
 }
 
 static void list_count_check(u64* r, s64 offset) {
@@ -471,6 +490,7 @@ void d1_guards_install(void) {
     d1_log("[guard] stale map: %s", stale_map(&g_counts[15]) ? "on" : "NOT FOUND");
     d1_log("[guard] missing callback: %s", missing_callback(&g_counts[16]) ? "on" : "NOT FOUND");
     d1_log("[guard] blank update: %s", blank_update() ? "on" : "NOT FOUND");
+    d1_log("[guard] handle's owner: %s", handle_owner() ? "on" : "NOT FOUND");
     d1_log("[guard] list count: %s", list_count() ? "on" : "NOT FOUND");
     d1_log("[guard] copied list count: %s", copied_counts() ? "on" : "NOT FOUND");
     int r = render_guards();
