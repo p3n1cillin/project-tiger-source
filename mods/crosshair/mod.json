@@ -1,0 +1,19 @@
+{
+    "id": "crosshair",
+    "name": "Crosshair",
+    "version": "1.0.0",
+    "author": "Project Tiger contributors",
+    "description": "Your own mark in the middle of the screen: a dot or a cross. Made for third person and for eyes that lose the game's.",
+    "group": "HUD and information",
+    "licence": "GPL-2.0-or-later",
+    "game": "56578",
+    "api": 1,
+    "main": "main.js",
+    "servers": ["test", "this-pc"],
+    "settings": [
+        { "key": "shape", "type": "choice", "label": "Shape", "options": ["Dot", "Cross", "Cross with a dot"], "default": "Cross" },
+        { "key": "size", "type": "number", "label": "Size", "min": 4, "max": 40, "step": 2, "default": 14 },
+        { "key": "colour", "type": "choice", "label": "Colour", "options": ["White", "Green", "Yellow", "Cyan", "Red"], "default": "Green" },
+        { "key": "aim", "type": "bool", "label": "Away while I aim", "default": true }
+    ]
+}

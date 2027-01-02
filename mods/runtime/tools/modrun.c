@@ -148,7 +148,7 @@ static int code_of(const char* name) {
         int code;
     } keys[] = {{"enter", 40}, {"escape", 41}, {"backspace", 42}, {"tab", 43}, {"space", 44},
                 {"home", 74},  {"page_up", 75}, {"delete", 76},   {"end", 77}, {"page_down", 78},
-                {"right", 79}, {"left", 80},    {"down", 81},     {"up", 82}};
+                {"left_alt", 226}, {"right", 79}, {"left", 80},    {"down", 81},     {"up", 82}};
     for (size_t i = 0; i < sizeof keys / sizeof *keys; i++)
         if (!strcmp(keys[i].name, name)) return keys[i].code;
     if (name[0] == 'f' && name[1] >= '1' && name[1] <= '9') return 57 + atoi(name + 1); /* F1 to F12 */

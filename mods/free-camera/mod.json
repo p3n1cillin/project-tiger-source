@@ -4,6 +4,7 @@
     "version": "1.0.0",
     "author": "Project Tiger contributors",
     "description": "A key lets the camera fly on its own while your Guardian stays where it is. Another takes six square pictures all the way round.",
+    "group": "Camera and picture",
     "licence": "GPL-2.0-or-later",
     "game": "56578",
     "api": 1,
