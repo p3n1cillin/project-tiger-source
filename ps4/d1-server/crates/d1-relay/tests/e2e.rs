@@ -3731,13 +3731,15 @@ async fn a_slow_or_lossy_line_is_kept_and_much_data_survives_a_break() {
     let sent = data.clone();
     let send = tokio::spawn(async move { to.write_all(&sent).await.map(|_| to) });
     let mut got = vec![0; data.len()];
-    let (a, b) = got.split_at_mut(data.len() / 3);
-    from.read_exact(a).await.unwrap();
-    road.reset.store(road.all(), SeqCst);
-    tokio::time::timeout(Duration::from_secs(60), from.read_exact(b)).await.expect("stuck").unwrap();
+    for part in got.chunks_mut(4 << 20) {
+        let (a, b) = part.split_at_mut(1 << 20);
+        tokio::time::timeout(Duration::from_secs(30), from.read_exact(a)).await.expect("stuck").unwrap();
+        road.reset.store(road.all(), SeqCst); // in the middle of it, both ways
+        tokio::time::timeout(Duration::from_secs(30), from.read_exact(b)).await.expect("stuck").unwrap();
+    }
     let _to = send.await.unwrap().unwrap();
     assert!(got == data, "not what was sent");
-    assert_eq!(road.all(), 2);
+    assert_eq!(road.all(), 7);
 }
 
 #[tokio::test(flavor = "multi_thread")]
