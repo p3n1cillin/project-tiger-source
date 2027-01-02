@@ -189,6 +189,9 @@ enum OodleCmd {
         /// Bytes of head hex to print.
         #[arg(long, default_value_t = 64)]
         hex: usize,
+        /// With `--tag`: fail when the entry is not this long, before anything of it is unpacked.
+        #[arg(long, requires = "tag")]
+        size: Option<u64>,
     },
 }
 
@@ -2107,13 +2110,16 @@ fn run_oodle(cli: &Cli, cmd: &OodleCmd) -> anyhow::Result<ExitCode> {
             Ok(ExitCode::SUCCESS)
         }
 
-        OodleCmd::Entry { tag, pkg, index, out, hex } => {
+        OodleCmd::Entry { tag, pkg, index, out, hex, size } => {
             let mut c = match OPEN_CONTENT.take().filter(|c| c.dirs() == oodle::default_pkgdirs()) {
                 Some(c) => c,
                 None => oodle::Content::open_default()?,
             };
             let read = match (tag, pkg, index) {
-                (Some(t), _, _) => c.entry_bytes_for_tag(*t as u32),
+                (Some(t), _, _) => match (size, c.tag_size(*t as u32)) {
+                    (Some(want), Ok(is)) if *want != is => Err(d1_oracle::OracleError::Shape(format!("the entry has {is} bytes"))),
+                    _ => c.entry_bytes_for_tag(*t as u32),
+                },
                 (None, Some(p), Some(i)) => c.entry_bytes(p, *i as u32).map(|(class_tag, d)| (p.clone(), *i as u32, class_tag, d)),
                 _ => anyhow::bail!("give --tag, or --pkg with --index"),
             };

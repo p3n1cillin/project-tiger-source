@@ -1512,12 +1512,12 @@ fn main() -> anyhow::Result<()> {
                             });
                             match sites.values().map(|s| s.len()).sum::<usize>() {
                                 0 => tracing::warn!(
-                                    "⚠ no chests or material nodes in the public areas: {dir:?} has no <world>.places.json \
-                                     (lab/script-runner/tools/worldexport.py)"
+                                    "⚠ no chests or material nodes in the public areas until {dir:?} has their <world>.places.json \
+                                     (lab/script-runner/tools/worldexport.py); it is looked for whenever an area starts"
                                 ),
                                 n => tracing::info!("⭐ D1_AH_PUBLIC_AMBIENT=1 - {n} chests and material nodes in the public areas of {} worlds", sites.len()),
                             }
-                            host.with_ambient_scripts(f).with_world_loot(sites)
+                            host.with_ambient_scripts(f).with_world_loot(dir.into())
                         }
                         None => host,
                     }

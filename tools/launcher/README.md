@@ -303,9 +303,11 @@ The sessions, and the scripts behind each (all in `tools/launcher/Start-D1Sessio
   release's own Node runs the scripts; the activity host starts one per activity and it ends with it. When anything is missing the session
   starts as `session-base.env` alone has it (missions load, nothing in them happens) and the launcher shows "Mission scripts: off" with the
   reason. The same on Linux and macOS (`mission_scripts` in `linux/d1-folders.sh`).
-  On Windows and macOS the same step reads the patrols' beacons, chests and material nodes into `sandbox/patrols`, once, some minutes
-  (`lab/script-runner/tools/worldexport.py`; the log is `patrol-content.log` in the run's folder). When that fails the missions and the
-  patrols' enemies still play. On Linux `d1-linux.sh` does it itself (`D1_PATROL_ENEMIES`).
+  On Windows and macOS the same step starts `lab/script-runner/tools/worldexport.py`, which reads the patrols' beacons, chests and material
+  nodes into `sandbox/patrols` once, at low priority beside the game: no start waits for it. It reads a planet at a time and keeps each
+  one it finished; the next start goes on with the rest. A patrol has them from its first start after its planet is there, in the same
+  session too (the launcher says so under its status until all are there). The log is `patrol-content.log` in the run's folder. When it
+  fails the missions and the patrols' enemies still play. On Linux `d1-linux.sh` does the same itself (`D1_PATROL_ENEMIES`).
   The pick starts on the Test server (the shared set of Our servers has no activity choice). A mission picked here has no Orbit to go on to (the Activity Rewards screen's hold-triangle wants it). On every route the launcher stays reachable
   while the game runs: it is minimised, not hidden (taskbar, Alt+Tab), and its Playing screen shows a hint and an **End session** button (plus **Items**
   on Our servers). End session stops the session's

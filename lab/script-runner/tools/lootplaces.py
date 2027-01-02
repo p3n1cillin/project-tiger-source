@@ -7,13 +7,12 @@ Chain (56578, by inspection): the object rows as in objectids.py (wrapper class 
 target has its places at +0x480: a count, then where the list is, from there; a 16-byte head, then 0x90 bytes a place, which stands at
 +0x30. The client takes the one whose number the row carries at +4 (0x124af7).
 GAME DATA: write OUTSIDE any repository."""
-import json
 import os
 import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bundlexport import Oracle  # noqa: E402
+from bundlexport import each_world  # noqa: E402
 
 OBJECT, OBJECT_CLASS, SIZE = 4, 0x8080092E, 0x90
 # the rows' own names, by what they start with: Spinmetal, Helium, Spirit Bloom, Relic Iron
@@ -42,12 +41,12 @@ def places(d):
     return bundle, index, [[round(v, 3) for v in struct.unpack_from('<3f', d, at + SIZE * i + 0x30)] for i in range(n)]
 
 
-def objects(orc, own):
+def objects(orc, own, small=None):
     """places() of every object row that a bundle's tags (`own`) lead to."""
     for t in dict.fromkeys(v for d in map(orc.tag, own) if d for v in struct.unpack_from(f'<{len(d) // 4}I', d)):
         if t >> 24 not in (0x80, 0x81) or t >> 16 == 0x8080 or t == 0x811C9DC5 or t in own:
             continue
-        w = orc.tag(t)
+        w = (small or orc.tag)(t)
         if not w or len(w) != 88 or struct.unpack_from('<I', w, 0x20)[0] != OBJECT_CLASS:
             continue
         got = places(orc.tag(struct.unpack_from('<I', w, 0x0C)[0]) or b'')
@@ -55,22 +54,17 @@ def objects(orc, own):
             yield got
 
 
-def main():
-    exe, pkg, eboot, exd, *worlds = sys.argv[1:]
-    orc = Oracle(exe, pkg, eboot, os.path.join(exd, '_tags'))
-    for world in worlds:
-        out, n = {}, 0
-        for b in json.load(open(os.path.join(exd, world + '.json'), encoding='utf-8'))['bundles']:
-            kinds = {r['typeIndex']: kind_of(r.get('name'), b['bundle']) for r in b['rows'] if r['typeId'] == OBJECT and kind_of(r.get('name'), b['bundle'])}
-            for got in objects(orc, b['tags'] if kinds else []):
-                # one place: a leftover of the makers' (chest_temp), not something that moves about
-                if got[0] == b['bundle'] and got[1] in kinds and len(got[2]) > 1:
-                    out.setdefault(str(got[0]), {})[str(got[1])] = {'kind': kinds[got[1]], 'places': got[2]}
-        with open(os.path.join(exd, world + '.places.json'), 'w', encoding='utf-8') as f:
-            json.dump(out, f, indent=1, sort_keys=True)
-        rows = [r for b in out.values() for r in b.values()]
-        print(f'{world}: {len(rows)} chests and material nodes, {sum(len(r["places"]) for r in rows)} places', flush=True)
+def export(orc, ex):
+    out = {}
+    for b in ex['bundles']:
+        kinds = {r['typeIndex']: kind_of(r.get('name'), b['bundle']) for r in b['rows'] if r['typeId'] == OBJECT and kind_of(r.get('name'), b['bundle'])}
+        for got in objects(orc, b['tags'] if kinds else [], orc.small):
+            # one place: a leftover of the makers' (chest_temp), not something that moves about
+            if got[0] == b['bundle'] and got[1] in kinds and len(got[2]) > 1:
+                out.setdefault(str(got[0]), {})[str(got[1])] = {'kind': kinds[got[1]], 'places': got[2]}
+    rows = [r for b in out.values() for r in b.values()]
+    return out, f'{len(rows)} chests and material nodes, {sum(len(r["places"]) for r in rows)} places'
 
 
 if __name__ == '__main__':
-    main()
+    each_world(export, 'places')

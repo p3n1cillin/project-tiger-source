@@ -98,19 +98,33 @@ class ThisPcScripts(unittest.TestCase):
         self.assertGreater(len(keys), 60)
         self.assertEqual({k: (here.get(k, ''), hosted.get(k, '')) for k in sorted(keys) if here.get(k, '') != hosted.get(k, '')}, {}, '(This PC, hosted)')
 
-    def test_the_patrols_content_is_read_where_the_start_names_the_reader(self):
-        ran = []
-        def export(command, **_):
-            ran.append(command)
-            return subprocess.CompletedProcess(command, code)
-        real = subprocess.run
-        for code, want in ((0, str(self.tmp / 'patrols')), (1, '')):
-            with mock.patch.object(T.subprocess, 'run', lambda c, **k: export(c, **k) if 'worldexport.py' in ' '.join(map(str, c)) else real(c, **k)):
+    def test_the_patrols_content_is_read_beside_the_game_and_no_start_waits_for_it(self):
+        real, content = subprocess.Popen, self.tmp / 'patrols'
+        content.mkdir()
+        for done, comes in ((None, True), ('some of the worlds\n', True), ('all of the worlds\n', False), ('0123abc ambient_cosmo\n438 squads\n', False), (OSError('no'), False)):
+            reader, ran = mock.Mock(), []
+            def popen(command, *a, **k):
+                if 'worldexport.py' not in ' '.join(map(str, command)):
+                    return real(command, *a, **k)
+                if isinstance(done, OSError):
+                    raise done
+                ran.append((command, k))
+                return reader
+            if isinstance(done, str):
+                (content / 'export.txt').write_text(done, encoding='utf-8')
+            with mock.patch.object(T.subprocess, 'Popen', popen):
                 rc, said, out = self.tool(lambda *_: self.got, '--oracle', 'o', '--eboot', 'e')
             self.assertEqual(rc, 0, said)      # without them the missions still play
-            self.assertEqual(lines(out.read_text(encoding='utf-8'))['D1_AH_PUBLIC_PATROL_CONTENT'], want)
-            self.assertEqual('Patrols: no beacons' in said, code == 1)
-        self.assertEqual(ran[0][4:], [str(REPO / 'lab' / 'script-runner' / 'tools' / 'worldexport.py'), 'o', 'e', str(self.tmp / 'patrols'), ''])
+            self.assertIn('Mission scripts: on', said)
+            self.assertEqual(lines(out.read_text(encoding='utf-8'))['D1_AH_PUBLIC_PATROL_CONTENT'], str(content))
+            self.assertEqual(T.PATROLS_COME in said, comes, done)
+            self.assertEqual(reader.mock_calls, [], 'not waited for')
+            for command, how in ran:
+                self.assertEqual(command[4:], [str(REPO / 'lab' / 'script-runner' / 'tools' / 'worldexport.py'), *([] if os.name == 'nt' else ['--with', str(os.getppid())]),
+                                               'o', 'e', str(content), ''])
+                # none of the start's own pipes: who reads those would wait for the reader's end
+                self.assertEqual((how['stdin'], how['stderr'], how['stdout'].name), (subprocess.DEVNULL, subprocess.STDOUT, str(self.run_dir / 'patrol-content.log')))
+        self.assertIn(T.PATROLS_COME, (REPO / 'linux' / 'd1-linux.sh').read_text(encoding='utf-8'))
         worlds = re.search(r'local worlds=\((.*)\)', (REPO / 'linux' / 'd1-linux.sh').read_text(encoding='utf-8'))[1].split()
         listed = re.search(r'(?s)PATROLS = \((.*?)\)', (REPO / 'lab' / 'script-runner' / 'tools' / 'worldexport.py').read_text(encoding='utf-8'))[1]
         self.assertEqual(re.findall(r"'(\w+)'", listed), worlds)

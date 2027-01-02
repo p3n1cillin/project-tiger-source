@@ -11,7 +11,8 @@ tools/launcher/session-base.env, which has the scripts off. The values are the h
 makes them, and what our servers keep in sessions/base.env comes from ps4/profiles/full-game.env.
 
 With --oracle and --eboot (Windows and macOS; d1-linux.sh does the same itself) it also reads what the patrols' beacons, chests and
-material nodes need (lab/script-runner/tools/worldexport.py), once. Without it a patrol has its enemies only.
+material nodes need (lab/script-runner/tools/worldexport.py), once, beside the game: no start waits for it. Without it a patrol has its
+enemies only.
 
 Exit 3 with one line "Mission scripts: off ..." when anything is missing: the session then plays on session-base.env alone.
 """
@@ -28,6 +29,11 @@ REPO = Path(__file__).resolve().parents[2]
 SCRIPT_KEYS = re.compile(r'D1_AH_SCRIPTS\w*|D1_SCRIPTS_DIR(_FOR)?|D1_TIGER_DIR|D1_BUNDLES_DIR')
 # The bridge's other [server] knobs, which session-base.env has off with it.
 ALSO = ('D1_AH_OBJECTIVE_INCOMING_MODE', 'D1_AH_HARD_WIPE', 'D1_AH_HARD_WIPE_EVERYWHERE', 'D1_AH_PUBLIC_AMBIENT')
+
+
+# linux/d1-linux.sh says the same
+PATROLS_COME = ('Patrols: their beacons and chests are read from your copy of the game while you play, only this first time. '
+                'If a patrol has none yet, go to orbit and start it again a little later.')
 
 
 class Off(Exception):
@@ -93,17 +99,23 @@ def knobs(node, run, got):
 
 
 def patrols(oracle, eboot, game, update, bundles, run):
-    """The folder of the patrols' export, beside the rows' own; "" when it could not be made (the patrols then have enemies only)."""
+    """The folder of the patrols' export, beside the rows' own. What is not in it yet is read while the game runs, a planet at a time, and
+    the activity host finds it there when a patrol starts: until then that one has enemies only."""
     out, log = Path(bundles).parent / 'patrols', run / 'patrol-content.log'
     packages = os.pathsep.join(str(p) for p in (Path(d) / 'packages' for d in (game, update) if d) if p.is_dir())
-    print("Mission scripts: reading the patrols' beacons and chests from your copy of the game (only the first time, some minutes)...", flush=True)
     tool = REPO / 'lab' / 'script-runner' / 'tools' / 'worldexport.py'
-    with open(log, 'w', encoding='utf-8') as f:
-        r = subprocess.run([sys.executable, '-X', 'utf8', '-I', str(tool), oracle, eboot, str(out), packages],
-                           stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT)
-    if r.returncode:
-        print(f'Patrols: no beacons and chests in this session. Their content could not be read (see {log}).', flush=True)
-        return ''
+    # Windows: the launcher ends every process of a session with it. Elsewhere it watches the runner that called this.
+    beside = {'creationflags': subprocess.BELOW_NORMAL_PRIORITY_CLASS | subprocess.CREATE_NO_WINDOW} if os.name == 'nt' else {}
+    until = [] if os.name == 'nt' else ['--with', str(os.getppid())]
+    try:
+        with open(log, 'w', encoding='utf-8') as f:
+            subprocess.Popen([sys.executable, '-X', 'utf8', '-I', str(tool), *until, oracle, eboot, str(out), packages],
+                             stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, **beside)
+        done = out / 'export.txt'
+        if not done.is_file() or done.read_text(encoding='utf-8', errors='replace').startswith('some of the worlds'):
+            print(PATROLS_COME, flush=True)
+    except OSError as e:
+        print(f'Patrols: beacons and chests could not be read from your copy of the game ({e}).', flush=True)
     return str(out)
 
 

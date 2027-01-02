@@ -2298,9 +2298,9 @@ impl std::fmt::Debug for ScriptConfig {
 /// other activities have.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Patrols {
-    /// The table's lines (`scripts/patrol-activities.txt`) whose world has an export, with that export.
+    /// The table's lines (`scripts/patrol-activities.txt`), with where their world's export is, or will be ([`Self::ready`]).
     pub rows: Vec<(String, String)>,
-    /// The worlds that have none: those patrols play as without scripts.
+    /// The worlds that have none yet: those patrols play as without scripts.
     pub without: Vec<String>,
     pub runner: Vec<String>,
     /// The folder of the worlds' script folders.
@@ -2327,14 +2327,19 @@ impl Patrols {
         out.runner.push(runner.display().to_string());
         for line in text.lines().map(|l| l.split('#').next().unwrap_or("").trim()).filter(|l| !l.is_empty()) {
             let world = line.split_whitespace().nth(1).unwrap_or_default();
-            let export = content.map(|d| d.join(format!("{world}.json"))).filter(|p| p.is_file() && p.with_extension("ids.json").is_file());
-            match export {
-                Some(p) => out.rows.push((line.to_string(), p.display().to_string())),
-                None if out.without.iter().any(|w| w == world) => {}
-                None => out.without.push(world.to_string()),
+            let export = content.map(|d| d.join(format!("{world}.json")).display().to_string());
+            if !export.as_deref().is_some_and(Self::ready) && !out.without.iter().any(|w| w == world) {
+                out.without.push(world.to_string());
             }
+            out.rows.extend(export.map(|p| (line.to_string(), p)));
         }
         Ok(out)
+    }
+
+    /// Whether the export is there. On a player's first start it is still being read, one world after the other.
+    fn ready(export: &str) -> bool {
+        let p = std::path::Path::new(export);
+        p.is_file() && p.with_extension("ids.json").is_file()
     }
 
     fn sidecar_env(&self, activity: &str) -> Vec<(String, String)> {
@@ -2370,6 +2375,13 @@ impl ScriptConfig {
             }
             _ => (&self.sidecar, Vec::new()),
         }
+    }
+
+    /// The activity, when it is scripted now: a patrol is once its world's export is there.
+    fn scripted(&self, index: u16) -> Option<&ScriptedActivity> {
+        let a = self.activities.get(&index)?;
+        let export = self.patrols.as_ref().and_then(|p| p.rows.iter().find(|(l, _)| l.split_whitespace().next() == Some(index.to_string().as_str())));
+        export.is_none_or(|(_, export)| Patrols::ready(export)).then_some(a)
     }
 
     /// The oracle codec on its own thread.
@@ -2460,11 +2472,11 @@ impl ScriptConfig {
                         a.bundles_path = Some(export.clone());
                         activities.insert(a.index, a);
                     }
-                    tracing::info!("⭐ D1_AH_PUBLIC_AMBIENT=1 - {} patrols have their beacons' missions", p.rows.len());
+                    tracing::info!("⭐ D1_AH_PUBLIC_AMBIENT=1 - {} patrols have their beacons' missions", p.rows.iter().filter(|(_, export)| Patrols::ready(export)).count());
                     if !p.without.is_empty() {
                         tracing::warn!(
-                            "⚠ no beacon can be used in {}: no content export of lab/script-runner/tools/worldexport.py for them \
-                             (D1_AH_PUBLIC_PATROL_CONTENT, else D1_BUNDLES_DIR)",
+                            "⚠ no beacon can be used in {} until there is a content export of lab/script-runner/tools/worldexport.py for them \
+                             (D1_AH_PUBLIC_PATROL_CONTENT, else D1_BUNDLES_DIR); it is looked for whenever such a patrol starts",
                             p.without.join(", ")
                         );
                     }
@@ -2901,6 +2913,8 @@ pub struct ScriptBridge {
     /// `D1_AH_SCRIPTS_START_PHASE` (lab): activity index -> the phase its scripts start at.
     start_phase: HashMap<u16, u32>,
     launch: Launcher,
+    /// The patrol that was joined before its world's export was there.
+    unready: Option<u16>,
     rows: RowTable,
     encoders: RowEncoders,
     codec: Option<CodecWorker>,
@@ -3458,6 +3472,7 @@ impl ScriptBridge {
             config,
             start_phase: start_phase_table(),
             launch,
+            unready: None,
             rows,
             encoders,
             codec: None,
@@ -5324,13 +5339,21 @@ impl ScriptBridge {
     }
 
     fn join(&mut self, activity_index: u16, now: Instant) {
-        let Some(activity) = self.config.activities.get(&activity_index).cloned() else {
+        let known = self.config.activities.contains_key(&activity_index);
+        // A patrol somebody began without scripts stays so for all who come to it.
+        let activity = self.config.scripted(activity_index).filter(|_| self.unready != Some(activity_index) || !self.rows.split_authority());
+        let Some(activity) = activity.cloned() else {
+            self.unready = known.then_some(activity_index);
+            if known {
+                tracing::warn!("⚠ script bridge: patrol {activity_index} starts without its beacons: its world's export is not there yet");
+            }
             if let Some(old) = self.run.take() {
                 tracing::info!("script bridge: activity {activity_index} is not scripted; {} stops", old.activity.activity);
                 self.stop_run(old, now);
             }
             return;
         };
+        self.unready = None;
         self.begin_run(activity, activity_index, now);
     }
 
@@ -8920,10 +8943,12 @@ pub(crate) mod tests {
             std::fs::write(content.join(f), "{}").unwrap();
         }
         let p = Patrols::find(&worlds, Some(&content)).unwrap();
+        let ready: Vec<_> = p.rows.iter().filter(|(_, export)| Patrols::ready(export)).cloned().collect();
         std::fs::remove_dir_all(&content).unwrap();
         let of = |(line, _): &(String, String)| line.split(' ').take(2).collect::<Vec<_>>().join(" ");
-        assert_eq!(p.rows.iter().map(of).collect::<Vec<_>>(), ["9 patrol_accel_com01", "96 patrol_accel_com01"]);
-        assert!(p.rows.iter().all(|(_, export)| export.ends_with("patrol_accel_com01.json")));
+        assert_eq!(ready.iter().map(of).collect::<Vec<_>>(), ["9 patrol_accel_com01", "96 patrol_accel_com01"]);
+        assert!(ready.iter().all(|(_, export)| export.ends_with("patrol_accel_com01.json")));
+        assert_eq!(p.rows.len(), 9, "the others can still come");
         assert_eq!(p.without, ["patrol_shat_com01", "patrol_plains_com01", "patrol_deltas_com01", "hiveship_patrols_1", "plaguelands_patrol"]);
         assert_eq!(Patrols::find(&worlds, None).unwrap().rows, [], "no export: every patrol as without scripts");
         // They run on the project's own runner, whatever the other activities run on.
@@ -8938,6 +8963,37 @@ pub(crate) mod tests {
         assert!(env.iter().any(|(k, v)| k == "D1_SCRIPTS_DIR" && v.ends_with("patrol_accel_com01")), "{env:?}");
         c.patrols = None;
         assert_eq!(c.sidecar_for(&a).0, c.sidecar);
+    }
+
+    #[test]
+    fn a_patrol_has_its_scripts_from_the_first_start_after_its_export_is_there() {
+        let content = std::env::temp_dir().join(format!("d1-patrol-late-{}", std::process::id()));
+        std::fs::create_dir_all(&content).unwrap();
+        let export = content.join("patrol_x.json");
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let with_patrol = || {
+            let mut b = bridge(&shared, false);
+            Arc::get_mut(&mut b.config).expect("one owner").patrols =
+                Some(Patrols { rows: vec![("165 patrol_x".into(), export.display().to_string())], ..Patrols::default() });
+            b
+        };
+        let (mut b, mut together) = (with_patrol(), with_patrol());
+        together.set_split_authority();
+        let t = Instant::now();
+        for b in [&mut b, &mut together] {
+            b.on_client_message(&join(7), 165, HOST, t);
+            assert!(!b.scripted(), "no export: as without scripts");
+        }
+        std::fs::write(export.with_extension("ids.json"), "{}").unwrap();
+        b.on_client_message(&join(7), 165, HOST, t);
+        assert!(!b.scripted(), "the world's own file comes last");
+        std::fs::write(&export, "{}").unwrap();
+        for b in [&mut b, &mut together] {
+            b.on_client_message(&join(7), 165, HOST, t);
+        }
+        assert!(b.scripted(), "read since, in the same session");
+        assert!(!together.scripted(), "not under the feet of somebody who is in there without them");
+        std::fs::remove_dir_all(&content).unwrap();
     }
 
     #[test]

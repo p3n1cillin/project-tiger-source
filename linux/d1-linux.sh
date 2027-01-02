@@ -54,7 +54,7 @@
 #                  when the server offers items and says so in RUN/relay-items.txt (N, none or cannot-bind). The launcher chooses it
 #   D1_LAUNCHER_TOWER_NPCS=0  This PC: turns off "Tower characters" (the characters of all three Tower areas, on by default)
 #   D1_PATROL_ENEMIES=0  This PC, Orbit: no patrol beacons, chests and nodes (and no enemies there without the mission scripts).
-#                  The first start reads their groups from your own game files into $D1_DATA/content-56578 (some minutes, once)
+#                  The first start reads their groups from your own game files into $D1_DATA/content-56578 (beside the game, once)
 #   D1_LAUNCHER_FPS60=1   (the older D1_FPS60=1 still works) the 60 Hz engine clock client patch (ps4/patches/CUSA00219-56578-lab-orbit-60hz.xml) instead of the stock 30 Hz one: the
 #                  launcher's "Frame rate above 30 (experimental)". Off by default: above 30 the first mission's Breach -> Divide
 #                  transition has a confirmed crash (project issue 662)
@@ -944,17 +944,18 @@ cmd_pre_start() {
 
 # Patrol enemies: each public area runs its own ambient script (ps4/scripts/56578/ambient_*) in lab/script-runner, which needs nothing
 # but Python, and a patrol's own host the beacons' terminals (patrol_*). No mission is in their table: missions play as without this.
+PATROLS_COME="Patrols: their beacons and chests are read from your copy of the game while you play, only this first time. If a patrol has none yet, go to orbit and start it again a little later."
 patrol_enemies() { # $1 = the run folder, $2 = the servers' folder
     local fix="$D1_SRC/ps4/fixtures/56578" runner="$D1_SRC/lab/script-runner" content="$D1_DATA/content-56578" w pkgs="" dirs=""
-    local worlds=(ambient_cosmo ambient_moon ambient_venus ambient_mars ambient_hiveship ambient_cosmo_plaguelands patrol_deltas_com01 patrol_accel_com01 patrol_shat_com01 patrol_plains_com01 hiveship_patrols_1 plaguelands_patrol)
+    local worlds=(patrol_deltas_com01 ambient_cosmo patrol_accel_com01 ambient_moon patrol_shat_com01 ambient_venus patrol_plains_com01 ambient_mars hiveship_patrols_1 ambient_hiveship plaguelands_patrol ambient_cosmo_plaguelands)
     [[ -f "$runner/tools/worldexport.py" ]] || { say "Patrol enemies: $runner is missing (update the checkout)"; return 1; }
     [[ -x "$2/d1-oracle" ]] || { say "Patrol enemies: $2/d1-oracle is missing (cd $D1_SRC/ps4/d1-server && cargo build --release)"; return 1; }
     [[ "$runner" != *[[:space:]]* ]] || { say "Patrol enemies: the path of $D1_SRC has a space, which the activity host cannot start the scripts from"; return 1; }
     for w in "$D1_GAME/packages" "${D1_UPDATE:-}/packages"; do [[ -d "$w" ]] && pkgs="$pkgs${pkgs:+:}$w"; done
-    say "Patrol enemies: checking the enemy groups and patrol beacons (the first time they are read from your game files: some minutes)..."
-    python3 -I "$runner/tools/worldexport.py" "$2/d1-oracle" "$ELF" "$content" "$pkgs" "${worlds[@]}" >"$1/patrol-content.log" 2>&1 ||
-        { tail -n 5 "$1/patrol-content.log" >&2; say "Patrol enemies: the groups could not be read (see $1/patrol-content.log)"; return 1; }
-    tail -n 1 "$1/patrol-content.log"
+    # Beside the game, a world at a time; the servers look for a world's files when it starts. Not one of this script's own jobs: its end
+    # is not a server's. It ends with this script.
+    ( python3 -I "$runner/tools/worldexport.py" --with $$ "$2/d1-oracle" "$ELF" "$content" "$pkgs" "${worlds[@]}" </dev/null >"$1/patrol-content.log" 2>&1 & )
+    case "$(head -n 1 "$content/export.txt" 2>/dev/null)" in ""|"some of the worlds") say "$PATROLS_COME" ;; esac
     # With the mission scripts on, the enemies run in their script host; only the beacons need this content and its runner.
     if [[ "${D1_AH_SCRIPTS:-}" == 1 ]]; then export D1_AH_PUBLIC_AMBIENT=1 D1_AH_PUBLIC_PATROL_CONTENT="$content"; return 0; fi
     for w in "${worlds[@]}"; do dirs="$dirs${dirs:+:}$D1_SRC/ps4/scripts/56578/$w"; done

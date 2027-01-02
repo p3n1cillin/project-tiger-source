@@ -4,6 +4,7 @@ project's ambient scripts on it. The content here is made up (the shapes the exp
 the project's own scripts), so this says the pieces fit together, not that anything works in game."""
 import json
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -24,14 +25,22 @@ PATROL, PATROL_AREA = 'patrol_deltas_com01', 0x639C0B08      # the Cosmodrome pa
 HUNT_AREA = 0xC7F6C067     # its slice set 104, a private area: a Taken hunt
 VIP_AREA = 0x0F3B7BFF      # its slice set 64, a private area: two targets of VIP missions
 WORLDS = {WORLD: 0x80F00000, 'ambient_hiveship': 0x81F00000, PATROL: 0x80E00000}     # the Dreadnaught's tags start with 0x81
+EXPORTED = ('json', 'squads.json', 'orders.json', 'ids.json', 'navs.json', 'places.json')      # a world's files
 ISHTAR_COMMONS = 0x8CC31436     # Venus, region 120: in neither order table
-ORACLE = '''import json, os, shutil, sys
+ORACLE = '''import json, os, sys
+here = os.path.dirname(os.path.abspath(__file__))
 for line in sys.stdin:
     a = json.loads(line)['args']
-    tag, out = int(a[a.index('--tag') + 1], 16), a[a.index('-o') + 1]
-    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tags', f'{tag:08x}')
+    tag, size = int(a[a.index('--tag') + 1], 16), int(a[a.index('--size') + 1]) if '--size' in a else None
+    with open(os.path.join(here, 'asked'), 'a') as f:
+        print(f'{tag:08x}', file=f)
+    if os.path.exists(os.path.join(here, 'ends-at')) and f'{tag:08x}'.startswith(open(os.path.join(here, 'ends-at')).read()):
+        break
+    src = os.path.join(here, 'tags', f'{tag:08x}')
     if os.path.exists(src) and any(os.path.exists(os.path.join(d, 'w_base_0.pkg')) for d in os.environ['D1_PKGDIR'].split(os.pathsep)):
-        shutil.copy(src, out)
+        data = open(src, 'rb').read()
+        if size in (None, len(data)):
+            print(json.dumps({'size': len(data), 'head': data.hex()}))
     print('\\x01D1-ORACLE-END', flush=True)
 '''
 
@@ -90,7 +99,7 @@ def make_tags(world, free):
             table += [(k, n) for k, ns in left.items() for n in ns]
             refs = []
             for i, (k, n) in enumerate(table):
-                if k == 4 and n.endswith(('._terminal', '._placement._object', '_countdown_ghost')) and here.get(i) == 4:       # an outline of the bundle has none
+                if k == 4 and n.endswith(('._terminal', '._placement._object', '_countdown_ghost', '.rune_object')) and here.get(i) == 4:       # an outline of the bundle has none
                     d = bytearray(0x470)
                     struct.pack_into('<IBxhxxxxxxxxI', d, 0x458, bundle, 4, i, use_of(bundle, i))
                     refs.append(wrapper(0x8080092E, tag(d)))
@@ -171,10 +180,69 @@ class PatrolEnemies(unittest.TestCase):
 
     def test_the_export_has_every_squad_and_is_made_once(self):
         self.assertEqual(self.made.returncode, 0, self.made.stdout + self.made.stderr)
-        self.assertIn('content export: 438 squads in 3 worlds', self.made.stdout)
-        self.assertEqual((self.out / 'export.txt').read_text(encoding='utf-8').splitlines()[1:], ['438 squads'], 'nothing is missing')
-        self.assertEqual(sorted(p.name for p in self.out.iterdir()), sorted([f'{w}.{x}' for w in WORLDS for x in ('json', 'squads.json', 'orders.json', 'ids.json', 'navs.json', 'places.json')] + ['export.txt']))
+        first, *worlds = (self.out / 'export.txt').read_text(encoding='utf-8').splitlines()
+        self.assertEqual(first, 'all of the worlds')
+        self.assertEqual([l.split()[0] for l in worlds], list(WORLDS), 'nothing is missing')
+        self.assertEqual(sum(int(l.split()[2]) for l in worlds), 438)
+        self.assertEqual(sorted(p.name for p in self.out.iterdir()), sorted([f'{w}.{x}' for w in WORLDS for x in EXPORTED] + ['export.txt', 'export.lock']))
         self.assertIn('is up to date', export(self.dir, self.out).stdout)
+
+    def test_a_run_that_is_cut_short_keeps_the_worlds_it_finished_and_the_next_goes_on(self):
+        with tempfile.TemporaryDirectory() as t:
+            here, out = Path(t), Path(t) / 'export'
+            for name in ('tags', 'eboot', 'base', 'update'):
+                (here / name).symlink_to(self.dir / name)
+            shutil.copy(self.dir / 'oracle', here / 'oracle')
+            # An earlier release's run that was ended: no export.txt, and half a file
+            out.mkdir()
+            (out / '_tags').mkdir()
+            (out / 'ambient_hiveship.json').write_text('{"bundles": [', encoding='utf-8')
+            (here / 'ends-at').write_text('81f', encoding='utf-8')     # with the second world
+            r = export(here, out)
+            self.assertEqual(r.returncode, 1, r.stdout)
+            self.assertEqual((out / 'export.txt').read_text(encoding='utf-8').splitlines()[0], 'some of the worlds')
+            self.assertEqual(sorted(p.name for p in out.glob('*.json')), sorted(f'{WORLD}.{x}' for x in EXPORTED), 'all of a world or nothing')
+            (here / 'ends-at').unlink()
+            (here / 'asked').unlink()
+            r = export(here, out)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            asked = (here / 'asked').read_text(encoding='utf-8').splitlines()
+            self.assertFalse([t for t in asked if t.startswith('80f')], 'the first is not read again')
+            self.assertEqual(len(asked), len(set(asked)), 'a tag is unpacked once, not by every tool')
+            self.assertFalse((out / '_tags').exists())
+            for p in self.out.glob('*.json'):
+                self.assertEqual(json.loads((out / p.name).read_text(encoding='utf-8')), json.loads(p.read_text(encoding='utf-8')), p.name)
+
+    def test_an_earlier_releases_export_is_of_use_until_it_is_read_again(self):
+        with tempfile.TemporaryDirectory() as t:
+            out = Path(t) / 'export'
+            shutil.copytree(self.out, out)
+            (out / 'export.txt').write_text(f'0123abc {" ".join(WORLDS)}\n438 squads\n', encoding='utf-8')
+            (self.dir / 'ends-at').write_text('8', encoding='utf-8')
+            try:
+                self.assertEqual(export(self.dir, out).returncode, 1)
+            finally:
+                (self.dir / 'ends-at').unlink()
+            self.assertEqual(len(list(out.glob('*.json'))), len(WORLDS) * len(EXPORTED))
+            r = export(self.dir, out)
+            self.assertEqual(r.returncode, 0, r.stdout)
+            self.assertIn('3 of 3 worlds', r.stdout)
+
+    def test_it_ends_with_the_session_it_runs_beside(self):
+        with tempfile.TemporaryDirectory() as t:
+            (Path(t) / 'oracle').write_text(f'#!{sys.executable}\nimport sys\nsys.stdin.read()\n', encoding='utf-8')     # it never answers
+            (Path(t) / 'oracle').chmod(0o755)
+            session = subprocess.Popen([sys.executable, '-c', 'input()'], stdin=subprocess.PIPE)
+            beside = subprocess.Popen([sys.executable, '-I', str(RUNNER / 'tools' / 'worldexport.py'), '--with', str(session.pid), str(Path(t) / 'oracle'),
+                                       str(self.dir / 'eboot'), str(Path(t) / 'export'), str(self.dir / 'base'), WORLD])
+            try:
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    beside.wait(3)
+                session.communicate(b'\n')
+                self.assertEqual(beside.wait(20), 0)
+            finally:
+                beside.kill()
+                session.kill()
 
     def test_an_export_that_reads_nothing_fails_and_is_not_kept(self):
         with tempfile.TemporaryDirectory() as t:
@@ -184,7 +252,8 @@ class PatrolEnemies(unittest.TestCase):
             (empty / 'base').mkdir()
             r = export(empty, empty / 'export')
             self.assertEqual(r.returncode, 1, r.stdout)
-            self.assertIn(f'no squad can be placed in {WORLD}, ambient_hiveship', r.stdout)
+            for world in WORLDS:
+                self.assertIn(f'no squad can be placed in {world}', r.stdout)
             self.assertFalse((empty / 'export' / 'export.txt').exists())
 
     def test_a_patrols_own_host_has_a_terminal_at_every_beacon_and_knows_which_was_used(self):

@@ -82,7 +82,9 @@ this folder's own export, in `D1_AH_PUBLIC_PATROL_CONTENT`, else `D1_BUNDLES_DIR
     python3 -I tools/worldexport.py <d1-oracle> <eboot.elf> <folder outside the repository> <base packages>:<update packages>
 
 (`;` between the folders on Windows; worlds after them export only those.) A This PC start of the launcher makes it by itself, once: on
-Windows and macOS through `tools/ps4_setup/d1-this-pc-scripts.py`, on Linux in `linux/d1-linux.sh`.
+Windows and macOS through `tools/ps4_setup/d1-this-pc-scripts.py`, on Linux in `linux/d1-linux.sh`. It runs beside the game (`--with PID`:
+at low priority, until that process ends), one world after the other; a world's files appear whole, and the activity host looks for them
+whenever a patrol or a public area starts. A run that ends early keeps the worlds it finished.
 
 The `ambient_*` worlds are there for their chests and material nodes: the host puts them out itself, with no script, and an area
 without `<world>.places.json` has none.

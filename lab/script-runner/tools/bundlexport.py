@@ -18,7 +18,7 @@ def fnv1(s):
     return h
 
 class Oracle:
-    def __init__(self, exe, pkgdir, eboot, tmp):
+    def __init__(self, exe, pkgdir, eboot, tmp=None):
         env = dict(os.environ, D1_PKGDIR=pkgdir, D1_EBOOT=eboot)
         self.p = subprocess.Popen([exe, 'serve'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, text=True)
         self.tmp = tmp
@@ -32,6 +32,33 @@ class Oracle:
                 if not l or l.startswith('\x01D1-ORACLE-END'):
                     break
         return open(out, 'rb').read() if os.path.exists(out) else None
+    def small(self, t):
+        """The same of a tag that is of use only as a row's wrapper, 88 bytes."""
+        return self.tag(t)
+
+class Reader(Oracle):
+    """The same without a file for each of the thousands of tags, which a slow drive or a virus scanner takes minutes over. What was
+    read is kept until `kept` is emptied, and of a tag that can only be a wrapper nothing is unpacked when its size is another."""
+    kept, sizes = {}, True
+    def tag(self, t, size=None):
+        if (t, size) not in self.kept:
+            self.kept[t, size] = self.read(t, ['--size', str(size)] if size and self.sizes else [])
+        return self.kept[t, size]
+    def small(self, t):
+        return self.tag(t, 88)
+    def read(self, t, more):
+        self.p.stdin.write(json.dumps({'args': ['--json', 'oodle', 'entry', '--tag', f'{t:#x}', '--hex', str(1 << 30), *more], 'cwd': None}) + '\n')
+        self.p.stdin.flush()
+        got = None
+        for l in self.p.stdout:
+            if l.startswith('{'):
+                got = bytes.fromhex(json.loads(l)['head'])
+            elif l.startswith('\x01D1-ORACLE-END'):
+                if more and 'unexpected argument' in l:     # a d1-oracle from before --size
+                    self.sizes = False
+                    return self.read(t, [])
+                return got
+        raise EOFError('d1-oracle ended')       # not "no such tag": the rest of the world would be missing
 
 def rows_of(d):
     n = struct.unpack_from('<Q', d, 0x18)[0]
@@ -61,44 +88,60 @@ def tsv(path):
             head = c; continue
         yield dict(zip(head, c))
 
+def export(orc, fixtures, world):
+    """(the world's document, what could not be read)"""
+    states = {(r['world'], int(r['slice_set'])): int(r['state_hash'], 16) for r in tsv(os.path.join(fixtures, 'scripts', 'slice-states.tsv'))}
+    problems, slices, bundles = [], [], {}
+    for r in tsv(os.path.join(fixtures, 'worlds', 'slice-sets.tsv')):
+        if r['world'] != world:
+            continue
+        tags = []
+        for col in ('global', 'authoritative', 'private'):
+            tags += [int(t, 16) for t in r.get(col, '-').split(',') if t not in ('-', '')]
+        hashes = []
+        for t in tags:
+            d = orc.tag(t)
+            if d is None:
+                problems.append(f'{world}: tag {t:#x} not read'); continue
+            h = struct.unpack_from('<I', d, 0xC)[0]
+            hashes.append(h)
+            if h not in bundles:
+                try:
+                    rows = rows_of(d)
+                    bundles[h] = {'bundle': h, 'rows': rows, 'slotted': len(rows), 'tag': t, 'tags': []}
+                except (ValueError, struct.error) as e:
+                    problems.append(f'{world}: tag {t:#x}: {e}')
+            # one bundle can have a tag of its own for the area it is loaded in full in, and an outline for the others
+            if h in bundles and t not in bundles[h]['tags']:
+                bundles[h]['tags'].append(t)
+        ss = int(r['slice_set'])
+        slices.append({'bundles': list(dict.fromkeys(hashes)), 'region_hash': int(r['region_hash'], 16), 'slice_set': ss,
+                       'state_hash': states.get((world, ss), 0), 'valid': r['valid'] == '1'})
+    doc = {'build': '56578.17.04.12.1251.evil', 'bundles': list(bundles.values()), 'generator': 'lab/script-runner tools/bundlexport.py (no tiger)',
+           'slices': slices, 'world': world}
+    return doc, problems
+
+def each_world(what, suffix):
+    """The command line of the tools that add to an export: what(oracle, the world's document) -> (the file, a line about it)."""
+    exe, pkg, eboot, exd, *worlds = sys.argv[1:]
+    orc = Oracle(exe, pkg, eboot, os.path.join(exd, '_tags'))
+    for world in worlds:
+        out, said = what(orc, json.load(open(os.path.join(exd, world + '.json'), encoding='utf-8')))
+        with open(os.path.join(exd, f'{world}.{suffix}.json'), 'w', encoding='utf-8') as f:
+            json.dump(out, f, indent=1, sort_keys=True)
+        print(f'{world}: {said}', flush=True)
+
 def main():
     exe, pkgdir, eboot, fixtures, out, *worlds = sys.argv[1:]
     os.makedirs(out, exist_ok=True)
     tmp = os.path.join(out, '_tags'); os.makedirs(tmp, exist_ok=True)
     orc = Oracle(exe, pkgdir, eboot, tmp)
-    states = {(r['world'], int(r['slice_set'])): int(r['state_hash'], 16) for r in tsv(os.path.join(fixtures, 'scripts', 'slice-states.tsv'))}
     problems = []
     for world in worlds:
-        slices, bundles = [], {}
-        for r in tsv(os.path.join(fixtures, 'worlds', 'slice-sets.tsv')):
-            if r['world'] != world:
-                continue
-            tags = []
-            for col in ('global', 'authoritative', 'private'):
-                tags += [int(t, 16) for t in r.get(col, '-').split(',') if t not in ('-', '')]
-            hashes = []
-            for t in tags:
-                d = orc.tag(t)
-                if d is None:
-                    problems.append(f'{world}: tag {t:#x} not read'); continue
-                h = struct.unpack_from('<I', d, 0xC)[0]
-                hashes.append(h)
-                if h not in bundles:
-                    try:
-                        rows = rows_of(d)
-                        bundles[h] = {'bundle': h, 'rows': rows, 'slotted': len(rows), 'tag': t, 'tags': []}
-                    except (ValueError, struct.error) as e:
-                        problems.append(f'{world}: tag {t:#x}: {e}')
-                # one bundle can have a tag of its own for the area it is loaded in full in, and an outline for the others
-                if h in bundles and t not in bundles[h]['tags']:
-                    bundles[h]['tags'].append(t)
-            ss = int(r['slice_set'])
-            slices.append({'bundles': list(dict.fromkeys(hashes)), 'region_hash': int(r['region_hash'], 16), 'slice_set': ss,
-                           'state_hash': states.get((world, ss), 0), 'valid': r['valid'] == '1'})
-        doc = {'build': '56578.17.04.12.1251.evil', 'bundles': list(bundles.values()), 'generator': 'lab/script-runner tools/bundlexport.py (no tiger)',
-               'slices': slices, 'world': world}
+        doc, bad = export(orc, fixtures, world)
+        problems += bad
         json.dump(doc, open(os.path.join(out, f'{world}.json'), 'w'))
-        print(f'{world}: {len(slices)} slice sets, {len(bundles)} bundles, {sum(len(b["rows"]) for b in bundles.values())} rows', flush=True)
+        print(f'{world}: {len(doc["slices"])} slice sets, {len(doc["bundles"])} bundles, {sum(len(b["rows"]) for b in doc["bundles"])} rows', flush=True)
     for p in problems[:20]:
         print('  problem:', p)
 
