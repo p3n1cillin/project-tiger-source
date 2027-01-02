@@ -77,6 +77,14 @@ pub fn now() -> i64 {
     })
 }
 
+/// The flags the client's schedule turns on by itself, for it is served a clock past its last entry (`D1_UNLOCK_CLOCK`): they need
+/// no place in a list ([`with_week`] leaves them out of a full one). None without that clock.
+pub fn settled() -> &'static [u16] {
+    let settled = &table().0;
+    let clock = std::env::var("D1_UNLOCK_CLOCK").is_ok_and(|v| !matches!(v.trim(), "" | "0"));
+    if clock && now() >= settled.since { &settled.flags } else { &[] }
+}
+
 /// `flags` with the week's flags of every group that still fits into `room` entries, whole groups only (half a list
 /// would name the wrong modifiers), and the groups left out. Where they don't all fit and the schedule's clock is served
 /// as well (`clock`), the flags it turns on by itself need no entry and make room.

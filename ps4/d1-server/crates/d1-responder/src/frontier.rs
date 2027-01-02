@@ -130,6 +130,12 @@ fn reached(level: Option<u32>, p: &Progress) -> bool {
     level.is_some_and(|l| p.level.is_some_and(|have| have >= l))
 }
 
+/// The places `list` takes of the [`LIST_MAX`]: what the client turns on by itself is left out when it is sent.
+fn places(list: &[u16]) -> usize {
+    let settled = d1_bap::modifier_weeks::settled();
+    list.iter().filter(|f| !settled.contains(f)).count()
+}
+
 /// Adds what `list` lacks of `new`, all of it or nothing, never past [`LIST_MAX`].
 fn hold(list: &mut Vec<u16>, new: &[u16]) -> bool {
     hold_of(LIST_MAX, list, new)
@@ -138,7 +144,7 @@ fn hold(list: &mut Vec<u16>, new: &[u16]) -> bool {
 /// [`hold`] for a list of at most `max`.
 fn hold_of(max: usize, list: &mut Vec<u16>, new: &[u16]) -> bool {
     let new: Vec<u16> = new.iter().copied().filter(|f| !list.contains(f)).collect();
-    let fits = new.is_empty() || list.len() + new.len() <= max;
+    let fits = new.is_empty() || places(list) + places(&new) <= max;
     if fits {
         list.extend(new);
     }
@@ -278,9 +284,7 @@ pub fn serve_flags(s: &Store, mut list: Vec<u16>) -> Vec<u16> {
         list.retain(|f| !held.contains(f));
     }
     for f in crate::investment::starter_quest::offer_flags(s) {
-        if !list.contains(&f) && list.len() < LIST_MAX {
-            list.push(f);
-        }
+        hold(&mut list, &[f]);
     }
     let prison = s.chr().profile_object.as_deref().map(|p| prison_flags(p, d1_bap::modifier_weeks::now())).unwrap_or_default();
     let events = if crate::social_hooks::enabled() { event_flags(d1_bap::modifier_weeks::now().unsigned_abs()) } else { Vec::new() };
@@ -288,10 +292,8 @@ pub fn serve_flags(s: &Store, mut list: Vec<u16>) -> Vec<u16> {
     if !dropped.is_empty() {
         tracing::warn!("      ⛔ {KNOB}: the unlock list is full ({LIST_MAX}); not yet open: {}", dropped.join(", "));
     }
-    if out.len() + prison.len() <= LIST_MAX {
-        out.extend(prison);
-    } else {
-        tracing::warn!("      ⛔ {KNOB}: no room for the week's Prison of Elders arenas ({} of {LIST_MAX} taken)", out.len());
+    if !hold(&mut out, &prison) {
+        tracing::warn!("      ⛔ {KNOB}: no room for the week's Prison of Elders arenas ({} of {LIST_MAX} taken)", places(&out));
     }
     // Last, so that no mission loses its place to a counter.
     let petra = s.chr().profile_object.as_deref().and_then(crate::investment::starter_quest::petras_bounties);
@@ -394,6 +396,21 @@ mod tests {
     struct Node {
         hash: u32,
         states: Vec<(u8, Vec<Op>)>,
+        /// The missions of the place that have a condition of their own, and every other as an empty one.
+        entries: Vec<(u16, Vec<Op>)>,
+    }
+
+    fn cases<T: std::str::FromStr<Err: std::fmt::Debug>>(text: &str) -> Vec<(T, Vec<Op>)> {
+        text.split(';')
+            .filter_map(|e| e.split_once('='))
+            .map(|(what, ops)| {
+                let ops = list(ops, ',').map(|o| {
+                    let (op, operand) = o.split_once(':').unwrap();
+                    Op { op: op.parse().unwrap(), operand: operand.parse().unwrap() }
+                });
+                (what.parse().unwrap(), ops.collect())
+            })
+            .collect()
     }
 
     fn nodes() -> Vec<Node> {
@@ -402,18 +419,7 @@ mod tests {
             .filter(|l| !l.starts_with('#') && !l.starts_with("map\t"))
             .map(|l| {
                 let f: Vec<&str> = l.split('\t').collect();
-                let states = f[2]
-                    .split(';')
-                    .map(|e| {
-                        let (state, ops) = e.split_once('=').unwrap();
-                        let ops = list(ops, ',').map(|o| {
-                            let (op, operand) = o.split_once(':').unwrap();
-                            Op { op: op.parse().unwrap(), operand: operand.parse().unwrap() }
-                        });
-                        (state.parse().unwrap(), ops.collect())
-                    })
-                    .collect();
-                Node { hash: u32::from_str_radix(f[1], 16).unwrap(), states }
+                Node { hash: u32::from_str_radix(f[1], 16).unwrap(), states: cases(f[2]), entries: cases(f[3]) }
             })
             .collect()
     }
@@ -459,7 +465,11 @@ mod tests {
             n.states.iter().filter(|s| self.eval(&s.1)).map(|s| s.0).last().unwrap_or(0)
         }
         fn selectable(&self, nodes: &[Node], hash: &[u32]) -> bool {
-            nodes.iter().any(|n| hash.contains(&n.hash) && matches!(self.state(n), 3 | 4))
+            nodes.iter().any(|n| hash.contains(&n.hash) && matches!(self.state(n), 3 | 4) && self.has_entry(n))
+        }
+        /// A place none of whose missions' own conditions holds is locked.
+        fn has_entry(&self, n: &Node) -> bool {
+            n.entries.is_empty() || n.entries.iter().any(|e| self.eval(&e.1))
         }
         fn launches(&self, rule: &Rule) -> bool {
             rule.iter().all(|e| self.eval(e))
@@ -643,6 +653,60 @@ mod tests {
                 assert!(firewall(&Progress { done: done.into_iter().collect(), level: Some(level), class: Some(class), wanted: [3843].into(), spare: 0 }));
             }
         }
+    }
+
+    /// Finished missions stay on the map for replay while the Prison's week and an event have their places too: what the client turns
+    /// on by itself takes none (a tester saw Knock Knock, Shadows at Twilight and Blood in the Garden go with server update 31).
+    #[test]
+    fn no_finished_mission_goes_for_the_prison_and_an_event() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let was = std::env::var("D1_UNLOCK_CLOCK").ok();
+        std::env::set_var("D1_UNLOCK_CLOCK", "now");
+        let env = include_str!("../../../../hosting/sessions/orbit.env");
+        let mut list = flags(env.lines().find_map(|l| l.strip_prefix("D1_UNLOCK_FLAGS=")).unwrap(), ',');
+        list.retain(|f| !IN_PROFILE.contains(f));
+        let now = d1_bap::modifier_weeks::now();
+        let mut gone = BTreeSet::new();
+        for class in 0..3 {
+            let done = rows().iter().flat_map(|r| r.done.iter().copied()).collect();
+            let p = Progress { done, level: Some(40), class: Some(class), spare: 7, ..Default::default() };
+            let mut served = open_flags(list.clone(), &p).0;
+            assert!(hold(&mut served, &(9001..9008).collect::<Vec<_>>()), "the seven places are free");
+            let sent = d1_bap::modifier_weeks::with_week(&served, LIST_MAX, now, Some(now)).0;
+            assert!(sent.len() <= LIST_MAX, "{}", sent.len());
+            let on = |f: &u16| sent.contains(f) || IN_PROFILE.contains(f) || d1_bap::modifier_weeks::settled().contains(f);
+            gone.extend(rows().iter().filter(|r| r.class_of(&p) && !reached(r.flags_until, &p) && !r.open.iter().all(on)).map(|r| r.name));
+        }
+        match was {
+            Some(v) => std::env::set_var("D1_UNLOCK_CLOCK", v),
+            None => std::env::remove_var("D1_UNLOCK_CLOCK"),
+        }
+        assert!(gone.is_empty(), "{gone:?}");
+    }
+
+    /// Every step that asks for a mission, held by a Guardian with the story behind them or none of it: its place on the map is open and
+    /// not locked by the mission's own condition (The First Firewall's asks for its quest at 0).
+    #[test]
+    fn the_mission_of_a_held_step_can_be_picked_on_the_map() {
+        let (nodes, all) = (nodes(), &crate::tables::tables().activities);
+        let (mut shut, mut seen) = (BTreeSet::new(), BTreeSet::new());
+        for (value, activity) in crate::investment::starter_quest::asking() {
+            let Some((flag, ..)) = all[&activity].completion else { continue };
+            let Some(row) = rows().iter().position(|r| r.done.contains(&flag)) else { continue };
+            for done in [rows().iter().flat_map(|r| r.done.iter().copied()).collect(), BTreeSet::from([BLACK_GARDEN])] {
+                let p = Progress { done, level: Some(40), class: rows()[row].class, wanted: [flag].into(), ..Default::default() };
+                let mut w = World::of(&p);
+                w.values.retain(|v| v.0 != value.0);
+                w.values.push(value);
+                let places = &row_nodes()[row];
+                seen.insert(rows()[row].name);
+                if !places.is_empty() && !w.selectable(&nodes, places) {
+                    shut.insert((rows()[row].name, value, p.done.len()));
+                }
+            }
+        }
+        assert!(seen.contains("The First Firewall") && seen.len() > 20, "{seen:?}");
+        assert!(shut.is_empty(), "{shut:?}");
     }
 
     #[test]

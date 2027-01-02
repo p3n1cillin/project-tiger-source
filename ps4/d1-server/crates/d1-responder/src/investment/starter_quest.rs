@@ -271,8 +271,12 @@ fn objective_counts(line: u32) -> Vec<usize> {
     of.into_values().collect()
 }
 
-/// The value the client reads for `line` at `step`.
+/// The value the client reads for `line` at `step`. The First Firewall's place on the map asks for The Sleeper Stirs at 0
+/// (`story-nodes.tsv`), so its first step, which sends there, reads 0 ([`super::sleeper::offer`] keeps it from being offered again).
 fn value_at(line: u32, step: u32) -> u32 {
+    if super::sleeper::first_mission((line, step)).is_some() {
+        return 0;
+    }
     let ahead = quests().ahead.get(&line).and_then(|a| a.range(..=step).next_back()).map_or(0, |a| *a.1);
     100 * (step + 1) + ahead
 }
@@ -671,6 +675,7 @@ pub(super) fn settle(s: &mut Snapshot, template: &[u8], notes: &mut Vec<String>)
     notes.extend(hand_over_purpose(s));
     notes.extend(end_done_missions(s, template));
     notes.extend(super::siva::supply(s, template));
+    super::sleeper::offer(s);
     write_values(s);
     super::bounties::live_order(&mut s.log);
 }
@@ -700,6 +705,14 @@ pub(crate) fn asked_missions(profile: &[u8]) -> Vec<u16> {
     let steps = &crate::rewards::tables::tables().quests;
     let held = quest_slots(&s).filter_map(|(content, _)| steps.get(&crate::content::item_hash(content)?)).map(|d| (d.questline, d.position as u32));
     held.flat_map(|at| quests().missions.get(&at).into_iter().flatten().copied().chain(super::sleeper::first_mission(at))).collect()
+}
+
+/// Every step that asks for a mission: what its line's value reads at that step, and the mission.
+#[cfg(test)]
+pub(crate) fn asking() -> Vec<((u16, u32), u16)> {
+    let of = quests().missions.iter().flat_map(|(at, m)| m.iter().map(|a| (*at, *a)));
+    of.chain(super::sleeper::first_mission((super::sleeper::LINE, 0)).map(|a| ((super::sleeper::LINE, 0), a)))
+        .filter_map(|((line, step), a)| Some(((*quests().values.get(&line)?, value_at(line, step)), a))).collect()
 }
 
 pub(super) fn bucket_slots(s: &Snapshot, bucket: u8) -> impl Iterator<Item = (u16, u64)> + '_ {
