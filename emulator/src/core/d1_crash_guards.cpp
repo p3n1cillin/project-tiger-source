@@ -25,6 +25,8 @@
 //   unknown type   0x102C243 and five more: a value in another console's update whose type (six
 //                  bits) is past the table of 42 readers is read as type 0, nothing.
 //   unset parent   0x32F5C0: an object attached by a reference that was never set stays where it is.
+//   no place       0x4147CA: a part of the work for each player whose pointer is null is passed over.
+//   no copy        0xB5ED3B: an object without its second list: the mark in it is left out.
 //   physics memory 0x2114A0, 0x2114BD: 8 MB, not 3, or the game halts when an area is built again.
 // D1_CRASH_GUARDS=0 leaves them all out.
 
@@ -70,12 +72,15 @@ enum Guard {
     NoOwnPlayer,
     UnknownType,
     UnsetParent,
+    NoPlace,
+    NoCopy,
     GuardCount,
 };
 constexpr std::array<const char*, GuardCount> Names = {
     "render object", "absent entity", "physics pair", "session result", "list count",
     "copied count",  "no definition", "stale map",    "blank update",   "left view",
-    "no own player", "unknown type",   "unset parent"};
+    "no own player", "unknown type",   "unset parent", "no place",
+    "no copy"};
 std::array<std::atomic<u64>, GuardCount> g_caught{};
 
 /// Counts a catch and logs the first and every 100th. Returns true, for the skips.
@@ -369,6 +374,20 @@ void InstallCrashGuards() {
     InstallGuard(
         Names[UnsetParent], {{0x32F5B5, {0xC3}, 1}},
         {{{0x32F5C0, {0x55, 0x48, 0x89, 0xE5, 0x41, 0x57}, 6}, 0x32F5B5, SkipUnsetParent}}, {});
+    InstallGuard(Names[NoPlace],
+                 {{0x4147C0, {0x41, 0x89, 0xC5, 0x48, 0x8B, 0x85, 0x28, 0xE3, 0xFF, 0xFF}, 10},
+                  {0x414812, {0x44, 0x8B, 0xAD, 0x80, 0xE3, 0xFF, 0xFF}, 7}},
+                 {{{0x4147CA, {0x44, 0x8B, 0xB0, 0x80, 0x00, 0x00, 0x00}, 7},
+                   0x414812,
+                   SkipNull<&Regs::rax, NoPlace>}},
+                 {});
+    InstallGuard(Names[NoCopy],
+                 {{0xB5ED37, {0x48, 0x8B, 0x45, 0xC8}, 4},
+                  {0xB5ED40, {0x49, 0x8B, 0x44, 0x24, 0x10}, 5}},
+                 {{{0xB5ED3B, {0x80, 0x4C, 0x18, 0x58, 0x80}, 5},
+                   0xB5ED40,
+                   SkipNull<&Regs::rax, NoCopy>}},
+                 {});
     InstallGuard(
         Names[ListCount],
         {{0x10231A6, {0x49, 0x63, 0x04, 0x03}, 4}, {0x102332E, {0x49, 0x63, 0x04, 0x03}, 4}}, {},
