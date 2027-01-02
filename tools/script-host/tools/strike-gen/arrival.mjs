@@ -290,6 +290,38 @@ function edit(file, change) {
   if (text !== raw) writeFileSync(file, text);
 }
 
+// Scenes that place one fight after the other, each at its own spot along the same way, and end only after the last: [world, encounter, scene].
+// Somebody already at a later spot is past the earlier ones, so a wait takes those too. In Bad Blood the first spot of the dock lies at one end of a
+// deck that can be climbed in the middle: on 2 January 2027 a player crossed the other two and found the dock empty.
+export const ALONG = [
+  ["act_venus_m07_northern_tides", "enc_south_tides_m07", "sc_pocket"],
+  ["mars_portal_2_com01", "enc_gatehouse_outer_portal2_com01", "sc_scan"],
+  ["mars_portal_3_com01", "enc_hypogeum_portal3_com01", "sc_boss"],
+  ["mars_portal_3_com01", "enc_lowergarden_portal3_com01", "sc_taken_kill"],
+  ["mars_portal_3_com01", "enc_uppergarden_portal3_com01", "sc_climb"],
+  ["mars_portal_3_com01", "enc_uppergarden_portal3_com01", "sc_exterior"],
+  ["mars_portal_3_com01", "enc_uppergarden_portal3_com01", "sc_interior"],
+  ["mission_word", "bundle_ead3eaca", "sc_dock"],
+  ["strike_oath", "enc_oath_silo", "sc_silo"],
+  ["strike_oyster", "bundle_6e792092", "sc_bowl"],
+  ["strike_pandora", "enc_cell_pandora", "sc_guard"],
+  ["strike_tracker", "strike_tracker_northerntides", "sc_approach"],
+];
+
+/** The body of such a scene: every spot armed as it starts, and each wait takes the later ones too. */
+export function alongTheWay(body) {
+  const waits = [...body.matchAll(/^    sleep_until\((\w+)\.is_triggered\(\)\)$/gm)].map((m) => m[1]);
+  if (waits.length < 2) return body;
+  const resets = waits.map((t) => `    ${t}.reset()\n`);
+  const at = Math.min(...resets.map((r) => body.indexOf(r)).filter((i) => i >= 0));
+  let out = body.slice(at);
+  for (const r of resets) out = out.replace(r, "");
+  waits.forEach((t, i) => {
+    out = out.replace(`sleep_until(${t}.is_triggered())`, `sleep_until(${waits.slice(i).map((u) => `${u}.is_triggered()`).join(" or ")})`);
+  });
+  return body.slice(0, at) + resets.join("") + out;
+}
+
 export function applyArrival(out = process.env.D1_STRIKE_GEN_OUT ?? SCRIPTS) {
   // a spot takes entered() (any player), a fight left behind passed() (every player)
   for (const [why, method, [world, phase, enc, squad, ...waits]] of [...SITES.map((s) => [WHY, "entered", s]), ...FIGHTS.map((s) => [WHY_FIGHT, "passed", s])]) {
@@ -331,6 +363,10 @@ export function applyArrival(out = process.env.D1_STRIKE_GEN_OUT ?? SCRIPTS) {
       if (has) throw new Error(`${world}: ${enc} has an entered() of its own`);
       return `${text.replace(/\n+$/, "")}\n\n${ENTERED(ref)}`;
     });
+  }
+  for (const [world, enc, scene] of ALONG) {
+    const file = `${out}/${world}/es/${world}/${world}/${enc}.es`;
+    if (existsSync(file)) edit(file, (text) => text.replace(new RegExp(`(?<=^script ${scene}\\(\\):\n)(?: .*\n|\n)+`, "m"), alongTheWay));
   }
   for (const [world, sites] of Map.groupBy(SITES, (s) => s[0])) {
     const readme = `${out}/${world}/README.md`;

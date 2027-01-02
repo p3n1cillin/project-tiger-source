@@ -69,15 +69,20 @@ done(po_key_gather)`,
       short: "the dock, the five locks",
       comment: `the dock (inferred). One objective, po_lock (the objective row itself), done when the phase's trigger pt_near_lock has fired (inferred from the names; in game this wait would stall if the trigger never fires), after the party has gone to the dock (pt_goto_dock) and the dock is clear. The dock bundle (${DOCK}, slice 136) places the fallen squads on the three dock triggers in the order of their names (near, mid, back; ours), the snipers and the front dropship with the mid and the back dropship with the last, and the five lock objects once the dock is clear. The five lock sequences, triggers, monitors and volumes of the phase are not written.`,
       bare: ["po_lock"],
+      decls: [["nav_point", "ap_dock_start"], ["nav_point", "ap_goto_lock"]],
       trigs: ["pt_goto_dock", "pt_near_lock"],
       encs: [DOCK],
       defs: SHOW,
       body: `show(po_lock)
+po_lock.nav_point_activate(ap_dock_start)  # waypoint: by analogy (ours)
 sleep_until(pt_goto_dock.is_triggered())
 ${DOCK}.begin_dock()
 sleep_until(${DOCK}.dock_cleared())
 ${DOCK}.arm_locks()
+po_lock.nav_point_clear()
+po_lock.nav_point_activate(ap_goto_lock)  # waypoint: by analogy (ours)
 sleep_until(pt_near_lock.is_triggered())
+po_lock.nav_point_clear()
 done(po_lock)`,
     },
     {
@@ -156,7 +161,7 @@ set_activity_complete()`,
           tanker: [{ pw: ["sq_tanker_sniper"] }, { pw: ["sq_tanker_hive"] }],
           underdock: [{ g: "pt_on_dock" }, { p: ["sq_underdock_hive"] }, { pw: ["sq_underdock_fallen"] }], // footage: the yard is over with the Fallen; a party looked for the Hive for minutes
           miniboss: [{ pw: ["sq_key_boss_posse"] }, { pw: ["sq_key_miniboss"] }],
-        });
+        }).replace("    sleep_until(pt_on_dock.is_triggered())\n", "    # or the yard is clear: no waypoint leads up to the dock, so a player stood in an empty yard (ours)\n    sleep_until(pt_on_dock.is_triggered() or tanker_done)\n");
       },
     },
     {

@@ -615,7 +615,7 @@ script sc_taken_kill():
     # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_lower_entrance_1.reset()
     pt_lower_entrance_2.reset()
-    sleep_until(pt_lower_entrance_1.is_triggered())
+    sleep_until(pt_lower_entrance_1.is_triggered() or pt_lower_entrance_2.is_triggered())
     fight([sq_initial_taken_base, sq_initial_taken_sniper, sq_initial_taken_center, sq_taken_turret_center])
     sleep_until(pt_lower_entrance_2.is_triggered())
     fight([sq_initial_taken_left, sq_taken_turret_left, sq_initial_taken_right, sq_taken_turret_right])

@@ -49,7 +49,7 @@ const UNMARKED = {
   mission_topknot: ["phase_topknot_deadking_closing_orb/closing_stage", "phase_topknot_deadking_opening_orb/opening_stage"],
   mission_touchdown: ["phase_touchdown_disable_core/goto_core_fallback"],
   mission_traitor: ["phase_tower_kill/pf_kill_boss"],
-  mission_word: ["phase_fortress_discovery/po_info", "phase_fortress_discovery/po_kill_defenses", "phase_fortress_discovery/po_surprise", "phase_tanker_clues/po_open", "phase_tanker_key/po_key", "phase_tanker_key/po_key_gather", "phase_tanker_key/po_key_miniboss", "phase_tanker_lock/po_lock"],
+  mission_word: ["phase_fortress_discovery/po_surprise", "phase_tanker_key/po_key", "phase_tanker_key/po_key_gather", "phase_tanker_key/po_key_miniboss"],
   quest_apollo: ["uppergarden_scan_phase/scan_gate_objective"],
   quest_bonzo_dlc01: ["kill_bonzo_phase01/po_fight"],
   quest_infidel: ["phase_highway/final_wave"],

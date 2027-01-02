@@ -18,10 +18,11 @@
 player_objective po_goto_fortress
 nav_point ap_goto_fortress
 player_objective po_discover
-nav_point ap_goto_discovery
 player_objective po_kill_defenses
+nav_point ap_goto_hideout
 player_objective po_surprise
 player_objective po_info
+nav_point ap_goto_discovery
 encounter_handle bundle_7af7ed6c
 trigger_volume tv_fortress
 player_trigger pt_fortress bind(tv_fortress)
@@ -41,7 +42,6 @@ def done(o):
     o.clear()
 
 script main():
-    bundle_7af7ed6c.place_area_5()
     show(po_goto_fortress)
     po_goto_fortress.nav_point_activate(ap_goto_fortress)  # waypoint: by analogy (ours)
     pt_fortress.reset()
@@ -55,14 +55,18 @@ script main():
     po_discover.nav_point_clear()  # waypoint: by analogy (ours)
     done(po_discover)
     show(po_kill_defenses)
+    po_kill_defenses.nav_point_activate(ap_goto_hideout)  # waypoint: by analogy (ours)
     bundle_7af7ed6c.begin_defenses()
     sleep_until(bundle_7af7ed6c.defenses_cleared())
+    po_kill_defenses.nav_point_clear()  # waypoint: by analogy (ours)
     done(po_kill_defenses)
     show(po_surprise)
     bundle_7af7ed6c.begin_surprise()
     sleep_until(bundle_7af7ed6c.surprise_cleared())
     done(po_surprise)
     show(po_info)
+    po_info.nav_point_activate(ap_goto_discovery)  # waypoint: by analogy (ours)
     bundle_7af7ed6c.arm_intel()
     sleep_until(bundle_7af7ed6c.hideout_reached())
+    po_info.nav_point_clear()  # waypoint: by analogy (ours)
     done(po_info)

@@ -48,24 +48,6 @@ mission_word_squadwait cw_10
 mission_word_squadwait cw_11
 mission_word_squadwait cw_12
 mission_word_squadwait cw_13
-static_array<mission_word_area_o_siva_tendril_cloud, 3> siva_tendril_cloud
-
-# Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs). A squad counts once reported.
-def squads_low(squads, groups, n):
-    ok = true
-    left = 0
-    for sq in squads:
-        if not squad_gone(sq):
-            if not sq.was_reported_alive():
-                ok = false
-            left = left + sq.alive_count()
-    for group in groups:
-        for sq in group:
-            if not squad_gone(sq):
-                if not sq.was_reported_alive():
-                    ok = false
-                left = left + sq.alive_count()
-    return ok and left <= n
 
 def arm_squad(sq):
     sq.set_objective(obj_fortress_discovery)
@@ -330,11 +312,11 @@ script sc_defenses():
     pt_release_enemies.reset()
     sleep_until(pt_release_enemies.is_triggered())
     place_squads([], [sq_fallen_defense])
-    sleep_until(squads_dead([], [sq_fallen_defense]) or squads_low([], [sq_fallen_defense], 2))
+    sleep_until(squads_dead([], [sq_fallen_defense]))
     place_squads([], [sq_fallen_sniper])
-    sleep_until(squads_dead([], [sq_fallen_sniper]) or squads_low([], [sq_fallen_sniper], 2))
+    sleep_until(squads_dead([], [sq_fallen_sniper]))
     place_squads([], [sq_fallen_exploder])
-    sleep_until(squads_dead([], [sq_fallen_exploder]) or squads_low([], [sq_fallen_exploder], 2))
+    sleep_until(squads_dead([], [sq_fallen_exploder]))
     place_squads([sq_miniboss_posse], [])
     sleep_until(squads_dead([sq_miniboss_posse], []))
     place_squads([sq_miniboss], [])
@@ -387,17 +369,3 @@ script sc_fly_sq_dropship():
     sleep(2)
     sleep_until_timeout(sq_dropship__pilot.get_command_script_state() != e_command_script_state.executing, 40)
     sq_dropship__pilot.remove()
-
-# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
-def entered():
-    return sq_fallen_defense[0].area_entered()
-
-# Every player of the party has been here (with one player: it has been here).
-def passed():
-    return sq_fallen_defense[0].area_passed()
-
-# objects of the area: the rows are the content's, the step they are placed in is ours
-def place_area_5():
-    siva_tendril_cloud[0].o_siva_tendril_cloud.create()
-    siva_tendril_cloud[1].o_siva_tendril_cloud.create()
-    siva_tendril_cloud[2].o_siva_tendril_cloud.create()

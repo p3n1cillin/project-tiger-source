@@ -305,6 +305,10 @@ export const ANALOGY = {
   mission_word: {
     "phase_foundry_start/po_start": "ap_goto_tanker",
     "phase_tanker_clues/po_clues_collect": "ap_clues_interact",
+    // each lies in the volume the objective (or the first fight of it) waits for
+    "phase_tanker_clues/po_open": "ap_lock_real",
+    "phase_fortress_discovery/po_kill_defenses": "ap_goto_hideout",
+    "phase_fortress_discovery/po_info": "ap_goto_discovery",
     "phase_tanker_key/po_start": "ap_skirmish_tanker",
     "phase_fortress_discovery/po_discover": "ap_goto_discovery",
     "phase_fortress_discovery/po_goto_fortress": "ap_goto_fortress",
