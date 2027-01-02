@@ -148,7 +148,7 @@ class PrivateMatchTests(unittest.TestCase):
             self.assertGreater(int(mode['max_players']), 0)
         self.assertIsNone(self.matchbots.mode_for(0x12345678), 'an unknown hash is not a Crucible playlist')
         left_out = {pl['name'] for pl in d['playlists'] if not self.matchbots.bots_play(pl['hash'])}
-        self.assertEqual({n.split(' ')[0] for n in left_out}, {'Trials', 'Iron', 'Sparrow'})
+        self.assertEqual({n.split(' ')[0] for n in left_out}, {'Iron', 'Sparrow'})
 
     def test_every_crucible_launch_gets_its_modes_brain_settings(self):
         env = self.matchbots.mode_env

@@ -258,10 +258,10 @@ def mode_for(hash_):
 
 
 def bots_play(hash_):
-    """Trials of Osiris and Iron Banner are for people, and the bots cannot race."""
+    """The Iron Banner is for people, and the bots cannot race. Trials with bots is practice: the server keeps it off the card."""
     d = json.load(open(CRUCIBLE, encoding='utf-8'))
     name = next((p['name'] for p in d['playlists'] if p['hash'] == hash_), '')
-    return not name.startswith(('Trials', 'Iron Banner', 'Sparrow Racing'))
+    return not name.startswith(('Iron Banner', 'Sparrow Racing'))
 
 
 def past_team_pick(follow, since):

@@ -73,4 +73,17 @@
       <Line Type="bytes" Address="F483EC" Value="41C60600"/>
     </PatchList>
   </Metadata>
+  <Metadata Name="D1 56578: one or two people can start Trials of Osiris and Crimson Doubles (synthetic)"
+            isEnabled="true" AppVer="01.00" AppElf="eboot.bin" Author="d1reimagined" PatchVer="1.0">
+    <!-- 0x545E70 answers the fewest people an activity wants in the fireteam (its record's +8, or the
+         game's own setting for it). Two places ask: the launch check (0x547460, which then says 8, too
+         few) and the matchmaking's settings (0x59A40E, "Fireteam does not meet the minimum size
+         threshold, backing out"). It is 3 for Trials, 2 for Crimson Doubles and 1 for everything else,
+         and now 1 for all: bots fill the match (D1_PVP_BOT_FILL). The server keeps a match with a bot in
+         it off every Trials card. Its end, mov eax,ebx; pop rbx; pop r14; pop rbp; ret; nop, begins with
+         xor eax,eax; inc eax instead. Original bytes 89 D8 5B 41 5E 5D C3 0F 1F 00. -->
+    <PatchList>
+      <Line Type="bytes" Address="945EA6" Value="31C0FFC05B415E5DC390"/>
+    </PatchList>
+  </Metadata>
 </Patch>
