@@ -306,6 +306,7 @@ export const ALONG = [
   ["strike_oyster", "bundle_6e792092", "sc_bowl"],
   ["strike_pandora", "enc_cell_pandora", "sc_guard"],
   ["strike_tracker", "strike_tracker_northerntides", "sc_approach"],
+  ["strike_vampire", "bundle_d733da5c", "sc_bowl"],
 ];
 
 /** The body of such a scene: every spot armed as it starts, and each wait takes the later ones too. */
