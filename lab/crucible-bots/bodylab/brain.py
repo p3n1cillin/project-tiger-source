@@ -2060,6 +2060,8 @@ class Brain:
             if self.pro and 8 < dist < 22 and not (RAID is not None and RAID.on) and random.random() < 0.15:      # (not in the raid: no shot is fired in the air)
                 self.jump_until = now + 0.3          # the odd jump into a fight, as good players do
             self.tgt_hist = []
+        if self.who and (self.target or (None,))[0] != (tgt or (None,))[0]:
+            self.who.holds = False
         self.target = tgt
         dt = min(0.2, now - self.last_step) if self.last_step else 0.07
         self.last_step = now
@@ -2220,6 +2222,8 @@ class Brain:
         # 22:15 pro: track a moving target by its bearing rate (feed-forward), not only by the error left over, and turn
         # faster; a person tracking a strafer moves the stick with the target, then corrects
         turn_ = (math.pi if (STREAMER and tgt) else 0.45) if self.pro or STREAMER else 0.3   # streamer: snap, no turn limit
+        if self.who and tgt and isinstance(tgt[0], int):
+            turn_ = self.who.turn(now) * dt                   # (somebody with a hand turns to a player; nobody snaps)
         ff_ = getattr(self, '_bearing_rate', 0.0) * dt if ((self.pro or STREAMER) and tgt and now >= self.react_at) else 0.0
         self.yaw = wrap(self.yaw + max(-turn_, min(turn_, err + ff_)) + (0.0 if STREAMER else random.gauss(0, 0.003 if self.pro else 0.004)))
         self._yaw_rate = wrap(self.yaw - y_prev) / max(dt, 1e-3)
@@ -2239,7 +2243,12 @@ class Brain:
             dd_ = math.sqrt(dx_ * dx_ + dy_ * dy_ + dz_ * dz_) or 1.0
             ln_ = math.sqrt(lx_ * lx_ + ly_ * ly_ + lz_ * lz_) or 1.0
             cos_ = (dx_ * lx_ + dy_ * ly_ + dz_ * lz_) / (dd_ * ln_)
-            if cos_ > math.cos(math.radians(JUKE_DEG)) and dd_ < 60:
+            eyed_ = cos_ > math.cos(math.radians(JUKE_DEG)) and dd_ < 60
+            if not eyed_:
+                self.juke_from = None
+            elif getattr(self, 'juke_from', None) is None:
+                self.juke_from = now + (self.who.reaction(now) if self.who else 0.0)          # (and a person has to notice first)
+            if eyed_ and now >= self.juke_from:
                 self.strafe = -math.copysign(1.0, self.strafe or random.choice([-1, 1]))
                 self.strafe_until = now + random.uniform(0.15, 0.35)
                 self.juke_until = self.strafe_until
@@ -2356,8 +2365,10 @@ class Brain:
         # while its hands are at work (a revive, a sword to pick up or to carry) it looks where that says: the lock-on would turn
         # its head to an enemy twenty times a second, and its steps with it
         hands_ = now - (getattr(self, '_steered', None) or (0.0, -9.0))[1] < 0.3 or getattr(self, 'reviving', False)
+        self.me_hist = [(t_, q_) for t_, q_ in getattr(self, 'me_hist', ()) if now - t_ < 0.25] + [(now, tuple(me[:3]))]
         if GODAIM and GOD_ON and tgt and not hands_ and not isinstance(tgt[0], tuple) and GOD_BAD.get(self.i, 0.0) < now \
-                and not (self.who and now < self.react_at):
+                and not (self.who and (now < self.react_at or not self.who.on_target(
+                    now, wrap(self.yaw - math.atan2(tgt[1][1] - me[1], tgt[1][0] - me[0]))))):
             # 13 Dec 10:55: the in-game aim (godaim.py) points this bot at the target every sim tick
             v_ = (0.0, 0.0, 0.0)
             if len(self.tgt_hist) >= 2 and self.tgt_hist[-1][0] - self.tgt_hist[0][0] > 0.1:
@@ -2382,8 +2393,11 @@ class Brain:
             if self.who:
                 # the lock-on is exact, a hand is not. The cave aims at the target's place plus velocity x lead: a person's error goes in there
                 dx_, dy_ = tgt[1][0] - me[0], tgt[1][1] - me[1]
-                across_ = abs(v_[0] * dy_ - v_[1] * dx_) / max(math.hypot(dx_, dy_), 0.1)
-                off_, up_ = self.who.off_target(now, math.dist(me[:2], tgt[1][:2]), across_, self.slot == 0)
+                # both move: what counts is how fast the line between them swings, up and down as well
+                (t0_, p0_), (t1_, p1_) = self.me_hist[0], self.me_hist[-1]
+                own_ = [(b_ - a_) / (t1_ - t0_) for a_, b_ in zip(p0_, p1_)] if t1_ - t0_ > 0.05 else [0.0, 0.0, 0.0]
+                across_ = math.hypot((v_[0] - own_[0]) * dy_ - (v_[1] - own_[1]) * dx_, (v_[2] - own_[2]) * math.hypot(dx_, dy_)) / max(math.hypot(dx_, dy_), 0.1)
+                off_, up_ = self.who.off_target(now, math.dist(me[:2], tgt[1][:2]), across_, self.slot == 0, air=abs(own_[2]) > 1.5)
                 n_ = max(math.hypot(dx_, dy_), 0.1) * max(GOD_LEAD, 0.02)
                 v_ = (v_[0] - dy_ * off_ / n_, v_[1] + dx_ * off_ / n_, v_[2])
                 az_ += up_
@@ -5844,6 +5858,25 @@ def ray_tick(act, brains, poses, now):
 RAY_STATS = {'spawn_ok': 0, 'spawn_rejected': 0, 'spawn_unchecked': 0, 'ray_fail': 0}
 
 
+def in_sight(act, points, enemies):
+    """Which of these places (a body's chest there) somebody at one of those can see, by the game's own rays: [bool], or () when they do not answer."""
+    pairs = [(k_, (*e_[:2], e_[2] + 1.6), (*p_[:2], p_[2] + 1.2)) for k_, p_ in enumerate(points) for e_ in enemies]
+    out = [False] * len(points)
+    try:
+        RAYQ['t0'] = None                      # (as safe_spots)
+        if LIDAR[0] is not None:
+            LIDAR[0].lost()
+        for at_ in range(0, len(pairs), 64):
+            some_ = pairs[at_:at_ + 64]
+            t0 = act.ray_request([(a_, b_) for _, a_, b_ in some_])
+            for (k_, _, _), r_ in zip(some_, act.ray_results(len(some_), t0, timeout=0.3) or ()):
+                out[k_] |= not r_[0]
+        return out
+    except Exception:  # noqa: BLE001
+        RAY_STATS['ray_fail'] += 1
+        return ()
+
+
 def ray_spot(act, spot):
     """16 Dec 09:05: the game's own floor under `spot` (actions.py ray cave, 0x20FAE0): a down ray from 1 m above to
     3 m below and, from the hit, an up ray for 1.9 m of headroom. -> (x, y, floor + 0.3) or None (no floor from
@@ -7814,14 +7847,6 @@ def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, sho
                             last_rebuild[0] = now - gap + 2      # look again in 2 s
                             no_spot[b.i] = now
                             continue
-                    elif OBJECTIVE and NAV is not None and hasattr(NAV, 'near_spot'):
-                        # 21:35 hold run (35% held): bots respawned at map spawns and spent their lives walking back.
-                        # With an objective the respawn is on a real nav-mesh spot near the zone's edge (a spawn
-                        # wave in a mission comes in close), away from the tracked enemies
-                        try:
-                            fspot = NAV.near_spot(OBJECTIVE[:3], avoid=[e_['pos'] for e_ in ENEMIES.values() if e_.get('pos')])
-                        except Exception:  # noqa: BLE001
-                            fspot = None
                     if dn_:
                         # revived: back where it fell, on a real nav-mesh spot only (off-floor rebuilds crashed);
                         # with no spot near, the normal spawn
@@ -7845,7 +7870,8 @@ def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, sho
                             relocal[b.i] = now + 3
                         off = random.choice(phantom.RESPAWN_OFFSETS)
                         living = {j: xyz for j, xyz in poses.items() if xyz is not None}
-                        spot = fspot if fspot is not None else smap.choose(team_of(b.i), living, team_of)
+                        seen_ = (lambda p_, e_: in_sight(act, p_, e_)) if RAY_SPAWN else None
+                        spot = fspot if fspot is not None else smap.choose(team_of(b.i), living, team_of, seen_)
                         # 16 Dec 09:05 (B22, ray navigation): check the spot against the game's own geometry while the
                         # hook (and its ray cave) is still in: real floor within 0.6 m of the spot and 1.9 m headroom,
                         # else pick another (up to 5); the body goes 0.3 m above the floor the ray found
@@ -7854,7 +7880,7 @@ def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, sho
                             tries_ = 0
                             while sp_ is None and tries_ < 5 and fspot is None:
                                 tries_ += 1; RAY_STATS['spawn_rejected'] += 1
-                                spot = smap.choose(team_of(b.i), living, team_of)
+                                spot = smap.choose(team_of(b.i), living, team_of, seen_)
                                 sp_ = ray_spot(act, spot) if spot is not None else None
                             if sp_ is None and isinstance(NAV, FloorNav):
                                 # 16 Dec 09:25: every pick failed the rays - fall back to walked floor near a living
