@@ -316,7 +316,6 @@ fn main() -> anyhow::Result<()> {
         }
         Command::Serve { bind, ah_id, raw_struct_codec, activity } => {
             tracing_subscriber::fmt().with_env_filter("info").init();
-            d1_activity_host::goes_on::start();
             // ── HOOK (stream J, activity framework) ── `D1_AH_ACTIVITY_FRAMEWORK=1` (or a folder)
             // loads the strike/raid/arena/Crucible data and logs its coverage. Off by default;
             // nothing on the wire changes. The script bridge and the host's event paths drive
@@ -1182,6 +1181,7 @@ fn main() -> anyhow::Result<()> {
                             std::sync::Arc::new(c)
                         });
                     if let Some(c) = &script_config {
+                        d1_activity_host::goes_on::start(c.clone());
                         tracing::info!("⭐ D1_AH_SCRIPTS=1 - scripted activities {c:?}");
                         // ⭐ D1_AH_SCRIPTS_START_PHASE (lab): the join serves the start phase's region.
                         let start_phase = d1_activity_host::script_bridge::start_phase_table();

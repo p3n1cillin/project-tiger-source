@@ -296,6 +296,16 @@ impl Record {
         Ok(Self { path: path.to_owned(), head, steps, world, written, left })
     }
 
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Who was there when it ended.
+    pub fn seats(&self) -> impl Iterator<Item = &Seat> {
+        let end = self.last_tick().unwrap_or(0);
+        self.world.seats.iter().filter(move |s| s.gone.is_none_or(|at| at + 10 * LEFT >= end))
+    }
+
     pub fn last_tick(&self) -> Option<u64> {
         self.steps.iter().rev().find_map(|s| if let Step::Ticks(_, b) = s { Some(*b) } else { None })
     }
@@ -319,21 +329,26 @@ fn records(dir: &Path) -> Vec<PathBuf> {
 /// When this host started (`start`): who leaves a run later than that left it, and begins anew.
 static STARTED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(u64::MAX);
 
-/// The newest run without a host that the player with this identity was in; only of `activity`, if that is given.
-pub fn claim(dir: &Path, activity: Option<u16>, identity: &[u8]) -> Option<Record> {
-    let key = crate::row_encoders::player_key_of_identity(identity)?;
-    let mine = |r: &Record| r.world.seats.iter().filter(|s| s.gone.is_none_or(|at| at + 10 * LEFT >= r.last_tick().unwrap_or(0))).any(|s| unhex(&s.identity).and_then(|i| crate::row_encoders::player_key_of_identity(&i)) == Some(key));
+/// The runs without a host that can be gone on with, the newest first.
+pub(crate) fn without_host(dir: &Path) -> impl Iterator<Item = Record> {
     let started = STARTED.load(std::sync::atomic::Ordering::Relaxed);
     let mut paths = records(dir);
     paths.sort();
-    paths.iter().rev().find_map(|path| match Record::read(path) {
-        Ok(r) => (activity.is_none_or(|a| a == r.head.activity) && r.last_tick().is_some() && r.left.is_none_or(|at| at <= started) && mine(&r)).then_some(r),
+    paths.into_iter().rev().filter_map(move |path| match Record::read(&path) {
+        Ok(r) => (r.last_tick().is_some() && r.left.is_none_or(|at| at <= started)).then_some(r),
         Err(e) => {
             tracing::warn!("the mission goes on: {} can't be read: {e}", path.display());
             let _ = std::fs::remove_file(path);
             None
         }
     })
+}
+
+/// The newest run without a host that the player with this identity was in; only of `activity`, if that is given.
+pub fn claim(dir: &Path, activity: Option<u16>, identity: &[u8]) -> Option<Record> {
+    let key = crate::row_encoders::player_key_of_identity(identity)?;
+    let mine = |r: &Record| r.seats().any(|s| unhex(&s.identity).and_then(|i| crate::row_encoders::player_key_of_identity(&i)) == Some(key));
+    without_host(dir).find(|r| activity.is_none_or(|a| a == r.head.activity) && mine(r))
 }
 
 /// Takes away what nobody goes on with: runs everybody had left since `since` and well before their host ended at `ended`, and old ones.
@@ -352,8 +367,8 @@ pub fn folder() -> Option<PathBuf> {
     std::env::var_os("D1_AH_GOES_ON").filter(|d| !d.is_empty()).map(PathBuf::from)
 }
 
-/// At the host's start, and from then on: the folder is kept in order.
-pub fn start() {
+/// At the host's start, and from then on: the folder is kept in order, and the missions in it are made ready for their players.
+pub fn start(config: std::sync::Arc<crate::script_bridge::ScriptConfig>) {
     let Some(dir) = folder() else { return };
     let alive = dir.join(ALIVE);
     let ended = alive.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok());
@@ -368,6 +383,8 @@ pub fn start() {
         loop {
             let _ = std::fs::write(&alive, b"");
             sweep(&dir, started, unix());
+            // On a player's PC a record may come with a player, while their game still starts.
+            crate::script_bridge::warm::start(&config, without_host(&dir).collect());
             std::thread::sleep(Duration::from_secs(5));
         }
     });

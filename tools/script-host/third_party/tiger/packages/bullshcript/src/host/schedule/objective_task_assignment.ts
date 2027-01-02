@@ -12,7 +12,11 @@ import { squadRosterSize } from "../bound/bindings.ts";
 import * as instanceBuilding from "../build/instance_building.ts";
 import { itemKey } from "../tags/item_key.ts";
 import { FNV1_EMPTY } from "../tags/name_hash.ts";
-import type { ObjectiveTask } from "../tags/tag_types.ts";
+import type {
+  ActivityBundleRow,
+  ActivityBundleTag,
+  ObjectiveTask,
+} from "../tags/tag_types.ts";
 
 // An Objective as the walk takes it: its bundle (whose script owns the
 // conditions) and the scripts' @task gates, by task name hash.
@@ -74,28 +78,55 @@ function rebuildSquadGroupMembership(self: EncounterHostContext): void {
   self.squadGroupMembership = membership;
 }
 
+// A Squad row with its authored bodies.
+type WalkedSquad = BoundRow & { bodies: number };
+
+// A bundle's rows never change: its Squads, and its Objectives with tasks.
+const walkedRows = new WeakMap<
+  ActivityBundleTag,
+  { objectives: ActivityBundleRow[]; squads: WalkedSquad[] }
+>();
+
+function rowsToWalk(self: EncounterHostContext, tag: ActivityBundleTag) {
+  let found = walkedRows.get(tag);
+  if (found === undefined) {
+    found = {
+      objectives: tag.rows.filter(
+        (row) => row.typeId === self.types.Objective && row.tasks?.length
+      ),
+      squads: tag.rows
+        .filter((row) => row.typeId === self.types.Squad)
+        .map((row) => {
+          const squad: BoundRow = {
+            bundle: tag.bundle,
+            name: row.name ?? `squad #${row.typeIndex}`,
+            typeId: self.types.Squad,
+            typeIndex: row.typeIndex,
+          };
+          const bodies = squadRosterSize(self.types, self.options.bundles, squad);
+          return { ...squad, bodies };
+        }),
+    };
+    walkedRows.set(tag, found);
+  }
+  return found;
+}
+
 // Every Squad row grouped by its Objective (the scripts' @objective), built
 // once per assignInfluencers pass.
 function squadsByObjective(
   self: EncounterHostContext
-): Map<string, BoundRow[]> {
-  const byObjective = new Map<string, BoundRow[]>();
+): Map<string, WalkedSquad[]> {
+  const byObjective = new Map<string, WalkedSquad[]>();
   for (const tag of self.options.bundles) {
-    for (const row of tag.rows) {
-      const objective =
-        row.typeId === self.types.Squad
-          ? self.squadObjectives.get(itemKey(tag.bundle, row.typeIndex))
-          : undefined;
+    for (const squad of rowsToWalk(self, tag).squads) {
+      const objective = self.squadObjectives.get(
+        itemKey(tag.bundle, squad.typeIndex)
+      );
       if (!objective) {
         continue;
       }
       const key = itemKey(objective.bundle, objective.typeIndex);
-      const squad: BoundRow = {
-        bundle: tag.bundle,
-        name: row.name ?? `squad #${row.typeIndex}`,
-        typeId: self.types.Squad,
-        typeIndex: row.typeIndex,
-      };
       const squads = byObjective.get(key);
       if (squads) {
         squads.push(squad);
@@ -235,18 +266,18 @@ function setSquadInfluencer(
 // Table order, with capacity committed per squad as decided.
 function assignObjectiveInfluencers(
   self: EncounterHostContext,
-  squads: readonly BoundRow[],
+  squads: readonly WalkedSquad[],
   tasks: readonly ObjectiveTask[],
   objective: WalkedObjective
 ): void {
   const used = new Map<number, number>();
   for (const squad of squads) {
-    const bodies = squadRosterSize(
-      self.types,
-      self.options.bundles,
-      squad,
-      self.memberCounts.get(itemKey(squad.bundle, squad.typeIndex))
+    const scripted = self.memberCounts.get(
+      itemKey(squad.bundle, squad.typeIndex)
     );
+    const bodies = scripted
+      ? squadRosterSize(self.types, self.options.bundles, squad, scripted)
+      : squad.bodies;
     const path = walkObjectiveTask(
       self,
       tasks,
@@ -273,13 +304,10 @@ export function assignInfluencers(self: EncounterHostContext): void {
   rebuildSquadGroupMembership(self);
   const byObjective = squadsByObjective(self);
   for (const tag of self.options.bundles) {
-    for (const row of tag.rows) {
-      if (row.typeId !== self.types.Objective || !row.tasks?.length) {
-        continue;
-      }
+    for (const row of rowsToWalk(self, tag).objectives) {
       const squads = byObjective.get(itemKey(tag.bundle, row.typeIndex));
       if (squads) {
-        assignObjectiveInfluencers(self, squads, row.tasks, {
+        assignObjectiveInfluencers(self, squads, row.tasks ?? [], {
           bundle: tag.bundle,
           gates: self.taskGates.get(itemKey(tag.bundle, row.typeIndex)),
         });

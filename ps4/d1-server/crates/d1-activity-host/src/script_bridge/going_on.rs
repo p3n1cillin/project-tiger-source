@@ -30,6 +30,10 @@ impl Replay {
     pub(super) fn head(&self) -> Head {
         self.record.head.clone()
     }
+
+    pub(super) fn path(&self) -> &std::path::Path {
+        self.record.path()
+    }
 }
 
 struct Nobody;
@@ -423,6 +427,10 @@ mod tests {
         let cut = PLAYED * 10 / 2;
         for at in 1..=cut {
             uncut.says(&inputs, at);
+            if at == cut / 2 {
+                uncut.b.wipe_rows();
+                uncut.b.send(HostMsg::HardWipe);
+            }
             uncut.tick();
         }
         let cut_at = uncut.now;
@@ -435,6 +443,8 @@ mod tests {
         bytes.extend_from_slice(b"{\"ticks\":[99");
         std::fs::write(second.join("1.jsonl"), bytes).unwrap();
 
+        // The next host starts the scripts before anybody is back.
+        warm::start(&config, crate::goes_on::without_host(&second).collect());
         // A player nobody knows of begins anew; who was there goes on.
         let mut next = Game::new(&config, &second, uncut.now + Duration::from_millis(100));
         assert_eq!(next.b.take_up(90, &[9; 40]), None);

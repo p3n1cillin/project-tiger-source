@@ -323,6 +323,8 @@ export class Sidecar {
 }
 
 async function main() {
+  // Node asks the system at each read of process.env, and the verbs read a dozen switches a tick. Nobody changes them from outside.
+  process.env = { ...process.env };
   const mode = process.env.D1_SCRIPT_HOST_LOG ?? "";
   const sidecar = new Sidecar({
     logLua: mode === "lua",

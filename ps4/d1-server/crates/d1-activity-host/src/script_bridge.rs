@@ -97,6 +97,7 @@ use crate::row_encoders::{
 use crate::rows::{FramePlan, Row, RowKey, RowTable};
 
 mod going_on;
+pub(crate) mod warm;
 
 pub const PROTO: u32 = 1;
 /// Script ticks per second: one per udt 5 stamp step (PROTOCOL.md "Clock and ordering").
@@ -6309,7 +6310,8 @@ impl ScriptBridge {
         if run.link.is_none() && run.retry_at.is_some_and(|t| now >= t) {
             run.attempts += 1;
             let replayed = run.replay.as_ref().map(going_on::Replay::head);
-            match (self.launch)(&run.activity) {
+            let ahead = run.replay.as_ref().and_then(|r| warm::take(r.path()));
+            match ahead.map_or_else(|| (self.launch)(&run.activity), Ok) {
                 Ok(mut link) => {
                     let seed = replayed.as_ref().map_or_else(run_seed, |h| h.seed);
                     tracing::info!("script bridge: {}: random seed {seed}", run.activity.activity);
@@ -6324,24 +6326,12 @@ impl ScriptBridge {
                     if let Some(week) = week {
                         tracing::info!("script bridge: {}: week {week} of the content's calendar", run.activity.activity);
                     }
-                    let hello = HostMsg::Hello {
-                        proto: PROTO,
-                        build: "56578".into(),
-                        activity: run.activity.activity.clone(),
-                        activity_hash: (run.activity.hash != 0).then_some(run.activity.hash),
-                        wrath_cache: (run.activity.activity == "raid_promise" && run.activity.hash != 0).then_some(true),
-                        bundles_path: run.activity.bundles_path.clone(),
-                        incidents_path: self.config.incidents_path.clone(),
-                        tick_hz: TICK_HZ,
-                        phase_index,
-                        seed: Some(seed),
-                        week,
-                    };
+                    let head = crate::goes_on::Head::new(run.activity.index, seed, week, phase_index);
+                    let hello = warm::hello(&self.config, &run.activity, &head);
                     match link.send(&hello) {
                         Ok(()) => {
                             run.link = Some(link);
                             run.retry_at = None;
-                            let head = crate::goes_on::Head::new(run.activity.index, seed, week, phase_index);
                             self.record_begins(head);
                         }
                         Err(e) => run.retry_at = Self::retry(run, now, format!("hello: {e}")),
