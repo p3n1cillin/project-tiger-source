@@ -5,6 +5,7 @@
 import {blogRecords} from './audience.mjs';
 import {readRegisterCounts} from './mission-status.mjs';
 import {clanCommand,clanInteraction} from './clans.mjs';
+import {friendsCommand,friendsInteraction} from './friends.mjs';
 import {countsLine,kindsLine,labTime,labNote,stageLine} from './mission.mjs';
 import {liveEntries} from './live.mjs';
 import {cachedChannelIds,refreshNames} from './discord-automation.mjs';
@@ -39,6 +40,7 @@ export const commands=[
  pollCommand,
  ...testerKeyCommands,
  clanCommand,
+ friendsCommand,
  {name:'mission-status',description:'What works in each mission, from testers’ mission notes',options:[{type:3,name:'mission',description:'A mission name or world id (leave empty for the list)',max_length:80},{type:5,name:'share',description:'Post the answer in the channel instead of only showing it to you'}]}
 ];
 
@@ -151,6 +153,7 @@ export async function discordInteraction(request,env,ctx){
  if(interaction.data?.name==='poll')return reply(await pollInteraction(interaction,env,{ctx}));
  if(['tester-key','revoke-tester-key','tester-info'].includes(interaction.data?.name))return reply(await testerKeyInteraction(interaction,env));
  if(interaction.data?.name==='clan')return reply(await clanInteraction(interaction,env));
+ if(interaction.data?.name==='friends')return reply(await friendsInteraction(interaction,env));
  if(interaction.data?.name==='mission-status'){
   const opt=k=>interaction.data?.options?.find(o=>o.name===k)?.value;
   let rows=[];try{rows=(await env.DB.prepare('SELECT world,name,works,broken,other,release,message_url,posted_at FROM mission_notes ORDER BY posted_at DESC LIMIT 500').all()).results||[];}catch{/* table missing: no notes yet */}

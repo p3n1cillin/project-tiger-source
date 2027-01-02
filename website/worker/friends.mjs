@@ -5,14 +5,17 @@
 //   POST /api/friends/request|accept|decline|remove  body {"name"} -> 200 the same shape, or 4xx {"error":"text"}
 //   Auth as /api/tester/account (Bearer tester key, rate limit, pause, Scout role). The tester needs an account (404 no_account).
 //   Names match ignoring case. A request to someone who already asked you is an accept.
+//   /friends in Discord does the same (friendsInteraction).
 //   GET  /api/internal/friends (Bearer TESTER_KEYS_TOKEN) -> {"pairs":[["NameA","NameB"],..]} accepted pairs, for the VPS's friends.tsv.
 //   PUT  /api/internal/presence (same token) {"accounts":["a…"]} -> the accounts with a live set right now (replaces the last list).
 //   GET  /api/players-online -> {"online":N,"in_activity":null}; GET /api/rotation -> {"week_start","items":[]} (public, cached).
 import {authorizeTester} from './tester-relay.mjs';
+import {accountOfMember} from './tester-account.mjs';
 
-const MAX_LINKS=100,FRESH_MS=150000,PER_KEY_HOUR=240,PER_IP_HOUR=600;
+const MAX_LINKS=100,FRESH_MS=150000,PER_KEY_HOUR=240,PER_IP_HOUR=600,EPHEMERAL=64;
 const answer=(status,body,headers={})=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers}});
 const pair=(x,y)=>x<y?[x,y]:[y,x];
+const guardian=(env,name)=>env.DB.prepare('SELECT account,name FROM tester_accounts WHERE name_lc=?').bind(name.trim().toLowerCase()).first();
 
 async function names(env,accounts){
  if(!accounts.length)return new Map();
@@ -27,6 +30,23 @@ export async function friendState(env,me,now=Date.now()){
  const by=(f)=>results.filter(f).map(r=>[nm.get(other(r)),other(r)]).filter(x=>x[0]).sort((p,q)=>p[0].toLowerCase()<q[0].toLowerCase()?-1:1);
  return {friends:by(r=>r.status==='accepted').map(([name,a])=>({name,online:live.has(a)})),
   incoming:by(r=>r.status==='pending'&&r.requester!==me).map(x=>x[0]),outgoing:by(r=>r.status==='pending'&&r.requester===me).map(x=>x[0])};
+}
+
+/** Do it for account `me`. Returns what went wrong, {status,note,error} with a text for the player, or nothing. */
+export async function friendAction(env,me,action,target,now=Date.now()){
+ const no=(status,note,error)=>({status,note,error});
+ if(!target)return no(404,'unknown','No Guardian by that name');
+ if(target.account===me)return no(400,'rejected','That is you.');
+ const [a,b]=pair(me,target.account);
+ // decline and remove: also cancels my own request
+ if(action==='decline'||action==='remove'){await env.DB.prepare('DELETE FROM friend_links WHERE a=? AND b=?').bind(a,b).run();return;}
+ const link=await env.DB.prepare('SELECT status,requester FROM friend_links WHERE a=? AND b=?').bind(a,b).first();
+ if(link?.status==='pending'&&link.requester!==me){await env.DB.prepare("UPDATE friend_links SET status='accepted' WHERE a=? AND b=?").bind(a,b).run();return;}
+ if(action==='accept')return no(404,'rejected','No request from that Guardian');
+ if(link)return;
+ const n=await env.DB.prepare('SELECT COUNT(*) c FROM friend_links WHERE a=? OR b=?').bind(me,me).first();
+ if((n?.c||0)>=MAX_LINKS)return no(400,'full','Your friends list is full.');
+ await env.DB.prepare('INSERT INTO friend_links(a,b,status,requester,created_at) VALUES(?,?,?,?,?) ON CONFLICT(a,b) DO NOTHING').bind(a,b,'pending',me,new Date(now).toISOString()).run();
 }
 
 export async function testerFriends(request,env,{now=Date.now(),load=fetch}={}){
@@ -46,22 +66,39 @@ export async function testerFriends(request,env,{now=Date.now(),load=fetch}={}){
  const text=await request.text().catch(()=>'');
  let body;try{body=text.length<=1024?JSON.parse(text):null;}catch{body=null;}
  if(!body||typeof body!=='object'||Array.isArray(body)||typeof body.name!=='string'||Object.keys(body).some(k=>k!=='name')){note('rejected');return answer(400,{error:'That request was not understood.'});}
- const target=await env.DB.prepare('SELECT account FROM tester_accounts WHERE name_lc=?').bind(body.name.trim().toLowerCase()).first();
- if(!target){note('unknown');return answer(404,{error:'No Guardian by that name'});}
- if(target.account===me){note('rejected');return answer(400,{error:'That is you.'});}
- const [a,b]=pair(me,target.account);
- const link=await env.DB.prepare('SELECT status,requester FROM friend_links WHERE a=? AND b=?').bind(a,b).first();
- const incoming=link?.status==='pending'&&link.requester!==me;
- if(action==='request'||action==='accept'){
-  if(action==='accept'&&!link){note('rejected');return answer(404,{error:'No request from that Guardian'});}
-  if(!link){
-   const n=await env.DB.prepare('SELECT COUNT(*) c FROM friend_links WHERE a=? OR b=?').bind(me,me).first();
-   if((n?.c||0)>=MAX_LINKS){note('full');return answer(400,{error:'Your friends list is full.'});}
-   await env.DB.prepare('INSERT INTO friend_links(a,b,status,requester,created_at) VALUES(?,?,?,?,?) ON CONFLICT(a,b) DO NOTHING').bind(a,b,'pending',me,new Date(now).toISOString()).run();
-  }else if(incoming)await env.DB.prepare("UPDATE friend_links SET status='accepted' WHERE a=? AND b=?").bind(a,b).run();
-  else if(action==='accept'){note('rejected');return answer(404,{error:'No request from that Guardian'});}
- }else await env.DB.prepare('DELETE FROM friend_links WHERE a=? AND b=?').bind(a,b).run();// decline and remove: also cancels my own request
+ const wrong=await friendAction(env,me,action,await guardian(env,body.name),now);
+ if(wrong){note(wrong.note);return answer(wrong.status,{error:wrong.error});}
  note(action);return answer(200,await friendState(env,me,now));
+}
+
+// /friends in Discord. The player is the Guardian of the tester key this Discord member holds; so is a friend named by member.
+const who=[{type:6,name:'member',description:'The Discord member'},{type:3,name:'name',description:'Or their Guardian name',max_length:16}];
+export const friendsCommand={name:'friends',description:'Your friends on our servers, the same list as in the launcher',options:[
+ {type:1,name:'list',description:'Your friends, who is online, and open requests'},
+ {type:1,name:'add',description:'Ask a Guardian to be your friend',options:who},
+ {type:1,name:'accept',description:'Accept a request',options:who},
+ {type:1,name:'decline',description:'Decline a request',options:who},
+ {type:1,name:'remove',description:'Remove a friend, or take your own request back',options:who}]};
+
+const DONE={accept:'You are friends now.',decline:'Declined.',remove:'Removed.'};
+export async function friendsInteraction(interaction,env,{now=Date.now()}={}){
+ const say=content=>({type:4,data:{content:content.slice(0,1990),flags:EPHEMERAL,allowed_mentions:{parse:[]}}});
+ const user=String(interaction.member?.user?.id||interaction.user?.id||''),sub=interaction.data?.options?.[0];
+ const me=(await accountOfMember(env,user))?.account;
+ if(!me)return say('You need a Guardian on our servers first. Get a key with `/tester-key` and sign in with the launcher.');
+ const action=sub?.name==='add'?'request':sub?.name,opt=k=>String(sub?.options?.find(o=>o.name===k)?.value||'');
+ let target;
+ if(action==='request'||DONE[action]){
+  const member=opt('member'),name=opt('name');
+  if(!member===!name)return say('Choose a member or type a Guardian name, one of the two.');
+  target=member?await accountOfMember(env,member):await guardian(env,name);
+  if(member&&!target)return say('That member has no Guardian on our servers yet.');
+  const wrong=await friendAction(env,me,action,target,now);
+  if(wrong)return say(wrong.error.replace(/\.?$/,'.'));
+ }
+ const {friends,incoming,outgoing}=await friendState(env,me,now),list=(title,all)=>all.length?[`**${title}:** ${all.slice(0,30).join(', ')}${all.length>30?' and more':''}`]:[];
+ const first=action==='request'?[friends.some(f=>f.name===target.name)?DONE.accept:'Asked. They can accept in the launcher or with `/friends accept`.']:DONE[action]?[DONE[action]]:[];
+ return say([...first,...list('Asked you',incoming),...list('You asked',outgoing),...friends.length?list('Friends',friends.map(f=>f.name+(f.online?' • online':''))):['You have no friends here yet. Ask one with `/friends add`.']].join('\n\n'));
 }
 
 // The VPS's friends.tsv: accepted pairs by Guardian name.

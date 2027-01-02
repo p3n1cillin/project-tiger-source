@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
-import {testerFriends,friendsFeed,writePresence,playersOnline,rotation,pruneFriends} from '../worker/friends.mjs';
+import {testerFriends,friendsInteraction,friendsFeed,writePresence,playersOnline,rotation,pruneFriends} from '../worker/friends.mjs';
 import {testerAccount} from '../worker/tester-account.mjs';
 import {issueKey,SCOUT_ROLE_FALLBACK} from '../worker/tester-keys.mjs';
 
@@ -24,9 +24,9 @@ const logs=[];const realLog=console.log;console.log=(...a)=>{logs.push(a.join(' 
 after(async()=>{console.log=realLog;await mf.dispose();});
 
 const guardian=async(name)=>{
- const {key}=await issueKey(env,user(),T0);
+ const id=user(),{key}=await issueKey(env,id,T0);
  const r=await testerAccount(new Request('https://d1reimagined.com/api/tester/account',{method:'PUT',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({name,start:'fresh'})}),env,{now:T0,load:scout});
- const body=await r.json();assert.equal(r.status,200);return {key,account:body.account};
+ const body=await r.json();assert.equal(r.status,200);return {key,user:id,account:body.account};
 };
 const call=(g,path,{method='GET',body,now=T0,host='d1reimagined.com'}={})=>testerFriends(
  new Request(`https://${host}/api/friends${path}`,{method,headers:{Authorization:'Bearer '+g.key,...(body!==undefined?{'Content-Type':'application/json'}:{})},body:body===undefined?undefined:JSON.stringify(body)}),env,{now,load:scout}).then(async r=>({status:r.status,...(await r.json())}));
@@ -82,6 +82,26 @@ test('the VPS feed lists accepted pairs by name; accounts that vanish take their
  await DB.prepare('DELETE FROM tester_accounts WHERE account=?').bind(bob.account).run();
  await pruneFriends(env);
  assert.deepEqual(await friendsFeed(env),{pairs:[]});
+});
+
+test('/friends does the same on the same list, by member or name, and only who typed it sees it',async()=>{
+ const [dee,eve]=[await guardian('Dee_F'),await guardian('Eve_F')];
+ const slash=async(g,name,o={})=>(await friendsInteraction({member:{user:{id:g.user}},data:{options:[{name,options:Object.entries(o).map(([name,value])=>({name,value}))}]}},env,{now:T0})).data;
+ const asked=await slash(dee,'add',{member:eve.user});
+ assert.match(asked.content,/^Asked\.[^]*\*\*You asked:\*\* Eve_F/);
+ assert.deepEqual([asked.flags,asked.allowed_mentions],[64,{parse:[]}]);
+ assert.deepEqual((await call(eve,'')).incoming,['Dee_F'],'the launcher shows it');
+ assert.match((await slash(eve,'list')).content,/\*\*Asked you:\*\* Dee_F/);
+ assert.match((await slash(dee,'accept',{name:'Eve_F'})).content,/No request from that Guardian\./,'not my own request');
+ assert.match((await slash(eve,'accept',{name:'dee_f'})).content,/friends now[^]*\*\*Friends:\*\* Dee_F/);
+ assert.match((await slash(dee,'remove',{name:'Eve_F'})).content,/^Removed\.[^]*no friends/);
+ assert.deepEqual((await call(eve,'')).friends,[]);
+ await ask(eve,'request','Dee_F');
+ assert.match((await slash(dee,'add',{member:eve.user})).content,/^You are friends now/);
+ for(const o of [{},{member:eve.user,name:'Eve_F'}])assert.match((await slash(dee,'add',o)).content,/one of the two/);
+ assert.match((await slash(dee,'add',{member:dee.user})).content,/That is you/);
+ assert.match((await slash(dee,'add',{member:user()})).content,/no Guardian/);
+ assert.match((await slash({user:user()},'list')).content,/tester-key/);
 });
 
 test('rotation: this week\'s Tuesday 09:00 UTC reset, no invented items',async()=>{
