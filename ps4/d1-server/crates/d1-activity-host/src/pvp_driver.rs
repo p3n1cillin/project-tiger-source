@@ -1043,6 +1043,10 @@ impl MatchDriver {
         (0..i32::from(self.mode.teams)).min_by_key(|t| self.members.values().filter(|m| m.present && m.team == Some(*t)).count())
     }
 
+    /// How many players bots fill a match up to; whoever comes then takes a bot's place.
+    // shortcut: only 3 v 3, as one player's PC plays them all; raise it once eleven brains run smoothly there.
+    const FILL_TO: usize = 6;
+
     /// Match the shared instance's bot identities. Never pay a simulated player.
     fn fill_lobby(&mut self, now: Millis) {
         let Some(at) = self.fill_at else { return };
@@ -1057,7 +1061,7 @@ impl MatchDriver {
         let capacity = usize::from(self.mode.max_players);
         let humans = self.members().filter(|m| m.present && !m.character.identity.starts_with(BOT)).count();
         if humans == 0 { return; }
-        for n in 0..capacity.saturating_sub(humans) {
+        for n in 0..capacity.min(Self::FILL_TO).saturating_sub(humans) {
             let ids = d1_mp::identity::bot_ids(n);
             if self.member(ids[2]).is_some_and(|m| m.present) { continue; }
             let Some(slot) = (0..capacity).rev().find(|s| !self.members().any(|m| m.present && m.slot == Some(*s))) else { break };
@@ -1069,6 +1073,9 @@ impl MatchDriver {
             self.join(Member::new(CharacterRef { identity }, Some(slot), 0), now);
         }
         self.even_bots();
+        // That is enough to begin, also where the mode has more places.
+        let fx = self.m.open(capacity.min(Self::FILL_TO));
+        self.apply(fx);
     }
 
     /// Who came late or changed sides leaves them uneven: the last bots of the bigger one go over.
@@ -1129,7 +1136,7 @@ impl MatchDriver {
         let id = member.id();
         if self.fill_at.is_some() && !member.character.identity.starts_with(BOT)
             && !self.member(id).is_some_and(|m| m.present)
-            && self.members().filter(|m| m.present).count() >= usize::from(self.mode.max_players) {
+            && self.members().filter(|m| m.present).count() >= usize::from(self.mode.max_players).min(Self::FILL_TO) {
             let last = self.members().filter(|m| m.present && m.character.identity.starts_with(BOT)).map(Member::id).max();
             if let Some(bot) = last { self.leave(bot, now); }
         }
@@ -2999,10 +3006,11 @@ pub(crate) mod tests {
                 assert_eq!((m.members().count(), m.automatic_seats()), (1, None), "nobody of the bots can race");
                 continue;
             }
-            assert_eq!(m.members().filter(|m| m.present).count(), capacity, "{}", p.name);
+            let filled = capacity.min(6);
+            assert_eq!(m.members().filter(|m| m.present).count(), filled, "{}", p.name);
             m.join(Member::new(identity(2, 22), Some(1), 22), 60_501);
             m.tick(60_502);
-            assert_eq!(m.members().filter(|m| m.present).count(), capacity);
+            assert_eq!(m.members().filter(|m| m.present).count(), filled);
             assert!(m.member(id(2)).unwrap().present);
         }
     }
