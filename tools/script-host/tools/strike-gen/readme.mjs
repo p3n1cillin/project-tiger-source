@@ -178,7 +178,7 @@ readme({
   notWritten: [
     "The Hive variants of every fight (the `_b` squads, `sq_oath_h_*`), their objective rows (`pobj_midboss_hive`, `pobj_gotosilo_hive`) and the Hive mid-boss's wizard.",
     "What the bridge's skiff brings (`sq_oath_bridge_drop`): it flies in, waits and leaves (`strike-gen/ships.mjs`). From the content: the ways and their markers. Inferred: that the ways are its own; they are the only ones of the bundle. The way in ends over the place where the reinforcements appear. Ours: the 12 s wait and at most 40 s for a flight; the squads placed beside it stay on the ground as before.",
-    "The tripwires, bone traps, nanite colonies, pheromone clouds, the three seraph turrets with their destruction hop-ons, the punisher and the blocker, the ammo drops.",
+    "The tripwires, bone traps, pheromone clouds, the three seraph turrets with their destruction hop-ons, the punisher and the blocker, the ammo drops.",
     "The bunker doors and the silo's seventeen doors (devices), the final panel, the chains, the boss's four action points, the quarantine volume.",
     "The squad groups (the rows list no children), the AI objectives, the phase's lock triggers (`pt_oath_locked_outer`, `pt_oath_locked_inner`), the getting-hivey trigger, the fake door's action point.",
     "The audio bundle; the first phase's player monitor (`pm_bunker`) and location row (`bunker`), the boss room's volume and monitor.",
@@ -203,10 +203,10 @@ readme({
   phases: [
     ["phase00", "rocketyard", 112, "none", "goto the blast furnace (`rocketyard_to_blast`)"],
     ["phase01", "refinery", 104, "`enc_refinery_starfish`", "goto the refinery, then the trash and the playfight, to the central volume"],
-    ["phase02", "refinery", 104, "`enc_refinery_starfish`", "the alarm: three Fallen rounds with the captain major, then the Hive and the suppressors"],
+    ["phase02", "refinery", 104, "`enc_refinery_starfish`", "the alarm: three Fallen rounds with the captain major, then the Hive and the suppressors; a laser web falls after the first round and the other at the end"],
     ["phase03", "blast", 0, "none", "goto the blast furnace (its volume)"],
-    ["phase04", "blast", 0, "`enc_blast_starfish`", "eliminate the Fallen (ground, shanks, tank) with the door object, to the ship entry volume"],
-    ["phase05", "ship", 120, "`enc_ship_starfish`", "goto the ship, kill the guards at the hangar door"],
+    ["phase04", "blast", 0, "`enc_blast_starfish`", "eliminate the Fallen (ground, shanks, and the walker from the start) with the door object, to the ship entry volume"],
+    ["phase05", "ship", 120, "`enc_ship_starfish`", "goto the ship; the hangar door opens as the party reaches the volume in front of it; kill the guards behind it"],
     ["phase06", "ship", 120, "`enc_ship_starfish`", "the servitor boss fight and the three cannons"],
     ["phase07", "ship", 120, "none", "the closing objective; `set_activity_complete()`; the lifetime's `end_game(30)`"],
   ],
@@ -216,8 +216,8 @@ readme({
   notWritten: [
     "The `_althive` variants of the refinery and the blast furnace (including three ogres and their dropships at the blast furnace) and their objective rows (`obj_*_althive`).",
     "What the blast furnace's two skiffs bring (`sq_dropship_turret`, `sq_dropship_tank`): they fly in, wait and leave (`strike-gen/ships.mjs`). From the content: the ways and their markers. Inferred: which way is whose. The turret's is named after it; the tank's ship has the pair without a name (`dropship_entry_path`, `dropship_exit_path`), which begins where the ship appears. Ours: the 12 s wait and at most 40 s for a flight; the squads placed beside them stay on the ground as before.",
-    "The laser webs, the Hive objects (95 in the refinery, 80 at the blast furnace), bone traps, tendril clouds, the seven seraph turrets and the interact turret, the ammo drops.",
-    "The doors (devices) of the refinery and the hangar, the cheese-test monitors and volumes, the servitor's shield and invulnerability hop-ons, the soul effects, the boss teleport points, the kill volumes.",
+    "The Hive objects (95 in the refinery, 80 at the blast furnace), bone traps, tendril clouds, the seven seraph turrets and the interact turret, the ammo drops.",
+    "The doors (devices) of the refinery (src/door_opens.tsv opens them), the cheese-test monitors and volumes with their two anti-cheese squads at the ship (the volumes stand in the corridor in front of the arena), the servitor's shield and invulnerability hop-ons, the soul effects, the boss teleport points, the kill volumes.",
     "The squad groups (the rows list no children), the firing areas, the phase's `ap_*` action points, the phase's dialogue triggers (`pt_play_s01_*`, `pt_s01_xx40`) and the dialogue lines `m02_x20` to `m02_x60`.",
     "The countdown's encounter binding of `phase02` (row type 61).",
     "Which region the refinery and blast phases play in (above).",

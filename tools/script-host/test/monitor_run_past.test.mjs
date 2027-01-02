@@ -92,7 +92,7 @@ describe("a place the party ran through before the wait for it", () => {
       ["strike_oath", "strike_oath_mission4.esp", "pm_silo", /nav_point_clear\(\)/],
     ]) {
       const lines = readFileSync(join(SCRIPTS, world, "es", world, world, name), "utf8").split(/\r?\n/);
-      const at = lines.findIndex((l) => l.trim() === `sleep_until(${monitor}.was_entered() or ${monitor}.test_any_inside())`);
+      const at = lines.findIndex((l) => l.trim().startsWith(`sleep_until(${monitor}.was_entered() or ${monitor}.test_any_inside()`));
       assert.ok(at > 0, `${world} ${monitor}`);
       assert.match(lines[at + 1], next);
     }

@@ -65,10 +65,10 @@ Order is the number in the phase rows' names (there is no capture to check it ag
 |---|---|---|---|---|
 | 1 | `phase00` | `rocketyard` (112) | none | goto the blast furnace (`rocketyard_to_blast`) |
 | 2 | `phase01` | `refinery` (104) | `enc_refinery_starfish` | goto the refinery, then the trash and the playfight, to the central volume |
-| 3 | `phase02` | `refinery` (104) | `enc_refinery_starfish` | the alarm: three Fallen rounds with the captain major, then the Hive and the suppressors |
+| 3 | `phase02` | `refinery` (104) | `enc_refinery_starfish` | the alarm: three Fallen rounds with the captain major, then the Hive and the suppressors; a laser web falls after the first round and the other at the end |
 | 4 | `phase03` | `blast` (0) | none | goto the blast furnace (its volume) |
-| 5 | `phase04` | `blast` (0) | `enc_blast_starfish` | eliminate the Fallen (ground, shanks, tank) with the door object, to the ship entry volume |
-| 6 | `phase05` | `ship` (120) | `enc_ship_starfish` | goto the ship, kill the guards at the hangar door |
+| 5 | `phase04` | `blast` (0) | `enc_blast_starfish` | eliminate the Fallen (ground, shanks, and the walker from the start) with the door object, to the ship entry volume |
+| 6 | `phase05` | `ship` (120) | `enc_ship_starfish` | goto the ship; the hangar door opens as the party reaches the volume in front of it; kill the guards behind it |
 | 7 | `phase06` | `ship` (120) | `enc_ship_starfish` | the servitor boss fight and the three cannons |
 | 8 | `phase07` | `ship` (120) | none | the closing objective; `set_activity_complete()`; the lifetime's `end_game(30)` |
 
@@ -96,8 +96,8 @@ of it assist waits (20 s each) where a player would be the real wait.
 
 - The `_althive` variants of the refinery and the blast furnace (including three ogres and their dropships at the blast furnace) and their objective rows (`obj_*_althive`).
 - What the blast furnace's two skiffs bring (`sq_dropship_turret`, `sq_dropship_tank`): they fly in, wait and leave (`strike-gen/ships.mjs`). From the content: the ways and their markers. Inferred: which way is whose. The turret's is named after it; the tank's ship has the pair without a name (`dropship_entry_path`, `dropship_exit_path`), which begins where the ship appears. Ours: the 12 s wait and at most 40 s for a flight; the squads placed beside them stay on the ground as before.
-- The laser webs, the Hive objects (95 in the refinery, 80 at the blast furnace), bone traps, tendril clouds, the seven seraph turrets and the interact turret, the ammo drops.
-- The doors (devices) of the refinery and the hangar, the cheese-test monitors and volumes, the servitor's shield and invulnerability hop-ons, the soul effects, the boss teleport points, the kill volumes.
+- The Hive objects (95 in the refinery, 80 at the blast furnace), bone traps, tendril clouds, the seven seraph turrets and the interact turret, the ammo drops.
+- The doors (devices) of the refinery (src/door_opens.tsv opens them), the cheese-test monitors and volumes with their two anti-cheese squads at the ship (the volumes stand in the corridor in front of the arena), the servitor's shield and invulnerability hop-ons, the soul effects, the boss teleport points, the kill volumes.
 - The squad groups (the rows list no children), the firing areas, the phase's `ap_*` action points, the phase's dialogue triggers (`pt_play_s01_*`, `pt_s01_xx40`) and the dialogue lines `m02_x20` to `m02_x60`.
 - The countdown's encounter binding of `phase02` (row type 61).
 - Which region the refinery and blast phases play in (above).
@@ -145,9 +145,9 @@ reports a destroyed one, has not been seen in the game.
 Left out:
 
 - bone traps: the rows name them the Hive's and no row ties one to the enemies a step places (62 rows)
-- laser webs: no row switches one off, and whether a web can be passed is not known (23 rows)
+- the middle laser web's blocks and the pusher: this version has no web there (7 rows)
 - blockers beside the tripwires: nothing would remove them (8 rows)
-- The nut blockers and pushers, the Hive objects, the turrets, the doors, the ammo drops.
+- The Hive objects, the turrets, the doors, the ammo drops.
 
 ## The wait on a squad (ours)
 

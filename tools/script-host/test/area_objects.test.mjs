@@ -14,7 +14,7 @@ import { findBullshcript, loadBullshcript } from "../src/bullshcript.mjs";
 import { IncidentTable } from "../src/incidents.mjs";
 import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
-import { FAMILY, LEFT_OUT, SITES, expand } from "../tools/strike-gen/objects.mjs";
+import { FAMILY, LEFT_OUT, SITES, expand, placed } from "../tools/strike-gen/objects.mjs";
 import { RECORDED } from "../tools/strike-gen/recorded_data.mjs";
 
 const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578");
@@ -84,7 +84,7 @@ describe("objects placed for a step", { skip }, () => {
         const name = /^@activity_bundle\((?:"(\w+)"|(0x[0-9a-fA-F]+))\)/m.exec(encounter);
         const id = name[2] ? Number(name[2]) : [...Buffer.from(name[1])].reduce((h, c) => (Math.imul(h, 0x01000193) ^ c) >>> 0, 0x811c9dc5);
         const rows = new Map(content.bundles.find((b) => b.bundle >>> 0 === id >>> 0).rows.map((r) => [r.name, r.typeId]));
-        for (const row of site.rows.flatMap((p) => expand(rows, p))) {
+        for (const row of site.rows.flatMap((p) => placed(rows, site, p))) {
           const made = encounter.split("\n").filter((l) => l.trim() === `${row}.create()`);
           assert.equal(made.length, 1, `${world}: ${row} is made once`);
           total += 1;
@@ -113,6 +113,7 @@ describe("objects placed for a step", { skip }, () => {
         const esc = (s) => s.replace(/[.[\]]/g, "\\$&");
         const base = name.split(/[.[]/)[0];
         return new RegExp(`(^|[^\\w.])${esc(name)}\\.(create|place|arm)\\(`, "m").test(code)
+          || new RegExp(`(^|[^\\w.])${esc(name).replace(/\\\[\d+\\\]/, "\\[at_\\w+\\]")}\\.create\\(`, "m").test(code) // one of them, picked by chance
           || new RegExp(`(^|[^\\w.])${base}(\\.(create|place|arm)\\(|:$)|\\bin ${base}:`, "m").test(code);
       };
       // the bundles the scripts name; the world's others are patrol and public content
@@ -154,21 +155,25 @@ describe("the SIVA nodes step", { skip }, () => {
     const content = JSON.parse(readFileSync(bundlesPathFor(world, process.env), "utf8"));
     const nodes = content.bundles.find((b) => b.bundle >>> 0 === bunker).rows.filter((r) => /^nanite_colony_[abc]\[/.test(r.name) && r.typeId === 4);
     assert.equal(nodes.length, 9);
+    // the ones this run made: one of each side's three
+    const made = () => nodes.filter((r) => s.changes.some((c) => c.kind === "object" && c.state.present && c.item.bundle >>> 0 === bunker && c.item.typeIndex === r.typeIndex));
     const next = content.bundles.flatMap((b) => b.rows.map((r) => [b.bundle >>> 0, r])).find(([, r]) => r.name === "phase_hubbunker.pobj_gotomidboss");
     const ended = () => s.changes.some((c) => c.item.bundle >>> 0 === next[0] && c.item.typeId === next[1].typeId && c.item.typeIndex === next[1].typeIndex);
     const report = (list) => {
       for (const r of list) s.take(s.session.handle({ type: "object_alive", bundle: bunker, type_id: 4, type_index: r.typeIndex, alive: false }));
     };
-    return { ...s, nodes, ended, report };
+    return { ...s, made, ended, report };
   }
 
-  it("ends when all nine are reported destroyed, not on eight", async () => {
+  it("makes one node a side, and ends when all three are reported destroyed, not on two", async () => {
     const s = await start(["ready", "trigger"]);
     s.run(3);
-    s.report(s.nodes.slice(0, 8));
+    const nodes = s.made();
+    assert.deepEqual(nodes.map((r) => r.name.slice(0, 15)), ["nanite_colony_a", "nanite_colony_b", "nanite_colony_c"]);
+    s.report(nodes.slice(0, 2));
     s.run(30);
     assert.equal(s.ended(), false, "one node stands and the fights are not over");
-    s.report(s.nodes.slice(8));
+    s.report(nodes.slice(2));
     s.run(3);
     assert.equal(s.ended(), true);
   });
@@ -185,8 +190,7 @@ describe("the SIVA nodes step", { skip }, () => {
     s.changes.length = 0;
     s.take(s.session.handle({ type: "hard_wipe" }));
     s.run(3);
-    const again = new Set(s.changes.filter((c) => c.kind === "object" && c.item.bundle >>> 0 === bunker).map((c) => c.item.typeIndex));
-    for (const r of s.nodes) assert.ok(again.has(r.typeIndex), r.name);
+    assert.deepEqual(s.made().map((r) => r.name.slice(0, 15)), ["nanite_colony_a", "nanite_colony_b", "nanite_colony_c"]);
     assert.equal(s.ended(), false);
   });
 });

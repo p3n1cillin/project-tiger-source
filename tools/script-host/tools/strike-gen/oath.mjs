@@ -77,9 +77,11 @@ done(pobj_midboss_fallen)`,
       comment: `to the silo. One goto objective (the Fallen variant, pobj_gotosilo_fallen), done when a player is in the phase's silo monitor (pm_silo). The Hive variant (pobj_gotosilo_hive) is not written.`,
       bare: ["pobj_gotosilo_fallen"],
       monitors: ["pm_silo"],
+      encs: [SI],
       defs: SHOW,
       body: `show(pobj_gotosilo_fallen)
-sleep_until(pm_silo.was_entered() or pm_silo.test_any_inside())
+# or in the silo itself: the monitor asks for the whole area, and no client has ever reported it in the server's logs (ours)
+sleep_until(pm_silo.was_entered() or pm_silo.test_any_inside() or enc_oath_silo.entered())
 done(pobj_gotosilo_fallen)`,
     },
     {
@@ -161,7 +163,7 @@ def bridge_cleared():
     },
     {
       bundle: BU,
-      header: `The bunker: the encounter of phase_hubbunker and phase_midboss, in the bundle ${BU} (slice set 32). The Fallen outside the bunker, inside it and in its left and right halls (with a melee squad and two snipers), the captain mid-boss with his adds, and the Hive set of all of these (the _b squads, a wizard mid-boss and boomers), which is not written. Authored from the row names; the order, and which halls come after which, are ours. The nanite colonies and tripwires are made by objects.mjs. Not written: the bone traps, the three seraph turrets, the doors (devices) and their monitors except the inner door's, the punisher and the blocker, the ammo drops, the AI objectives and squad groups (the rows list no children).`,
+      header: `The bunker: the encounter of phase_hubbunker and phase_midboss, in the bundle ${BU} (slice set 32). The Fallen outside the bunker, inside it and in its left and right halls (with a melee squad and two snipers), the captain mid-boss with his adds, and the Hive set of all of these (the _b squads, a wizard mid-boss and boomers), which is not written. Authored from the row names; the order, and which halls come after which, are ours. The nanite colonies are made by objects.mjs. Not written: the bone traps, the three seraph turrets, the doors (devices) and their monitors except the inner door's, the punisher and the blocker, the ammo drops, the AI objectives and squad groups (the rows list no children).`,
       body(e) {
         e.bools.push("outside_done = false", "inside_done = false", "midboss_done = false");
         e.trig("pt_inleft_ambush", "pt_inright_ambush");

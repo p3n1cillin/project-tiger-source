@@ -95,7 +95,7 @@ of it assist waits (20 s each) where a player would be the real wait.
 
 - The Hive variants of every fight (the `_b` squads, `sq_oath_h_*`), their objective rows (`pobj_midboss_hive`, `pobj_gotosilo_hive`) and the Hive mid-boss's wizard.
 - What the bridge's skiff brings (`sq_oath_bridge_drop`): it flies in, waits and leaves (`strike-gen/ships.mjs`). From the content: the ways and their markers. Inferred: that the ways are its own; they are the only ones of the bundle. The way in ends over the place where the reinforcements appear. Ours: the 12 s wait and at most 40 s for a flight; the squads placed beside it stay on the ground as before.
-- The tripwires, bone traps, nanite colonies, pheromone clouds, the three seraph turrets with their destruction hop-ons, the punisher and the blocker, the ammo drops.
+- The tripwires, bone traps, pheromone clouds, the three seraph turrets with their destruction hop-ons, the punisher and the blocker, the ammo drops.
 - The bunker doors and the silo's seventeen doors (devices), the final panel, the chains, the boss's four action points, the quarantine volume.
 - The squad groups (the rows list no children), the AI objectives, the phase's lock triggers (`pt_oath_locked_outer`, `pt_oath_locked_inner`), the getting-hivey trigger, the fake door's action point.
 - The audio bundle; the first phase's player monitor (`pm_bunker`) and location row (`bunker`), the boss room's volume and monitor.
@@ -137,13 +137,14 @@ Written by `tools/script-host/tools/strike-gen/objects.mjs`. This replaces anyth
 rows are the content's; that they are made and in which step is ours. Offline only: whether they appear, and whether the client
 reports a destroyed one, has not been seen in the game.
 
-- phase 2: `nanite_colony_a[].o_siva_tendril_cloud` (3), `nanite_colony_b[].o_siva_tendril_cloud` (3), `nanite_colony_c[].o_siva_tendril_cloud` (3), `oath_bunker_tripwire[]` (10); the step also ends when the client reports all of `nanite_colony_a[].o_siva_tendril_cloud`, `nanite_colony_b[].o_siva_tendril_cloud`, `nanite_colony_c[].o_siva_tendril_cloud` destroyed (where the client's object reports are read, today only in the raids, so not here)
-- phase 5: `nanite_colony_d[].o_siva_tendril_cloud` (3), `nanite_colony_e[].o_siva_tendril_cloud` (3), `nanite_colony_f[].o_siva_tendril_cloud` (3)
+- phase 2: `nanite_colony_a[].o_siva_tendril_cloud` (one of 3), `nanite_colony_b[].o_siva_tendril_cloud` (one of 3), `nanite_colony_c[].o_siva_tendril_cloud` (one of 3); the step also ends when the client reports all of `nanite_colony_a[].o_siva_tendril_cloud`, `nanite_colony_b[].o_siva_tendril_cloud`, `nanite_colony_c[].o_siva_tendril_cloud` destroyed (where the client's object reports are read, today only in the raids, so not here)
+- phase 5: `nanite_colony_d[].o_siva_tendril_cloud` (one of 3), `nanite_colony_e[].o_siva_tendril_cloud` (one of 3), `nanite_colony_f[].o_siva_tendril_cloud` (one of 3)
 
 Left out:
 
 - bone traps: the rows name them the Hive's and no row ties one to the enemies a step places (18 rows)
 - pheromone clouds: the Hive's (the rows of The Wretched Eye name them so) and no row ties one to the enemies a step places (2 rows)
+- tripwires across the door from the mid-boss to the silo: a tester says that door is not mined (10 rows)
 - The punisher, the blocker and the doors, the three seraph turrets, the ammo drops.
 
 ## The wait on a squad (ours)

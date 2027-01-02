@@ -160,8 +160,8 @@ test("the waits on the squads beside these ships are as they were", () => {
   const read = (world, script) => fs.readFileSync(path.join(SCRIPTS, world, "es", world, world, `${script}.es`), "utf8");
   // two squads and a ship are no big group: the last two enemies still hold back the next ship (waves.mjs)
   assert.doesNotMatch(read("strike_dolphin_dlc03", "enc_dolphin_dome_c_dlc03"), /squads_low/);
-  // a ship that sets off is the next group: the two eased waits in front of the skiffs stay eased
-  assert.equal(read("strike_starfish", "enc_blast_starfish").match(/ or squads_low\(.*\)\n    sc_fly_/g)?.length, 2);
+  // a ship that sets off is the next group: the eased wait in front of the turret's skiff stays eased (the walker's comes first)
+  assert.equal(read("strike_starfish", "enc_blast_starfish").match(/ or squads_low\(.*\)\n    sc_fly_/g)?.length, 1);
   // the squads a ship stood beside are still placed with it, and waited for where they were
   assert.match(read("strike_oath", "enc_oath_bridge"), /sc_fly_sq_oath_bridge_drop\.wake\(\)\n    place_squads\(\[\], \[sq_oath_bridgereinf\]\)\n    sleep_until\(squads_dead\(\[sq_oath_bridge_drop\], \[sq_oath_bridgereinf\]\)\)\n/);
   assert.match(read("mission_beagle", "bundle_e5211e7b"), /sc_fly_dropship\.wake\(\)\n    place_squads\(\[dropship_dudes\], \[\]\)\n/);

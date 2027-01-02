@@ -9,6 +9,9 @@ const BL = "enc_blast_starfish";
 const RE = "enc_refinery_starfish";
 const SH = "enc_ship_starfish";
 const SCAN_WAIT = 180;
+const web = (n, block) => [...[0, 1, 2, 3].map((i) => `o_fallen_laserweb${n}[${i}]`), ...["nutblock", "behavior"].flatMap((k) => [`o_laserweb_${k}${block}01`, `o_laserweb_${k}${block}02`])];
+const WEB1 = web(1, "01"), WEB2 = web(2, "03");
+const drop = (rows) => rows.map((n) => `${n}.delete_object()`).join("\n    ");
 const SHOW = `def show(o):
     o.set_incoming()
     o.set_active()
@@ -18,7 +21,7 @@ def done(o):
     o.clear()`;
 
 // the squads of the last fight that fall with the servitor; the cannons and their supports are this version's own
-const JOINED = [...["shanks01", "shanks02", "shanks03", "shanks04", "reinf01", "reinf02", "dropsquad01", "dropsquad02"].map((n) => `sq_bossbattle_${n}`),
+const JOINED = [...["shanks01", "shanks02", "shanks03", "shanks04", "reinf01", "reinf02", "dropsquad01", "dropsquad02", "sweeper01"].map((n) => `sq_bossbattle_${n}`),
   ...["arc", "solar", "void"].flatMap((n) => [`sq_${n}_cannon`, `sq_${n}_cannon_1`]), ...["a1", "a2", "s1", "s2", "v1", "v2"].map((n) => `sq_bossbattle_cannon_support_${n}`)];
 
 const spec = {
@@ -49,7 +52,8 @@ obj_s1_phase00_m1.finish()`,
       objectives: ["obj_s1_phase01_m1", "obj_s1_phase01_m2"],
       trigs: ["pt_wake_trash01", "pt_wake_playfight01", "pt_refinery_central01"],
       encs: [RE],
-      body: `obj_s1_phase01_m1.announce()
+      body: `${RE}.raise_webs()
+obj_s1_phase01_m1.announce()
 sleep_until(pt_wake_trash01.is_triggered())
 ${RE}.begin_trash()
 sleep_until(obj_s1_phase01_m1.reached())
@@ -90,7 +94,9 @@ done(po_repel_fallen01)`,
       short: "to the blast furnace",
       comment: `to the blast furnace. One goto objective, done at its volume.`,
       objectives: ["obj_s1_phase03_m1"],
-      body: `obj_s1_phase03_m1.announce()
+      encs: [RE],
+      body: `${RE}.place_exit_trash()
+obj_s1_phase03_m1.announce()
 sleep_until(obj_s1_phase03_m1.reached())
 obj_s1_phase03_m1.finish()`,
     },
@@ -116,11 +122,13 @@ sleep_until(pt_d9_ship_entry.is_triggered())`,
       name: "phase05",
       region: "ship",
       short: "the ship's entrance and its guards",
-      comment: `the ship. Two objectives: go to the ship's volume (m1) and then kill the guards at the hangar door (m2: the ship's Fallen, the sweeper and the anti-cheese squads). The hangar door itself (a device) and the dialogue trigger (pt_play_s01_x120) are not written.`,
+      comment: `the ship. Two objectives: go to the ship's volume (m1) and then kill the guards behind the hangar door (m2: the ship's Fallen). The door opens as the party reaches the volume in front of it. The dialogue trigger (pt_play_s01_x120) is not used.`,
       objectives: ["obj_s1_phase05_m1", "obj_s1_phase05_m2"],
+      decls: [["device", "dm_cosmo_strike01_hangar_door01"]],
       encs: [SH],
       body: `obj_s1_phase05_m1.announce()
 sleep_until(obj_s1_phase05_m1.reached())
+dm_cosmo_strike01_hangar_door01.set_device_position(1)  # as the party comes to it: The Devils' Lair's recording
 obj_s1_phase05_m1.finish()
 obj_s1_phase05_m2.announce()
 ${SH}.begin_guards()
@@ -156,12 +164,17 @@ set_activity_complete()`,
     {
       bundle: RE,
       orders: lairOrders,
-      extraDecls: [`${W}_interact sp_placement_array`, "object o_ghost_scan_cage_orb", "object o_ghost_scan_cage_cyln"],
-      header: `The refinery: the encounter of phase01 and phase02, in the bundle ${RE} (slice set 104). The playfight (two Fallen and two Hive squads), the trash (four squads at the first volume and three at the second) and the objective's rounds (fifteen Fallen squads in three rounds with a captain major, four Hive squads and five suppressor squads). Every squad also exists as an _althive variant (the same fight with the Hive standing in): which a run gets is not in the rows, and the variants are not written. Authored from the row names; the order, and which squads belong to which phase, are ours (the number in a name is the round). Written: the Ghost scan console (sp_placement_array) and its cage objects, and a task of the bundle's AI objectives for each squad (lair_orders.mjs: which squad takes which is ours). The tripwires and tendril clouds are made by objects.mjs. Not written: the laser webs, the bone traps, the Hive objects, the six seraph turrets, the doors (devices), the ammo drops and the squad groups (the rows list no children).`,
+      extraDecls: [`${W}_interact sp_placement_array`, "object o_ghost_scan_cage_orb", "object o_ghost_scan_cage_cyln", "static_array<object, 4> o_fallen_laserweb1", "static_array<object, 4> o_fallen_laserweb2", ...[...WEB1, ...WEB2].filter((n) => !n.includes("[")).map((n) => `object ${n}`)],
+      header: `The refinery: the encounter of phase01 and phase02, in the bundle ${RE} (slice set 104). The playfight (two Fallen and two Hive squads), the trash (four squads at the first volume and three at the second) and the objective's rounds (fifteen Fallen squads in three rounds with a captain major, four Hive squads and five suppressor squads). Every squad also exists as an _althive variant (the same fight with the Hive standing in): which a run gets is not in the rows, and the variants are not written. Authored from the row names; the order, and which squads belong to which phase, are ours (the number in a name is the round). Written: the Ghost scan console (sp_placement_array) and its cage objects, and a task of the bundle's AI objectives for each squad (lair_orders.mjs: which squad takes which is ours). The tripwires and tendril clouds are made by objects.mjs. Two laser webs close the way out until the rounds are over. Not written: the middle web's blocks (this version has no web there), the bone traps, the Hive objects, the six seraph turrets, the doors (devices), the ammo drops and the squad groups (the rows list no children).`,
       body(e) {
         e.bools.push("trash_done = false", "playfight_done = false", "objective_done = false");
         e.member("sq_objective_fallen03c__captain_major");
-        return `# The Ghost scan: the console is armed for the players and its use raises the cage (the two cage objects).
+        return `# The laser webs across the way out of the refinery (ours, by analogy with the recording of The Devils' Lair, the same room): up from the
+# start, the first falls after the first round, the second with the last. Which blocks are whose is read from their places.
+def raise_webs():
+    ${[...WEB1, ...WEB2].map((n) => `${n}.create()`).join("\n    ")}
+
+# The Ghost scan: the console is armed for the players and its use raises the cage (the two cage objects).
 def arm_scan():
     sp_placement_array.arm()
 
@@ -182,11 +195,15 @@ def begin_trash():
 
 script sc_trash():
     ${e.F(/^sq_trash01_(hive|fallen)\d+$/)}
-    ${e.F(/^sq_trash02_fallen\d+$/)}
     trash_done = true
 
 def trash_cleared():
     return trash_done
+
+# They stand in the corridor behind the laser webs: placed once the webs are gone and waited for by nothing, as in the recording of
+# The Devils' Lair (the same room).
+def place_exit_trash():
+    ${e.P(/^sq_trash02_fallen\d+$/)}
 
 def begin_playfight():
     sc_playfight.wake()
@@ -204,11 +221,13 @@ def begin_objective():
 # Three Fallen rounds (the captain major is in the last); then the Hive and the suppressors.
 script sc_objective():
     ${e.F(/^sq_objective_fallen01[a-e]$/)}
+    ${drop(WEB1)}
     ${e.F(/^sq_objective_fallen02[a-e]$/)}
     ${e.P(/^sq_objective_fallen03[a-c]$/)}
     wait_fall(sq_objective_fallen03c__captain_major)
     sleep_until(${e.D(/^sq_objective_fallen03[a-c]$/)})
     ${e.F(/^sq_objective_hive\d+$/, /^sq_objective_suppressors\d+$/)}
+    ${drop(WEB2)}
     objective_done = true
 
 def objective_cleared():
@@ -226,10 +245,10 @@ def objective_cleared():
     sc_blast.wake()
 
 script sc_blast():
+    # the walker is out at once (a tester; The Devils' Lair's is, in its recording)
+    ${e.P("sq_dropship_tank", "sq_tank")}
     ${e.F(/^sq_fallen_(left|right|mid|rear|door)\d+$/)}
     ${e.F(/^sq_fallen_shanks\d+$/, "sq_fallen_anticheese01", "sq_dropship_turret")}
-    ${e.P("sq_dropship_tank", "sq_tank")}
-    wait_fall(sq_tank__tank)
     sleep_until(${e.D("sq_dropship_tank", "sq_tank")})
     blast_done = true
 
@@ -240,7 +259,7 @@ def blast_cleared():
     {
       bundle: SH,
       orders: lairOrders,
-      header: `The ship: the encounter of phase05 and phase06, in the bundle ${SH} (slice set 120). The ship's Fallen, the sweeper and two anti-cheese squads (the guards), and the boss fight: the servitor (squad sq_bossbattle_boss01, member __servitor), two reinforcement squads, a dropship with two drop squads, four shank squads and the three cannons (arc, solar, void) with their supports. Authored from the row names; which squads are the guards and which the boss's is ours (the rows say neither), and so is which squad takes which task of the bundle's AI objectives (lair_orders.mjs). Not written: the servitor's shield and invulnerability hop-ons, the soul effects, the teleport points, the arena entry volume, the pit and air kill volumes, the quarantine volume, the cheese-test monitors, the stim and ammo drops and the squad groups (the rows list no children). The tendril clouds are made by objects.mjs.`,
+      header: `The ship: the encounter of phase05 and phase06, in the bundle ${SH} (slice set 120). The guards (the ship's four Fallen squads), and the boss fight: the servitor (squad sq_bossbattle_boss01, member __servitor), two reinforcement squads, a dropship with two drop squads, four shank squads, the sweeper and the three cannons (arc, solar, void) with their supports. Authored from the row names. Which squads are the guards is the recording's of The Devils' Lair, which has the same squads; which are the boss's is ours (the rows say neither), and so is which squad takes which task of the bundle's AI objectives (lair_orders.mjs). Not written: the two anti-cheese squads and their monitors (the volumes stand in the corridor in front of the arena; The Devils' Lair never placed them), the servitor's shield and invulnerability hop-ons, the soul effects, the teleport points, the arena entry volume, the pit and air kill volumes, the quarantine volume, the stim and ammo drops and the squad groups (the rows list no children). The tendril clouds are made by objects.mjs.`,
       body(e) {
         e.bools.push("guards_done = false", "boss_done = false");
         e.member("sq_bossbattle_boss01__servitor");
@@ -248,7 +267,7 @@ def blast_cleared():
     sc_guards.wake()
 
 script sc_guards():
-    ${e.F(/^sq_bossbattle_fallen\d+$/, "sq_bossbattle_sweeper01", /^sq_bossbattle_anticheese\d+$/)}
+    ${e.F(/^sq_bossbattle_fallen\d+$/)}
     guards_done = true
 
 def guards_cleared():
@@ -273,7 +292,7 @@ script sc_boss_waves():
     ${e.P("sq_dropship_fallen01", /^sq_bossbattle_dropsquad\d+$/)}
     sleep_until(${e.D("sq_dropship_fallen01", /^sq_bossbattle_dropsquad\d+$/)} or boss_done)
     if not boss_done:
-        ${e.P(/^sq_(arc|solar|void)_cannon(_1)?$/, /^sq_bossbattle_cannon_support_/)}
+        ${e.P("sq_bossbattle_sweeper01", /^sq_(arc|solar|void)_cannon(_1)?$/, /^sq_bossbattle_cannon_support_/)}
 
 def boss_cleared():
     return boss_done`;

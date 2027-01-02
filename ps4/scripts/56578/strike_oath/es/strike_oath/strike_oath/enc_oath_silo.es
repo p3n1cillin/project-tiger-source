@@ -19,6 +19,9 @@
 @activity_bundle("enc_oath_silo")
 bool silo_done = false
 bool boss_done = false
+int at_d = 0
+int at_e = 0
+int at_f = 0
 trigger_volume tv_silo2
 player_trigger pt_silo2 bind(tv_silo2)
 trigger_volume tv_silo3
@@ -643,13 +646,12 @@ def passed():
     return sq_oath_silo1.area_passed()
 
 # objects of the area: the rows are the content's, the step they are placed in is ours
+# one place of each colony's three, picked by chance (ours): a tester knows one colony a side, and two of b's places are the same spot
+# (no place was found in the map for f's second row: it is not picked)
 def place_area_5():
-    nanite_colony_d[0].o_siva_tendril_cloud.create()
-    nanite_colony_d[1].o_siva_tendril_cloud.create()
-    nanite_colony_d[2].o_siva_tendril_cloud.create()
-    nanite_colony_e[0].o_siva_tendril_cloud.create()
-    nanite_colony_e[1].o_siva_tendril_cloud.create()
-    nanite_colony_e[2].o_siva_tendril_cloud.create()
-    nanite_colony_f[0].o_siva_tendril_cloud.create()
-    nanite_colony_f[1].o_siva_tendril_cloud.create()
-    nanite_colony_f[2].o_siva_tendril_cloud.create()
+    at_d = mathlib.random_int_inclusive(0, 2)
+    nanite_colony_d[at_d].o_siva_tendril_cloud.create()
+    at_e = mathlib.random_int_inclusive(0, 2)
+    nanite_colony_e[at_e].o_siva_tendril_cloud.create()
+    at_f = mathlib.random_int_inclusive(0, 1) * 2
+    nanite_colony_f[at_f].o_siva_tendril_cloud.create()
