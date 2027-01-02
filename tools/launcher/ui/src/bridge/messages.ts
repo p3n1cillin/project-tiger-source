@@ -189,6 +189,7 @@ export type ClientAction =
   | { type: "settings/start-over"; payload: { confirmed: true; server: GuardianServer } }  // only after the page's own "are you sure"
   | { type: "tools/teleport"; payload: { enabled: boolean } }
   | { type: "tools/open-items" }
+  | { type: "tools/open-tim" }
   | { type: "tools/open-sandbox" }
   | { type: "friends/action"; payload: { op: FriendsOp; name?: string } }
   | { type: "clan/action"; payload: { op: ClanOp; name?: string; tag?: string } }

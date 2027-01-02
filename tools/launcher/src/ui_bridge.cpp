@@ -778,11 +778,11 @@ BridgeAction parseClientAction(std::string_view jsonText) {
         act.target = "sandbox";
         return act;
     }
-    if (kind == "tools/teleport" || kind == "tools/open-items") {
+    if (kind == "tools/teleport" || kind == "tools/open-items" || kind == "tools/open-tim") {
         const Json* payload = doc.find("payload");
         const Json* enabled = payload ? payload->find("enabled") : nullptr;
         act.type = ActionType::TestTool;
-        act.target = kind == "tools/teleport" ? "teleport" : "items";
+        act.target = kind == "tools/teleport" ? "teleport" : kind == "tools/open-tim" ? "tim" : "items";
         if (act.target == "teleport") {
             if (!enabled || enabled->type() != Json::Type::Bool) {
                 act.type = ActionType::Invalid;

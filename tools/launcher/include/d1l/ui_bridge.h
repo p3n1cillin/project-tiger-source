@@ -46,7 +46,7 @@ struct BridgeAction {
     ActionType type = ActionType::Invalid;
     std::string target;  // OpenExternal: "discord" | "logs-folder" | "data-folder"; Play: "ours" | "this-pc";
                          // HomeOpen: "settings" | "setup" | "report-send" | "report-save" | "activities" | "known-issues";
-                         // TestTool: "teleport" (D1_TELEPORT) | "items" (open the item manager); Friends: "refresh" | "request" | "accept" | "decline" | "remove";
+                         // TestTool: "teleport" (D1_TELEPORT) | "items" (give items) | "tim" (TIM); Friends: "refresh" | "request" | "accept" | "decline" | "remove";
                          // Clan: "refresh" | "create" | "join" | "leave" | "invite" | "kick" | "open" | "close"
     std::string session; // Play on "this-pc" only: "orbit" | "mission1" | "tower", "" for Orbit
     bool enabled = false;  // TestTool "teleport": the new state of the toggle

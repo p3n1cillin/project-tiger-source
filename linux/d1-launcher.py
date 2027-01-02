@@ -3434,7 +3434,11 @@ class Launcher(QMainWindow, d1_identity.Window):
         b.setToolTip("Send a report to the project. You see what goes out and press Send; nothing is sent before that.")
         b.clicked.connect(self.on_send_report)
         row.addWidget(b)
-        self.items_btn = QPushButton("Items")
+        self.tim_btn = QPushButton("Open TIM")
+        self.tim_btn.clicked.connect(self.on_tim)
+        row.addWidget(self.tim_btn)
+        self.items_btn = QPushButton("Give items")
+        self.items_btn.setToolTip("A local page to look at and change what your Guardians on This PC carry.")
         self.items_btn.clicked.connect(self.on_items)
         row.addWidget(self.items_btn)
         b = QPushButton("Known issues")
@@ -3526,7 +3530,7 @@ class Launcher(QMainWindow, d1_identity.Window):
             return
         menu = self.menuBar().addMenu("&Launcher")
         for text, fn in (("Home", lambda: self.go(0)), ("Setup", lambda: self.go(1)), ("Settings", lambda: self.go(2)),
-                         ("Diagnostics", lambda: self.go(3)), ("Missions && strikes", self.open_activities), ("Send report...", self.on_send_report),
+                         ("Diagnostics", lambda: self.go(3)), ("Open TIM", self.on_tim), ("Missions && strikes", self.open_activities), ("Send report...", self.on_send_report),
                          ("Copy report", self.copy_report), ("Check for updates", self.on_check_update), ("Mission sandbox", self.open_sandbox),
                          ("Known issues", lambda: QDesktopServices.openUrl(QUrl(KNOWN_ISSUES_URL)))):
             act = menu.addAction(text)
@@ -3802,7 +3806,10 @@ class Launcher(QMainWindow, d1_identity.Window):
         {"settings": lambda: self.go(2), "setup": lambda: self.go(1), "report-send": self.on_send_report, "report-save": self.copy_report,
          "activities": self.open_activities, "known-issues": lambda: QDesktopServices.openUrl(QUrl(KNOWN_ISSUES_URL))}[target]()
 
-    # tools/open-items
+    # tools/open-tim and tools/open-items
+    def ui_tools_open_tim(self, act):
+        self.on_tim()
+
     def ui_tools_open_items(self, act):
         self.on_items()
 
@@ -4691,7 +4698,7 @@ class Launcher(QMainWindow, d1_identity.Window):
         if label.startswith("Play: local servers"):
             self.auto_items()
             if self.items_running():
-                env.insert("D1_ITEMS_URL", self.items_url.rstrip("/"))      # F10 > Tester > Open item manager
+                env.insert("D1_ITEMS_URL", self.items_url.rstrip("/"))      # F10 > Tester > Open TIM and Give items
         env.remove("D1_LAUNCHER_ITEMS_PORT")
         if label.startswith("Play: project's servers"):
             self.hosted_run = ""                  # relay-items.txt of this start's run folder, once it says which one
@@ -4815,7 +4822,6 @@ class Launcher(QMainWindow, d1_identity.Window):
     # ---------------------------------------------------------------- the Play card, the What works panel
     def update_card(self):
         self.card_label.setText(CARD_TEXT)
-        self.card_label.setVisible(self.session.currentData() == "auto")
 
     def load_what_works(self):
         sections = read_what_works(read_env().get("D1_SRC", ""))
@@ -4851,30 +4857,36 @@ class Launcher(QMainWindow, d1_identity.Window):
         return "none", ""
 
     def refresh_items_button(self):
+        self.items_btn.setVisible(self.rb_local.isChecked())
         if self.rb_local.isChecked():
-            self.items_btn.setEnabled(True)
-            self.items_btn.setToolTip("A local page to look at and change what your Guardian carries, while the game runs on This PC servers.")
+            self.tim_btn.setEnabled(True)
+            self.tim_btn.setToolTip("Moves, equips and locks what your Guardians on This PC have, in your browser.")
             return
         st, _ = self.hosted_items_state()
-        tips = {"idle": "Press Play on our servers first: the item manager is reached through the running session.",
-                "wait": "Waiting for the server to say whether it offers the item manager.",
-                "ok": "A local page to look at and change what your Guardian carries on our servers.",
+        tips = {"idle": "Press Play on our servers first: TIM is reached through the running session.",
+                "wait": "Waiting for the server to say whether it offers TIM.",
+                "ok": "Moves, equips and locks what your Guardians on Our servers have, in your browser. Nothing is given.",
                 "none": "Not available on this server yet.",
-                "cannot": "The item manager could not start on this PC. Close the game and press Play again."}
-        self.items_btn.setEnabled(st == "ok")
-        self.items_btn.setToolTip(tips[st])
+                "cannot": "TIM could not start on this PC. Close the game and press Play again."}
+        self.tim_btn.setEnabled(st == "ok")
+        self.tim_btn.setToolTip(tips[st])
 
-    def on_items(self):
+    def on_tim(self):
+        self.on_items(tim=True)
+
+    def on_items(self, _checked=False, tim=False):
+        """Give items, which is This PC's only, or TIM (/tim/), all there is on Our servers."""
+        self.items_page = "tim/" if tim else ""
         if not self.rb_local.isChecked():
             st, url = self.hosted_items_state()         # read again now: a reconnect can have changed the answer
             if st == "ok":
-                QDesktopServices.openUrl(QUrl(url))
+                QDesktopServices.openUrl(QUrl(url + "tim/"))
             else:
                 self.refresh_items_button()
-                QMessageBox.information(self, "Items", self.items_btn.toolTip())
+                QMessageBox.information(self, "TIM", self.tim_btn.toolTip())
             return
         if self.items_running():
-            QDesktopServices.openUrl(QUrl(self.items_url))
+            QDesktopServices.openUrl(QUrl(self.items_url + self.items_page))
             return
         self.start_items(quiet=False)
 
@@ -4956,7 +4968,7 @@ class Launcher(QMainWindow, d1_identity.Window):
         if self.items_quiet:
             self.say("items: the item manager is up (started with the game)")
             return
-        QDesktopServices.openUrl(QUrl(self.items_url))
+        QDesktopServices.openUrl(QUrl(self.items_url + self.items_page))
         self.set_banner("Item manager opened in your browser. It ends when this launcher closes.", "ok")
 
     def on_items_finished(self, code, _status):

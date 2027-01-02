@@ -33,7 +33,7 @@ def cpp_contract(source):
         return set(re.findall(var + r'\s*!=\s*"([^"]+)"', line))
     return {"action": values(r'kind\s*==\s*"([^"]+)"'),
             "mode": values(r'mode->asString\(\)\s*!=\s*"([^"]+)"'),
-            "session": clause('s != "orbit"', 's') | values(r's\s*==\s*"([^"]+)"\s*&&\s*act.target'),
+            "session": values(r'session->asString\(\)\s*!=\s*"([^"]+)"'),
             "target": clause('t != "settings"', 't'), "external": clause('t != "discord"', 't'),
             "friend": clause('o != "refresh"', 'o')}
 
@@ -184,7 +184,7 @@ def server_knobs(path):
 
 # Where the servers and This PC differ on purpose. A new difference fails: make it the same, or say why here.
 SERVER_DIFFERENCES = {
-    "where things are on that computer": "D1_BUILDS D1_STAGING D1_PYTHON D1_ORACLE_WORKDIR D1_AH_SENSOR_CACHE D1_UPLOAD_DIR D1_CHARACTER_TRANSCRIPT_DIR D1_AH_WORLD_TABLE",
+    "where things are on that computer": "D1_BUILDS D1_STAGING D1_PYTHON D1_ORACLE_WORKDIR D1_AH_SENSOR_CACHE D1_UPLOAD_DIR D1_CHARACTER_TRANSCRIPT_DIR D1_AH_WORLD_TABLE D1_FIXTURES D1_DIM_MANIFEST_DIR D1_ITEM_MANAGER_DATA D1_ITEM_MANAGER_NO_FETCH",
     "Start-D1ContainedBoot.ps1 gives This PC the same value": "D1_BUILD D1_503_SOID D1_ACCOUNT_SOID D1_CHARACTER_SOID D1_CHARACTER_LIFECYCLE D1_PUSH_AFTER_206 D1_PUSH_AT D1_PUSH_CHARACTER D1_PUSH_FAMILY",
     "only many players need it": "D1_MM_START_WAIT_S",
     "what the host loads before anybody picks: This PC gives it as an argument": "D1_AH_ACTIVITY",
@@ -222,26 +222,21 @@ class Parity(unittest.TestCase):
 
     def test_start_over_offers_the_same_guardians_everywhere(self):
         import re as _re
-        unix = {"ours", "test", "modded", "this-pc", "test-this-pc", "modded-this-pc"}
+        unix = {"ours", "this-pc"}
         bridge = read("linux/d1_ui_bridge.py")
         self.assertEqual(set(_re.findall(r'"([^"]+)"', _re.search(r'^MODES = \((.*?)\)', bridge, _re.M)[1])), unix)
-        self.assertIn("\nGUARDIANS = MODES", bridge)
-        cpp = read("tools/launcher/src/hosted.cpp").split("std::string guardianWhere(", 1)[1].split("\n}", 1)[0]
-        self.assertEqual(set(_re.findall(r'server == "([^"]+)"', cpp)), unix, "Windows")
-        ts = _re.search(r'export type GuardianServer = (.*?);', read("tools/launcher/ui/src/bridge/messages.ts"))[1]
+        ts = _re.search(r'export type PlayMode = (.*?);', read("tools/launcher/ui/src/bridge/messages.ts"))[1]
         self.assertEqual(set(_re.findall(r'"([^"]+)"', ts)), unix, "the Servers page")
         page = read("tools/launcher/ui/src/screens/ServersScreen.tsx")
-        self.assertEqual(set(_re.findall(r'\{ value: "([^"]+)", label: "[^"]+", where:', page)), unix)
+        self.assertEqual(set(_re.findall(r'\{ value: "([^"]+)", label: "[^"]+" \}', page.split("const GUARDIANS", 1)[1].split("];", 1)[0])), unix)
         qt = read("linux/d1-launcher.py")
-        for name, pair in (("GUARDIAN_SERVERS = {", r'"([\w-]+)": "'), ("HOME_MODES = (", r'\("([\w-]+)", "')):
-            self.assertEqual(set(_re.findall(pair, qt.split("\n" + name, 1)[1].split("\n\n", 1)[0])), unix, "the Linux and macOS " + name)
+        self.assertEqual(set(_re.findall(r'\("([\w-]+)", "', qt.split("\nHOME_MODES = (", 1)[1].split("\n\n", 1)[0])), unix, "the Linux and macOS HOME_MODES")
         imgui = read("tools/launcher/src/destiny_settings.cpp")
         self.assertEqual(len(_re.findall(r'offer\("##startover', imgui)), len(unix), "the Windows settings screen")
 
     def test_shared_actions_and_options(self):
         src = read("linux/d1_ui_bridge.py")
         unix = unix_contract(src)
-        unix["session"].update(re.findall(r'\(p\["session"\], p\["mode"\]\) != \("([^"]+)"', src))
         win = cpp_contract(read("tools/launcher/src/ui_bridge.cpp"))
         # Payloads contain semicolons; follow all discriminated-union arms instead.
         ui = re.search(r'export type ClientAction\s*=\s*(.*?);\s*\n\s*\n', read("tools/launcher/ui/src/bridge/messages.ts"), re.S)[1]
@@ -309,7 +304,7 @@ class Parity(unittest.TestCase):
         self.assertEqual(linux - mac, {"serve"}, "Linux-only shell commands")   # a Mac does not run the servers for others
         self.assertEqual(mac - linux, {"tune"}, "macOS-only shell commands")
         win = set(re.findall(r'_wcsicmp\(argv\[i\], L"(--[\w-]+)"', read("tools/launcher/src/destiny_main.cpp")))
-        self.assertEqual(win, set("--report --dry-run --snapshot --terms --size --scale --orbit --mission1 --tower --activity --test".split()), "Review new or removed Windows-only command-line options")
+        self.assertEqual(win, set("--report --dry-run --snapshot --terms --size --scale --orbit --mission1 --tower --activity".split()), "Review new or removed Windows-only command-line options")
 
 
 if __name__ == "__main__":

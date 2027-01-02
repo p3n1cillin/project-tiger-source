@@ -305,10 +305,12 @@ HomeAct drawHome(HomeState& st, const HomeModel& m, ImVec2 size, float dt, bool&
             if (next("Send report", "Send report\xE2\x80\xA6", ButtonKind::Outline, false)) act.kind = HomeKind::SendReport;
             if (!m.hosted) {  // This PC's tools, as on the web home
                 const d1l::ItemsButton items = d1items::button(false);
-                const float iw = std::max(S(120), buttonWidth("Items", mh));
-                if (button("Items", ImVec2(bx, by), ImVec2(iw, mh), "Items", ButtonKind::Outline, items.enabled).pressed) d1items::open();
-                if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", items.tip);
-                bx += iw + bgap;
+                for (const char* name : {"Open TIM", "Give items"}) {
+                    const float iw = std::max(S(120), buttonWidth(name, mh));
+                    if (button(name, ImVec2(bx, by), ImVec2(iw, mh), name, ButtonKind::Outline, items.enabled).pressed) d1items::open(name[0] == 'O');
+                    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", items.tip);
+                    bx += iw + bgap;
+                }
                 if (next("Missions & strikes", "Missions & strikes", ButtonKind::Outline, false)) act.kind = HomeKind::PickActivity;
                 if (ImGui::IsItemHovered()) ImGui::SetTooltip("Start in a story mission, a strike or a raid, with a ready-made Guardian. Experimental.");
             }
@@ -389,7 +391,7 @@ bool drawProgress(const std::string& title, const std::string& detail, ImVec2 si
     y += S(32);
     drawSpinner(dl, ImVec2(cx, y + spinner * 0.5f), S(13), colour::gold, S(2.4f));
     y += spinner + S(36);
-    // The row: Cancel (or End session), then Save bug report, Items and Events when offered, centred together.
+    // The row: Cancel (or End session), then Save bug report, Open TIM and Events when offered, centred together.
     const float bw = S(160), rw = S(200), iw = S(140), gap = S(12);
     const d1l::ItemsButton items = d1items::button(true);
     float total = bw;
@@ -404,7 +406,7 @@ bool drawProgress(const std::string& title, const std::string& detail, ImVec2 si
         x += rw + gap;
     }
     if (offerItems) {
-        if (button("Items", ImVec2(x, y), ImVec2(iw, btnH), "Items", ButtonKind::Outline, items.enabled).pressed) d1items::open();
+        if (button("Open TIM", ImVec2(x, y), ImVec2(iw, btnH), "Open TIM", ButtonKind::Outline, items.enabled).pressed) d1items::open(true);
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", items.tip);
         x += iw + gap;
     }

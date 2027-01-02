@@ -2743,7 +2743,7 @@ def main():
     print(f"D1 item manager: http://127.0.0.1:{PORT}  (close this window to stop)")
     if "--no-browser" not in sys.argv and not HOSTED:
         import webbrowser
-        webbrowser.open(f"http://127.0.0.1:{PORT}")
+        webbrowser.open(f"http://127.0.0.1:{PORT}" + ("/tim/" if "--tim" in sys.argv else ""))
     server.serve_forever()
 
 

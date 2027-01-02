@@ -109,7 +109,7 @@ inline std::string playingDetail(bool missionRoute, bool hosted) {
     if (missionRoute)
         return "Finished, or stuck on the Activity Rewards screen? Missions & strikes has no Orbit to hold triangle for. Press Alt+Tab to "
                "this window and choose End session: the game stops and you are back at the menu.";
-    return hosted ? "This window stays on the taskbar. Press Alt+Tab to it for Items or End session: the game stops and you are back at the menu."
+    return hosted ? "This window stays on the taskbar. Press Alt+Tab to it for TIM or End session: the game stops and you are back at the menu."
                   : "This window stays on the taskbar. Press Alt+Tab to it and choose End session: the game stops and you are back at the menu.";
 }
 

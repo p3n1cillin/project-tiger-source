@@ -2774,7 +2774,7 @@ void webUiMessage(const std::string& json) {
                 invalidate();
             }
         } else if (const d1l::ItemsButton button = d1items::button(false); button.enabled) {
-            d1items::open();
+            d1items::open(action.target == "tim");
         } else {
             d1ui::modalShow("Items is not available here", button.tip, {{"OK", 1, true}});
             invalidate();

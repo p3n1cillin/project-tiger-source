@@ -129,7 +129,8 @@ export function HomeScreen({ info, friends, clan = null, releaseLabel, testerMod
                   </select>
                 </label>
                 <Button size="sm" variant="outline" onClick={() => open("activities")}>Missions &amp; strikes</Button>
-                <Button size="sm" variant="outline" onClick={() => onAction({ type: "tools/open-items" })}>Open item manager</Button>
+                <Button size="sm" variant="outline" onClick={() => onAction({ type: "tools/open-tim" })}>Open TIM</Button>
+                <Button size="sm" variant="outline" onClick={() => onAction({ type: "tools/open-items" })}>Give items</Button>
                 <Button size="sm" variant="outline" onClick={() => onAction({ type: "tools/open-sandbox" })}>Mission sandbox</Button>
                 <label className="flex items-center gap-2">
                   <input
