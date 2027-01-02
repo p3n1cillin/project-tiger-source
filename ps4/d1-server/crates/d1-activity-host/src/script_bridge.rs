@@ -2914,6 +2914,8 @@ pub struct ScriptBridge {
     frame_member: Option<u64>,
     /// Authority tables owed to members of a shared instance, each in a frame of its own.
     grants_wanted: VecDeque<(u64, d1_oracle::sensor::SensorAuthority)>,
+    /// Members whose game forgets its counts of the squads before its grant.
+    fresh_wanted: std::collections::BTreeSet<u64>,
     /// The rows of squads that fell go out before the next grant ([`Self::area_passes`]).
     fallen_first: bool,
     /// Full lists sent to every member.
@@ -3467,6 +3469,7 @@ impl ScriptBridge {
             copy_in_flight: None,
             frame_member: None,
             grants_wanted: VecDeque::new(),
+            fresh_wanted: Default::default(),
             fallen_first: false,
             shared_lists: 0,
             codec_retry: None,
@@ -7997,6 +8000,11 @@ impl ScriptBridge {
         true
     }
 
+    /// `member`'s game comes back to an area it lost: before its next grant it starts the squads anew.
+    pub fn fresh_squads(&mut self, member: u64) {
+        self.fresh_wanted.insert(member);
+    }
+
     /// Send `member` this authority table; a newer one replaces one still waiting.
     pub fn grant(&mut self, member: u64, table: d1_oracle::sensor::SensorAuthority) {
         self.grants_wanted.retain(|(m, _)| *m != member);
@@ -8064,7 +8072,14 @@ impl ScriptBridge {
         if self.in_flight.is_none() && !backing_off {
             let fallen = if self.fallen_first { self.rows.plan() } else { None };
             self.fallen_first = fallen.is_some();
-            let grant = fallen.or_else(|| {
+            let fresh = || {
+                let member = self.grants_wanted.front().map(|g| g.0).filter(|m| self.fresh_wanted.contains(m))?;
+                self.fresh_wanted.remove(&member);
+                let plan = self.rows.plan_fresh_squads()?;
+                self.copy_in_flight = Some(member);
+                Some(plan)
+            };
+            let grant = fallen.or_else(fresh).or_else(|| {
                 let (member, table) = self.grants_wanted.pop_front()?;
                 let plan = self.rows.plan_grant(table)?;
                 self.copy_in_flight = Some(member);

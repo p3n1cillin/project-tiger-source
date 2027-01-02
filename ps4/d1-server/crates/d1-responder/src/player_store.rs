@@ -1481,7 +1481,10 @@ impl Store {
         let now = unix_now();
         let mut out = crate::vendors::listed::flags(&self.chr().attributes, |name| PlayerStore::reputation(self, name).map(|r| r.1), now as i64);
         out.extend(crate::investment::starter_quest::late_offers(self, now).into_iter().flatten());
-        out.extend(crate::investment::hand_ins::flags(self.chr().profile_object.as_deref().unwrap_or_default()));
+        let profile = self.chr().profile_object.as_deref().unwrap_or_default();
+        out.extend(crate::investment::hand_ins::flags(profile));
+        // Only here: in the 50 a relic's stayed on until the next loading, and the Gunsmith went on asking for what he had.
+        out.extend(crate::investment::sleeper::flags(profile));
         // These are in the 50 of the 503 too, but that one only goes out with the next loading.
         out.extend(crate::investment::starter_quest::offer_flags(self));
         // The week's modifiers, which find no room in the 50 once the story is done: the Heroic strikes' card named none.
@@ -12884,6 +12887,26 @@ mod tests {
             other + d1_bap::modifier_weeks::groups().iter().map(|g| g.flags(now).len()).sum::<usize>()
         }).max().unwrap();
         assert!(fullest + 10 <= crate::vendors::listed::PLACES, "{fullest}");
+    }
+
+    /// 1 January: the Gunsmith went on asking for a relic he had been given, until the next loading. The game reads the account's
+    /// own list again at once, and the 50 only then: the flag of what is held may be in the first alone.
+    #[test]
+    fn a_relic_handed_in_is_asked_for_no_more() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let d = tempdir("relic");
+        let mut s = open(&d.0, &Sources::default());
+        let mut profile = profile_object();
+        crate::vendor::write_slot(&mut profile, 3, crate::content::item_index(943_027_710).unwrap(), 0xC1A5, 1);
+        s.chr_mut().profile_object = Some(profile);
+        s.listed = Some(s.listed_now());
+        assert!(s.listed_now().contains(&5107));
+        std::env::set_var("D1_STORY_FRONTIER", "1");
+        let served = crate::frontier::serve_flags(&s, Vec::new());
+        std::env::remove_var("D1_STORY_FRONTIER");
+        assert!(!served.contains(&5107));
+        s.chr_mut().profile_object = Some(profile_object());
+        assert!(s.listed_due().is_some_and(|l| !l.contains(&5107)), "told at once");
     }
 
     #[test]

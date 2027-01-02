@@ -90,7 +90,8 @@ SIVA Crisis bounties), 5804, 5810, 5842 and 5871 (Lord Shaxx's bounties of one m
 three lists of artifacts (5985 to 5992) and 6929 (Shiro-4's trade of Age of Triumph ornaments). Which of a list a week has is
 ours. 5600 and 5601 offer Variks' two packages for the Challenge of the Elders (`investment/elders.rs`). The flag of a hand-in is on while the
 character holds the item (ours, `investment/hand_ins.rs`): 4703 to 4707 (the first year's Exotic weapon bounties), 4791 (the Elder Cipher:
-Variks' choice of weapon), 4817 (the Cult Ghost), 6044 to 6046 (Siege Engine Tech, Vosik Core, Aksis Core).
+Variks' choice of weapon), 4817 (the Cult Ghost), 6044 to 6046 (Siege Engine Tech, Vosik Core, Aksis Core). So are 5106 to 5109 (the four relics of
+the Sleeper Simulant) and 4768 (its core): in the list of 50 they stayed on until the next loading, and the Gunsmith kept asking.
 
 ## The week's modifiers
 

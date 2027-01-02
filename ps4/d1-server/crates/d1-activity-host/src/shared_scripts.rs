@@ -131,6 +131,11 @@ struct Areas {
     /// The area each member last reported, and its machine id.
     at: BTreeMap<u64, usize>,
     machines: BTreeMap<u64, [u8; 8]>,
+    /// The areas a member had and lost. Its game keeps what it last counted of their squads, and fills them by that when it gets
+    /// the area again ([`crate::row_encoders::fresh_squad`]): it found them all still standing, and nobody stood there.
+    lost: BTreeSet<(u64, usize)>,
+    /// Members whose game is to forget those counts before their next table.
+    fresh: BTreeSet<u64>,
     /// Full lists sent when the tables last went out with them.
     lists: u64,
 }
@@ -183,8 +188,22 @@ impl Areas {
                     changed.push(m);
                 }
             }
+            if !gone {
+                self.lost.insert((*owner, block));
+            }
             (*owner, *seq) = (next, seq.wrapping_add(1).max(1));
             *self.told.entry(next).or_default() |= 1 << block;
+        }
+        for (&block, (owner, seq)) in self.owner.iter_mut() {
+            if at.get(owner) != Some(&block) || !self.lost.remove(&(*owner, block)) {
+                continue;
+            }
+            self.fresh.insert(*owner);
+            if !changed.contains(owner) {
+                // Granted while it was elsewhere: only a new number has the game fill the area again.
+                *seq = seq.wrapping_add(1).max(1);
+                changed.push(*owner);
+            }
         }
         changed
     }
@@ -322,6 +341,9 @@ impl Shared {
         due.extend(arrived.filter(|m| !due.contains(m)));
         for m in due {
             if let Some(table) = self.areas.table(m) {
+                if self.areas.fresh.remove(&m) {
+                    self.bridge.fresh_squads(m);
+                }
                 self.bridge.grant(m, table);
             }
         }
@@ -515,6 +537,11 @@ impl ScriptHandle {
             s.areas.settle(&present);
             Some(s.areas.table(member))
         })
+    }
+
+    /// Whether this member's game is to forget its counts of a social space's squads before its next table; once.
+    pub fn take_fresh_squads(&self) -> bool {
+        self.with(|s| s.areas.fresh.remove(&self.member))
     }
 
     pub fn scripted(&self) -> bool {
@@ -809,11 +836,24 @@ mod tests {
         assert_eq!(areas.settle(&[A, B]).len(), 2);
         assert_eq!((entry(&areas.table(A).unwrap(), 7), entry(&areas.table(B).unwrap(), 8)), ((0xAA, 3), (0xBB, 2)));
 
+        // A had 7 before: its game starts that area's squads anew. B has 8 for the first time.
+        assert_eq!(std::mem::take(&mut areas.fresh), BTreeSet::from([A]));
+
+        // B goes on to 7 as A leaves the game; what it lost there is granted while it is elsewhere, and again as it comes.
+        areas.at.insert(B, 9);
+        areas.settle(&[A, B]);
+        assert!(areas.fresh.is_empty());
+
         // A leaves the game: the rest is B's, the world block too.
         areas.at.remove(&A);
         assert_eq!(areas.settle(&[B]), [B]);
         let b = areas.table(B).unwrap();
         assert!((0..22).chain([WORLD_BLOCK]).all(|i| entry(&b, i).0 == 0xBB));
+        areas.at.insert(B, 7);
+        assert_eq!(areas.settle(&[B]), [B]);
+        assert_eq!(entry(&areas.table(B).unwrap(), 7), (0xBB, entry(&b, 7).1 + 1), "a new number, or its game would not fill the area again");
+        assert_eq!(std::mem::take(&mut areas.fresh), BTreeSet::from([B]));
+        assert!(areas.settle(&[B]).is_empty(), "once");
         assert!(areas.load(2, &base, B), "another world starts over");
     }
 
