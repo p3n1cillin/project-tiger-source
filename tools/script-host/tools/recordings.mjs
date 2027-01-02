@@ -8,7 +8,8 @@
 //   recordings.mjs FILE [--json]          where the original stood still, and whether these scripts get past it
 //   recordings.mjs all FOLDER [--json]    every recording: what stood still and goes on now, what went on and stands still now
 //   recordings.mjs keep FILE [NAME]       from now on a test: into D1_RECORDINGS_DIR, which test/recordings.test.mjs plays
-//   recordings.mjs from-log LOG FOLDER    recordings rebuilt from an activity-host.log (src/recording_from_log.mjs)
+//   recordings.mjs from-log LOG FOLDER [--stood]   recordings rebuilt from an activity-host.log (src/recording_from_log.mjs);
+//                                  --stood: only of runs that stood in their last step and never finished
 //
 // Needs the content export (D1_BUNDLES_DIR) and BullShcript (D1_TIGER_DIR or the built third_party/tiger).
 //
@@ -22,7 +23,7 @@ import { availableParallelism } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { hashOf, inputs, knobsOf, readRecording, Recorder } from "../src/recorder.mjs";
-import { eventsOf, missionsOf, parseHostLog, rebuild } from "../src/recording_from_log.mjs";
+import { eventsOf, missionsOf, parseHostLog, rebuild, stoodIn } from "../src/recording_from_log.mjs";
 import { SimClient } from "../src/sandbox_client.mjs";
 import { bundlesPathFor, readBundlesFile } from "../src/session.mjs";
 import { Sidecar } from "../src/sidecar.mjs";
@@ -190,7 +191,8 @@ async function main([verb, a, b, ...rest]) {
     const log = parseHostLog(readFileSync(a, "utf8"));
     const knobs = knobsOf(Object.fromEntries(existsSync(join(a, "../server-environment.txt"))
       ? readFileSync(join(a, "../server-environment.txt"), "utf8").split("\n").map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]) : []));
-    for (const run of missionsOf(log)) {
+    const all = missionsOf(log);
+    for (const run of rest.includes("--stood") ? stoodIn(log, all, STOOD) : all) {
       try {
         const hello = { type: "hello", proto: 1, build: "56578", activity: run.world, tick_hz: 10 };
         const probe = await open(hello, knobs);
