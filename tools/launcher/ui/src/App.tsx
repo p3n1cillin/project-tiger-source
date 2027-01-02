@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { useEffect, useState } from "react";
 import { listenToHost, postClientAction } from "@/bridge/host";
-import { parseHostMessage, type ClanUpdate, type ClientAction, type ControlsState, type DisplayState, type GameState, type KeysState, type ServersState, type InfoState, type InitState, type UpdateState } from "@/bridge/messages";
+import { parseHostMessage, type ClanUpdate, type ClientAction, type ControlsState, type DisplayState, type GameState, type KeysState, type ServersState, type InfoState, type PlayMode, type InitState, type UpdateState } from "@/bridge/messages";
 import { ControlsScreen } from "@/screens/ControlsScreen";
 import { DisplayScreen } from "@/screens/DisplayScreen";
 import { EventsScreen } from "@/screens/EventsScreen";
@@ -46,6 +46,7 @@ export default function App() {
   const [servers, setServers] = useState<ServersState | null>(null);
   const [tab, setTab] = useState<SettingsTab | null>(null);  // the settings page that is open; null: the home
   const [events, setEvents] = useState(false);  // the Events page is open
+  const [choice, setChoice] = useState<PlayMode | null>(null);  // where to play, kept while another page is open
   const [playing, setPlaying] = useState(false);  // ... over a running game: nothing else, whatever other state arrives
 
   useEffect(() => listenToHost((raw) => {
@@ -103,6 +104,6 @@ export default function App() {
   if (info && tab === "keys") return <KeysScreen state={keys} onAction={postClientAction} nav={nav} />;
   if (info && tab === "servers") return <ServersScreen state={servers} onAction={postClientAction} nav={nav} />;
   if (info && events) return <EventsScreen onBack={() => setEvents(false)} />;
-  if (info) return <HomeScreen info={info} friends={friends} clan={clan} releaseLabel={init.releaseLabel} testerMode={init.testerMode} onAction={homeAction} onEvents={() => setEvents(true)} />;
+  if (info) return <HomeScreen info={info} friends={friends} clan={clan} releaseLabel={init.releaseLabel} testerMode={init.testerMode} choice={choice} onChoice={setChoice} onAction={homeAction} onEvents={() => setEvents(true)} />;
   return <UpdateScreen state={update} releaseLabel={init.releaseLabel} onAction={postClientAction} />;
 }

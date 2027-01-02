@@ -63,12 +63,12 @@ export function ServersScreen({ state, onAction, nav }: ServersScreenProps) {
         <>
           <Choices
             title="Servers"
-            options={state.thisPcWhy ? SERVERS.filter((s) => s.value === "hosted" || s.value === state.servers) : SERVERS}
+            options={SERVERS.map((s) => ({ ...s, disabled: s.value === "local" && state.thisPcWhy !== "" }))}
             value={state.servers}
             onChange={(servers) => onAction({ type: "settings/set-servers", payload: { servers } })}
           />
           <p className="-mt-3 mb-5 text-xs text-muted">
-            {state.thisPcWhy || "\"This PC\" needs prepared game data. Nothing in Windows is changed."} Setup prepares what is chosen here. Each Play button on the home
+            {state.thisPcWhy || "\"This PC\" needs prepared game data."} Setup prepares what is chosen here. Each Play button on the home
             screen chooses its own servers.
           </p>
           <div className="mb-5">
@@ -136,7 +136,7 @@ export function ServersScreen({ state, onAction, nav }: ServersScreenProps) {
           <section aria-label="New Guardian" className="mb-5">
             <Choices
               title="New Guardian"
-              options={GUARDIANS.filter((g) => (g.value !== "this-pc" || state.thisPcWhy === "") && (g.value !== "test" || state.keySaved))}
+              options={GUARDIANS.map((g) => ({ ...g, disabled: (g.value === "this-pc" && state.thisPcWhy !== "") || (g.value === "test" && !state.keySaved) }))}
               value={guardian}
               onChange={(g) => { setSure(false); setChosen(g); }}
             />

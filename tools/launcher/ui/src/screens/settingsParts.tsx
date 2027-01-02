@@ -15,7 +15,7 @@ export interface SettingsNav {
   onOther: () => void;         // the launcher's own Settings screen, for the groups that have no page here yet
 }
 
-export interface Option<T> { value: T; label: string }
+export interface Option<T> { value: T; label: string; disabled?: boolean }
 
 // `dirty`: the page has changes that are not saved. The tabs wait for Save or Cancel, so none is lost by a click.
 export function SettingsFrame({ tab, dirty, ready, nav, onSave, note = "They apply the next time you start the game.", children }: { tab: SettingsTab; dirty: boolean; ready: boolean; nav: SettingsNav; onSave: () => void; note?: string; children: ReactNode }) {
@@ -67,8 +67,8 @@ export function Choices<T extends string | number>({ title, options, value, onCh
       <legend className="mb-2 text-sm font-semibold">{title}</legend>
       <div className="flex flex-wrap gap-2">
         {options.map((o) => (
-          <label key={String(o.value)} className="cursor-pointer">
-            <input type="radio" name={title} checked={o.value === value} onChange={() => onChange(o.value)} className="peer sr-only" />
+          <label key={String(o.value)} className={o.disabled ? "opacity-50" : "cursor-pointer"}>
+            <input type="radio" name={title} disabled={o.disabled} checked={o.value === value} onChange={() => onChange(o.value)} className="peer sr-only" />
             <span className="inline-flex h-9 items-center rounded-md border border-border px-4 text-sm text-foreground hover:bg-white/5 peer-checked:border-accent peer-checked:bg-accent peer-checked:text-[#17130b] peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background">
               {o.label}
             </span>

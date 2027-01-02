@@ -26,9 +26,9 @@ describe("ServersScreen", () => {
     expect([screen.getByLabelText<HTMLInputElement>("This PC").checked, status()]).toEqual([true, "Saved."]);
   });
 
-  it("leaves This PC out where it cannot run, and says why", () => {
+  it("greys This PC where it cannot run, and says why", () => {
     render(<ServersScreen state={{ ...saved, thisPcWhy: "This PC needs Windows." }} onAction={none} nav={nav} />);
-    expect(screen.queryByLabelText("This PC")).toBeNull();
+    expect(screen.getByLabelText<HTMLInputElement>("This PC").disabled).toBe(true);
     expect(screen.getByText(/This PC needs Windows\./)).toBeTruthy();
   });
 
@@ -141,7 +141,7 @@ describe("ServersScreen", () => {
 
   it("offers the Test server only with a key, and nothing while a game runs", () => {
     const { rerender } = render(<ServersScreen state={{ ...saved, keySaved: false, thisPcWhy: "This PC needs Windows." }} onAction={none} nav={nav} />);
-    expect([screen.queryByLabelText("My Guardian on the Test server"), screen.queryByLabelText("My Guardian on This PC")]).toEqual([null, null]);
+    expect(["My Guardian on the Test server", "My Guardian on This PC"].map((name) => screen.getByLabelText<HTMLInputElement>(name).disabled)).toEqual([true, true]);
     rerender(<ServersScreen state={{ ...saved, resetWhy: "Close the game first." }} onAction={none} nav={nav} />);
     expect([button("Start over on Our servers...").disabled, screen.getByText("Close the game first.") !== null]).toEqual([true, true]);
   });
