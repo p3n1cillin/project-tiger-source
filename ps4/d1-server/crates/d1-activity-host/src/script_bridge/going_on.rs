@@ -102,8 +102,9 @@ impl ScriptBridge {
     pub(super) fn record_begins(&mut self, head: Head) {
         let Some(run) = self.run.as_ref() else { return };
         let (Some(dir), None) = (self.goes_on.as_ref(), run.replay.as_ref()) else { return };
-        // A patrol has nothing to lose, and a raid has its checkpoints.
-        if self.ambient.is_some() || run.activity.activity.contains("patrol") || self.is_raid(run.activity.index) {
+        // A patrol has nothing to lose, a raid has its checkpoints, and a match is over sooner than it is found again.
+        let name = &run.activity.activity;
+        if self.ambient.is_some() || name.contains("patrol") || name.contains("pvp_") || self.is_raid(run.activity.index) {
             return;
         }
         match Journal::create(dir, &head) {
@@ -493,6 +494,16 @@ mod tests {
             compare(&uncut, &next, PLAYED * 10 + 1);
             next.b.rows.set(squad, whole);
         }
+        // A record that does not end where it says: the mission begins at the phase it was in, and the record is gone.
+        let file = next.b.journal.take().map(drop).and_then(|_| std::fs::read_dir(&second).unwrap().flatten().next()).unwrap().path();
+        let text = std::fs::read_to_string(&file).unwrap() + "{\"world\":{\"phase\":2}}\n";
+        std::fs::write(&file, text).unwrap();
+        let mut next = Game::new(&config, &second, uncut.now);
+        next.b.take_up(90, &[7; 40]).expect("it can be read");
+        next.b.on_client_message(&join(7), 90, HOST, next.now);
+        next.until(|b| !b.replays());
+        assert!(!next.run().resumed && !file.exists());
+        next.until(|b| b.run.as_ref().unwrap().mission_phase.is_some_and(|p| p.index == 2));
         // Everybody leaves and the mission is over: nothing is left to go on with.
         next.b.forget_run(next.now);
         assert!(claim(&second, None, &[7; 40]).is_none());
