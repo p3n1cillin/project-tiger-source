@@ -3,7 +3,7 @@
 //
 // The mission as steps along the bottom, and the settings of the step picked. A draft can be changed; the world's own
 // mission is read-only until it is taken apart.
-import { $, act, api, app, button, el, say, select } from "./common.js";
+import { $, act, api, app, button, el, place, say, select } from "./common.js";
 import * as ops from "./draft_ops.js";
 
 const TRACKS = [["goals", "Goal"], ["squads", "Enemies"], ["triggers", "Triggers"], ["objects", "Consoles, doors"], ["lines", "Talk, music"], ["films", "Films"]];
@@ -322,6 +322,7 @@ function rowInfo(row) {
     el("b", { textContent: row.name }),
     el("div", { textContent: `${row.kind}, ${where}${row.declare?.reason ? `. Not usable in a step: ${row.declare.reason}` : ""}` }),
     button("Add to the step", () => dropRow(row.key), { disabled: !editor.editing }),
+    button("Go there", () => act("put", { p: place(row.key) }), { disabled: !place(row.key) }),
     button("Move", null, { disabled: true, title: "No script verb moves an object or a group: the game puts them at their own places." }));
 }
 

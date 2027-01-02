@@ -64,6 +64,16 @@ export function modScripts(activity, env = process.env) {
   }
 }
 
+// A thread's failure as `file:line: what (thread)`, from the place in the compiled chunk that BullShcript names.
+export function plainFailure(bs, scripts, text) {
+  const [, thread, what, chunk, offset, pc] = /thread (.+?) failed: (.*?) \[chunk (\w+), proto @(\d+), pc (\d+)/s.exec(text) ?? [];
+  const file = chunk && scripts.files.find((f) => bs.api.formatScriptTag(scripts.scriptTagOf(f.path)) === chunk);
+  const decl = file && scripts.classDecl(file.path);
+  const proto = decl?.chunk && [...bs.walkProtos(bs.api.readBytecode(decl.chunk, chunk).root)].find((p) => p.offset === Number(offset));
+  const line = proto?.lineInfo[Number(pc)];
+  return line ? `${file.path}:${bs.fileLineOf(decl.standInLines, line)}: ${what} (${thread})` : text;
+}
+
 // A compiled script folder. `files` are BullShcript ScriptFiles (or any
 // {path, text} list for synthetic tests).
 export class ScriptSet {

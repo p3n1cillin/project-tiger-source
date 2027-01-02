@@ -10,6 +10,7 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { listRows, OBJECTIVE_STATES, rowKey } from "./sandbox_client.mjs";
+import { plainFailure } from "./scripts.mjs";
 
 const EVERY = 500; // ms
 // Windows refuses these while somebody has the file open: the next round does it.
@@ -113,7 +114,7 @@ export class LiveState {
         }
       } else if (msg.type === "log" && msg.text?.startsWith("sandbox: ")) this.answer = { at: this.now(), text: msg.text.slice(9) };
       else if (msg.type === "log" && msg.text?.includes("draft-step ")) this.draftStep = /draft-step (s\d+)/.exec(msg.text)?.[1] ?? null;
-      else if (msg.type === "log" && /^thread .* failed: /.test(msg.text)) this.errors = [...this.errors, msg.text].slice(-10);
+      else if (msg.type === "log" && /^(lua )?thread .* failed: /.test(msg.text)) this.errors = [...this.errors, plainFailure(this.session.bs, this.session.scripts, msg.text)].slice(-10);
     });
   }
 

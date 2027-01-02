@@ -37,8 +37,11 @@ test("a draft is started in the game, goes to its step, and each change follows"
     return { status: res.status, ...(await res.json()) };
   };
   const commands = () => (existsSync(control) ? readFileSync(control, "utf8") : "");
-  const game = (index) => writeFileSync(join(state, "w.json"), JSON.stringify({ v: 1, t: Date.now(), world: WORLD, phase: { index, name: phases[index] }, waits: [], squads: [], objects: [], triggers: [], monitors: [], objectives: [], players: [] }));
+  let at; // the running game's step; its state file is touched as the real one's is
+  const write = (index) => writeFileSync(join(state, "w.json"), JSON.stringify({ v: 1, t: Date.now(), world: WORLD, phase: { index, name: phases[index] }, waits: [], squads: [], objects: [], triggers: [], monitors: [], objectives: [], players: [] }));
   const info = readWorld(join(SCRIPTS, WORLD), WORLD);
+  const beat = setInterval(() => at !== undefined && write(at), 200);
+  const game = (index) => write(at = index);
   const draft = takeApart(info, "mine");
   const phases = draft.phases.map((p) => p.phase);
   try {
@@ -59,18 +62,16 @@ test("a draft is started in the game, goes to its step, and each change follows"
 
     const [unit, { blocks }] = [...info.units].find(([, u]) => u.blocks.size > 0);
     const broken = setBlock(changed, unit, [...blocks.keys()][0], ["    ((("]);
-    game(2);
     assert.match((await post("/api/draft", { draft: broken })).game, /goes on with the draft as it was/);
-    game(2);
     const refused = await post("/api/play", { draft: "mine" });
     assert.equal(refused.status, 400);
     assert.match(refused.error, /not played: .*\.es:\d+/);
-    game(2);
     assert.equal((await post("/api/unplay", { world: WORLD })).status, 200);
     assert.equal(commands(), "sandbox reload 2\nsandbox reload 2\n");
     assert.equal(played(data), undefined);
     assert.equal(modScripts(WORLD, { D1_SCRIPTS_MOD: join(data, "play") }), undefined);
   } finally {
+    clearInterval(beat);
     server.close();
     rmSync(data, { recursive: true, force: true });
   }

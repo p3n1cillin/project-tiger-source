@@ -27,8 +27,8 @@ import {
 } from "../src/sandbox_mission.mjs";
 import { NOT_CHECKED } from "../src/sandbox_check.mjs";
 import { newProblems, patch } from "../src/sandbox_edit.mjs";
-import { controlLine, readLive, STALE, whereLive, writeControl } from "../src/sandbox_live.mjs";
-import { askStart, clearPlayed, played, putPlayed, startWaits } from "../src/sandbox_play.mjs";
+import { controlLine, goTo, readLive, readMe, STALE, whereLive, writeControl } from "../src/sandbox_live.mjs";
+import { askStart, clearPlayed, played, putPlayed } from "../src/sandbox_play.mjs";
 import { Sidecar } from "../src/sidecar.mjs";
 import { bundlesPathFor, readBundlesFile } from "../src/session.mjs";
 
@@ -485,7 +485,7 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
         if (pathname === "/api/live") {
           const run = running();
           if (!run.state) return reply(204, "");
-          return json(200, { ...readLive(run.state, searchParams.get("id")), stale: STALE, control: Boolean(run.control), token, asked: startWaits(data) });
+          return json(200, { ...readLive(run.state, searchParams.get("id")), stale: STALE, control: Boolean(run.control), token, me: readMe(run.state) });
         }
         if (pathname === "/api/problems") {
           const name = searchParams.get("world");
@@ -536,6 +536,11 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
           // the mission the page shows
           const live = readLive(run.state, typeof body.instance === "string" ? body.instance : undefined);
           if (!live || live.age > STALE) return json(409, { error: "no running mission is being read" });
+          if (body.do === "go") {
+            if (!readMe(run.state)) return json(409, { error: "the running game does not say where you are, so it can't move you" });
+            goTo(run.state, Array.isArray(body.p) && body.p.length === 2 ? [...body.p, readMe(run.state)[2]] : body.p);
+            return json(200, { ok: true, line: "go there" });
+          }
           const rows = client?.world === live.state.world ? listRows(client.session) : [];
           const said = [...live.state.squads ?? [], ...live.state.triggers ?? []];
           const line = controlLine(body, (key) => (rows.find((r) => r.key === key) ?? said.find((r) => r.key === key))?.name);

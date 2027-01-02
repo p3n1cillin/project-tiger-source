@@ -77,6 +77,8 @@ export async function loadBullshcript(env = process.env) {
   const support = await import(url("host/natives/native_support.js"));
   const hostEnv = await import(url("hks/env/host_env.js"));
   const shape = await import(url("hks/env/script_shape.js"));
+  const { walkProtos } = await import(url("hks/bytecode/reader.js"));
+  const { fileLineOf } = await import(url("bungiescript/stand_in.js"));
   loaded = {
     BoundInstance: bound.BoundInstance,
     LuaHostObject: hostEnv.LuaHostObject,
@@ -87,6 +89,8 @@ export async function loadBullshcript(env = process.env) {
     nativeRegistry: bound.nativeRegistry,
     shape,
     support,
+    fileLineOf,
+    walkProtos,
   };
   return loaded;
 }

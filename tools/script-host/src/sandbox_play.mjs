@@ -6,7 +6,7 @@
 // our servers force the knob empty). A game that runs takes it over by `sandbox reload`; a game that doesn't is started by
 // the launcher, which looks for the file START.
 
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { exportMod } from "./sandbox_mission.mjs";
 
@@ -42,4 +42,3 @@ export function played(data) {
 }
 
 export const askStart = (data, index) => replace(join(data, START), `${index}\n`);
-export const startWaits = (data) => existsSync(join(data, START));

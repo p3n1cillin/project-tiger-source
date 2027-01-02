@@ -1588,6 +1588,7 @@ int main(int argc, char** argv) {
     d1_precomp_boot();
     d1_jobs_boot();
     d1_tele_install();
+    d1_where_start();
     d1_mouse_install();  // after it: which look path depends on whether interpolation came up
     d1_prompts_install();
     d1_ammo_install();

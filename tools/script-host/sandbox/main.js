@@ -217,7 +217,7 @@ function liveState(live) {
   const findings = (s.errors ?? []).map((text) => ({ t: "", finding: "the script broke off", text }));
   return {
     findings, draft: s.mod || undefined, draftStep: s.draftStep,
-    world: s.world, rows, phases: app.state.phases, timeline: [], player: null, t: 0, playing: false,
+    world: s.world, rows, phases: app.state.phases, timeline: [], player: live.me ? { p: live.me } : null, t: 0, playing: false,
     step: { index: s.phase.index, name: s.phase.name },
     why: s.waits.map((w) => ({ thread: w.thread, on: w.on, rows: [`for ${Math.max(0, now - w.since)} s`] })),
   };
@@ -226,9 +226,9 @@ function liveState(live) {
 let opening = null;
 let looked = null; // the world whose first living group the view has gone to
 let followed = null; // "world/phase" the strip has been moved to: once a change, so the user can look elsewhere
-// There is no player to centre on: the first group standing, in the current step's order.
+// The player; where the game doesn't say: the first group standing, in the current step's order.
 function lookAtLive() {
-  const at = app.live?.state?.squads.map((q) => q.alive > 0 && place(q.key)).find(Boolean);
+  const at = app.live?.me ?? app.live?.state?.squads.map((q) => q.alive > 0 && place(q.key)).find(Boolean);
   if (at) view3d?.look(at);
   return Boolean(at);
 }
