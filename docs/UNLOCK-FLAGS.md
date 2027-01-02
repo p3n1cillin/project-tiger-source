@@ -76,6 +76,10 @@ full build (`0x28DE90`) and in the short one (`0x28C4D0`, passes 12, 3, 1 and 0)
 pass 5) is no use for them: the short build leaves it out, and with the flags only there the game offered the expansions for sale
 (lab, 30 December 2026).
 
+The profile's list does not open the map's missions, though: below level 25, where the client does not yet turn 2549 on by itself,
+every unfinished mission of the first campaigns was greyed out (lab, level 6, 2 January 2027). So the list of 50 has the flag of
+each of those missions that is next (`CAMPAIGN` in `frontier.rs`), in the order of their quest lines.
+
 ## What vendors list their sales by
 
 A vendor's definition has conditions for when the client lists a sale at all, beside those for buying it. With `D1_SOCIAL=1` the

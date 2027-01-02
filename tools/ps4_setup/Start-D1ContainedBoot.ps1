@@ -849,7 +849,7 @@ function Start-D1Relay([string]$Exe, [string]$Url, [string]$KeyFile, [string]$In
             $peer = $null
             if ($shared) {
                 $peerLine = @($lines | Where-Object { $_ -match '^d1-relay: peer address=' }) | Select-Object -First 1
-                if (-not $peerLine -or -not ($peerLine.Trim() -cmatch '^d1-relay: peer address=(10\.78\.0\.(?:[1-9]|1[0-2])) player=([A-Za-z0-9_-]{1,16})$')) { $reason = $D1TogetherUnsupported; $plainReason = $true; break }
+                if (-not $peerLine -or -not ($peerLine.Trim() -cmatch '^d1-relay: peer address=(10\.78\.0\.(?:[1-9]|[12][0-9]|3[0-2])) player=([A-Za-z0-9_-]{1,16})$')) { $reason = $D1TogetherUnsupported; $plainReason = $true; break }
                 $peer = [pscustomobject]@{ Address = $Matches[1]; Player = $Matches[2] }
             }
             $null = $ready -match '^d1-relay: ready session=(\S+)'

@@ -104,6 +104,8 @@ pub struct Progress {
     pub wanted: BTreeSet<u16>,
     /// Places of the list that the missions kept for replay leave free.
     pub spare: usize,
+    /// The flags that need no place ([`d1_bap::modifier_weeks::settled`]).
+    pub settled: &'static [u16],
 }
 
 impl Row {
@@ -130,15 +132,15 @@ fn reached(level: Option<u32>, p: &Progress) -> bool {
     level.is_some_and(|l| p.level.is_some_and(|have| have >= l))
 }
 
-/// Adds what `list` lacks of `new`, all of it or nothing, never past [`LIST_MAX`].
-fn hold(list: &mut Vec<u16>, new: &[u16]) -> bool {
-    hold_of(LIST_MAX, list, new)
+/// The places `list` takes of the [`LIST_MAX`]: `settled`, what the client turns on by itself, is left out when it is sent.
+fn places(list: &[u16], settled: &[u16]) -> usize {
+    list.iter().filter(|f| !settled.contains(f)).count()
 }
 
-/// [`hold`] for a list of at most `max`.
-fn hold_of(max: usize, list: &mut Vec<u16>, new: &[u16]) -> bool {
+/// Adds what `list` lacks of `new`, all of it or nothing, never past `max` [`places`].
+fn hold(max: usize, settled: &[u16], list: &mut Vec<u16>, new: &[u16]) -> bool {
     let new: Vec<u16> = new.iter().copied().filter(|f| !list.contains(f)).collect();
-    let fits = new.is_empty() || list.len() + new.len() <= max;
+    let fits = new.is_empty() || places(list, settled) + places(&new, settled) <= max;
     if fits {
         list.extend(new);
     }
@@ -154,13 +156,14 @@ fn hold_of(max: usize, list: &mut Vec<u16>, new: &[u16]) -> bool {
 /// What a held quest asks for comes before all of them, finished or not and whatever else would open it: taking a quest
 /// can so cost the last rows their places until its step is done.
 pub fn open_flags(base: Vec<u16>, p: &Progress) -> (Vec<u16>, Vec<&'static str>) {
+    let hold = |max, list: &mut Vec<u16>, new: &[u16]| hold(max, p.settled, list, new);
     let live = || rows().iter().filter(|r| r.class_of(p) && !reached(r.flags_until, p));
     let (mut held, mut out, mut dropped, mut full) = (base.clone(), base, Vec::new(), false);
     let wanted = |r: &&Row| r.done.iter().any(|f| p.wanted.contains(f));
     for r in live().filter(wanted) {
         let flags = [&r.needs[..], &r.open[..]].concat();
-        if hold(&mut held, &flags) {
-            hold(&mut out, &flags);
+        if hold(LIST_MAX, &mut held, &flags) {
+            hold(LIST_MAX, &mut out, &flags);
         }
     }
     for r in live().filter(|r| !r.is_done(p)) {
@@ -168,22 +171,27 @@ pub fn open_flags(base: Vec<u16>, p: &Progress) -> (Vec<u16>, Vec<&'static str>)
             continue;
         }
         let adds = r.open.iter().any(|f| !held.contains(f));
-        if (adds && full) || !hold(&mut held, &r.open) {
+        if (adds && full) || !hold(LIST_MAX, &mut held, &r.open) {
             // The prerequisite row (never done) leaves the rows without needs their turn.
             full |= !r.done.is_empty();
             if r.unlocked(p) {
                 dropped.push(r.name);
             }
         } else if r.unlocked(p) {
-            hold(&mut out, &r.open);
+            hold(LIST_MAX, &mut out, &r.open);
         }
     }
     for r in live().filter(|r| r.is_done(p)) {
-        if r.needs.iter().all(|f| held.contains(f)) && hold_of(LIST_MAX - p.spare, &mut held, &r.open) {
-            hold(&mut out, &r.open);
+        if r.needs.iter().all(|f| held.contains(f)) && hold(LIST_MAX - p.spare, &mut held, &r.open) {
+            hold(LIST_MAX, &mut out, &r.open);
         }
     }
     (out, dropped)
+}
+
+/// Whether the story, and not a held quest alone, says what `value` is.
+pub(crate) fn decides(value: u16) -> bool {
+    rows().iter().any(|r| r.open_values.iter().chain(&r.done_values).any(|v| v.0 == value))
 }
 
 /// The unlock values of the finished quest lines and of the quest steps now open.
@@ -220,6 +228,7 @@ fn progress(s: &Store) -> Progress {
         done: done.map(|m| m.1).collect(),
         wanted: marks().filter(|(index, ..)| asked.contains(index)).map(|m| m.1).collect(),
         spare: 0,
+        settled: d1_bap::modifier_weeks::settled(),
         level: c.summary.as_ref().map(|m| m.level),
         class: crate::player_store::guardian_class(c.profile_object.as_deref()),
     }
@@ -253,6 +262,51 @@ pub fn write_unlocks(object: &mut [u8], list: &[u16]) -> bool {
     }
 }
 
+/// The missions of the first three campaigns, `(completion, the one it follows, the flag its node on the map opens by)`, in the order of
+/// their quest lines (`quest-missions.tsv`); 0 follows nothing. The two strikes end a line. Shrine of Oryx, The Archive, The Buried City
+/// and A Rising Tide open by an earlier completion, without us.
+const CAMPAIGN: [(u16, u16, u16); 28] = [
+    (130, 0, 3530),   // A Guardian Rises
+    (132, 130, 3531), // Restoration
+    (134, 132, 3533), // The Dark Within
+    (136, 134, 3534), // The Warmind
+    (140, 136, 3535), // The Last Array
+    (186, 140, 3594), // The Devils' Lair
+    (159, 140, 3558), // The Dark Beyond
+    (161, 159, 3559), // The World's Grave
+    (165, 161, 3561), // Chamber of Night
+    (170, 165, 3587), // A Stranger's Call
+    (173, 170, 3589), // Ishtar Collective
+    (172, 173, 3588), // The Awoken
+    (183, 173, 3592), // Eye of a Gate Lord
+    (185, 183, 3593), // A Key Awaits
+    (144, 183, 3549), // Exclusion Zone
+    (152, 144, 3551), // The Garden's Spire
+    (156, 152, 3553), // The Black Garden
+    (163, 161, 3560), // The Sword of Crota
+    (249, 163, 3527), // Fist of Crota
+    (237, 249, 3536), // Siege of the Warmind
+    (243, 237, 3563), // The Wakening
+    (257, 243, 3595), // The Will of Crota
+    (181, 183, 3591), // Scourge of Winter
+    (294, 181, 3572), // A Kell Rising
+    (298, 294, 3544), // The Silent Fang
+    (292, 298, 3568), // The Ruling House
+    (300, 292, 3575), // Wolves' Gambit
+    (296, 300, 3584), // Queen's Ransom
+];
+/// From here the client turns 2549 on by itself, which opens all of them.
+const CAMPAIGN_OPEN: u32 = 25;
+
+/// The flags of the campaign missions that are next, or that a held quest asks for. In the profile ([`IN_PROFILE`]) they do nothing:
+/// on the map of a Guardian of level 6 every unfinished mission was greyed out (2 January 2027).
+fn campaign_flags(p: &Progress) -> impl Iterator<Item = u16> + '_ {
+    let next = |&&(done, after, _): &&(u16, u16, u16)| {
+        !p.done.contains(&done) && (after == 0 || p.done.contains(&after) || p.wanted.contains(&done))
+    };
+    CAMPAIGN.iter().filter(|_| !reached(Some(CAMPAIGN_OPEN), p)).filter(next).map(|m| m.2)
+}
+
 /// The flags the decoded profile carries.
 fn profile_unlocks(object: &[u8]) -> Vec<u16> {
     let n = usize::from(object.get(layout::UNLOCKS).copied().unwrap_or(0)).min(layout::UNLOCKS_MAX);
@@ -277,21 +331,23 @@ pub fn serve_flags(s: &Store, mut list: Vec<u16>) -> Vec<u16> {
         let held = s.chr().profile_object.as_deref().map(profile_unlocks).unwrap_or_default();
         list.retain(|f| !held.contains(f));
     }
+    let settled = d1_bap::modifier_weeks::settled();
+    let hold = |list: &mut Vec<u16>, new: &[u16]| hold(LIST_MAX, settled, list, new);
     for f in crate::investment::starter_quest::offer_flags(s) {
-        if !list.contains(&f) && list.len() < LIST_MAX {
-            list.push(f);
-        }
+        hold(&mut list, &[f]);
+    }
+    let progress = progress(s);
+    for f in campaign_flags(&progress) {
+        hold(&mut list, &[f]);
     }
     let prison = s.chr().profile_object.as_deref().map(|p| prison_flags(p, d1_bap::modifier_weeks::now())).unwrap_or_default();
     let events = if crate::social_hooks::enabled() { event_flags(d1_bap::modifier_weeks::now().unsigned_abs()) } else { Vec::new() };
-    let (mut out, dropped) = open_flags(list, &Progress { spare: prison.len() + events.len(), ..progress(s) });
+    let (mut out, dropped) = open_flags(list, &Progress { spare: prison.len() + events.len(), ..progress });
     if !dropped.is_empty() {
         tracing::warn!("      ⛔ {KNOB}: the unlock list is full ({LIST_MAX}); not yet open: {}", dropped.join(", "));
     }
-    if out.len() + prison.len() <= LIST_MAX {
-        out.extend(prison);
-    } else {
-        tracing::warn!("      ⛔ {KNOB}: no room for the week's Prison of Elders arenas ({} of {LIST_MAX} taken)", out.len());
+    if !hold(&mut out, &prison) {
+        tracing::warn!("      ⛔ {KNOB}: no room for the week's Prison of Elders arenas ({} of {LIST_MAX} taken)", places(&out, settled));
     }
     // Last, so that no mission loses its place to a counter.
     let petra = s.chr().profile_object.as_deref().and_then(crate::investment::starter_quest::petras_bounties);
@@ -394,6 +450,21 @@ mod tests {
     struct Node {
         hash: u32,
         states: Vec<(u8, Vec<Op>)>,
+        /// The missions of the place that have a condition of their own, and every other as an empty one.
+        entries: Vec<(u16, Vec<Op>)>,
+    }
+
+    fn cases<T: std::str::FromStr<Err: std::fmt::Debug>>(text: &str) -> Vec<(T, Vec<Op>)> {
+        text.split(';')
+            .filter_map(|e| e.split_once('='))
+            .map(|(what, ops)| {
+                let ops = list(ops, ',').map(|o| {
+                    let (op, operand) = o.split_once(':').unwrap();
+                    Op { op: op.parse().unwrap(), operand: operand.parse().unwrap() }
+                });
+                (what.parse().unwrap(), ops.collect())
+            })
+            .collect()
     }
 
     fn nodes() -> Vec<Node> {
@@ -402,18 +473,7 @@ mod tests {
             .filter(|l| !l.starts_with('#') && !l.starts_with("map\t"))
             .map(|l| {
                 let f: Vec<&str> = l.split('\t').collect();
-                let states = f[2]
-                    .split(';')
-                    .map(|e| {
-                        let (state, ops) = e.split_once('=').unwrap();
-                        let ops = list(ops, ',').map(|o| {
-                            let (op, operand) = o.split_once(':').unwrap();
-                            Op { op: op.parse().unwrap(), operand: operand.parse().unwrap() }
-                        });
-                        (state.parse().unwrap(), ops.collect())
-                    })
-                    .collect();
-                Node { hash: u32::from_str_radix(f[1], 16).unwrap(), states }
+                Node { hash: u32::from_str_radix(f[1], 16).unwrap(), states: cases(f[2]), entries: cases(f[3]) }
             })
             .collect()
     }
@@ -459,7 +519,12 @@ mod tests {
             n.states.iter().filter(|s| self.eval(&s.1)).map(|s| s.0).last().unwrap_or(0)
         }
         fn selectable(&self, nodes: &[Node], hash: &[u32]) -> bool {
-            nodes.iter().any(|n| hash.contains(&n.hash) && matches!(self.state(n), 3 | 4))
+            nodes.iter().any(|n| hash.contains(&n.hash) && matches!(self.state(n), 3 | 4) && self.has_entry(n))
+        }
+        /// A place none of whose missions' own conditions holds is locked. The client's calendar turns the raids' on.
+        fn has_entry(&self, n: &Node) -> bool {
+            let w = World { flags: self.flags.iter().chain(d1_bap::modifier_weeks::always()).copied().collect(), values: self.values.clone() };
+            n.entries.is_empty() || n.entries.iter().any(|e| w.eval(&e.1))
         }
         fn launches(&self, rule: &Rule) -> bool {
             rule.iter().all(|e| self.eval(e))
@@ -640,9 +705,85 @@ mod tests {
             assert!(firewall(&Progress { wanted: [3843].into(), ..p }));
             // Not finished, at any point of the story: a full list had no place for it (the same tester, that evening).
             for (done, level) in [(vec![], 40), (vec![BLACK_GARDEN, 3849], 40), (vec![], 20)] {
-                assert!(firewall(&Progress { done: done.into_iter().collect(), level: Some(level), class: Some(class), wanted: [3843].into(), spare: 0 }));
+                assert!(firewall(&Progress { done: done.into_iter().collect(), level: Some(level), class: Some(class), wanted: [3843].into(), ..Default::default() }));
             }
         }
+    }
+
+    /// Finished missions stay on the map for replay while the Prison's week and an event have their places too: what the client turns
+    /// on by itself takes none (a tester saw Knock Knock, Shadows at Twilight and Blood in the Garden go with server update 31).
+    #[test]
+    fn no_finished_mission_goes_for_the_prison_and_an_event() {
+        let env = include_str!("../../../../hosting/sessions/orbit.env");
+        let mut list = flags(env.lines().find_map(|l| l.strip_prefix("D1_UNLOCK_FLAGS=")).unwrap(), ',');
+        list.retain(|f| !IN_PROFILE.contains(f));
+        let settled = d1_bap::modifier_weeks::always();
+        let now = d1_bap::modifier_weeks::now();
+        let mut gone = BTreeSet::new();
+        for class in 0..3 {
+            let done = rows().iter().flat_map(|r| r.done.iter().copied()).collect();
+            let p = Progress { done, level: Some(40), class: Some(class), spare: 7, settled, ..Default::default() };
+            let mut served = open_flags(list.clone(), &p).0;
+            assert!(hold(LIST_MAX, settled, &mut served, &(9001..9008).collect::<Vec<_>>()), "the seven places are free");
+            let sent = d1_bap::modifier_weeks::with_week(&served, LIST_MAX, now, Some(now)).0;
+            assert!(sent.len() <= LIST_MAX, "{}", sent.len());
+            let on = |f: &u16| sent.contains(f) || IN_PROFILE.contains(f) || settled.contains(f);
+            gone.extend(rows().iter().filter(|r| r.class_of(&p) && !reached(r.flags_until, &p) && !r.open.iter().all(on)).map(|r| r.name));
+        }
+        assert!(gone.is_empty(), "{gone:?}");
+    }
+
+    /// Every step that asks for a mission, held by a Guardian with the story behind them or none of it: its place on the map is open and
+    /// not locked by the mission's own condition (The First Firewall's asks for its quest at 0).
+    #[test]
+    fn the_mission_of_a_held_step_can_be_picked_on_the_map() {
+        let (nodes, all) = (nodes(), &crate::tables::tables().activities);
+        let (mut shut, mut seen) = (BTreeSet::new(), BTreeSet::new());
+        for (value, activity) in crate::investment::starter_quest::asking() {
+            let Some((flag, ..)) = all[&activity].completion else { continue };
+            let Some(row) = rows().iter().position(|r| r.done.contains(&flag)) else { continue };
+            for done in [rows().iter().flat_map(|r| r.done.iter().copied()).collect(), BTreeSet::from([BLACK_GARDEN])] {
+                let p = Progress { done, level: Some(40), class: rows()[row].class, wanted: [flag].into(), ..Default::default() };
+                let mut w = World::of(&p);
+                let finished = std::mem::replace(&mut w.values, vec![value]);
+                further(&mut w.values, finished); // as [`add_values`] does
+                let places = &row_nodes()[row];
+                seen.insert(rows()[row].name);
+                if !places.is_empty() && !w.selectable(&nodes, places) {
+                    shut.insert((rows()[row].name, value, p.done.len()));
+                }
+            }
+        }
+        assert!(seen.contains("The First Firewall") && seen.len() > 20, "{seen:?}");
+        assert!(shut.is_empty(), "{shut:?}");
+    }
+
+    /// A new Guardian plays the first campaigns through, mission by mission, with the list Our servers name: each one opens as the one
+    /// before it is done, none earlier, and all have a place (a tester had no The Warmind, and so no Sparrow, 2 January 2027).
+    #[test]
+    fn a_new_guardian_gets_the_campaign_mission_by_mission() {
+        let env = include_str!("../../../../hosting/sessions/orbit.env");
+        let mut list = flags(env.lines().find_map(|l| l.strip_prefix("D1_UNLOCK_FLAGS=")).unwrap(), ',');
+        list.retain(|f| !IN_PROFILE.contains(f));
+        let mut p = Progress { level: Some(1), class: Some(0), ..Default::default() };
+        for (done, after, flag) in CAMPAIGN {
+            assert!(after == 0 || p.done.contains(&after), "{done} comes after {after}");
+            let next: Vec<u16> = campaign_flags(&p).collect();
+            assert!(next.contains(&flag), "{done} is not open after {:?}", p.done);
+            assert!(CAMPAIGN.iter().all(|m| !next.contains(&m.2) || m.1 == 0 || p.done.contains(&m.1)), "too early: {next:?}");
+            let mut base = list.clone();
+            assert!(next.iter().all(|f| hold(LIST_MAX, p.settled, &mut base, &[*f])), "no place for {next:?}");
+            p.done.insert(done);
+        }
+        assert_eq!(campaign_flags(&p).count(), 0, "all done");
+        // The tester's Guardian; a quest's mission before its turn; and the level from which the client opens them all.
+        let of = |done: &[u16], wanted: &[u16], level| {
+            let p = Progress { done: done.iter().copied().collect(), wanted: wanted.iter().copied().collect(), level: Some(level), ..Default::default() };
+            campaign_flags(&p).collect::<Vec<_>>()
+        };
+        assert!(of(&[130, 131, 132, 134, 140], &[], 8).contains(&3534), "The Warmind");
+        assert_eq!(of(&[130, 132, 134], &[159], 8), [3534, 3558]);
+        assert!(of(&[], &[], CAMPAIGN_OPEN).is_empty());
     }
 
     #[test]
