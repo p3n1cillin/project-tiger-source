@@ -87,7 +87,7 @@ test('/clan does the same for the Guardian of the member’s key, and only they 
  const r=(await slash(cy,'create',[{name:'name',value:"Cy's Crew"},{name:'tag',value:'CY'}])).data;
  assert.match(r.content,/\*\*Cy's Crew\*\* \[CY\], open to all, 1 member\nCy_C \(founder\)/);
  assert.deepEqual([r.flags,r.allowed_mentions],[64,{parse:[]}]);
- assert.match((await slash({user:'555555555555555555'},'show')).data.content,/tester-key/);
+ assert.match((await slash({user:'555555555555555555'},'show')).data.content,/Sign in with Discord/);
 });
 
 test('an account that is gone leaves its clan',async()=>{

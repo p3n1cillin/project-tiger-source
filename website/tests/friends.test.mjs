@@ -102,7 +102,7 @@ test('/friends does the same on the same list, and only who typed it sees it',as
  assert.match((await slash(dee,'add',{name:'Eve_F'})).content,/^You are friends now/);
  for(const o of [{},{member:eve.user,name:'Eve_F'}])assert.match((await slash(dee,'add',o)).content,/one of the two/);
  assert.match((await slash(dee,'add',{member:dee.user})).content,/That is you/);
- assert.match((await slash({user:user()},'list')).content,/tester-key/);
+ assert.match((await slash({user:user()},'list')).content,/Sign in with Discord/);
 });
 
 test('who is asked by Discord member stays unnamed until they accept, and the answer never tells whether they play',async()=>{

@@ -69,10 +69,9 @@ class StaticTests(unittest.TestCase):
 
     def test_starter_never_prints_the_key(self):
         text = PLAY.read_text(encoding="utf-8")
-        self.assertIn("read -r -s", text)
-        self.assertIn("chmod 600", text)
+        self.assertIn('python3 -I "$WHO" "$KEY" sign-in', text)          # d1_identity.py keeps it, and never prints it (test_identity.py)
         self.assertIn("com.apple.quarantine", text)
-        self.assertNotRegex(text, r'(echo|say)[^\n]*\$k\b')
+        self.assertNotRegex(text, r'(cat|echo|say)[^\n]*\$KEY\b')
 
     def test_workflow_shape(self):
         try:
