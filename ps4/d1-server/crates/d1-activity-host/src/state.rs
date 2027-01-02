@@ -2057,6 +2057,7 @@ impl ActivityInstance {
             }
         }
         if let ClientMessage::ClientAuthoritativeDataUpdate { struct_image } = msg {
+            self.last_heard = now; // the area's next owner waits for the last one's game from now on
             self.track_current_slice(struct_image);
             self.follow_slice_target(struct_image, now);
             let busy = struct_image.get(ReplicateMembership::CLIENT_TELEPORT_STATE).copied().unwrap_or(0);
@@ -7041,21 +7042,21 @@ mod tests {
         let (mut b, epoch, again) = member(3, "city_tower_d1");
         assert_eq!((epoch, again), (1, b_ran), "the place is free for the next one, who starts where the others are");
         // Whoever ran the hall walks out of it: one who is there goes on with its people, or each of them stands there twice.
-        let in_area = |i: &mut ActivityInstance, area: u32| {
+        let in_area = |i: &mut ActivityInstance, area: u32, at: Instant| {
             let mut udt21 = vec![0u8; 0x220];
             udt21[0xB8..0xBC].copy_from_slice(&(area << 3).to_le_bytes());
             udt21[0xBC..0xC0].copy_from_slice(&1u32.to_le_bytes());
-            i.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: udt21 }, now);
+            i.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: udt21 }, at);
         };
-        in_area(&mut a, 3);
-        in_area(&mut b, 3);
+        in_area(&mut a, 3, now);
+        in_area(&mut b, 3, now);
         let mut hall = crate::entity::EntitySlotMask::empty();
         (0..crate::entity::ENTITY_INDEX_COUNT).filter(|i| a_ran.get(*i)).take(57).for_each(|i| _ = hall.set(i));
         let mut image = vec![0u8; 0x604];
         image[0] = 3;
         image[4..].copy_from_slice(&hall.to_struct_bytes());
         a.on_client_message(&ClientMessage::Other { user_defined_type: 32, struct_image: image }, now);
-        in_area(&mut a, 0); // answered with A's own step
+        in_area(&mut a, 0, now); // answered with A's own step
         let none = crate::entity::EntitySlotMask::empty();
         assert_eq!((told(&mut b), told(&mut c)), (vec![(23, 2, hall.clone())], vec![(23, 2, none)]));
         // The first member leaves, with all it still ran: the hall's people stay.
@@ -7063,6 +7064,11 @@ mod tests {
         let mut rest = a_ran;
         rest.subtract(&hall);
         assert_eq!((told(&mut b), told(&mut c)), (vec![(24, 3, rest.clone())], vec![(24, 3, rest)]));
+        // However long ago the next one's game said something, it waits for the last one's to let go.
+        let later = now + Duration::from_secs(10);
+        in_area(&mut b, 0, later);
+        in_area(&mut c, 3, later);
+        assert!(c.slot_orders(later).is_empty() && c.group.as_ref().unwrap().slot_orders_due());
         drop((b, c));
         // Where a fight is shared it is handed on instead, and the other's game says what it cannot take over.
         let (a, ..) = member(4, "strike_devils_lair");
