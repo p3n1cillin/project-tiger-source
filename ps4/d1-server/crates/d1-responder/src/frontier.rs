@@ -262,6 +262,51 @@ pub fn write_unlocks(object: &mut [u8], list: &[u16]) -> bool {
     }
 }
 
+/// The missions of the first three campaigns, `(completion, the one it follows, the flag its node on the map opens by)`, in the order of
+/// their quest lines (`quest-missions.tsv`); 0 follows nothing. The two strikes end a line. Shrine of Oryx, The Archive, The Buried City
+/// and A Rising Tide open by an earlier completion, without us.
+const CAMPAIGN: [(u16, u16, u16); 28] = [
+    (130, 0, 3530),   // A Guardian Rises
+    (132, 130, 3531), // Restoration
+    (134, 132, 3533), // The Dark Within
+    (136, 134, 3534), // The Warmind
+    (140, 136, 3535), // The Last Array
+    (186, 140, 3594), // The Devils' Lair
+    (159, 140, 3558), // The Dark Beyond
+    (161, 159, 3559), // The World's Grave
+    (165, 161, 3561), // Chamber of Night
+    (170, 165, 3587), // A Stranger's Call
+    (173, 170, 3589), // Ishtar Collective
+    (172, 173, 3588), // The Awoken
+    (183, 173, 3592), // Eye of a Gate Lord
+    (185, 183, 3593), // A Key Awaits
+    (144, 183, 3549), // Exclusion Zone
+    (152, 144, 3551), // The Garden's Spire
+    (156, 152, 3553), // The Black Garden
+    (163, 161, 3560), // The Sword of Crota
+    (249, 163, 3527), // Fist of Crota
+    (237, 249, 3536), // Siege of the Warmind
+    (243, 237, 3563), // The Wakening
+    (257, 243, 3595), // The Will of Crota
+    (181, 183, 3591), // Scourge of Winter
+    (294, 181, 3572), // A Kell Rising
+    (298, 294, 3544), // The Silent Fang
+    (292, 298, 3568), // The Ruling House
+    (300, 292, 3575), // Wolves' Gambit
+    (296, 300, 3584), // Queen's Ransom
+];
+/// From here the client turns 2549 on by itself, which opens all of them.
+const CAMPAIGN_OPEN: u32 = 25;
+
+/// The flags of the campaign missions that are next, or that a held quest asks for. In the profile ([`IN_PROFILE`]) they do nothing:
+/// on the map of a Guardian of level 6 every unfinished mission was greyed out (2 January 2027).
+fn campaign_flags(p: &Progress) -> impl Iterator<Item = u16> + '_ {
+    let next = |&&(done, after, _): &&(u16, u16, u16)| {
+        !p.done.contains(&done) && (after == 0 || p.done.contains(&after) || p.wanted.contains(&done))
+    };
+    CAMPAIGN.iter().filter(|_| !reached(Some(CAMPAIGN_OPEN), p)).filter(next).map(|m| m.2)
+}
+
 /// The flags the decoded profile carries.
 fn profile_unlocks(object: &[u8]) -> Vec<u16> {
     let n = usize::from(object.get(layout::UNLOCKS).copied().unwrap_or(0)).min(layout::UNLOCKS_MAX);
@@ -291,9 +336,13 @@ pub fn serve_flags(s: &Store, mut list: Vec<u16>) -> Vec<u16> {
     for f in crate::investment::starter_quest::offer_flags(s) {
         hold(&mut list, &[f]);
     }
+    let progress = progress(s);
+    for f in campaign_flags(&progress) {
+        hold(&mut list, &[f]);
+    }
     let prison = s.chr().profile_object.as_deref().map(|p| prison_flags(p, d1_bap::modifier_weeks::now())).unwrap_or_default();
     let events = if crate::social_hooks::enabled() { event_flags(d1_bap::modifier_weeks::now().unsigned_abs()) } else { Vec::new() };
-    let (mut out, dropped) = open_flags(list, &Progress { spare: prison.len() + events.len(), ..progress(s) });
+    let (mut out, dropped) = open_flags(list, &Progress { spare: prison.len() + events.len(), ..progress });
     if !dropped.is_empty() {
         tracing::warn!("      ⛔ {KNOB}: the unlock list is full ({LIST_MAX}); not yet open: {}", dropped.join(", "));
     }
@@ -707,6 +756,34 @@ mod tests {
         }
         assert!(seen.contains("The First Firewall") && seen.len() > 20, "{seen:?}");
         assert!(shut.is_empty(), "{shut:?}");
+    }
+
+    /// A new Guardian plays the first campaigns through, mission by mission, with the list Our servers name: each one opens as the one
+    /// before it is done, none earlier, and all have a place (a tester had no The Warmind, and so no Sparrow, 2 January 2027).
+    #[test]
+    fn a_new_guardian_gets_the_campaign_mission_by_mission() {
+        let env = include_str!("../../../../hosting/sessions/orbit.env");
+        let mut list = flags(env.lines().find_map(|l| l.strip_prefix("D1_UNLOCK_FLAGS=")).unwrap(), ',');
+        list.retain(|f| !IN_PROFILE.contains(f));
+        let mut p = Progress { level: Some(1), class: Some(0), ..Default::default() };
+        for (done, after, flag) in CAMPAIGN {
+            assert!(after == 0 || p.done.contains(&after), "{done} comes after {after}");
+            let next: Vec<u16> = campaign_flags(&p).collect();
+            assert!(next.contains(&flag), "{done} is not open after {:?}", p.done);
+            assert!(CAMPAIGN.iter().all(|m| !next.contains(&m.2) || m.1 == 0 || p.done.contains(&m.1)), "too early: {next:?}");
+            let mut base = list.clone();
+            assert!(next.iter().all(|f| hold(LIST_MAX, p.settled, &mut base, &[*f])), "no place for {next:?}");
+            p.done.insert(done);
+        }
+        assert_eq!(campaign_flags(&p).count(), 0, "all done");
+        // The tester's Guardian; a quest's mission before its turn; and the level from which the client opens them all.
+        let of = |done: &[u16], wanted: &[u16], level| {
+            let p = Progress { done: done.iter().copied().collect(), wanted: wanted.iter().copied().collect(), level: Some(level), ..Default::default() };
+            campaign_flags(&p).collect::<Vec<_>>()
+        };
+        assert!(of(&[130, 131, 132, 134, 140], &[], 8).contains(&3534), "The Warmind");
+        assert_eq!(of(&[130, 132, 134], &[159], 8), [3534, 3558]);
+        assert!(of(&[], &[], CAMPAIGN_OPEN).is_empty());
     }
 
     #[test]

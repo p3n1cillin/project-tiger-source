@@ -214,8 +214,8 @@ struct Quests {
     turn_ins: HashMap<(u8, i16), (u32, u32, &'static str, Vec<i32>, usize)>,
     /// `questline hash` -> `(step, how far its value is ahead of 100 * (step + 1))`: five lines skip a number.
     ahead: HashMap<u32, BTreeMap<u32, u32>>,
-    /// `(questline hash, step)` -> the activities whose completion ends it (any one).
-    missions: HashMap<(u32, u32), Vec<u16>>,
+    /// `(questline hash, step)` -> the activities whose completion ends it: any one of each mission named.
+    missions: HashMap<(u32, u32), Vec<Vec<u16>>>,
     /// The step item's hash -> the experience and the `(progression, reputation)` it pays when it ends.
     pays: HashMap<u32, (u32, Vec<(u32, u32)>)>,
 }
@@ -246,7 +246,7 @@ fn quests() -> &'static Quests {
             turn_ins,
             ahead,
             missions: rows(MISSIONS)
-                .filter_map(|f| Some(((hash(f.first()?)?, f.get(1)?.parse::<u32>().ok()?), f.get(2)?.split(',').filter_map(|a| a.parse().ok()).collect())))
+                .filter_map(|f| Some(((hash(f.first()?)?, f.get(1)?.parse::<u32>().ok()?), f.get(2)?.split(';').map(|m| m.split(',').filter_map(|a| a.parse().ok()).collect()).collect())))
                 .collect(),
         }
     })
@@ -385,10 +385,14 @@ fn write_values(s: &mut Snapshot) {
 /// each of which asks for a harder version with an enemy of its own.
 const AGAIN: [u32; 4] = [0xf8c7_d88d, 0x906c_d700, 0x906c_d701, 0x906c_d702];
 
+fn any_done(s: &Snapshot, activities: &[u16]) -> bool {
+    activities.iter().any(|a| s.completions.contains(a))
+}
+
 /// `line`'s `step` asks for a mission the character has finished. In the original the quest is what opens the mission; here the
 /// Director shows them all, so it may well be done before the quest is taken. A step with a reward of its own is played for it.
 fn mission_done(s: &Snapshot, line: u32, step: u32) -> bool {
-    !AGAIN.contains(&line) && own_rewards(line, step).is_empty() && quests().missions.get(&(line, step)).is_some_and(|m| m.iter().any(|a| s.completions.contains(a)))
+    !AGAIN.contains(&line) && own_rewards(line, step).is_empty() && quests().missions.get(&(line, step)).is_some_and(|m| m.iter().all(|m| any_done(s, m)))
 }
 
 /// What a step's own list gives, `(content index, amount)`; the amount 0 is a preview of the line's.
@@ -453,7 +457,7 @@ fn start_lines(s: &mut Snapshot, template: &[u8]) -> Vec<String> {
 
 /// Gives `line` at the step after the last of its missions that is finished.
 fn start_line(s: &mut Snapshot, line: u32, template: &[u8]) -> String {
-    let last = quests().missions.iter().filter(|(k, m)| k.0 == line && m.iter().any(|a| s.completions.contains(a))).map(|(k, _)| k.1).max();
+    let last = quests().missions.iter().filter(|(k, m)| k.0 == line && m.iter().all(|m| any_done(s, m))).map(|(k, _)| k.1).max();
     let step = next_open(s, line, last.map_or(0, |n| n + 1).max(dropped_at(s, line)));
     match line_step(line, step).and_then(|c| new_step(s, c, template)) {
         Ok(soid) => format!("quest {line:#010x} starts at step {step} as {soid:#x}"),
@@ -709,13 +713,13 @@ pub(crate) fn asked_missions(profile: &[u8]) -> Vec<u16> {
     let s = Snapshot { profile: profile.to_vec(), ..Default::default() };
     let steps = &crate::rewards::tables::tables().quests;
     let held = quest_slots(&s).filter_map(|(content, _)| steps.get(&crate::content::item_hash(content)?)).map(|d| (d.questline, d.position as u32));
-    held.flat_map(|at| quests().missions.get(&at).into_iter().flatten().copied().chain(super::sleeper::first_mission(at))).collect()
+    held.flat_map(|at| quests().missions.get(&at).into_iter().flatten().flatten().copied().chain(super::sleeper::first_mission(at))).collect()
 }
 
 /// Every step that asks for a mission: what its line's value reads at that step, and the mission.
 #[cfg(test)]
 pub(crate) fn asking() -> Vec<((u16, u32), u16)> {
-    let of = quests().missions.iter().flat_map(|(at, m)| m.iter().map(|a| (*at, *a)));
+    let of = quests().missions.iter().flat_map(|(at, m)| m.iter().flatten().map(|a| (*at, *a)));
     of.chain(super::sleeper::first_mission((super::sleeper::LINE, 0)).map(|a| ((super::sleeper::LINE, 0), a)))
         .filter_map(|((line, step), a)| Some(((*quests().values.get(&line)?, value_at(line, step)), a))).collect()
 }
@@ -836,11 +840,16 @@ pub fn advance(s: &mut Snapshot, activity: u16, missions: bool, template: &[u8])
             let def = steps.get(&crate::content::item_hash(content)?)?;
             let (line, step) = (def.questline, u32::try_from(def.position).ok()?);
             let by_row = starter == Some(line) && STEP_ENDS.contains(&(s.class_type, step, activity));
-            let by_text = missions && quests().missions.get(&(line, step)).is_some_and(|m| m.contains(&activity));
+            let by_text = missions && quests().missions.get(&(line, step)).is_some_and(|m| {
+                m.iter().any(|m| m.contains(&activity)) && m.iter().all(|m| m.contains(&activity) || any_done(s, m))
+            });
             (by_row || by_text).then_some((line, instance, step))
         })
         .collect();
     let mut notes = Vec::new();
+    if missions {
+        notes.extend(one_of_two(s, activity));
+    }
     for (line, instance, step) in ended {
         let mut after = s.clone();
         notes.push(swap(&mut after, line, instance, step, template)?);
@@ -862,6 +871,21 @@ pub fn advance(s: &mut Snapshot, activity: u16, missions: bool, template: &[u8])
     Ok((!notes.is_empty()).then(|| notes.join("; ")))
 }
 
+/// The first of the missions a held step names is finished: its objective is, and the step waits for the other.
+fn one_of_two(s: &mut Snapshot, activity: u16) -> Vec<String> {
+    let mut notes = Vec::new();
+    for (content, instance) in quest_slots(s).collect::<Vec<_>>() {
+        let Some(named) = held_step(content).and_then(|at| quests().missions.get(&at)).filter(|m| m.len() > 1) else { continue };
+        let Some(n) = named.iter().position(|m| m.contains(&activity)) else { continue };
+        let Some(mut e) = s.elements.get(&instance).cloned() else { continue };
+        if super::bounties::set_objective(content, &mut e, n, 1).is_ok() {
+            s.set_element(instance, e);
+            notes.push(format!("quest step {content}: mission {} of {}", n + 1, named.len()));
+        }
+    }
+    notes
+}
+
 /// `weapon` is about to become the next one: a year 3 Husk ends the first step of its quest, started here if it was not yet.
 pub(super) fn upgraded(s: &mut Snapshot, weapon: u32, template: &[u8]) -> String {
     if !values_enabled() || !super::husk::HUSKS_3.contains(&weapon) {
@@ -878,7 +902,7 @@ pub(super) fn upgraded(s: &mut Snapshot, weapon: u32, template: &[u8]) -> String
 
 /// The most items the quest steps that name `activity` can give: the next step each, and their own rewards.
 fn ended_by(activity: u16) -> usize {
-    quests().missions.iter().filter(|(_, m)| m.contains(&activity)).map(|(k, _)| 1 + own_rewards(k.0, k.1).len()).sum()
+    quests().missions.iter().filter(|(_, m)| m.iter().flatten().any(|a| *a == activity)).map(|(k, _)| 1 + own_rewards(k.0, k.1).len()).sum()
 }
 
 fn has_next(line: u32, step: u32) -> bool {
@@ -2186,7 +2210,7 @@ mod tests {
             assert_eq!((next_open(&s, BEACHHEAD, 0), next_open(&s, AGAIN[0], 0)), (1, 0));
             settle(&mut s, &T, &mut Vec::new());
             assert_eq!(held_line(&s, BEACHHEAD).unwrap().1, 1);
-            s.completions.insert(quests().missions[&(AGAIN[0], 0)][0]);
+            s.completions.insert(quests().missions[&(AGAIN[0], 0)][0][0]);
             assert_eq!(next_open(&s, AGAIN[0], 0), 0);
         });
     }
@@ -2403,7 +2427,7 @@ mod tests {
     fn one_strike_moves_on_every_quest_that_names_it() {
         let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let saber = 72;
-        let both: Vec<_> = quests().missions.iter().filter(|(_, m)| m.contains(&saber)).map(|(k, _)| *k).collect();
+        let both: Vec<_> = quests().missions.iter().filter(|(_, m)| m.iter().flatten().any(|a| *a == saber)).map(|(k, _)| *k).collect();
         assert_eq!((both.len(), ended_by(saber)), (2, 2));
         let mut s = as_class(0);
         for (i, &(line, step)) in both.iter().enumerate() {
@@ -2489,7 +2513,7 @@ mod tests {
         for (&(line, step), activities) in &quests().missions {
             // Ending a line's last step would leave nothing held, and the vendor would offer the line again.
             assert!(line_step(line, step).is_ok() && has_next(line, step), "{line:#x} step {step}");
-            assert!(!activities.is_empty(), "{line:#x} step {step}");
+            assert!(activities.iter().all(|m| !m.is_empty()), "{line:#x} step {step}");
         }
     }
 
@@ -2609,8 +2633,11 @@ mod tests {
                 let step = held_line(&s, story).unwrap().1;
                 match quests().missions.get(&(story, step)) {
                     Some(m) => {
-                        s.completions.insert(m[0]);
-                        advance(&mut s, m[0], true, &T).unwrap().unwrap();
+                        for m in m {
+                            assert_eq!(held_line(&s, story).unwrap().1, step, "every mission it names is asked for");
+                            s.completions.insert(m[0]);
+                            advance(&mut s, m[0], true, &T).unwrap().unwrap();
+                        }
                     }
                     None => { talk(&mut s, story); }
                 }
@@ -2632,8 +2659,11 @@ mod tests {
                 s.minted = (0..12).map(|i| 0x7000 + u64::from(step) * 16 + i).collect();
                 match quests().missions.get(&(*line, step)) {
                     Some(m) => {
-                        s.completions.insert(m[0]);
-                        advance(&mut s, m[0], true, &T).unwrap().unwrap();
+                        for m in m {
+                            assert_eq!(held_line(&s, *line).unwrap().1, step, "every mission it names is asked for");
+                            s.completions.insert(m[0]);
+                            advance(&mut s, m[0], true, &T).unwrap().unwrap();
+                        }
                     }
                     // The Husk's quest: its weapon, then its raid and strike (`the_husks_quest_follows_the_weapon`).
                     None if *line == HUSK_LINE && [0, 3].contains(&step) => {
