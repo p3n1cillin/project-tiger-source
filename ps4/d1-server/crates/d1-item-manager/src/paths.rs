@@ -258,7 +258,7 @@ pub fn local(parts: &[&str]) -> PathBuf {
         });
         user_folder_default(Path::new(&base))
     } else {
-        // Linux/macOS: ~/.local/share/ProjectTiger (or the old d1reimagined), then XDG-aware shares.
+        // Linux/macOS: ~/.local/share/ProjectTiger (or the pre-rename folder), then XDG-aware shares.
         let mut shares = vec![dirs_home().join(".local").join("share")];
         if let Some(xdg) = env("XDG_DATA_HOME") {
             let p = PathBuf::from(&xdg);

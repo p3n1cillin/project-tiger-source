@@ -174,7 +174,7 @@ impl State {
         let work = data.join("work");
         // A run that names no folder saves where the responder does by default (player_store.rs
         // default_dir): %LOCALAPPDATA%/ProjectTiger/player-store on Windows,
-        // ~/.project-tiger (or the old ~/.d1reimagined)/player-store elsewhere.
+        // ~/.project-tiger (or the pre-rename folder)/player-store elsewhere.
         let store_dir_default = if cfg!(windows) {
             paths::local(&["player-store"])
         } else {
