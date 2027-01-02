@@ -519,7 +519,7 @@ float serversPage(ImDrawList* dl, ImVec2 min, ImVec2) {
         };
         offer("##startover", "On This PC\xE2\x80\xA6", !wine, "this-pc");
         offer("##startoverours", "On Our servers\xE2\x80\xA6", true, "ours");
-        offer("##startovertest", "On the Test server\xE2\x80\xA6", !s.keyMasked.empty(), "test");
+        offer("##startovertest", "On Test servers\xE2\x80\xA6", !s.keyMasked.empty(), "test");
         bx = fx;  // a second row
         oy += bh + S(12);
         offer("##startoverthistest", "This PC, Test\xE2\x80\xA6", !wine, "test-this-pc");

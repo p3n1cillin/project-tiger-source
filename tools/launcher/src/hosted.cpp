@@ -706,7 +706,7 @@ std::string guardianWhere(std::string_view server) {
     if (server == "test-this-pc") return "This PC, Test";
     if (server == "modded-this-pc") return "This PC, Modded";
     if (server == "ours") return "Our servers";
-    if (server == "test") return "the Test server";
+    if (server == "test") return "the Test servers";
     if (server == "modded") return "the Modded servers";
     return {};
 }

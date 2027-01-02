@@ -13,7 +13,7 @@ interface ServersScreenProps {
 
 const GUARDIANS: (Option<GuardianServer> & { where: string })[] = [
   { value: "ours", label: "Our servers", where: "Our servers" },
-  { value: "test", label: "Test server", where: "the Test server" },
+  { value: "test", label: "Test servers", where: "the Test servers" },
   { value: "modded", label: "Modded servers", where: "the Modded servers" },
   { value: "this-pc", label: "This PC", where: "This PC" },
   { value: "test-this-pc", label: "This PC, Test", where: "This PC, Test" },

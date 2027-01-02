@@ -1200,7 +1200,7 @@ def start_over_done(aside):
 
 # "Start over" on a hosted server: the relay that holds the Guardian sets it aside (POST on its own address, the tester key as the
 # Bearer token). The same words as the Windows launcher (tools/launcher/src/hosted.cpp) and the Servers page.
-GUARDIAN_SERVERS = {"ours": "Our servers", "test": "the Test server", "modded": "the Modded servers",
+GUARDIAN_SERVERS = {"ours": "Our servers", "test": "the Test servers", "modded": "the Modded servers",
                     "this-pc": "This PC", "test-this-pc": "This PC, Test", "modded-this-pc": "This PC, Modded"}
 RELAY_API = "https://d1reimagined.com/api/tester/relay"
 RESET_DONE = ("Done. At your next sign-in on {} the game opens character creation, and your old Guardian is set aside then. "

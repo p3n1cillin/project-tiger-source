@@ -128,9 +128,9 @@ describe("ServersScreen", () => {
     fireEvent.click(button("Start over on This PC..."));
     fireEvent.click(button("Start over"));
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    fireEvent.click(guardian("Test server"));
-    fireEvent.click(button("Start over on the Test server..."));
-    expect(screen.getByRole("alertdialog").textContent).toMatch(/on the Test server start again.*An operator can undo/);
+    fireEvent.click(guardian("Test servers"));
+    fireEvent.click(button("Start over on the Test servers..."));
+    expect(screen.getByRole("alertdialog").textContent).toMatch(/on the Test servers start again.*An operator can undo/);
     expect(document.activeElement).toBe(button("Keep my Guardian"));
     fireEvent.click(button("Start over"));
     rerender(<ServersScreen state={{ ...saved, error: "A game of yours is still connected." }} onAction={onAction} nav={nav} />);
@@ -145,7 +145,7 @@ describe("ServersScreen", () => {
 
   it("says why a Guardian cannot be chosen, and offers nothing while a game runs", () => {
     const { rerender } = render(<ServersScreen state={{ ...saved, keySaved: false, thisPcWhy: "This PC needs Windows." }} onAction={none} nav={nav} />);
-    expect(["Our servers", "Test server", "Modded servers", "This PC", "This PC, Test", "This PC, Modded"].map((name) => guardian(name).disabled)).toEqual([false, true, true, true, true, true]);
+    expect(["Our servers", "Test servers", "Modded servers", "This PC", "This PC, Test", "This PC, Modded"].map((name) => guardian(name).disabled)).toEqual([false, true, true, true, true, true]);
     const row = within(screen.getByRole("group", { name: "New Guardian" }));
     for (const why of ["The Test and Modded servers need your tester key.", "This PC needs Windows."]) expect(row.getAllByText(why).length).toBe(1);
     rerender(<ServersScreen state={{ ...saved, resetWhy: "Close the game first." }} onAction={none} nav={nav} />);

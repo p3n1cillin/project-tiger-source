@@ -626,7 +626,7 @@ int main() {
 
     {  // "Start over" on a hosted server
         EXPECT(guardianResetBody("ours") == "{\"server\":\"ours\"}" && guardianResetBody("test") == "{\"server\":\"test\"}");
-        EXPECT(guardianResetAsk("test").find("on the Test server start again") != std::string::npos);
+        EXPECT(guardianResetAsk("test").find("on the Test servers start again") != std::string::npos);
         EXPECT(guardianResetBody("modded") == "{\"server\":\"modded\"}" && guardianWhere("elsewhere").empty());
         EXPECT(guardianResetAsk("modded-this-pc").find("Every Guardian you have on This PC, Modded, with the vault") == 0);
         const ResetResult ok = guardianResetAnswer("ours", 200, "{\"result\":\"ok\"}");
@@ -635,7 +635,7 @@ int main() {
             const ResetResult r = guardianResetAnswer("ours", status, "Method Not Allowed");
             EXPECT(!r.done && r.text == "Starting over is not available on this server yet.");
         }
-        EXPECT(guardianResetAnswer("test", 0, "").text.find("Can't reach the Test server") == 0);
+        EXPECT(guardianResetAnswer("test", 0, "").text.find("Can't reach the Test servers") == 0);
         EXPECT(guardianResetAnswer("test", 409, "{\"result\":\"session_open\"}").text.find("still connected") != std::string::npos);
         EXPECT(guardianResetAnswer("ours", 429, "{\"result\":\"already_reset\",\"retry\":3601}").text.find("Try again in 2 hours.") != std::string::npos);
         EXPECT(guardianResetAnswer("ours", 401, "{\"result\":\"key_refused\"}").text.find("tester key") != std::string::npos);
