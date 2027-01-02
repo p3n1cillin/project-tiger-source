@@ -621,7 +621,7 @@ BridgeAction parseClientAction(std::string_view jsonText) {
             return act;
         }
         const std::string& t = target->asString();
-        if (t != "discord" && t != "logs-folder" && t != "data-folder") {
+        if (t != "discord" && t != "logs-folder" && t != "data-folder" && t != "mods-folder") {
             act.error = "unknown external target";
             return act;
         }

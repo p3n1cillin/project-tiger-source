@@ -194,7 +194,7 @@ export type ClientAction =
   | { type: "friends/action"; payload: { op: FriendsOp; name?: string } }
   | { type: "clan/action"; payload: { op: ClanOp; name?: string; tag?: string } }
   | { type: "window/close" }
-  | { type: "open/external"; payload: { target: "discord" | "logs-folder" | "data-folder" } };
+  | { type: "open/external"; payload: { target: "discord" | "logs-folder" | "data-folder" | "mods-folder" } };
 
 const phases = new Set<UpdatePhase>(["checking", "updating", "failed", "restarting", "done"]);
 const steps = new Set<UpdateStep>(["download", "verify", "unpack", "install", "restart"]);

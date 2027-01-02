@@ -54,7 +54,7 @@ MODES = ("ours", "this-pc")      # each has a Guardian of its own, which "Start 
 SESSIONS = ("orbit", "mission1")      # where This PC can start
 FRIEND_OPS = ("refresh", "request", "accept", "decline", "remove")
 CLAN_OPS = ("refresh", "create", "join", "leave", "invite", "kick", "open", "close")
-EXTERNAL = ("discord", "logs-folder", "data-folder")
+EXTERNAL = ("discord", "logs-folder", "data-folder", "mods-folder")
 HOME_TARGETS = ("settings", "setup", "report-send", "report-save", "activities", "known-issues")      # "activities" is test-only
 LANGUAGES = (0, 1, 2, 3, 4, 5, 17)      # PS4 system language ids Destiny 1 shipped (emulator General console_language); 1 = English
 # The game language ids (above) by the locale code in a package's header (u16 little-endian at +0x22): the game's own seven, from the

@@ -91,7 +91,7 @@ type ClientAction =
   | { type: "report/open-upload"; payload: { kind: "bug" | "crash" } }
   | { type: "report/send"; payload: { kind: "bug" | "crash"; note: string; deferred: boolean } }
   | { type: "modal/action"; payload: { modalId: string; buttonId: number } }
-  | { type: "open/external"; payload: { target: "discord" | "logs-folder" | "data-folder" } };
+  | { type: "open/external"; payload: { target: "discord" | "logs-folder" | "data-folder" | "mods-folder" } };
 ```
 
 ### Strict Secret Boundary

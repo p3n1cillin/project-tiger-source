@@ -2686,6 +2686,21 @@ void setEventsOpen(bool open) {
     app.webUi->postMessageJson(open ? R"({"type":"state/events","payload":{"open":true}})" : R"({"type":"state/events","payload":{"open":false}})");
 }
 
+// The Build page's folders. Discord: its invite is published nowhere the launcher reads.
+void openFolder(const std::string& target) {
+    std::filesystem::path dir = d1_report::launcherLogFolder();
+    if (target == "mods-folder") dir /= L"mods";
+    else if (target == "logs-folder") {
+        if (const std::wstring run = d1_report::lastRunFolder(app.logPath); !run.empty()) dir = std::filesystem::path(run).parent_path();
+    } else if (target != "data-folder") {
+        logEvent(L"Web UI ignored an action that is not available");
+        return;
+    }
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    ShellExecuteW(nullptr, L"open", dir.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+}
+
 void webUiMessage(const std::string& json) {
     if (!app.webUi) return;
     d1l::BridgeAction action = d1l::parseClientAction(json);
@@ -2886,6 +2901,8 @@ void webUiMessage(const std::string& json) {
         break;
     }
     case d1l::ActionType::OpenExternal:
+        openFolder(action.target);
+        break;
     case d1l::ActionType::Invalid:
         logEvent(L"Web UI ignored an action that is not available");
         break;

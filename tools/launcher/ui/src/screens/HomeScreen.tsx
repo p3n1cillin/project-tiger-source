@@ -15,6 +15,7 @@ interface HomeScreenProps {
   choice: PlayMode | null;  // picked since the launcher opened; null: the last Play's
   onChoice: (mode: PlayMode) => void;
   onAction: (action: ClientAction) => void;
+  onBuild: () => void;  // the page for testers and builders
   onEvents: () => void;  // the patrols' events, a page that needs no host
 }
 
@@ -41,7 +42,7 @@ export function languageChoices(info: InfoState): { id: number; name: string }[]
   return saved && !have.includes(saved) ? [...have, { id: saved.id, name: `${saved.name} (not in your copy of the game)` }] : have;
 }
 
-export function HomeScreen({ info, friends, clan = null, releaseLabel, testerMode = true, choice, onChoice, onAction, onEvents }: HomeScreenProps) {
+export function HomeScreen({ info, friends, clan = null, releaseLabel, testerMode = true, choice, onChoice, onAction, onBuild, onEvents }: HomeScreenProps) {
   const [social, setSocial] = useState(false);  // the second tab
   const [session, setSession] = useState<StartSession>("orbit");
   const local = (choice ?? info.playMode) === "this-pc";
@@ -129,9 +130,7 @@ export function HomeScreen({ info, friends, clan = null, releaseLabel, testerMod
                   </select>
                 </label>
                 <Button size="sm" variant="outline" onClick={() => open("activities")}>Missions &amp; strikes</Button>
-                <Button size="sm" variant="outline" onClick={() => onAction({ type: "tools/open-tim" })}>Open TIM</Button>
-                <Button size="sm" variant="outline" onClick={() => onAction({ type: "tools/open-items" })}>Give items</Button>
-                <Button size="sm" variant="outline" onClick={() => onAction({ type: "tools/open-sandbox" })}>Mission sandbox</Button>
+                <Button size="sm" variant="outline" onClick={onBuild}>Build: sandbox, items, mods</Button>
                 <label className="flex items-center gap-2">
                   <input
                     type="checkbox"

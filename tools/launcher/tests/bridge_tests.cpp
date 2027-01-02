@@ -85,6 +85,7 @@ int main() {
 
         a = parseClientAction(R"({"type":"open/external","payload":{"target":"discord"}})");
         EXPECT(a.type == ActionType::OpenExternal && a.target == "discord");
+        EXPECT(parseClientAction(R"({"type":"open/external","payload":{"target":"mods-folder"}})").type == ActionType::OpenExternal);
 
         EXPECT(parseClientAction(R"({"type":"open/external","payload":{"target":"calc.exe"}})").type == ActionType::Invalid);
         EXPECT(parseClientAction(R"({"type":"unknown/op"})").type == ActionType::Invalid);
