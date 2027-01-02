@@ -11,8 +11,8 @@ import { appendFileSync, mkdirSync, readdirSync, readFileSync, statSync } from "
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 
-const RUN_MOST = 4 << 20; // bytes of one run: about a day of a mission
-const DIR_MOST = 64 << 20; // bytes of one folder (one set of servers)
+const RUN_MOST = 4 << 20; // bytes of one run: over four hours (measured: 5 to 16 KB a minute)
+const DIR_MOST = 16 << 20; // bytes of one folder (one set of servers)
 const KNOB = /^D1_(?:AH_)?SCRIPTS?_/;
 const SAID = new Set(["phase", "activity_complete", "all_dead", "hard_wipe_armed", "ended", "error"]);
 

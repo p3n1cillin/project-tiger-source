@@ -279,8 +279,9 @@ export class Sidecar {
   }
 
   // OPT-IN (D1_SCRIPTS_RECORD=<dir>): the run's recording, for tools/replay.mjs. Off: not even loaded.
-  async startRecord() {
-    if (!this.env.D1_SCRIPTS_RECORD || this.record) return;
+  // A public area's own run has no steps to stand still in.
+  async startRecord(activity) {
+    if (!this.env.D1_SCRIPTS_RECORD || this.record || String(activity).startsWith("ambient_")) return;
     const { Recorder } = await import("./recorder.mjs");
     this.record = new Recorder(this.env.D1_SCRIPTS_RECORD, { env: this.env, say: (text) => this.write({ text, type: "log" }) });
   }
@@ -299,7 +300,7 @@ export class Sidecar {
     }
     try {
       if (["hello", "players", "active_bundles"].includes(msg.type)) this.last.set(msg.type, msg);
-      if (msg.type === "hello") await this.startRecord();
+      if (msg.type === "hello") await this.startRecord(msg.activity);
       this.record?.input(msg);
       if (msg.type === "hello") {
         await this.hello(msg);

@@ -29,13 +29,14 @@ import { Sidecar } from "../src/sidecar.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
-const SCRIPTS = join(ROOT, "ps4/scripts/56578");
+const OWN = join(ROOT, "ps4/scripts/56578");
 const ACTIVITIES = join(ROOT, "ps4/fixtures/56578/scripts/activities.txt");
 const STOOD = 300; // s: a last step this long that never ended stood still
 const GO_ON = 1200; // s the simulated player gets
 
 // The folder of an activity's scripts: its own, or that of the world the server's table gives it.
 function scriptsOf(activity) {
+  const SCRIPTS = process.env.D1_REPLAY_SCRIPTS || OWN; // other scripts than this checkout's: an older one's ps4/scripts/56578
   if (existsSync(join(SCRIPTS, activity))) return join(SCRIPTS, activity);
   const row = readFileSync(ACTIVITIES, "utf8").split(/\r?\n/).map((l) => l.trim().split(/\s+/)).find((l) => l[1] === activity);
   return join(SCRIPTS, row?.find((w) => w.startsWith("world="))?.slice(6) ?? activity);
@@ -85,6 +86,16 @@ export async function replay(path, { goOn = GO_ON } = {}) {
   const client = new SimClient(session, { slices: readBundlesFile(bundlesPathFor(hello.activity, process.env)).slices });
   const now = new Course();
   const waits = () => client.threads().filter((x) => !x.waitingOn.startsWith("until time")).map((x) => `${x.name}: ${x.waitingOn}`);
+  // The longest the scripts waited for the same things, cues of music and lines left out.
+  const still = { seconds: 0 };
+  let same = { text: "", from: 0 };
+  const watch = () => {
+    if (client.tickNo % hz !== 0 || now.end !== null) return;
+    const list = waits().filter((w) => !w.startsWith("seq_cue_"));
+    const text = list.join("\n");
+    if (text !== same.text) same = { text, from: client.t };
+    else if (text && client.t - same.from > still.seconds) Object.assign(still, { seconds: Math.round(client.t - same.from), from: Math.round(same.from), step: now.steps.at(-1)?.name, waits: list });
+  };
   let atEnd;
   try {
     // While the recording plays, the simulated player only watches.
@@ -111,6 +122,7 @@ export async function replay(path, { goOn = GO_ON } = {}) {
       if (msg.type === "tick") client.tickNo++;
       client.input(msg);
       now.at(client.t);
+      if (msg.type === "tick") watch();
     }
     atEnd = { step: now.steps.at(-1)?.name, steps: now.steps.length, end: now.end, t: client.t, waits: waits() };
     if (now.end === null && goOn > 0) {
@@ -128,13 +140,14 @@ export async function replay(path, { goOn = GO_ON } = {}) {
   } finally {
     client.close();
   }
-  const same = lines.find((l) => l.out === "scripts")?.hash;
-  return { ...verdict({ was, now, atEnd }), world: hello.activity, scripts: same === undefined ? "rebuilt from a log, its scripts unknown" : same === hashOf(session.scripts) ? "the same scripts as then" : "other scripts than then", seconds: Math.round(t), ms: Date.now() - began, original: was, again: now, atEnd };
+  const hash = lines.find((l) => l.out === "scripts")?.hash;
+  return { ...verdict({ was, now, atEnd }), world: hello.activity, scripts: hash === undefined ? "rebuilt from a log, its scripts unknown" : hash === hashOf(session.scripts) ? "the same scripts as then" : "other scripts than then", seconds: Math.round(t), ms: Date.now() - began, original: was, again: now, still, atEnd };
 }
 
 // What `now` says of `was`. Steps are compared by name: changed scripts may have others between them.
 export function verdict({ was, now, atEnd }) {
   const last = was.steps.at(-1);
+  if (!last || now.steps.length === 0 || last.name === "patrol") return { then: "went on", step: null, seconds_there: 0, now: "goes on", at: null }; // a patrol has no steps to stand in
   const wiped = (last?.wipes ?? 0) >= 3;
   const stood = was.end === null && last !== undefined && (wiped || last.to - last.from >= STOOD || was.errors.length > 0);
   const passed = (steps, end) => end !== null || (steps.some((s) => s.name === last?.name) && steps.at(-1).name !== last.name);
@@ -206,7 +219,7 @@ async function main([verb, a, b, ...rest]) {
     const results = await replayAll(a);
     const before = join(a, "last-results.json");
     const last = existsSync(before) ? JSON.parse(readFileSync(before, "utf8")) : {};
-    writeFileSync(before, JSON.stringify(Object.fromEntries(Object.entries(results).map(([f, r]) => [f, r.now]))));
+    writeFileSync(before, JSON.stringify(Object.fromEntries(Object.entries(results).map(([f, r]) => [f, { now: r.now, still: r.still?.seconds ?? 0 }]))));
     if (json) return say(JSON.stringify(results));
     const list = (title, pick) => {
       const hits = Object.entries(results).filter(([f, r]) => pick(r, last[f]));
@@ -217,7 +230,7 @@ async function main([verb, a, b, ...rest]) {
     list("stood still then, goes on now with a simulated player only", (r) => r.then === "stood" && r.now.endsWith("player"));
     list("still stands still", (r) => r.then === "stood" && r.now === "stands");
     list("went on then, stands still now", (r) => r.then === "went on" && r.now === "stands");
-    list("worse than at the last round", (r, l) => l !== undefined && l !== "stands" && l !== "failed" && ["stands", "failed"].includes(r.now));
+    list("worse than at the last round", (r, l) => l && ((["stands", "failed"].includes(r.now) && !["stands", "failed"].includes(l.now)) || (r.still?.seconds ?? 0) > Math.max(120, 1.5 * l.still)));
     list("could not be played", (r) => r.now === "failed");
     say(`${Object.keys(results).length} recordings`);
     if (Object.values(results).some((r) => r.now === "failed" || (r.then === "went on" && r.now === "stands"))) process.exitCode = 1;
@@ -229,6 +242,10 @@ async function main([verb, a, b, ...rest]) {
     for (const [name, course] of [["then", r.original], ["now", r.again]]) {
       say(`  ${name}: ${course.steps.map((s) => `${s.name} ${Math.round(s.to - s.from)} s${s.wipes ? ` (${s.wipes} wipes)` : ""}`).join(", ")}${course.end !== null ? ", complete" : ""}`);
       for (const e of new Set(course.errors)) say(`    error: ${e}`);
+    }
+    if (r.still.seconds >= 60) {
+      say(`  longest wait for the same: ${r.still.seconds} s from ${r.still.from} s on, in ${r.still.step}`);
+      for (const w of r.still.waits) say(`    ${w}`);
     }
     if (r.now !== "goes on" || r.then === "stood") for (const w of r.atEnd.waits) say(`  at the recording's end it waits: ${w}`);
   }

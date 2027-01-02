@@ -82,6 +82,8 @@ export function eventsOf(log, run, { bundles }) {
     } else if (from === "state" && mission && (m = /^incident (\d+) reported by the client/.exec(text))) push({ incident: Number(m[1]), conn });
     else if (from === "state" && party && (m = /^public instance .*: incidents \[([\d, ]+)\] → mission/.exec(text))) {
       for (const id of m[1].split(", ")) push({ incident: Number(id), conn });
+    } else if (from === "state" && party && (m = /^public instance .*: interaction (0x[0-9a-f]+) → mission/.exec(text))) {
+      push({ use: { type: "interaction", names: [Number(m[1])] }, conn });
     } else if (from === "state" && mission && (m = /^client is now in slice set (\d+)/.exec(text))) push({ area: Number(m[1]) });
     if (from !== "script_bridge" || !mission) continue;
     if ((m = /^script bridge: \w+ mission phase (\d+) "(\w+)"/.exec(text))) {
@@ -113,9 +115,9 @@ export function eventsOf(log, run, { bundles }) {
     else if ((m = /^object .*: Object(Alive|Held) \{ bundle: (\d+), type_index: (\d+), (?:alive|held): (\w+)/.exec(text))) {
       const on = m[4] === "true";
       push({ msg: { type: m[1] === "Alive" ? "object_alive" : "object_held", bundle: Number(m[2]), type_index: Number(m[3]), ...(m[1] === "Alive" ? { alive: on } : { held: on }) } });
-    } else if ((m = /^script bridge: interaction 0x([0-9a-f]+) at (?:Some\(\[([^\]]+)\]\)|None) by (?:Some\("(\w+)"\)|None)/.exec(text))) {
+    } else if ((m = /^script bridge: interaction 0x([0-9a-f]+) at (?:Some\(\[([^\]]+)\]\)|None) by /.exec(text))) {
       const hash = Number.parseInt(m[1], 16);
-      push({ msg: { type: "interaction", names: hash ? [hash] : [], ...(m[3] ? { key: m[3] } : {}), ...(m[2] ? { at: m[2].split(",").map(Number) } : {}) } });
+      push({ use: { type: "interaction", names: hash ? [hash] : [], ...(m[2] ? { at: m[2].split(",").map(Number) } : {}) }, conn });
     }
   }
   out.members = conns;
@@ -154,6 +156,7 @@ export function rebuild(events, { handle, record, slices, members }) {
   const each = (e) => {
     if (e.said) record.output(e.said);
     else if (e.msg) give(e.msg);
+    else if (e.use) give({ ...e.use, key: label(e.conn) });
     else if (e.ready) roll(true);
     else if (e.area !== undefined) area(e.area);
     else if (e.squad && e.live !== undefined) {
