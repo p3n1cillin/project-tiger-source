@@ -186,8 +186,8 @@ int main() {
         for (const char* bad : {R"({"name":"ab"})", R"({"name":"Ada Two"})", R"({"name":"d1t_ABCDEFGHJKMNPQRSTVWXYZ0123456789"})", R"({"name":5})", "{}"}) {
             EXPECT(parseClientAction(std::string(R"({"type":"settings/rename-guardian","payload":)") + bad + "}").type == ActionType::Invalid);
         }
-        EXPECT(parseClientAction(R"({"type":"settings/start-over","payload":{"confirmed":true,"server":"test"}})").type == ActionType::StartOver);
-        for (const char* bad : {R"({"confirmed":true})", R"({"confirmed":true,"server":"elsewhere"})", R"({"confirmed":true,"server":1})"}) {
+        EXPECT(parseClientAction(R"({"type":"settings/start-over","payload":{"confirmed":true,"server":"ours"}})").type == ActionType::StartOver);
+        for (const char* bad : {R"({"confirmed":true})", R"({"confirmed":true,"server":"test"})", R"({"confirmed":true,"server":1})"}) {
             EXPECT(parseClientAction(std::string(R"({"type":"settings/start-over","payload":)") + bad + "}").type == ActionType::Invalid);
         }
         for (const char* bad : {R"({"confirmed":false})", R"({"confirmed":1})", "{}"}) {

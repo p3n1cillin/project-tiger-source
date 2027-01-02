@@ -175,8 +175,8 @@ class SessionScript(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "nt", "the lab scripts' dry runs are Windows paths")
     def test_a_picked_mission_starts_on_this_pc(self):
-        out = self._dry("mission1", "", "this-pc", more=("-Activity", "213"))
-        self.assertRegex(out, r"d1-this-pc-scripts\.py .*--activity 213 ")
+        out = self._dry("mission1", "", "this-pc", more=("-Activity", "166"))
+        self.assertRegex(out, r"d1-this-pc-scripts\.py .*--activity 166 ")
         self.assertIn("d1-full-game.ps1", out)
         self.assertNotIn("would copy", out)        # its world table is its own, not the Tower's
 
