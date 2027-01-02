@@ -313,11 +313,11 @@ describe("Chamber of Night, played with only the messages the activity host send
     });
   }
   it("after a hard wipe with no re-placement, no carry-on line is written for the unplaced wave squad", async () => {
-    const r = await play({ kills: true, maxSeconds: 600, wipe: { name: "sq_troopers_a", after: 9, then: "halt" } });
+    const r = await play({ kills: true, maxSeconds: 215, wipe: { name: "sq_troopers_a", after: 9, then: "halt" } });
     assert.ok(r.wipedAt > 0);
     assert.equal(r.placeTimes.get(r.key("sq_troopers_a")).length, 1, "not placed again");
     assert.equal(r.logs.filter((l) => /the client never reported/.test(l)).length, 0, r.logs.join("\n"));
-    assert.ok(600 - r.wipedAt > 300);
+    assert.ok(215 - r.wipedAt > 60); // after that the ritual goes on without the wizards the silent game never shows
   });
   it("after a hard wipe the re-placed wave squad is reported alive again: no carry-on, the mission completes", async () => {
     const r = await play({ kills: true, maxSeconds: 3000, wipe: { name: "sq_troopers_a", after: 9, then: "normal" } });

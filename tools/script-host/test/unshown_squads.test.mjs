@@ -18,6 +18,7 @@ const CASES = [
   ["act_mars_m01_valley", 4, /^sq_boss_psion_/],
   ["act_mars_m05_warbase", 4, /^sq_wave_1_/],
   ["act_mars_m06_subway", 6, /^pf_warp_gate3\._squad/],
+  ["act_moon_m5_strength", 6, /^sq_dark_ritual$/],
   ["mission_souvenir", 4, /^taken_(?!left_tower|right_tower)/],
 ];
 

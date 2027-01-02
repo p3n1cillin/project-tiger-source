@@ -503,7 +503,7 @@ script sc_ritual():
     specops_moon_anomaly.arm()
     specops_moon_anomaly.cast_by(sq_dark_ritual)
     o_gate_intro.set_device_position(1)
-    sleep_until(sq_dark_ritual.was_reported_alive() or sq_dark_ritual.reports_flowing(), 0.5)
+    sleep_until(sq_dark_ritual.was_reported_alive() or sq_dark_ritual.reports_flowing() and sq_dark_ritual.everyone_standing(), 0.5)
     sleep_until_timeout(sq_dark_ritual.was_reported_alive() and sq_dark_ritual.alive_count() >= ${f.wizardCount}, 60)  # ours: then those the game shows are all there are
     if not sq_dark_ritual.was_reported_alive():
         print("chamber: the game reports other squads, but no wizard 60 s after they were placed: carrying on without them")
