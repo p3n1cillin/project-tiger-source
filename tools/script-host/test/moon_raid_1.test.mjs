@@ -142,7 +142,7 @@ async function phaseRun(phaseIndex) {
   process.env.D1_AH_SCRIPTS_OBJECT_STATES = "1";
   const session = await ActivitySession.create({ activity: "moon_raid_1", bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex, scripts });
   if (knob === undefined) delete process.env.D1_AH_SCRIPTS_OBJECT_STATES;
-  const seen = { phases: [], placed: new Set(), present: new Set(), raised: new Set(), power: new Map(), zones: [], logs: [] };
+  const seen = { phases: [], placed: new Set(), present: new Set(), raised: new Set(), power: new Map(), squads: new Map(), zones: [], logs: [] };
   const take = (out) => {
     for (const m of out) {
       if (m.type === "phase") seen.phases.push(m.name);
@@ -151,6 +151,7 @@ async function phaseRun(phaseIndex) {
       for (const c of m.type === "rows" ? m.changes : []) {
         const name = names.get(`${c.item.bundle >>> 0}:${c.item.typeIndex}`);
         if (c.kind === "squad" && c.state.placedAt != null) seen.placed.add(name);
+        if (c.kind === "squad") seen.squads.set(name, c.state);
         if (c.kind === "object" && c.state.present) seen.present.add(name);
         if (name === "ho_darkness_snare") seen.snare = c.state.filter != null;
         if (c.kind === "triggerGroup") seen.zones.push([name, c.state.state, names.get(`${c.state.volume?.bundle >>> 0}:${c.state.volume?.typeIndex}`)]);
@@ -203,7 +204,7 @@ describe("Crota's End's plates with the assist off", { skip: skipReplay }, () =>
     assert.deepEqual(failures(seen), []);
   });
 
-  it("the Abyss: levels out of order and thrall alive, the plate builds the bridge in 60 s and the party's walk ends the phase", async () => {
+  it("the Abyss: levels out of order and thrall alive, the plate builds the bridge in 80 s and the party's walk ends the phase", async () => {
     const { seen, send, wait } = await phaseRun(1);
     const segments = [0, 1, 2, 3, 4, 5, 6].map((i) => `finale_sigil.specops_abyss_bridge.o_bridge_segment[${i}]`);
     assert.ok(!seen.raised.has("o_door_device_controller"), "shut until somebody is at the finale");
@@ -221,8 +222,12 @@ describe("Crota's End's plates with the assist off", { skip: skipReplay }, () =>
     send("trigger", "pt_thrall_trigger[4]");
     assert.ok(seen.placed.has("sq_thrall_triggered[4]"), "no order between the thrall triggers");
     for (const i of [0, 1, 2, 3]) send("squad_alive", `sq_thrall[${i}]`, { count: 1 });
+    assert.ok(!seen.raised.has("finale_sigil.o_sigil_controller"), "the plate takes the 80 s to fill: not before somebody stands on it");
     send("trigger", "finale_sigil.pt_sigil");
-    assert.ok(seen.placed.has("sq_ogres") && seen.raised.has("o_door_device_controller"));
+    assert.ok(seen.placed.has("sq_ogres") && seen.raised.has("o_door_device_controller") && seen.raised.has("finale_sigil.o_sigil_controller"));
+    assert.equal(seen.squads.get("sq_ogres").task, 0, "the ogre goes for the plate, not for the far side");
+    assert.equal(seen.power.get(segments[0]), 0, "the first segment 20 s after the plate");
+    wait(19);
     assert.deepEqual([seen.power.get(segments[0]), seen.power.get(segments[1])], [1, 0], "one segment at a time");
     wait(5);
     assert.ok(seen.placed.has("sq_knights_finale") && seen.placed.has("sq_thrall_triggered[3]"), "sword knights and thrall fight the party at the plate");
@@ -241,6 +246,32 @@ describe("Crota's End's plates with the assist off", { skip: skipReplay }, () =>
     wait(30);
     assert.deepEqual(seen.phases.at(-1), "raid1_lens_bridge_phase");
     assert.deepEqual(failures(seen), []);
+  });
+
+  it("the Abyss: every thrall that falls is made up for at once, while the others stand", async () => {
+    const { seen, send, wait } = await phaseRun(1);
+    send("trigger", "pt_grid_level_2");
+    const own = { bundle: 0xf72adf7f, type_index: 29 }; // two other bundles have a row of this name
+    const bodies = () => seen.squads.get("sq_thrall[2]").bodies;
+    send("squad_alive", "sq_thrall[2]", { ...own, count: 8 });
+    const asked = bodies();
+    send("squad_tally", "sq_thrall[2]", { ...own, tally: [1, 0] });
+    wait(3);
+    assert.equal(bodies(), asked + 1, "one fell, one more comes");
+    send("trigger", "pt_thrall_trigger[4]");
+    send("squad_tally", "sq_thrall[2]", { ...own, tally: [3, 1] });
+    wait(3);
+    assert.equal(bodies(), asked + 4, "the level's own go on beside those of a hole");
+    send("squad_alive", "sq_thrall[2]", { ...own, count: 0 });
+    send("squad_alive", "sq_thrall[2]", { ...own, count: 8 });
+    wait(3);
+    assert.equal(bodies(), asked + 4, "a count that falls to 0 for a moment is nobody dead");
+    assert.deepEqual(failures(seen), []);
+  });
+
+  it("the Abyss says its own line, and none of another encounter's", () => {
+    const text = readFileSync(`${FOLDER}/es/moon_raid_1/moon_raid_1/raid1_abyss_maze.es`, "utf8");
+    assert.deepEqual(text.match(/announce\("0x\w+"\)/g), ['announce("0xF3F82210")']);
   });
 });
 
