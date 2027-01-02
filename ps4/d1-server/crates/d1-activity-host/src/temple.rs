@@ -6,7 +6,7 @@
 //!
 //! Before the eight Iron Lords' statues stands an interaction each, "Attune Memory of ...", for the quests Still Among Us.
 //!
-//! Known (56578 content): the rows of bundle `0x2D745A7A` below, where the fire and the statues stand, and whose each statue is
+//! Known (56578 content): the rows of bundle `0x2D745A7A` below, where the fire stands, and whose each statue is
 //! (the text of its interaction, which the client shows only while the lord's flag, 6247 to 6254, is on). Community sources: the
 //! token's use at the fire, and that the way is open while the Iron Banner is on.
 //!
@@ -30,17 +30,18 @@ const GROUP: u32 = 0x2D74_5A7A;
 /// `fire_pit_0_interactable`, and where the content places it.
 const FIRE: i16 = 8;
 const FIRE_PLACE: [f32; 3] = [-125.1, -65.0, 2.1];
-/// `statue_1_interactable` to `statue_8_interactable`, from row 12 on: the word a use is counted by, and where it stands.
+/// `statue_1_interactable` to `statue_8_interactable`, from row 12 on: the word a use is counted by, and the incident the client
+/// reports it as. That one is Timur's was seen (2 January 2027); the eight names of the client's table differ in the last digit alone.
 const STATUES: i16 = 12;
-const STATUE_PLACES: [(&str, [f32; 3]); 8] = [
-    ("statue_timur", [-192.0, -162.9, 10.7]),
-    ("statue_perun", [-211.2, -142.5, 10.5]),
-    ("statue_gheleon", [-211.4, -149.1, 10.6]),
-    ("statue_radegast", [-178.1, -150.2, 10.5]),
-    ("statue_skorri", [-203.7, -132.1, 10.5]),
-    ("statue_jolder", [-198.5, -162.7, 10.5]),
-    ("statue_felwinter", [-186.0, -160.5, 10.5]),
-    ("statue_silimar", [-209.1, -155.3, 10.5]),
+const STATUE_USES: [(&str, u32); 8] = [
+    ("statue_timur", 3395),
+    ("statue_perun", 3393),
+    ("statue_gheleon", 3394),
+    ("statue_radegast", 3391),
+    ("statue_skorri", 3392),
+    ("statue_jolder", 3389),
+    ("statue_felwinter", 3390),
+    ("statue_silimar", 3396),
 ];
 /// `o_iron_tower_gate` and its device.
 const GATE: i16 = 21;
@@ -50,13 +51,9 @@ const DOORS: [i16; 2] = [58, 59];
 /// Ours: how far from it, in metres, a report may be and still mean it.
 const REACH: f32 = 3.0;
 
-fn near(at: [f32; 3], place: [f32; 3]) -> bool {
-    at.iter().zip(place).map(|(a, b)| (a - b).powi(2)).sum::<f32>() <= REACH * REACH
-}
-
-/// The word for the statue an object used at `at` is, if it is one.
-pub fn statue(at: [f32; 3]) -> Option<&'static str> {
-    STATUE_PLACES.iter().find(|s| near(at, s.1)).map(|s| s.0)
+/// The word for the statue whose use the client reports as `incident`, if it is one.
+pub fn statue(incident: u32) -> Option<&'static str> {
+    STATUE_USES.iter().find(|s| s.1 == incident).map(|s| s.0)
 }
 
 /// Whether the fire of the space with this host id burns a token; it ends with its last connection.
@@ -111,7 +108,8 @@ impl Temple {
 
     /// This client's player used an object standing at `at`, in the space `host`. Whether it was the fire and a token burns now.
     pub fn used(&mut self, host: u64, at: Option<[f32; 3]>) -> bool {
-        at.is_some_and(|p| near(p, FIRE_PLACE)) && !self.banner && !self.fire(host).swap(true, Ordering::Relaxed)
+        let near = at.is_some_and(|p| p.iter().zip(FIRE_PLACE).map(|(a, b)| (a - b).powi(2)).sum::<f32>() <= REACH * REACH);
+        near && !self.banner && !self.fire(host).swap(true, Ordering::Relaxed)
     }
 
     /// This client was told how the doors stand: a full list now would take the gate away.
@@ -138,7 +136,7 @@ impl Temple {
         if first {
             rows.push((KIND_OBJECT, GATE, "object", json!({"incarnation": 1, "present": true})));
             rows.extend(DOORS.map(|row| (KIND_DEVICE, row, "device", device(true))));
-            rows.extend((STATUES..).take(STATUE_PLACES.len()).map(|row| (KIND_OBJECT, row, "object", usable(true))));
+            rows.extend((STATUES..).take(STATUE_USES.len()).map(|row| (KIND_OBJECT, row, "object", usable(true))));
         }
         rows.into_iter().filter_map(|(kind, index, name, state)| self.encode(RowKey { group: GROUP, kind, index }, name, &state, stamp_tick)).collect()
     }
@@ -199,12 +197,18 @@ mod tests {
         assert_eq!(rows(&temple("social_observatory").due(HOST, 400)), shut, "a new space, a new fire");
     }
 
+    /// The names of the eight incidents, hashed (FNV-1, which ends with the last letter), by the digit of their statue.
     #[test]
-    fn each_statue_is_its_own_lords() {
-        for (word, place) in STATUE_PLACES {
-            assert_eq!(statue([place[0] + 1.0, place[1], place[2] + 1.0]), Some(word));
+    fn each_statue_has_the_incident_of_its_number() {
+        let table = include_str!("../../../../fixtures/56578/incidents-56578.tsv");
+        let hash = |incident: u32| {
+            let row = table.lines().find(|l| l.split('\t').next() == Some(&incident.to_string())).unwrap();
+            u32::from_str_radix(row.split('\t').nth(1).unwrap().trim_start_matches("0x"), 16).unwrap()
+        };
+        for (n, (word, incident)) in (b'1'..).zip(STATUE_USES) {
+            assert_eq!(hash(incident) ^ u32::from(n), hash(3395) ^ u32::from(b'1'), "{word}");
         }
-        assert_eq!(statue(FIRE_PLACE), None);
+        assert_eq!((statue(3395), statue(3569)), (Some("statue_timur"), None));
     }
 
     #[test]

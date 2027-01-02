@@ -1780,9 +1780,8 @@ impl ActivityInstance {
         true
     }
 
-    /// The Iron Temple's fire or a statue, used by this player themselves: the fire takes one of their Isenfyre Tokens, and at a
-    /// statue the quest of that Iron Lord counts.
-    fn temple_used(&mut self, image: &[u8]) {
+    /// The Iron Temple's fire, used by this player themselves: it takes one of their Isenfyre Tokens.
+    fn burn_token(&mut self, image: &[u8]) {
         let own = self.joined_identity().and_then(crate::row_encoders::player_key_of_identity);
         if own.is_none() || incident_player(image) != own {
             return;
@@ -1791,8 +1790,13 @@ impl ActivityInstance {
             tracing::info!("⭐ {}: an Isenfyre Token burns, the way to the observatory is open", self.activity_name);
             self.with_joined_rewards("Isenfyre Token", |r, who| r.item_presented(who, crate::temple::TOKEN));
         }
-        let statue = self.temple.as_ref().and(interaction_place(image)).and_then(crate::temple::statue);
-        if let (Some(word), Some((hash, index))) = (statue, self.followed) {
+    }
+
+    /// An Iron Lord's statue in the Iron Temple, used by this player themselves: his quest counts it.
+    fn statue_used(&self, incident: u32, image: &[u8]) {
+        let own = self.joined_identity().and_then(crate::row_encoders::player_key_of_identity);
+        let (Some(word), Some((hash, index))) = (self.temple.as_ref().and_then(|_| crate::temple::statue(incident)), self.followed) else { return };
+        if own.is_some() && incident_player(image) == own {
             self.keep(word, index, |r, who| r.medal(who, word, hash));
         }
     }
@@ -2143,8 +2147,9 @@ impl ActivityInstance {
                             tracing::info!("⭐ {}: the jukebox was used", self.activity_name);
                         }
                         if t == INCIDENT_INTERACTION {
-                            self.temple_used(struct_image);
+                            self.burn_token(struct_image);
                         }
+                        self.statue_used(t, struct_image);
                         if t == INCIDENT_INTERACTION && self.interactable {
                             self.forward_interaction(struct_image);
                         }
@@ -5661,7 +5666,9 @@ mod tests {
         i.temple = crate::temple::Temple::for_world("social_observatory");
         i.followed = Some((0x8A43_DBA2, 398));
         for who in [OWN.swap_bytes(), OWN] {
-            i.on_client_message(&report(who, [-178.1, -150.2, 10.5]), now);
+            let ClientMessage::Other { struct_image, .. } = report(who, [0.0; 3]) else { unreachable!() };
+            let struct_image = incident_image(3391, &struct_image[0xD8..0xD8 + 38]);
+            i.on_client_message(&ClientMessage::Other { user_defined_type: 18, struct_image }, now);
         }
         let until = Instant::now() + Duration::from_secs(5);
         let text = loop {
