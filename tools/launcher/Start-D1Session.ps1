@@ -189,8 +189,9 @@ if ($nativeRun -and -not $knobs['D1_RESOLUTION']) { $knobs['D1_RESOLUTION'] = if
 # The Settings switch "Show what I'm playing in Discord" is D1_LAUNCHER_DISCORD (0 = off; the launcher's own key, so it is in $own).
 if ($own['D1_LAUNCHER_DISCORD'] -eq '0') { $knobs['D1_DISCORD'] = '0' }
 elseif (-not $knobs.Contains('D1_DISCORD') -or $knobs['D1_DISCORD'] -eq '') { $knobs['D1_DISCORD'] = '1' }
-# The Settings switch "Connect straight to other players" (D1_LAUNCHER_DIRECT, 0 = off): the relay client reads D1_DIRECT, the same way.
-$knobs['D1_DIRECT'] = if ($own['D1_LAUNCHER_DIRECT'] -eq '0') { '0' } else { '1' }
+# The Settings switch "Connect straight to other players" (D1_LAUNCHER_DIRECT, 0 = off): the relay client reads D1_DIRECT.
+# In the environment, not a knob: no emulator has it, so a profile drops it and the relay client would never see it.
+$env:D1_DIRECT = if ($own['D1_LAUNCHER_DIRECT'] -eq '0') { '0' } else { '1' }
 # Hosted servers: the relay client writes the live status into the emulator's D1_DISCORD_STATUS_FILE; it gets both knobs by
 # inheriting the boot's environment (Start-D1ContainedBoot.ps1), so nothing is passed to it here.
 if (-not $knobs.Contains('D1_DISCORD_STATE')) {

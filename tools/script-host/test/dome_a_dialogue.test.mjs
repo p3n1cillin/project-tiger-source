@@ -63,7 +63,7 @@ describe("The Dark Within's dialogue script text", () => {
   });
   it("starts the upper dome's line from its trigger, and stops it as the objective ends", () => {
     const upper = readFileSync(join(DIR, `${world}_mission2.esp`), "utf8");
-    assert.match(upper, /announce\(\)\n {4}bundle_8bd80dbe\.upper_line\(\)[\s\S]*stop_upper_line\(\).*\n {4}obj_m1_o2\.finish\(\)/);
+    assert.match(upper, /announce\(\)\n(?: {4}.*nav_point_activate.*\n)? {4}bundle_8bd80dbe\.upper_line\(\)[\s\S]*stop_upper_line\(\).*\n(?: {4}.*nav_point_clear.*\n)? {4}obj_m1_o2\.finish\(\)/);
     assert.match(lines, /sleep_until\(pt_d_o3_s016_start\.is_triggered\(\) or upper_over\)\n {4}if not upper_over:\n {8}seq_d_o3_s016\.start\(\)/);
   });
   it("starts none of the other point-trigger lines", () => {

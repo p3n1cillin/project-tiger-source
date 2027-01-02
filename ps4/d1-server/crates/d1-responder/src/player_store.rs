@@ -1490,7 +1490,7 @@ impl Store {
         out.extend(crate::investment::starter_quest::kiosk_flags(self));
         // The week's modifiers, which find no room in the 50 once the story is done: the Heroic strikes' card named none.
         if crate::modifier_flags_on() {
-            out.extend(d1_bap::modifier_weeks::groups().iter().flat_map(|g| g.flags(now as i64)));
+            out.extend(d1_bap::modifier_weeks::flags(now as i64));
         }
         let mut seen = std::collections::BTreeSet::new();
         out.retain(|f| seen.insert(*f));

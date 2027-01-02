@@ -12,6 +12,7 @@
 # then ends the game after the results (30 follows the #506 scripts' usage, unverified).
 
 quest_apollo_objective scan_gate_objective
+nav_point warp_gate_nav_point
 interactable_incident_listener il_scan
 encounter_handle bundle_fa1c069f
 
@@ -22,11 +23,13 @@ script complete():
 
 script main():
     scan_gate_objective.announce()
+    scan_gate_objective._player_objective.nav_point_activate(warp_gate_nav_point)  # waypoint: by analogy (ours)
     bundle_fa1c069f.place_gate()
     il_scan.bind_scan("0x1364ECDD", "uppergarden_scan_phase.warp_gate_ghost_link")
     il_scan.start_scan()
     sleep_until_timeout(il_scan.is_scanned(), 300)  # open value: ours
     il_scan.stop_scan()
+    scan_gate_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     scan_gate_objective.finish()
     sleep(3)  # open value: ours
     set_activity_complete()

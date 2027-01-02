@@ -9,6 +9,7 @@
 # bay volume of the phase and the tank's invulnerability and damage hop-ons are not written.
 
 strike_oyster_objective kill_tank_generic_objective
+nav_point bay_nav_point
 object bay_entrance_door_object
 object bay_exit_door_object
 encounter_handle bundle_f35bc347
@@ -23,8 +24,10 @@ script main():
     bay_entrance_door_object.set_device_position(1)
     bay_exit_door_object.create()
     kill_tank_generic_objective.announce()
+    kill_tank_generic_objective._player_objective.nav_point_activate(bay_nav_point)  # waypoint: by analogy (ours)
     bundle_f35bc347.begin_tank()
     sleep_until(bundle_f35bc347.tank_cleared())
+    kill_tank_generic_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     kill_tank_generic_objective.finish()
     bay_exit_door_object.set_device_position(1)
 

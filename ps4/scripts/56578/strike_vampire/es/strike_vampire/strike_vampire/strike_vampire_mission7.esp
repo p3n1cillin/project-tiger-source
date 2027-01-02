@@ -7,6 +7,7 @@
 # first leaves the middle and the left side when he leaves it again.
 
 strike_vampire_objective kill_bay_generic_objective
+nav_point depot_nav_point
 object depot_entrance_door_object
 encounter_handle bundle_9f24395b
 encounter_handle strike_vampire  # recorded sequences
@@ -19,8 +20,10 @@ script main():
     depot_entrance_door_object.create()
     depot_entrance_door_object.set_device_position(1)
     kill_bay_generic_objective.announce()
+    kill_bay_generic_objective._player_objective.nav_point_activate(depot_nav_point)  # waypoint: by analogy (ours)
     bundle_9f24395b.begin_boss()
     sleep_until(bundle_9f24395b.boss_cleared())
+    kill_bay_generic_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     kill_bay_generic_objective.finish()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)

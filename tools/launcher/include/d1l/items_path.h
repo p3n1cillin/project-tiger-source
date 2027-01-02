@@ -29,6 +29,13 @@ inline std::wstring itemManagerScript(const std::wstring& rootDir) {
     return dir.empty() ? std::wstring() : dir + L"\\tools\\item_manager\\item_manager.py";
 }
 
+// The Rust item manager (ps4/d1-server's d1-item-manager crate): <exeDir>\bin\item-manager.exe in a
+// release that ships it; "" otherwise. Preferred over the Python script when present.
+inline std::wstring itemManagerExe(const std::wstring& exeDir) {
+    const std::wstring dir = items_detail::withoutTrailingSlash(exeDir);
+    return dir.empty() ? std::wstring() : dir + L"\\bin\\item-manager.exe";
+}
+
 // The port the item manager serves: D1_ITEM_MANAGER_PORT when it is 1-5 digits and 1..65535, else 8777.
 inline std::wstring itemManagerPort(const std::wstring& fromEnvironment) {
     if (fromEnvironment.empty() || fromEnvironment.size() > 5) return L"8777";
@@ -69,13 +76,19 @@ struct ItemsButton {
     bool enabled = false;
     const char* tip = "";
 };
-inline ItemsButton itemsButton(bool ourServers, bool havePython, bool haveScript) {
+// haveExe: the Rust item-manager.exe (preferred; self-contained). Without it the Python script needs
+// both the bundled pythonw.exe and item_manager.py, as before.
+inline ItemsButton itemsButton(bool ourServers, bool haveExe, bool havePython, bool haveScript) {
     if (ourServers) {
         return {false, "Items edits the Guardian stored on this PC. On our servers your Guardian is stored on the "
                        "VPS, and editing it from here is not supported. Choose This PC under Options to use it."};
     }
+    if (haveExe) {
+        return {true, "Opens the item manager for your Guardian on This PC, in your browser. Start the game on This PC "
+                      "and sign in once first."};
+    }
     if (!haveScript) return {false, "The item manager is missing from this folder. Reinstall the release."};
-    if (!havePython) return {false, "This release has no bundled Python (bin\\python), so the item manager cannot start."};
+    if (!havePython) return {false, "This release has no bundled Python (bin\\python) or item-manager.exe, so the item manager cannot start."};
     return {true, "Opens the item manager for your Guardian on This PC, in your browser. Start the game on This PC "
                   "and sign in once first."};
 }

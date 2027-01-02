@@ -603,7 +603,7 @@ emulator build.
 | Raid encounter lists, difficulties and Age of Triumph challenges | `definitions/raids.json` | Raid captures (none for King's Fall or Wrath of the Machine on the 360), or the raids' scripts |
 | Prison of Elders and Challenge of the Elders waves, scoring, threshold 30,000 | `definitions/arenas.json` | Arena captures, or the arena scripts |
 | Archon's Forge tiers and timer | `definitions/arenas.json` | A PS4 capture of Rise of Iron, or its scripts |
-| The Heroic strikes' and the weekly story lists' modifiers by week (the Nightfall's are in the content) | `modifier-weeks.tsv` | A history of the weekly rotation (community archives), checked against a capture |
+| The live modifiers of the Heroic strikes, the weekly story lists and the Challenge of the Elders by week (they do not repeat; the Nightfall, the featured raid and the weekly lists do) | `live-weeks.tsv` | A line for each week, from the live game's weekly reset |
 | "A respawn after a wipe ends it" | `activity_driver.rs` | An eboot read of the hard-wipe handshake, or a capture of a wipe |
 | Engram drop chances, the Light spread and slow zone, decrypt upgrades, the fallback pool | `rewards/placeholders.rs` | Counts from recordings or PS4 captures of Year 3 play (the 360 captures are Year 1) |
 | Legendary Marks weekly cap (100) | `rewards/placeholders.rs` | Rise of Iron patch notes or a capture that reaches the cap |

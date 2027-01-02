@@ -1,0 +1,65 @@
+# Tuesdays, after the live game's weekly reset (09:00 UTC): its Heroic strikes', stories' and Elders' modifiers go into
+# ps4/fixtures/56578/activities/live-weeks.tsv (tools/weeks/live_weeks.py), by one PR that merges itself once the required checks pass.
+# The later runs are for a page that is late; with the week in main or in the open PR they do nothing. A page that is not
+# understood fails the run and changes nothing: the servers then play an older week. A PR opened with this token starts no
+# workflows, so the job starts CI and the conventions check itself, as progress-update does.
+name: Live weeks
+
+on:
+  schedule:
+    - cron: "20 9 * * 2"
+    - cron: "20 13 * * 2"
+    - cron: "20 9 * * 3"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: live-weeks
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.repository == 'p3n1cillin/project-tiger-source'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: auto/live-weeks
+      FILE: ps4/fixtures/56578/activities/live-weeks.tsv
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Add the week and open or update the PR
+        run: |
+          python3 -I tools/weeks/live_weeks.py
+          if git diff --quiet; then exit 0; fi
+          python3 -m unittest -q tests.test_live_weeks
+          pr="$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$pr" ]; then
+            git fetch -q origin "$BRANCH"
+            if git diff --quiet FETCH_HEAD -- "$FILE"; then echo "#$pr has this week."; exit 0; fi
+          fi
+          title="weeks: the live game's modifiers, $(date -u +%F)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git add "$FILE"
+          git commit -qm "$title"
+          git push -f origin "$BRANCH"
+          if [ -z "$pr" ]; then
+            printf '%s\n' "## What" \
+              "The live game's modifiers of this week, from its public weekly page. Made by .github/workflows/live-weeks.yml." \
+              "" "## Tested" "tests.test_live_weeks; the script checks every name and that the page shows this week." \
+              "" "## Seen in the game" "No." \
+              "" "## Checklist" "- [x] No game material" "- [x] AI-assisted: no (automation)" > "$RUNNER_TEMP/body.md"
+            gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+            pr="$(gh pr view "$BRANCH" --json number --jq .number)"
+          fi
+          gh workflow run ci.yml --ref "$BRANCH"
+          gh workflow run conventions.yml --ref "$BRANCH" -f pr="$pr"
+          gh pr merge "$pr" --squash --auto

@@ -31,12 +31,14 @@ describe("Fallen S.A.B.E.R.: the hallway and the boss (replay, assist off)", { s
     const bodies = new Map();
     const at = new Map(); // object and device rows: the position last ordered, none once taken away
     const done = [];
+    const orders = []; // what the boss was told, one after the other
     const take = (out) => {
       for (const m of out) {
         if (m.type === "activity_complete") done.push(m);
         for (const c of m.type === "rows" ? m.changes : []) {
           const row = c.kind === "squad" && c.item.bundle >>> 0 === CRYPT && crypt.find((r) => r.typeIndex === c.item.typeIndex);
           if (row) bodies.set(row.name, c.state.bodies ?? 0);
+          if (row?.name === "test_squad_anchor") orders.push(c.state.task);
           const thing = ["object", "device"].includes(c.kind) && c.item.bundle >>> 0 === CRYPT && crypt.find((r) => r.typeIndex === c.item.typeIndex);
           if (thing) at.set(thing.name, c.kind === "device" ? c.state.position : c.state.present ? c.state.device?.position ?? 0 : undefined);
         }
@@ -61,7 +63,7 @@ describe("Fallen S.A.B.E.R.: the hallway and the boss (replay, assist off)", { s
     take(session.handle({ type: "start" }));
     take(session.handle({ key: "0", type: "player_spawned" }));
     wait(20);
-    return { at, come, done, health, kill, stage, stand, up, wait };
+    return { at, come, done, health, kill, orders, stage, stand, up, wait };
   };
 
   it("the hallway before the boss holds its own Fallen, and no Shank of the boss", async () => {
@@ -121,6 +123,17 @@ describe("Fallen S.A.B.E.R.: the hallway and the boss (replay, assist off)", { s
     kill("test_squad_anchor");
     wait(10);
     assert.deepEqual(["o_cover_stage3", "o_capacitor_1", "o_arc_a", "o_arc_horiz_a"].map((n) => at.get(n)), [0, 0, undefined, undefined], "all quiet");
+  });
+
+  it("it gets the order of each stage, and not only the first", async () => {
+    const { health, orders, wait } = await boss();
+    health(1);
+    assert.equal(orders.at(-1), 0, "boss_stage1");
+    health(0.6);
+    assert.equal(orders.at(-1), 1, "boss_stage2");
+    wait(10);
+    health(0.3);
+    assert.equal(orders.at(-1), 2, "boss_stage3");
   });
 
   it("a boss that dies at once calls nobody more", async () => {

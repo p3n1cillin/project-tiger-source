@@ -7,6 +7,7 @@ pub mod client;
 pub mod direct;
 pub mod frame;
 pub mod keys;
+pub mod measure;
 pub mod mux;
 pub mod pc;
 pub mod peer;

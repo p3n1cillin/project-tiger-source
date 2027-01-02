@@ -239,8 +239,8 @@ pub fn grant_activity_rewards(store: &mut dyn RewardStore, character: CharacterI
             }
             continue;
         }
-        // #1285: only as part of a weekly bonus. Lists without the marker name it too, and would
-        // pay it on every clear.
+        // #1285: with a weekly marker, as part of that bonus. The lists without one (the week's Crucible
+        // playlist, Iron Banner) pay it once a week, as they do the other items they name.
         let treasure = (*display == TREASURE_OF_AGES && bonus_limit.is_some()).then_some(display);
         match t.reward_display.get(display).or(treasure) {
             Some(item) if *value > 0 => {
@@ -257,8 +257,7 @@ pub fn grant_activity_rewards(store: &mut dyn RewardStore, character: CharacterI
                 }
                 g.currencies.push(r);
             }
-            // Treasure of Ages is #1285's, above.
-            _ if *value > 0 && *display != TREASURE_OF_AGES && t.items.get(display).is_some_and(|d| !d.instanced) => {
+            _ if *value > 0 && t.items.get(display).is_some_and(|d| !d.instanced) => {
                 note(&mut g.rules, "loot.weekly_items");
                 if !items_open {
                     continue;
@@ -599,7 +598,7 @@ mod tests {
     }
 
     #[test]
-    fn the_first_weekly_story_clear_pays_marks_and_a_treasure_of_ages() {
+    fn a_treasure_of_ages_comes_once_a_week() {
         // #1285: the Earth and Moon weekly story playlist.
         let mut s = store();
         let done = ActivityOutcome { completed: true, seed: Some(1), ..Default::default() };
@@ -609,9 +608,14 @@ mod tests {
         let g = grant_activity_rewards(&mut s, CHARACTER, 24_471_899, &done).unwrap();
         assert!(g.currencies.is_empty());
         assert_eq!(held(&s), (20, 1));
-        // A list with no weekly marker does not pay one.
-        grant_activity_rewards(&mut s, CHARACTER, 468_325_937, &done).unwrap();
-        assert_eq!(held(&s).1, 1);
+        // Combined Arms and Mayhem Rumble as the week's Crucible playlist: no marker, once a week each.
+        for (playlist, n) in [(468_325_937, 2), (468_325_937, 2), (2_877_811_433, 3), (2_877_811_433, 3)] {
+            grant_activity_rewards(&mut s, CHARACTER, playlist, &done).unwrap();
+            assert_eq!(held(&s).1, n, "{playlist}");
+        }
+        s.now += 7 * 86_400;
+        grant_activity_rewards(&mut s, CHARACTER, 2_877_811_433, &done).unwrap();
+        assert_eq!(held(&s).1, 4, "a new week");
         // The client has a place for it, so the adapter delivers it rather than keeping it.
         assert!(crate::content::item_index(TREASURE_OF_AGES).and_then(crate::content::bucket_of).is_some());
     }

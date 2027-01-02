@@ -113,6 +113,9 @@ class HostedStatus(unittest.TestCase):
             self.assertNotIn(word, relay)
         session = (ROOT / "tools" / "launcher" / "Start-D1Session.ps1").read_text(encoding="utf-8")
         self.assertIn("$env_['D1_DISCORD_STATUS_FILE'] = $statusFilePath", session)
+        # no emulator has this one: as a knob the profile dropped it, and no Windows player was ever connected directly (until 0.1.49)
+        self.assertIn("$env:D1_DIRECT = if ($own['D1_LAUNCHER_DIRECT'] -eq '0') { '0' } else { '1' }", session)
+        self.assertNotIn("$knobs['D1_DIRECT']", session)
 
 
 class Setting(unittest.TestCase):

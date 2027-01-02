@@ -82,8 +82,8 @@ One run of the live capture hides and shows the bridges' pieces with the device'
 (inferred from that run: 0 gone, 1 there); `set_device_power()` sends it. The Hellmouth's eight pieces are made as the phase
 starts, hidden at the descent, powered one every 4 s from the plate and then raised to 1. The Abyss' seven are made unpowered
 with the maze and powered one every 8.6 s from its plate. The lens bridge's seven are made unpowered, powered one every 3 s (ours)
-from a held plate, raised once all are there and unpowered when it falls. The Abyss' exit door and sigil controller rise when
-somebody is at the finale (ours: what that run waited for is not seen). The power needs the row knobs
+from a held plate, raised once all are there and unpowered when it falls. The Abyss' exit door and sigil controller rise as
+somebody stands on its plate (ours: what that run waited for is not seen), its first piece comes 20 s later. The power needs the row knobs
 (`D1_AH_SCRIPTS_ROWS_ACTIVITIES`); without them the pieces are seen from the start and only rise.
 
 The Abyss ends at a wall. The server moves the party from there to the Bridge itself (`D1_AH_SCRIPTS_HOST_MOVES`), as the capture's server does.
@@ -108,7 +108,7 @@ inferred.
 comes at her sides, or in Crota's waves, while more than `full` (18) of that fight are left. The same party then has the Wizards at 29 and 22, and at most
 32 units with Crota. What the original did with those who are left is not known.
 
-**The Abyss (ours, after players of the original):** the thrall of the last three places the party reached keep coming, 24 at most, because whoever stands
+**The Abyss (ours, after players of the original):** for every thrall that falls another comes at once, of the level the party is on and of the last hole it passed, 24 at most; whoever stands
 further back only takes the room. While the bridge builds, thrall and cursed thrall come at the plate without end, and twice two sword knights; as it stands the
 Weight of Darkness is off for everybody.
 

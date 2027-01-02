@@ -300,7 +300,7 @@ impl InstanceGroup {
     /// `slot` left the instance, or its game starts over. Somebody has to say what is left in its slots: the one who carries
     /// on where it was, or anybody.
     fn release_slots_of(&mut self, slot: usize, area: Option<usize>) {
-        if self.social && !self.hands_over {
+        if self.social {
             tracing::info!("⭐ shared instance: peer slot {slot} left the social space: nothing is left in its entity slots");
             return self.slots.vanish(slot);
         }
