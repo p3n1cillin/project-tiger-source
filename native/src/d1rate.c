@@ -619,9 +619,12 @@ static void follow_frame(float dt) {
     on = atomic_exchange(&g_follow_on, follow) || on;
     if (follow || on) override_byte(follow && runs);  // at the limit the byte is left alone
     pthread_mutex_unlock(&g_clk_m);
-    if (now != before)
-        d1_log("[rate] frame limit %u: the clock steps %u a second (was %u), %s", limit, now, before,
+    static u32 said;  // small steps come a few times a second: only those of a twentieth and more, and every change of kind
+    if (now != before && (follow != on || g_low != low || abs((int)now - (int)said) * 20 >= (int)said)) {
+        d1_log("[rate] frame limit %u: the clock steps %u a second (was %u), %s", limit, now, said ? said : before,
                follow ? "one tick a frame" : g_low ? "paced at 30, two ticks a frame" : "the limit is paced again");
+        said = now;
+    }
 }
 
 // One tick a frame: what the frame record and the clock take from the accumulator (count, step) is that tick too.
@@ -1229,7 +1232,7 @@ static void* rate_thread(void* a) {
     u64 last_flips = d1_flip_count();
     int mode = guard_mode();
     int have = 0, slow = 0, good = 0, mem_reports = 0;
-    double sum_ticks = 0, sum_game = 0, sum_t = 0, slow_t = 0;
+    double sum_ticks = 0, sum_game = 0, sum_t = 0, slow_t = 0, last_sec = 0;
     u64 sum_flips = 0;
     for (;;) {
         usleep(500000);
@@ -1254,10 +1257,14 @@ static void* rate_thread(void* a) {
         write_immediates(clock_rate(), 1);  // the clock is set up again after loads
         pthread_mutex_unlock(&g_clk_m);
         if (!rate || (n && n != rate && n == (u32)g_target)) rate = n;
-        if (have && ticks >= last_ticks && n && (!g_clock_hooks_ok || !prev_n || n == prev_n)) {
-            double tps = (ticks - last_ticks) / dt, game = tps * tick;
+        double sec = g_clock_hooks_ok ? d1clock_now(&g_clock, (const volatile void*)c) : 0;
+        if (have && ticks >= last_ticks && n) {
+            double passed = (ticks - last_ticks) * tick;
+            // the rate may have changed in between: what the ticks really lasted, unless the clock was set in between
+            if (g_clock_hooks_ok && sec >= last_sec && sec - last_sec < 2 * dt) passed = sec - last_sec;
+            double tps = (ticks - last_ticks) / dt, game = passed / dt;
             g_stat_tps = (float)tps; g_stat_speed = (float)game;
-            sum_ticks += ticks - last_ticks; sum_game += (ticks - last_ticks) * tick; sum_t += dt;
+            sum_ticks += ticks - last_ticks; sum_game += passed; sum_t += dt;
             sum_flips += flips - last_flips;
             if (game < 0.97) slow_t += dt;
             if (guard_mode() != mode) {  // switched in F10
@@ -1266,7 +1273,7 @@ static void* rate_thread(void* a) {
                 slow = good = 0;
                 if (mode != 2 && n != (u32)g_target && !atomic_load(&g_follow_on)) request_rate((u32)g_target);
             }
-            if (mode == 1 && tps >= 2 && !atomic_load(&g_follow_on)) {  // the clock stands still in loading and menus
+            if (mode == 1 && n == prev_n && tps >= 2 && !atomic_load(&g_follow_on)) {  // the clock stands still in loading and menus
                 if (game < 0.97) {
                     good = 0;
                     if (++slow >= 3 && n > 30) {
@@ -1292,7 +1299,7 @@ static void* rate_thread(void* a) {
                 }
             }
         }
-        last = t; last_ticks = ticks; last_flips = flips; prev_n = n; have = 1;
+        last = t; last_sec = sec; last_ticks = ticks; last_flips = flips; prev_n = n; have = 1;
         if (t >= log_at) {
             if (sum_t > 0 && sum_ticks > 0)
                 d1_log("[rate] last %.0f s: %.1f frames/s, the engine at %u ticks/s took %.1f a second, game time %.2fx real (%.0f s slower than real)",
