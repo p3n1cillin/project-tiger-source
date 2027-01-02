@@ -165,6 +165,18 @@ describe("The Iron Tomb: the escape", { skip }, () => {
     });
   }
 
+  it("the doors are made open and only then shut: none is seen to open", async () => {
+    const w = await running();
+    w.advance(10);
+    w.stand(OUT, 1);
+    w.advance(5);
+    for (const d of DOORS) {
+      // a new object's first write holds its components back; channels[2] is [stamp, 1 = there at once, position]
+      const moves = w.states(d).filter((s) => s.present && s.device).map((s) => [s.device.position, s.commands?.[0]?.device?.channels[2][1] === 1]);
+      assert.deepEqual(moves, [[1, true], [0, false]], d);
+    }
+  });
+
   it("a late joiner who is not out holds the others no longer than the clock, and no door shuts on him", async () => {
     const w = await running(2);
     w.stand(OUT, 2);

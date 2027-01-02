@@ -717,12 +717,13 @@ def end_escape():
 def seal():
     sc_seal.wake()
 
-# Everybody is out: the doors slam shut. They are made only now, open (1, as the doors of other worlds), so they never stand in the way
+# Everybody is out: the doors slam shut. They are made only now, already open (1, as the doors of other worlds; snapped,
+# as a created object stands at 0 and would be seen to open first), so they never stand in the way
 # before; and so is the debris, as whether it shuts a way is not known.
 script sc_seal():
     for door in [seraph_giant_door1_object, seraph_giant_door2_object, seraph_main_door_left_object, seraph_main_door_right_object]:
+        door.snap_device_position(1)
         door.create()
-        door.set_device_position(1)
     escape_siva_debris_object.create()
     sleep(1)
     for door in [seraph_giant_door1_object, seraph_giant_door2_object, seraph_main_door_left_object, seraph_main_door_right_object]:

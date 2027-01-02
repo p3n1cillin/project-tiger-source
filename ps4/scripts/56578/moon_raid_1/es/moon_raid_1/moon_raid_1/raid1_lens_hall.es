@@ -48,12 +48,13 @@ int left_over = 4          # the next thrall come when this few are left
 bool over = false
 
 def furnish():
+    # Open until they are shut: snapped, or each is made shut and seen to open.
+    no_wall_device_1.snap_device_position(1)
     no_wall_device_1.create()
-    no_wall_device_1.set_device_position(1)
+    no_wall_device_2.snap_device_position(1)
     no_wall_device_2.create()
-    no_wall_device_2.set_device_position(1)
+    no_door_device.snap_device_position(1)
     no_door_device.create()
-    no_door_device.set_device_position(1)
     no_chest.create()
     pt_enc_start.reset()
     pt_enc_end.reset()

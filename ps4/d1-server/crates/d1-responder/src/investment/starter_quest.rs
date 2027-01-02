@@ -141,8 +141,8 @@ const RISE_OF_IRON: (u32, [u16; 3]) = (0x1854_6b24, [387, 388, 601]);
 const HUSK_LINE: u32 = 0xe1db_58b6;
 
 /// The most items [`settle`] can give at once: each line above, a class line's start and its level step,
-/// a subclass's start and its full grid, [`PASSED_REWARD`], [`BUYS`], [`ARMSDAY`], [`WEEKDAYS`] [`TWO_GUARDIANS`]' level and three SIVA Engines.
-pub(super) const STARTS_MAX: usize = STARTS.len() + 6 + BUYS.len() + ARMSDAY.len() + WEEKDAYS.len() + 1 + 3;
+/// a subclass's start and its full grid, [`PASSED_REWARDS`], [`BUYS`], [`ARMSDAY`], [`WEEKDAYS`] [`TWO_GUARDIANS`]' level and three SIVA Engines.
+pub(super) const STARTS_MAX: usize = STARTS.len() + 6 + BUYS.len() + ARMSDAY.len() + WEEKDAYS.len() + PASSED_REWARDS.len() + 1 + 3;
 
 /// Each class's own quest, `(class, the line to 30, the line to 40)`: the first follows the starter quest,
 /// the second the first.
@@ -180,11 +180,17 @@ const WAITS: &str = "investment.quest_waits";
 /// two visits to the Reef, the return to the Tower, the braziers of the Iron Temple) are passed over, until arrivals are handled.
 const PASSED: [(u32, u32); 5] = [(RISE_OF_IRON.0, 3), (0x79eb_42ad, 0), (0x3fe5_f79c, 1), (0x3fe5_f79c, 5), (0x3fe5_f79c, 11)];
 
-/// The only passed step with a reward of its own: Fruit of the Garden's "A Hero's Return" lists a primary weapon, which the
-/// Stranger gives at the Tower. `(line, step, item)`; the item is not in the content of the step, it is the one of this scene.
-const PASSED_REWARD: (u32, u32, u32) = (0x3fe5_f79c, 11, 261_727_865); // The Stranger's Rifle
-/// The character attribute that says it was given.
-const PASSED_PAID: &str = "investment.strangers_rifle";
+/// The weapons a step's own scene gives, which no content of the step and no sale names: `(line, step, item, level, the character
+/// attribute that says it was given)`. Which step gives which is from the wikis of the time (Destinypedia, for Thorn the Fandom
+/// one); the level is the one the weapon collection has for it (vendor-sales.tsv, vendor 42; that the scene's is the same is ours).
+/// Fruit of the Garden's "A Hero's Return" lists a primary weapon, which the Stranger gives at the Tower.
+const PASSED_REWARDS: [(u32, u32, u32, i32, &str); 5] = [
+    (0x3fe5_f79c, 11, 261_727_865, super::packages::NO_SALE, "investment.strangers_rifle"), // The Stranger's Rifle
+    (RISE_OF_IRON.0, 10, 1_623_420_384, 52, "investment.young_wolfs_howl"), // The Iron Tomb: The Young Wolf's Howl
+    (0x0e16_1b98, 8, 3_564_229_425, 52, "investment.gjallarhorn"), // Beauty in Delivery: Gjallarhorn
+    (0x2614_73d0, 2, 1_758_882_169, 52, "investment.khvostov"), // A Khvostov Rising: Khvostov 7G-0X
+    (LIGHT_IN_THE_DARK, 4, 3_904_467_563, 52, "investment.thorn"), // Where It Began, the line's last step: Thorn
+];
 
 const LINES: &str = include_str!("../../../../../fixtures/56578/vendor/quest-lines.tsv");
 const TURN_INS: &str = include_str!("../../../../../fixtures/56578/vendor/quest-turnins.tsv");
@@ -659,16 +665,18 @@ pub(super) fn settle(s: &mut Snapshot, template: &[u8], notes: &mut Vec<String>)
     super::bounties::live_order(&mut s.log);
 }
 
-/// [`PASSED_REWARD`], once, to who is past its step; with no room for it the next [`settle`] tries again.
-fn pay_passed(s: &mut Snapshot, template: &[u8]) -> Option<String> {
-    let (line, step, item) = PASSED_REWARD;
-    let past = is_done(s, line) || held_line(s, line).is_some_and(|h| h.1 > step);
-    if !past || s.attribute(PASSED_PAID).is_some() {
-        return None;
-    }
-    let soid = s.give_instance(crate::content::item_index(item)?, template.to_vec()).ok()?;
-    s.set_attribute(PASSED_PAID, true.into());
-    Some(format!("quest {line:#010x}: step {step}'s reward {item} given as {soid:#x}"))
+/// [`PASSED_REWARDS`], once each, to who is past the step; with no room for one the next [`settle`] tries again.
+fn pay_passed(s: &mut Snapshot, template: &[u8]) -> Vec<String> {
+    PASSED_REWARDS.iter().filter_map(|&(line, step, item, level, paid)| {
+        let past = is_done(s, line) || held_line(s, line).is_some_and(|h| h.1 > step);
+        if !past || s.attribute(paid).is_some() {
+            return None;
+        }
+        let content = crate::content::item_index(item)?;
+        let soid = s.give_instance(content, super::packages::at_level(template, content, level)).ok()?;
+        s.set_attribute(paid, true.into());
+        Some(format!("quest {line:#010x}: step {step}'s reward {item} given as {soid:#x}"))
+    }).collect()
 }
 
 /// `(content index, instance)` of every item in the Quests slots.
@@ -2265,31 +2273,34 @@ mod tests {
         assert!(s.minted.is_empty());
     }
 
-    /// Our servers, 29 Dec: "A Hero's Return" is passed over, and its weapon was never given.
+    /// Our servers: "A Hero's Return" is passed over, and its weapon was never given (29 Dec); nor was any at The Iron Tomb (2 Jan).
     #[test]
-    fn who_is_past_a_heros_return_has_the_strangers_rifle_once() {
-        let (line, step, item) = PASSED_REWARD;
-        let rifle = crate::content::item_index(item).unwrap();
-        let count = |s: &Snapshot| bucket_slots(s, crate::content::bucket_of(rifle).unwrap()).filter(|h| h.0 == rifle).count();
-        let at = |step| {
-            let mut s = as_class(0);
-            crate::investment::snapshot::tests::with_instance(&mut s, line_step(line, step).unwrap(), 0x780, vec![0; el::BYTES]);
-            s.minted = vec![0x9001, 0x9002];
-            s
-        };
-        assert_eq!(pay_passed(&mut at(step - 1), &T), None);
-        let mut s = at(step + 1);
-        assert!(pay_passed(&mut s, &T).is_some());
-        assert_eq!((count(&s), pay_passed(&mut s, &T)), (1, None));
-        let mut full = at(step + 1);
-        full.minted.clear();
-        assert_eq!(pay_passed(&mut full, &T), None);
-        full.minted = vec![0x9003];
-        assert!(pay_passed(&mut full, &T).is_some(), "given later when it could not be now");
-        let mut done = as_class(0);
-        done.minted = vec![0x9004];
-        mark_done(&mut done, line);
-        assert!(pay_passed(&mut done, &T).is_some());
+    fn who_is_past_a_step_has_the_weapon_of_its_scene_once() {
+        for (line, step, item, _, _) in PASSED_REWARDS {
+            let weapon = crate::content::item_index(item).unwrap();
+            let count = |s: &Snapshot| bucket_slots(s, crate::content::bucket_of(weapon).unwrap()).filter(|h| h.0 == weapon).count();
+            let at = |step| {
+                let mut s = as_class(0);
+                crate::investment::snapshot::tests::with_instance(&mut s, line_step(line, step).unwrap(), 0x780, vec![0; el::BYTES]);
+                s.minted = vec![0x9001, 0x9002];
+                s
+            };
+            assert!(pay_passed(&mut at(step), &T).is_empty(), "{line:#x}: still to do");
+            if has_next(line, step) {
+                let mut s = at(step + 1);
+                assert_eq!(pay_passed(&mut s, &T).len(), 1, "{line:#x}");
+                assert_eq!((count(&s), pay_passed(&mut s, &T).len()), (1, 0));
+                let mut full = at(step + 1);
+                full.minted.clear();
+                assert!(pay_passed(&mut full, &T).is_empty());
+                full.minted = vec![0x9003];
+                assert_eq!(pay_passed(&mut full, &T).len(), 1, "given later when it could not be now");
+            }
+            let mut done = as_class(0);
+            done.minted = vec![0x9004];
+            mark_done(&mut done, line);
+            assert_eq!((pay_passed(&mut done, &T).len(), count(&done)), (1, 1), "{line:#x}");
+        }
     }
 
     #[test]

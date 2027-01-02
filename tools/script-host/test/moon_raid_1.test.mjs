@@ -293,7 +293,7 @@ describe("Crota's End's finale when the client does not count him", { skip: skip
 describe("Crota's End's hall", () => {
   it("shuts the door to its chest after a while", () => {
     const t = readFileSync(join(FOLDER, "es/moon_raid_1/moon_raid_1/raid1_lens_hall.es"), "utf8");
-    assert.deepEqual(t.match(/no_door_device\.set_device_position\(\d\)/g), ["no_door_device.set_device_position(1)", "no_door_device.set_device_position(0)"]);
+    assert.deepEqual(t.match(/no_door_device\.\w+_device_position\(\d\)/g), ["no_door_device.snap_device_position(1)", "no_door_device.set_device_position(0)"]);
     assert.match(t, /script sc_chest_door\(\):\n {4}sleep\(chest_seconds\)\n {4}no_door_device\.set_device_position\(0\)/);
   });
 });

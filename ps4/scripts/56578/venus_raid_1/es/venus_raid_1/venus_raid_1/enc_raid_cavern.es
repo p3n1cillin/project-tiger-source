@@ -52,10 +52,11 @@ def furnish():
         o.create()
     reward_obvious.create()
     reward_vault.create()
+    # Open until they are shut: snapped, or each is made shut and seen to open.
+    o_obvious_door.snap_device_position(1)
     o_obvious_door.create()
-    o_obvious_door.set_device_position(1)
+    o_vault_door.snap_device_position(1)
     o_vault_door.create()
-    o_vault_door.set_device_position(1)
     t_kill_obvious.deactivate()
     t_kill_vault.deactivate()
     count = path_points()
