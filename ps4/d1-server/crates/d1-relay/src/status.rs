@@ -11,6 +11,7 @@
 
 use crate::mux::OutQueue;
 use crate::frame::{Frame, MAX_STATUS};
+use crate::measure::Measure;
 use d1_status::{Badge, Status, Writer, IMAGES};
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -87,7 +88,7 @@ fn send(out: &OutQueue, s: &Status) -> bool {
 }
 
 /// Keep the client told until its session is gone. A set that never answers is told nothing.
-pub async fn push(dialed: Arc<Dialed>, out: OutQueue, ah: SocketAddr, badge: Badge, stale: Duration) {
+pub async fn push(dialed: Arc<Dialed>, measure: Arc<Measure>, out: OutQueue, ah: SocketAddr, badge: Badge, stale: Duration) {
     let sock = match UdpSocket::bind("0.0.0.0:0").await {
         Ok(s) if s.connect(ah).await.is_ok() => s,
         _ => return tracing::warn!("Discord status: no socket to ask the set with"),
@@ -97,7 +98,10 @@ pub async fn push(dialed: Arc<Dialed>, out: OutQueue, ah: SocketAddr, badge: Bad
     let mut tick = tokio::time::interval(EVERY);
     while !out.gone() {
         tick.tick().await;
-        let Some(answer) = ask(&sock, &dialed.peers()).await else {
+        let asked = Instant::now();
+        let answer = ask(&sock, &dialed.peers()).await;
+        measure.host(asked.elapsed());
+        let Some(answer) = answer else {
             if sent.is_some() && answered.elapsed() >= stale && send(&out, &d1_status::orbit().badged(badge)) {
                 sent = None; // the next real answer is sent, whatever it says
             }
@@ -106,6 +110,7 @@ pub async fn push(dialed: Arc<Dialed>, out: OutQueue, ah: SocketAddr, badge: Bad
         answered = Instant::now();
         let orbit = || dialed.signed_on.load(Ordering::Relaxed).then(d1_status::orbit);
         let Some(now) = answer.status.or_else(orbit).map(|s| s.badged(badge)) else { continue };
+        measure.activity(&now.details);
         if sent.as_ref() != Some(&now) && send(&out, &now) {
             sent = Some(now);
         }
@@ -188,7 +193,7 @@ mod tests {
     async fn a_set_that_stops_answering_is_shown_as_orbit_until_it_answers_again() {
         let set = UdpSocket::bind("127.0.0.1:0").await.unwrap();
         let (out, mut rx) = crate::mux::out_queue();
-        let task = tokio::spawn(push(Arc::default(), out, set.local_addr().unwrap(), Badge::Solo, Duration::from_secs(3)));
+        let task = tokio::spawn(push(Arc::default(), Arc::default(), out, set.local_addr().unwrap(), Badge::Solo, Duration::from_secs(3)));
         let mut buf = [0u8; 512];
         let answer = br#"{"status":{"details":"Dust Palace"}}"#;
         let mut seen = Vec::new();
