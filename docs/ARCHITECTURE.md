@@ -1,4 +1,89 @@
-# How a run fits together
+# How Project Tiger fits together
+
+Two places to play, one set of server programs, one set of rules for both.
+
+| | **Our servers** | **This PC** |
+| --- | --- | --- |
+| Who is there | everybody | you |
+| Where the servers run | a machine we run | your own PC |
+| Guardians | kept by us | kept on your PC, separate |
+| Mods | those that give nobody an advantage | all |
+| TIM (move, equip, lock) | yes | yes |
+| Item manager (gives items), tester tools | no | yes |
+| Needs the internet | yes | no |
+
+There are no keys, codes or server lists. The launcher has these two choices and **Play**. Windows, Linux and Mac work the same, and
+where one can't do something yet, the launcher says so.
+
+```mermaid
+flowchart LR
+    subgraph PC["A player's PC"]
+        L[Launcher] --> G[Game + mods]
+        G --> C[Relay client]
+        S1["Server programs<br/>(This PC, or hosting in an outage)"]
+    end
+    W["Website<br/>who you are, where to connect, status"]
+    subgraph M["Our servers: one world"]
+        R[Relay] --> S2[Server programs]
+        S2 --> D[(Guardians)]
+    end
+    B["Standby<br/>copy of the Guardians"]
+    L -- "asks at every start" --> W
+    C -- "This PC" --> S1
+    C -- "Our servers" --> R
+    C <-. "straight to the players you are with" .-> P[Other players' PCs]
+    D -- "copied all the time" --> B
+```
+
+## Rules everything follows
+
+1. **One build.** Our servers, This PC and a PC that hosts in an outage run the same programs with the same scripts. What differs is settings,
+   never a second version of the code. A mission fixed once is fixed in all three.
+2. **The game only talks to its own PC.** The relay client decides where that goes. Servers can move, fail or change without the game being
+   started again and without a new launcher.
+3. **The address is looked up, never built in.** The launcher asks the website at each start.
+4. **A Guardian has one home.** Only one machine may write it. Nothing made on This PC, or on a player's PC in an outage, goes into Our servers.
+5. **The server decides what is allowed.** A switch in the launcher or a mod is a convenience. Giving items is refused by Our servers
+   themselves, and mods that change play are refused by the mod runtime.
+6. **Everything important is automatic.** If a player would have to choose, type or approve something to keep playing, the design is wrong.
+7. **One source.** Names, mission status and mods are written down once in this repository, and the site, Discord and launcher are made from it.
+
+## When something fails
+
+Each step takes over from the one before it. The player sees one line of text at most.
+
+| What fails | What happens | What can be lost |
+| --- | --- | --- |
+| The direct path between two players | the same data goes through our relay, which always carries it too | nothing |
+| One server program | it is started again, and the games sign in again | the activity that was running |
+| The machine | the strongest PC of the players hosts until ours is back ([how](players-pcs-take-over.md)) | the activity, and what is earned meanwhile |
+| The machine, for longer | the standby takes over Our servers with the copied Guardians | the last minute before it failed |
+| The website | who plays goes on playing, and the last known address is used | nothing |
+| The internet | This PC works without it | nothing |
+
+**Two machines must never both be Our servers.** The website keeps one record: which machine it is, and a number that goes up with each change.
+The machine in charge renews it. The standby takes it only when the record has run out *and* it can't reach the machine itself. A machine that
+comes back and finds a higher number does not open: it keeps its Guardians aside and becomes the standby. If only the website is gone, nothing changes hands.
+
+## Growing
+
+A **world** is one relay, one set of server programs and the players in it, 32 at most. One world is enough for now, and one is what we run:
+players in different worlds can't meet, so a second one too early makes the game emptier.
+
+| When | Then |
+| --- | --- |
+| a world is often above 24 players | a second world on the same machine |
+| the machine is above 60 % of its processor or memory at busy times | a bigger one, or a second machine |
+| many players far away have slow connections, and enough of them to fill a world | a machine in that region |
+
+A world has a name from the start, in the record and in the address the website gives out, so adding one changes no launcher. With more than one,
+the website picks: where your friends are, else the fullest one with room near you. The Guardians then stay in one place, and a world borrows
+one while it is played.
+
+*Built: one world, direct paths, players' PCs taking over. Being built: the two-choice launcher, no keys, setting up a machine with one command,
+the standby. Designed only: more than one world.*
+
+## How a run fits together
 
 Destiny was built to talk to Bungie's servers, so on its own it stops at the title screen. This
 project runs the original PS4 game (CUSA00219, executable build 56578) in an emulator and points it
@@ -24,7 +109,7 @@ flowchart LR
     H -- "control file" --> A
 ```
 
-## The pieces
+### The pieces
 
 | Piece | What it does | Where |
 | --- | --- | --- |
@@ -36,7 +121,7 @@ flowchart LR
 | **Run harness** | Starts the emulator and servers on a contained network, records evidence, and can play the first mission with nobody at the pad. | [`tools/ps4_setup`](../tools/ps4_setup) (`d1-agr-run.ps1`, `Start-D1ContainedBoot.ps1`), [`lab/tower-route`](../lab/tower-route/README.md) |
 | **Analysis tools** | Package readers, static analysis of the executable, live-memory readers. | `d1-pkg`, `d1-eboot`, `d1-live`, `d1-scope`, [`tools/`](../tools) |
 
-## How a mission is served
+### How a mission is served
 
 1. **Sign-on and characters.** The client signs on through the responder and asks for its account,
    characters and inventory. The answers are RSAT objects, delivered as *QueueZ* families
@@ -73,7 +158,7 @@ flowchart LR
 What a run looked like, step by step, is in the dated [notes](../notes/README.md). The newest notes
 are the most accurate.
 
-## Tests and inputs
+### Tests and inputs
 
 - **No game files needed** for most tests:
   - the Python suites in `server/`, `scripts/`, `tests/` and `tools/content_capture/`;
