@@ -30,7 +30,7 @@ export const spec = {
       name: "phase_hive_shore",
       region: "hive_shore",
       short: "the shore, the cave (the start)",
-      comment: `the start, so once the party is ready the activity goes live here. Two objectives in the order one run of the live capture shows them, both active in slice 120: obj_m7_o1a (a volume with its own trigger; that it is done when the party is in the volume is inferred from the row names) and obj_m7_o1b (no trigger of its own). The shore's bundle (${SHORE}, served on the entry to slice 120) holds the fights: its first squad (sq_hive_entrance_thrall01) is placed as the first objective starts, and the cave squads in the order that run shows them change (the Fallen servitor and cave squads, the two Hive cave squads, then the two last Fallen cave squads) as the second starts, which is done once they are dead (ours: which objective a squad belongs to and what counts are not observed). The phase's fallback monitor (pm_obj_m7_o1a_fallback) and the spots further on end it too (ours); the o1a fallback volume and the o1b volume are not written.`,
+      comment: `the start, so once the party is ready the activity goes live here. Two objectives in the order one run of the live capture shows them, both active in slice 120: obj_m7_o1a (a volume with its own trigger; that it is done when the party is in the volume is inferred from the row names) and obj_m7_o1b (no trigger of its own). The shore's bundle (${SHORE}, served on the entry to slice 120) holds the fights: its first squad (sq_hive_entrance_thrall01) is placed as the first objective starts, and the cave squads in the order that run shows them change (the Fallen servitor and cave squads, the two Hive cave squads, then the two last Fallen cave squads) as the second starts, which is done once the Servitor is dead (its text asks for the Servitor). The phase's fallback monitor (pm_obj_m7_o1a_fallback) and the spots further on end it too (ours); the o1a fallback volume and the o1b volume are not written.`,
       objectives: ["obj_m7_o1a", "obj_m7_o1b"],
       monitors: ["pm_obj_m7_o1a_fallback"],
       encs: [SHORE, REFINERY],
@@ -123,7 +123,7 @@ def begin_cave():
 # placed with the others, as before, and no timer is guessed.
 script sc_cave():
 ${cave.map((n) => `    ${e.P(n)}`).join("\n")}
-    sleep_until(${e.D(...cave)})
+    sleep_until(${e.D("sq_fallen_servitor")})  # the goal names the Servitor alone
     cave_done = true
 
 def cave_cleared():

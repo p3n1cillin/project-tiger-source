@@ -105,6 +105,27 @@ class Aim(unittest.TestCase):
         up = [statistics.mean(p.off_target(900 + k / 45, 20.0, 0.0, primary)[1] for k in range(20000)) for primary in (True, False)]
         self.assertAlmostEqual(up[0] - up[1], people.HEAD_UP, delta=0.03)
 
+    def test_in_the_air_and_up_close_the_aim_is_worse(self):
+        for kind in SLOW_TO_FAST:
+            def off(dist, air):
+                p = average(kind)
+                p.new_target(0.0)
+                p.head = False
+                return statistics.pstdev(p.off_target(2 + k / 45, dist, 6.0, air=air)[0] for k in range(20000)) / dist
+            self.assertGreater(off(20.0, True), 2 * off(20.0, False), kind)
+            self.assertGreater(off(6.0, False), 1.5 * off(20.0, False), kind)              # the same run is a faster swing there
+
+    def test_they_turn_before_they_aim(self):
+        p = average('sweat')
+        p.new_target(0.0)
+        p.hand = [0.0, 0.0]
+        self.assertFalse(p.on_target(0.0, 2.0), 'behind them')
+        self.assertTrue(p.on_target(0.3, -0.2))
+        self.assertAlmostEqual(p.hand[0], -0.2, msg='what was left of the turn is not skipped')
+        self.assertTrue(p.on_target(0.4, 0.1))
+        self.assertAlmostEqual(p.hand[0], -0.2)
+        self.assertTrue(3.0 <= average('casual').turn(0.0) < p.turn(0.0) <= 6.5)
+
     def test_the_first_flick_is_worse(self):
         for kind in SLOW_TO_FAST:
             first, later = [], []

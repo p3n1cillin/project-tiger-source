@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 BODYLAB = Path(__file__).parents[1] / 'lab/crucible-bots/bodylab'
 sys.path.insert(0, str(BODYLAB))
@@ -55,6 +56,22 @@ class WatcherTests(unittest.TestCase):
             self.assertTrue(m.newest_watcher())
             Path(m.WATCHER_FILE).write_text('1', encoding='utf-8')
             self.assertFalse(m.newest_watcher(), 'another process id is the newest')
+
+
+class LeftBehind(unittest.TestCase):
+    def test_bots_without_a_route_stay_near_you_in_every_kind_of_activity(self):
+        m = load('matchbots')
+        import routes
+        ran = []
+        with mock.patch.multiple(m, mod_cfg=dict, say=mock.Mock(), end_leftovers=mock.Mock(), brains_running=mock.Mock(return_value=False), invite=mock.Mock(),
+                                 ensure_mesh=mock.Mock(), py=lambda *a, **k: ran.append(a) or (0, '')), mock.patch.object(routes, 'route_for') as route:
+            def leash(kind, walk=None):
+                route.return_value = (walk, 'made up')
+                ran.clear()
+                m.one_pve('no_such_world', kind, 0)
+                return [o for o in next(a for a in ran if a[0] == 'brainsrun.py') if o.startswith('leash=')]
+            self.assertEqual([leash(k) for k in ('strike', 'story', 'patrol', 'raid', 'arena')], [['leash=40']] * 4 + [['leash=30']])
+            self.assertEqual(leash('strike', 'RUN'), [], 'they lead along a route')
 
 
 class WalkTests(unittest.TestCase):

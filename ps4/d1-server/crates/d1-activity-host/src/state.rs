@@ -443,12 +443,12 @@ pub fn incident_serial(image: &[u8]) -> Option<u32> {
     body_bits(image, 0, 32).map(|v| v as u32)
 }
 
-/// How many Orbs of Light a `player_created_orb` report is about: 1 to 7, the 31 bits behind the player's record (155 reports on our
-/// servers, 1 January 2027: seven values, each with an incident of its own beside it). One for a body that has none.
+/// How many Orbs of Light a `player_created_orb` report is about: the whole number behind the player's record, its sign bit the
+/// other way round. 497 reports of 1 and 2 January 2027: 1 to 7, each with incidents of its own beside it. One for a body that has none.
 pub fn incident_orbs(image: &[u8]) -> u32 {
     let len = image.get(0xD4..0xD8).map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap()) as usize);
-    let made = (len * 8 >= INCIDENT_PLAYER_END + 31).then(|| body_bits(image, INCIDENT_PLAYER_END, 31)).flatten();
-    made.filter(|n| (1..=7).contains(n)).unwrap_or(1) as u32
+    let made = (len * 8 >= INCIDENT_PLAYER_END + 32).then(|| body_bits(image, INCIDENT_PLAYER_END, 32)).flatten();
+    made.map(|n| n ^ 1 << 31).filter(|n| (1..=7).contains(n)).unwrap_or(1) as u32
 }
 
 /// Runs `pay` if `conn` is the connection that counts this kill report, known by (reporting player, killer, serial). A client

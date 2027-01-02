@@ -2136,7 +2136,7 @@ impl PublicHost {
                 // Stream O3: the player's destination, for the responder's bubble placement.
                 if let Some(d) = Destination::from_world_name(world) {
                     if let Ok(mut r) = self.registry.lock() {
-                        r.note_mission(&self.identity, d);
+                        r.note_mission(&self.identity, d, host_id, world);
                         crate::public_registry::sync_with_responder(&mut r);
                     }
                 }

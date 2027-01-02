@@ -270,7 +270,7 @@ script sc_cave():
     place_squads([sq_hive_cave_right01], [])
     place_squads([sq_fallen_cave04a], [])
     place_squads([sq_fallen_cave04b], [])
-    sleep_until(squads_dead([sq_fallen_servitor, sq_fallen_cave02, sq_fallen_cave03, sq_hive_cave_left01, sq_hive_cave_right01, sq_fallen_cave04a, sq_fallen_cave04b], []))
+    sleep_until(squads_dead([sq_fallen_servitor], []))  # the goal names the Servitor alone
     cave_done = true
 
 def cave_cleared():

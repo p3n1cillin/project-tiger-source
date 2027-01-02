@@ -14,7 +14,7 @@ use crate::checkpoints::CharacterId;
 use crate::incident_catalog::{fnv1, IncidentCatalog};
 use crate::rows::RowKey;
 use crate::pvp::Millis;
-use crate::state::{body_bits, incident_player, incident_player_record, incident_spawned, incident_victim, kill_credit, kill_facts, player_incident_body, PlayerRecord};
+use crate::state::{body_bits, incident_orbs, incident_player, incident_player_record, incident_spawned, incident_victim, kill_credit, kill_facts, player_incident_body, PlayerRecord};
 
 /// One map's rows for the modes that play for something.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -193,6 +193,7 @@ const ABOUT_A_PLAYER: u8 = 3;
 const ABOUT_A_USE: u8 = 15;
 const ABOUT_A_CAPTURE: u8 = 6;
 const ABOUT_A_SPAWN: u8 = 13;
+const ABOUT_ORBS: u8 = 30;
 const ABOUT_A_CREST: u8 = 37;
 
 /// What a client's report (udt 18) says: its incidents' names, and whom its body names.
@@ -210,6 +211,8 @@ pub struct Heard {
     pub assists: Vec<CharacterId>,
     /// What a kill's report says of it, for the bounties ([`kill_facts`]).
     pub of: Vec<u32>,
+    /// How many Orbs of Light the player made.
+    pub orbs: u32,
 }
 
 impl Heard {
@@ -230,6 +233,10 @@ impl Heard {
             }
             Some(ABOUT_A_SPAWN) => heard.players = incident_spawned(image).into_iter().map(u64::from_be_bytes).collect(),
             Some(ABOUT_A_CAPTURE) => heard.players = takers(image),
+            Some(ABOUT_ORBS) => {
+                heard.players = incident_player(image).into_iter().map(u64::from_be_bytes).collect();
+                heard.orbs = incident_orbs(image);
+            }
             Some(ABOUT_A_CREST) => [heard.killer, heard.victim] = crest(image, &mut heard.players),
             _ => {}
         }
@@ -351,6 +358,9 @@ pub(crate) mod tests {
         assert_eq!((body.len(), body_bits(&image, 99, 6), crate::state::incident_sender(&image)), (14, Some(20), Some(0xD1A0_0000_0000_0042u64.to_be_bytes())));
         assert_eq!(Said::Plain("pvp_game_start").body(head.clone()), head);
         let c = catalog();
+        // The Orbs of one blow: the record, then the number with its sign bit the other way round.
+        let orbs = |n: u64| Heard::read(&Bits::head().player(5, 17).put(1 << 31 | n, 32).image(&[563, 2777, 227, 315]), &c);
+        assert_eq!([orbs(1), orbs(3), orbs(7)].map(|h| (h.players, h.orbs)), [(vec![5], 1), (vec![5], 3), (vec![5], 7)]);
         // A player's: the record of the client's report, behind the host's own head.
         let heard = Heard::read(&Bits::head().player(0x0102_0304_0506_0708, 17).image(&[1020]), &c);
         let said = Said::Player("pvp_singularity_flag_capture", heard.record.unwrap());

@@ -91,12 +91,12 @@ of it assist waits (20 s each) where a player would be the real wait.
 - Which of the two variants of each fight a run gets: every squad of the launch tubes, the throne and the eye and bay of the moon bay also has an `_alt` copy, with no rule picking one in the rows. The plain set is placed, ours.
 - What the `ketch` objective asks beyond reaching its volume, and where the boss of the throne stands relative to it, are ours.
 - The teleporter up to the ketch stands from the start and is never ordered, and the bay's side door is made and never ordered: both by analogy with the recording of `strike_vampire`, which has the same objects in the same places. That a party aboard ends the ketch step, and that the boss does not come to the teleporter once it is there: ours, as in `strike_vampire`. Not seen in game in this version.
-- The launch tubes' gates and the bay and depot doors are created and opened as their phase or fight starts (stand-in, ours): nothing in the rows says what opens them.
+- The launch tubes' gates move as in the recording of `strike_vampire` (the two exits with the tube's squads); the bay and depot doors are created and opened as their phase or fight starts (stand-in, ours).
 
 ## Not written (open items)
 
 - The `_alt` variants of every fight and their AI objectives (`obj_launchtubes_hive_alt`, `obj_moonthrone_*_alt`, `obj_moonbay_tank_alt`).
-- The launch tubes' three siva turrets (power nodes, generators, mounts, destruction hop-ons), the six tendril clouds, the eighteen bone traps and `o_gate_blocker`; the waypoint monitor and volume (`pm_waypoint`, `tv_waypoint`) and the phase's action points.
+- The launch tubes' three siva turrets (power nodes, generators, mounts, destruction hop-ons), the six tendril clouds, the eighteen bone traps; the waypoint monitor and volume (`pm_waypoint`, `tv_waypoint`) and the phase's action points.
 - What the gateway's Hive ship brings (`sq_gateway_hive_drop`): it flies in, waits and leaves (`strike-gen/ships.mjs`). From the content: the ways and their markers. Inferred: that the ways are its own (they are the only ones of the bundle) and that it is a Hive ship (its name). Ours: the 12 s wait and at most 40 s for a flight; the squads placed beside it stay on the ground as before.
 - The throne's non-combat boss, the two dropship squads with their enter and exit paths, the boss-flee performance, the boss teleport and non-combat states, the turret prefab, the five tendril clouds.
 - The bay's two door devices and bubble shield, the 82 anti-cheese objects with their monitors and volumes, the teleports and their hop-ons, the damage and invulnerability hop-ons, the spider tank's state, the dropship passengers, the 28 tendril clouds, the control volume, the spawn-override volume and the kill volumes.

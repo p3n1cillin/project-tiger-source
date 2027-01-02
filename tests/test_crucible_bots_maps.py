@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import re
 import struct
 import subprocess
 import sys
@@ -126,6 +127,28 @@ class AtTheStartOfAMatch(InAFolder):
         ran, said = self.match(mock.Mock(side_effect=subprocess.TimeoutExpired('navmaps.py', 120)))
         self.assertEqual(ran, ['navmaps.py'])
         self.assertIn('goes on without it', said)
+
+    def test_every_script_the_bots_start_finds_the_ones_beside_it(self):
+        """The release's Python (-P) does not look beside the script: no walking map was ever made there, and the bots stood where they came in."""
+        names = sorted(set(re.findall(r"py\('(\w+)\.py'", (BODYLAB / 'matchbots.py').read_text(encoding='utf-8'))))
+        self.assertIn('navmaps', names)
+        code = 'import runpy, sys\ntry: runpy.run_path(sys.argv[1])\nexcept SystemExit: pass\nimport session'
+        for name in names:
+            with self.subTest(name):
+                r = subprocess.run([sys.executable, '-P', '-c', code, str(BODYLAB / f'{name}.py')], capture_output=True, text=True, timeout=60)
+                self.assertEqual(r.returncode, 0, r.stderr)
+
+
+class Alone(InAFolder):
+    def test_the_programs_that_read_the_packages_find_their_neighbours(self):
+        """The release's Python does not look beside the script (as with -I): no zones and no spawn points were read there, and both sides stood up around
+        the player (0.1.49)."""
+        for name in ('modeplaces.py', 'navmaps.py'):
+            run = 'import runpy, sys; sys.argv = ["x", "no_such_world"]\ntry: runpy.run_path(' + repr(str(self.folder / name)) + ', run_name="__main__")\nexcept SystemExit: pass\nimport session, navmaps'
+            for other in BODYLAB.glob('*.py'):
+                (self.folder / other.name).write_bytes(other.read_bytes())               # (what they write is written beside them)
+            got = subprocess.run([sys.executable, '-I', '-c', run], capture_output=True, text=True, timeout=60)
+            self.assertNotIn('ModuleNotFoundError', got.stderr, name)
 
 
 class Joined(unittest.TestCase):

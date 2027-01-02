@@ -66,6 +66,15 @@ const near = (at, want, what) => assert.ok(at >= want && at <= want + 1.5, `${wh
 const fight = (from, to) => FIGHT.flatMap((n) => [[from, "alive", REFINERY, n], [to, "dead", REFINERY, n]]);
 
 describe("The Ruling House, its servitors (replay, assist off)", { skip }, () => {
+  it("the cave's goal is done with its servitor, whoever else still stands", async () => {
+    const cave = ["sq_fallen_cave02", "sq_fallen_cave03", "sq_hive_cave_left01", "sq_hive_cave_right01", "sq_fallen_cave04a", "sq_fallen_cave04b"];
+    const events = [[5, "trigger", SHORE, "pt_cave_spawn"], ...[SERVITOR, ...cave].map((n) => [12, "alive", SHORE, n])];
+    const without = await play(events, { phaseIndex: 0, seconds: 50 });
+    assert.equal(without.phases.phase_refinery, undefined, "the servitor still stands");
+    const seen = await play([...events, [30, "dead", SHORE, SERVITOR]], { phaseIndex: 0, seconds: 50 });
+    assert.ok(seen.phases.phase_refinery > 30, `the refinery's phase: ${seen.phases.phase_refinery}`);
+  });
+
   it("the refinery's servitor stands there from the start", async () => {
     const seen = await play([], { seconds: 30 });
     assert.ok(seen.servitor < 15, `the servitor: ${seen.servitor}`);

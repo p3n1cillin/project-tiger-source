@@ -337,8 +337,8 @@ script sc_32_patrol_terminal():
 # Slice set 32: patrol_loot_vex_all_weapon, then patrol_kill_vip_hobgob_low, then patrol_scan_weap_1, then patrol_kill_enemy, then com_patrol_race_complex, and again
 @startup()
 script sc_32_patrol_terminal_1():
-    int turn = 0
-    bundle_989b80a8.patrol_terminal_1.mission_is(4)
+    int turn = 1
+    bundle_989b80a8.patrol_terminal_1.mission_is(1)
     while true:
         sleep_until(bundle_989b80a8.patrol_terminal_1.used() or busy)
         if not busy:
@@ -373,8 +373,8 @@ script sc_32_patrol_terminal_1():
 # Slice set 32: patrol_kill_vip_mino_low, then patrol_scan_fwc_1, then patrol_kill_enemy_1, then com_patrol_race_complex, then patrol_loot_vex_all_armor_a, and again
 @startup()
 script sc_32_patrol_terminal_2():
-    int turn = 0
-    bundle_989b80a8.patrol_terminal_2.mission_is(1)
+    int turn = 1
+    bundle_989b80a8.patrol_terminal_2.mission_is(5)
     while true:
         sleep_until(bundle_989b80a8.patrol_terminal_2.used() or busy)
         if not busy:
@@ -453,8 +453,8 @@ script sc_72_patrol_terminal():
 # Slice set 72: com_patrol_race_fallen_caldera, then patrol_loot_fallen_all_armor_a, then patrol_kill_vip_mino_ent, then patrol_scan_do_1, then patrol_kill_enemy, then patrol_sighting_caldera, then com_patrol_taken_hunt_draksis, and again
 @startup()
 script sc_72_patrol_terminal_1():
-    int turn = 0
-    bundle_96a02967.patrol_terminal_1.mission_is(8)
+    int turn = 4
+    bundle_96a02967.patrol_terminal_1.mission_is(2)
     while true:
         sleep_until(bundle_96a02967.patrol_terminal_1.used() or busy)
         if not busy:
@@ -497,8 +497,8 @@ script sc_72_patrol_terminal_1():
 # Slice set 80: patrol_loot_vex_all_armor_b, then patrol_kill_vip_hobgob_eng, then patrol_scan_crypt, then patrol_kill_enemy, then patrol_sighting_headlands, and again
 @startup()
 script sc_80_patrol_terminal():
-    int turn = 0
-    bundle_002ade5c.patrol_terminal.mission_is(4)
+    int turn = 4
+    bundle_002ade5c.patrol_terminal.mission_is(6)
     while true:
         sleep_until(bundle_002ade5c.patrol_terminal.used() or busy)
         if not busy:
@@ -641,8 +641,8 @@ script sc_120_patrol_terminal():
 # Slice set 120: patrol_kill_vip_serv_arc, then patrol_scan_crypt_1, then patrol_kill_enemy, then patrol_sighting_plaza, then patrol_loot_fallen_all_weapon, and again
 @startup()
 script sc_120_patrol_terminal_1():
-    int turn = 0
-    bundle_df9b907e.patrol_terminal_1.mission_is(1)
+    int turn = 2
+    bundle_df9b907e.patrol_terminal_1.mission_is(2)
     while true:
         sleep_until(bundle_df9b907e.patrol_terminal_1.used() or busy)
         if not busy:
@@ -677,8 +677,8 @@ script sc_120_patrol_terminal_1():
 # Slice set 160: patrol_loot_fallen_all_armor_a, then patrol_kill_vip_mino_ent, then patrol_scan_shader, then patrol_kill_enemy, then patrol_sighting_shat, and again
 @startup()
 script sc_160_patrol_terminal():
-    int turn = 0
-    bundle_145ba144.patrol_terminal.mission_is(4)
+    int turn = 4
+    bundle_145ba144.patrol_terminal.mission_is(6)
     while true:
         sleep_until(bundle_145ba144.patrol_terminal.used() or busy)
         if not busy:

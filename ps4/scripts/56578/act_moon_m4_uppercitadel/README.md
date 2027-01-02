@@ -63,7 +63,7 @@ Order is `capture` except the last phase, which is inferred (above). The objecti
 | # | Phase row | Region (slice set) | Objectives (row group) | Encounter | The phase |
 |---|---|---|---|---|---|
 | 1 | `phase_m4_hellmouth_goto` | `accelerator` (8) | goto the Hellmouth | none | ready, then the goto bound to the phase's location row (`hellmouth`) |
-| 2 | `phase_m4_hellmouth` | `hellmouth` (16) | henge goto, henge kill | `enc_hellmouth_amb1` | the henge goto (volume), then the henge waves of `enc_hellmouth_amb1`, the kill done when both have fallen (the prince's wave is never carried on) |
+| 2 | `phase_m4_hellmouth` | `hellmouth` (16) | henge goto, henge kill | `enc_hellmouth_amb1` | the henge goto (volume), then the henge waves of `enc_hellmouth_amb1`, the kill done when both have fallen |
 | 3 | `phase_m4_uppercitadel_goto` | `uppercitadel` (96) | goto the Upper Citadel | none | the goto bound to the phase's location row (`uppercitadel`) |
 | 4 | `phase_m4_uppercitadel` | `uppercitadel` (96) | trigger, clear, relic | `enc_uppercitadel_m4` | the overlook and chain room squads placed with the trigger objective, the trigger (volume), clear once they have fallen, the sword placed and taken, or 180 s (ours) |
 | 5 | `phase_m4_uppercitadel_darkness` | `uppercitadel` (96) | kill | `enc_uppercitadel_m4` | the chain room's four waves, behind no volume |

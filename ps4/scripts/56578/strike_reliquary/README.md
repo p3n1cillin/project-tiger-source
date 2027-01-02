@@ -86,7 +86,7 @@ the contain objective before the destructible), then the crypt's fodder objectiv
 |---|---|---|---|---|
 | 1 | `goto_drysea_phase` | `dry_sea` (88) | none | a goto ending in its volume, then the bubble bound to the `hive_shore` location |
 | 2 | `warsat_hiveshore_phase` | `hive_shore` (120) | `enc_hive_shore_reliquary` | the war satellite's three waves |
-| 3 | `goto_hiveshore_phase_reliquary` | `hive_shore` (120) | `enc_hive_shore_reliquary` | the bunker's door (a Ghost scans it, at either side), then the bubble bound to the `mind_a` location |
+| 3 | `goto_hiveshore_phase_reliquary` | `hive_shore` (120) | `enc_hive_shore_reliquary` | the bunker's door (a Ghost scans it, at either side; ours: it opens by itself 45 s after somebody is at it), then the bubble bound to the `mind_a` location |
 | 4 | `access_minda_phase` | `mind_a` (128) | `enc_mind_a_reliquary` | the strike room's Fallen, the grille and the servers under it, the core through the arc tunnel, then the main room (fodder) and its goto |
 | 5 | `fodder_crypt_phase` | `mind_a` (128) | `enc_crypt_reliquary` | the hallway's Fallen, the catwalk volume, a goto ending on entering the crypt |
 | 6 | `kill_crypt_phase` | `crypt` (40) | `enc_crypt_reliquary` | the intro servitors, then the boss and the Shanks he calls in |

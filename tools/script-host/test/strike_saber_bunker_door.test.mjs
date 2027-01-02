@@ -25,7 +25,7 @@ const text = (w, f) => readFileSync(join(SCRIPTS, w, "es", w, w, f), "utf8");
 
 describe("script text", () => {
   it("S.A.B.E.R. shuts the bunker's door, waits for a scan of either side and only then lowers it", () => {
-    assert.match(text(SAB, `${SAB}_mission3.esp`), /shut_shore_door\(\)[^]*il_door_r\.start_scan\(\)\n {4}il_door_l\.start_scan\(\)\n {4}sleep_until\(il_door_r\.is_scanned\(\) or il_door_l\.is_scanned\(\)[^]*lower_shore_door\(\)/);
+    assert.match(text(SAB, `${SAB}_mission3.esp`), /shut_shore_door\(\)[^]*il_door_r\.start_scan\(\)\n {4}il_door_l\.start_scan\(\)[^]*sleep_until\(scanned\(\)[^]*lower_shore_door\(\)/);
   });
 });
 
@@ -142,7 +142,7 @@ describe("Fallen S.A.B.E.R. with the assist off", { skip }, () => {
   it("holds at the shut door until a Ghost has scanned one side, then opens it and completes", async () => {
     const WITHHOLD = 700; // (the Warsat before it takes 240 s here: this client never reports its bar full) script seconds the scan is held back (ours, a replay value)
     const LEFT = "goto_hiveshore_phase_reliquary.gl_hive_door_l", RIGHT = "goto_hiveshore_phase_reliquary.gl_hive_door_r";
-    const whole = await run(SAB, { hold: (name, now) => name === LEFT || (name === RIGHT && now < WITHHOLD) });
+    const whole = await run(SAB, { hold: (name, now) => name === LEFT || ((name === RIGHT || name === "pt_door_entry") && now < WITHHOLD) });
     assert.ok(whole.scan.get(RIGHT) < WITHHOLD - 100 && whole.scan.has(LEFT), "both sides can be scanned well before the report");
     const lowered = whole.door.find(([, position]) => position === 0.45);
     assert.ok(whole.door.every(([t, position]) => position === 1 || t >= WITHHOLD), "shut before the scan");
@@ -151,6 +151,16 @@ describe("Fallen S.A.B.E.R. with the assist off", { skip }, () => {
     assert.ok(whole.complete !== undefined, "activity_complete with the assist off");
     assert.equal(whole.assists, 0);
     assert.deepEqual(whole.logs.filter((t) => /thread \S+ failed|is not a row/.test(t)), []);
+  });
+});
+
+describe("the bunker's door when no Ghost can scan it", { skip }, () => {
+  it("opens by itself 45 s after somebody is at it, and not before", async () => {
+    const AT = 700;
+    const r = await run(SAB, { hold: (name, now) => /gl_hive_door/.test(name) || (name === "pt_door_entry" && now < AT), until: (s) => s.phases.includes("access_minda_phase") });
+    const lowered = r.door.find(([, position]) => position === 0.45)?.[0];
+    assert.ok(lowered >= AT + 44 && lowered < AT + 50, `lowered at ${lowered}`);
+    assert.ok(r.phases.includes("access_minda_phase"));
   });
 });
 
