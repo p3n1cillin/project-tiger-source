@@ -35,7 +35,7 @@ objectives; no names, ids or keys of players) at most twice a second and only wh
 
 ## Recordings (`D1_SCRIPTS_RECORD=<folder>`; off when unset, on on our servers)
 
-The sidecar writes all a mission was told to `<folder>/<activity>.<start>.<process id>.jsonl`, once a second, so a run that
+On on This PC too, where they stay in the run folder (`recordings`) and no report takes them. The sidecar writes all a mission was told to `<folder>/<activity>.<start>.<process id>.jsonl`, once a second, so a run that
 is killed keeps all but its last second. The same input gives the same run ([PROTOCOL.md](PROTOCOL.md)), so that is enough to
 play it again here, as fast as the computer can:
 

@@ -581,10 +581,6 @@ class ProcessSupervisor(unittest.TestCase):
         self.assertTrue(alive(other.pid))
 
 
-FULL_GAME = ('[launch]\nD1_AH_SCRIPTS=0\n[server]\nD1_AH_SCRIPTS=1\nD1_AH_SCRIPTS_SIDECAR=${NODE} sidecar.mjs\n'
-             'D1_AH_PUBLIC_HOST=1\nD1_AH_WORLDS=${FIXTURES}/worlds\n')
-
-
 @needs_linux
 class SystemdStartWait(unittest.TestCase):
     """d1-slot start under systemd, with a stand-in systemctl that answers `show` from a file."""
@@ -631,8 +627,7 @@ class SetRunDryRun(unittest.TestCase):
         (repo / 'ps4' / 'fixtures' / '56578' / 'scripts').mkdir(parents=True)
         (repo / 'ps4' / 'fixtures' / '56578' / 'scripts' / 'activities.txt').write_text('12 act_x\n168 act_x\n', encoding='utf-8')
         (repo / 'ps4' / 'scripts' / '56578' / 'act_x').mkdir(parents=True)
-        (repo / 'ps4' / 'profiles').mkdir(parents=True)
-        (repo / 'ps4' / 'profiles' / 'full-game.env').write_text(FULL_GAME, encoding='utf-8')
+        shutil.copytree(HOSTING.parent / 'profiles', repo / 'ps4' / 'profiles')
         (repo / 'tools' / 'script-host' / 'src').mkdir(parents=True)
         (repo / 'tools' / 'script-host' / 'src' / 'sidecar.mjs').write_text('', encoding='utf-8')
         (t / 'node').write_text('', encoding='utf-8')
@@ -680,7 +675,7 @@ class SetRunDryRun(unittest.TestCase):
         return dict(l.split('=', 1) for l in text.splitlines()), (logs / 'set.log').read_text(encoding='utf-8'), r.stdout
 
     def test_no_set_ever_takes_a_guardian_from_another_store(self):
-        for flags in ([], ['items.on', 'store-lab.on', 'chat.on'], ['together-new.on']):
+        for flags in ([], ['items.off', 'store.off', 'chat.off'], ['together-new.off']):
             for session in SHARED:
                 env, _, _ = self.run_set(session, tester=session, tier='tester', flags=flags)
                 self.assertEqual(env['D1_STORE_IMPORT'], '', (session, flags))
@@ -688,34 +683,34 @@ class SetRunDryRun(unittest.TestCase):
 
     def test_nothing_we_host_runs_the_item_manager_that_gives(self):
         for session in SHARED + ('orbit', 'mission1', 'tower'):
-            env, _, out = self.run_set(session, tester=session, tier='tester', flags=['items.on', 'store-lab.on', 'store-saved-orbit.on'])
+            env, _, out = self.run_set(session, tester=session, tier='tester')
             self.assertNotIn('item_manager', out, session)
             self.assertNotIn('item-manager', out, session)
             self.assertEqual('D1_TIM_BIND' in env, session in SHARED, session)
         self.assertNotIn('item_manager.py', (HOSTING / 'd1-set-run').read_text(encoding='utf-8'))
-        env, _, _ = self.run_set('together', tester='together', tier='tester', flags=['items.on'])
+        env, _, _ = self.run_set('together', tester='together', tier='tester')
         self.assertEqual(env['D1_TIM_BIND'], '127.77.1.1:8777')
         self.assertTrue(env['D1_TIM_SECRET_FILE'].endswith('1.seat'), env['D1_TIM_SECRET_FILE'])
         self.assertTrue(env['D1_TIM_PAGE'].endswith('/private/tim') and env['D1_TIM_NAMES'].endswith('/private/item-names'))
-        env, _, _ = self.run_set('together', tester='together', tier='tester')
+        env, _, _ = self.run_set('together', tester='together', tier='tester', flags=['items.off'])
         self.assertNotIn('D1_TIM_BIND', env)
 
-    def test_crucible_fill_is_in_the_shared_set_only_behind_its_flag(self):
-        for session, flags, expected in (('together', [], None), ('orbit', ['pvp-bots.on'], None), ('together', ['pvp-bots.on'], '1')):
+    def test_crucible_fill_is_in_the_shared_set_only_until_its_flag_file_says_off(self):
+        for session, flags, expected in (('together', [], '1'), ('orbit', [], None), ('together', ['pvp-bots.off'], None)):
             env, _, _ = self.run_set(session, tester=session, tier='tester', flags=flags)
             self.assertEqual(env.get('D1_PVP_BOT_FILL'), expected, (session, flags))
-            self.assertEqual(env.get('D1_BOT_CARDS'), expected, (session, flags))
+            self.assertEqual(env.get('D1_BOT_CARDS') or None, expected, (session, flags))
 
-    def test_chat_is_in_the_shared_set_only_behind_its_flag(self):
-        env, _, out = self.run_set('together')
+    def test_chat_is_in_the_shared_set_only_until_its_flag_file_says_off(self):
+        env, _, out = self.run_set('together', flags=['chat.off'])
         self.assertNotIn('D1_CHAT', env)
         self.assertNotIn('--seat-bind', out)
-        env, _, out = self.run_set('together', flags=['chat.on'])
+        env, _, out = self.run_set('together')
         self.assertEqual((env['D1_CHAT'], env['D1_CHAT_BIND']), ('1', '127.77.1.1:31318'))
         self.assertIn('--seat-bind 127.77.1.1:31317 --mod-forward 127.77.1.1:31318 --seat-secret-file ', out)
         self.assertEqual(env['D1_CHAT_SEAT_BIND'], '127.77.1.1:31319')
         self.assertTrue(env['D1_CHAT_SECRET_FILE'].endswith('1.seat'), env['D1_CHAT_SECRET_FILE'])
-        env, _, out = self.run_set('orbit', flags=['chat.on'])
+        env, _, out = self.run_set('orbit')
         self.assertNotIn('D1_CHAT', env)
         self.assertNotIn('--seat-bind', out)
 
@@ -725,6 +720,7 @@ class SetRunDryRun(unittest.TestCase):
 
     def test_public_events_are_on_in_every_set_until_their_flag_file_says_off(self):
         content = self.t / 'private' / 'patrol-56578'
+        self.completed(True)
         for made in (False, True):
             if made:
                 content.mkdir(parents=True)
@@ -736,17 +732,17 @@ class SetRunDryRun(unittest.TestCase):
                 self.assertEqual((env.get('D1_AH_PUBLIC_AMBIENT') or None, env.get('D1_AH_PUBLIC_PATROL_CONTENT')), (None, None), session)
                 self.assertIn('public events: off', log)
 
-    def test_the_shared_set_makes_a_new_guardian_with_its_flag_and_runs_no_item_manager(self):
-        env, _, _ = self.run_set('together')
-        self.assertNotIn('D1_CREATE_IF_NEW', env)
-        env, log, out = self.run_set('together', flags=['together-new.on', 'items.on', 'store-lab.on'])
+    def test_the_shared_set_makes_a_new_guardian_and_runs_no_item_manager(self):
+        env, _, _ = self.run_set('together', flags=['together-new.off'])
+        self.assertFalse(env.get('D1_CREATE_IF_NEW'))
+        env, log, out = self.run_set('together')
         self.assertEqual(env['D1_STORE_DIR'], self.store.as_posix())   # the relay's own folder for this set
         self.assertEqual((env['D1_CREATE_IF_NEW'], env['D1_CHARACTER_SELECT']), ('1', '1'))
         self.assertIn('together: the shared set', log)
         self.assertNotIn('item-manager:', out)
 
-    def test_mission1_with_the_store_flag_gets_the_full_store(self):
-        env, log, out = self.run_set('mission1', flags=['store-lab.on'])
+    def test_mission1_gets_the_full_store(self):
+        env, log, out = self.run_set('mission1', flags=())
         self.assertEqual(env['D1_STORE'], '1')
         self.assertEqual(env['D1_CREATE_IF_NEW'], '1')
         self.assertEqual(env['D1_REWARDS'], '1')
@@ -766,47 +762,46 @@ class SetRunDryRun(unittest.TestCase):
                          'pick on mission1': dict(session='mission1', activity='168'),
                          'mission1': dict(session='mission1'), 'tower': dict(session='tower')}.items():
             with self.subTest(what):
-                err, log = self.run_set(tier='public', refused=True, flags=['pick-orbit.on', 'new-guardian-orbit.on'], **kw)
+                err, log = self.run_set(tier='public', refused=True, **kw)
                 self.assertIn('may not start', err)
                 self.assertIn('refused: tier public', log)
 
-    def test_mission1_without_the_flag_has_no_store(self):
-        env, _, _ = self.run_set('mission1')
+    def test_mission1_has_no_store_when_its_flag_file_says_off(self):
+        env, _, _ = self.run_set('mission1', flags=['store.off'])
         self.assertNotIn('D1_STORE', env)
 
-    def test_orbit_keeps_a_saved_guardian_only_with_its_flag_and_a_completed_prologue(self):
+    def test_orbit_keeps_a_saved_guardian_with_a_completed_prologue(self):
         self.completed(True)
-        env, log, _ = self.run_set('orbit', flags=['store-lab.on', 'store-saved-orbit.on'])
-        self.assertEqual(env['D1_STORE'], '1')
-        self.assertNotIn('D1_CREATE_IF_NEW', env, 'a saved Guardian in orbit is never created there')
+        env, log, _ = self.run_set('orbit', flags=['new-guardian-orbit.off'])
+        self.assertEqual((env['D1_STORE'], env['D1_CREATE_IF_NEW']), ('1', ''), 'a saved Guardian, and none is made there')
         self.assertIn('store: saved Guardian in orbit', log)
-        env, log, _ = self.run_set('orbit', flags=['store-lab.on'])
-        self.assertNotIn('D1_STORE', env)
+        env, log, _ = self.run_set('orbit', flags=['store.off'])
+        self.assertEqual(env['D1_STORE'], '')
         self.assertNotIn('store: saved', log)
         self.completed(False)
-        env, _, _ = self.run_set('orbit', flags=['store-lab.on', 'store-saved-orbit.on'])
-        self.assertNotIn('D1_STORE', env, 'the prologue is not completed')
+        env, _, _ = self.run_set('orbit', flags=['new-guardian-orbit.off'])
+        self.assertEqual(env['D1_STORE'], '', 'the prologue is not completed')
 
     def test_tower_follows_the_same_rule(self):
         self.completed(True)
-        env, _, _ = self.run_set('tower', flags=['store-lab.on'])
+        env, _, _ = self.run_set('tower', flags=['pick-orbit.off', 'store.off'])
         self.assertNotIn('D1_STORE', env)
-        env, _, _ = self.run_set('tower', flags=['store-lab.on', 'store-saved-tower.on'])
+        env, _, _ = self.run_set('tower', flags=['pick-orbit.off'])
         self.assertEqual(env['D1_STORE'], '1')
         self.assertNotIn('D1_CREATE_IF_NEW', env)
 
     def test_a_picked_mission_runs_store_off_and_armed_from_sign_in(self):
         self.completed(True)
-        env, log, _ = self.run_set('mission1', activity='168', flags=['store-lab.on'])
+        env, log, _ = self.run_set('mission1', activity='168', flags=['pick-orbit.off'])
         self.assertEqual(env['D1_MP_ONE_PLAYER'], '1')   # no store here, but the pick's Guardian is prepared for one account
         self.assertEqual(env['D1_AH_ACTIVITY_REMAP'], '164:168')
         self.assertNotIn('D1_STORE', env)
         self.assertEqual(env['D1_LOOT_GRANT_AT_SIGNIN'], '0x827dbaf0')
         self.assertIn('store: off for pick 168', log)
         self.assertIn('armed from sign-in', log)
-        env, log, _ = self.run_set('mission1', activity='168', flags=['store-lab.on', 'pick-arm.off'])
+        env, log, _ = self.run_set('mission1', activity='168', flags=['pick-orbit.off', 'pick-arm.off'])
         self.assertNotIn('D1_LOOT_GRANT_AT_SIGNIN', env)
-        env, log, _ = self.run_set('mission1', activity='168', flags=['store-lab.on', 'store-pick.on'])
+        env, log, _ = self.run_set('mission1', activity='168', flags=['pick-orbit.off', 'store-pick.on'])
         self.assertEqual(env['D1_STORE'], '1')
         self.assertIn('store current activity 164 queued', log)
 
@@ -814,18 +809,18 @@ class SetRunDryRun(unittest.TestCase):
         self.completed(True)
         ch = self.t / 'current' / 'repo' / 'ps4' / 'fixtures' / '56578' / 'characters'
         gear = ['D1_PROFILE_FILE', 'D1_LOOT_GRANT', 'D1_INVENTORY', 'D1_ROSTER_DIR', 'D1_LOOT_GRANT_ROSTER']
-        off, _, _ = self.run_set('mission1', activity='168', flags=['store-lab.on', 'mission-gear.off'])
+        off, _, _ = self.run_set('mission1', activity='168', flags=['pick-orbit.off', 'mission-gear.off'])
         self.assertEqual(off['D1_SHARED_GEAR_LIGHT'], '385')   # #966
-        plain, log, _ = self.run_set('mission1', activity='168', flags=['store-lab.on'])
+        plain, log, _ = self.run_set('mission1', activity='168', flags=['pick-orbit.off'])
         self.assertEqual({k: plain[k] for k in gear}, {k: off[k] for k in gear}, 'no fixtures in the release: unchanged')
         self.assertIn('no mission-gear fixtures', log)
         (ch / 'grants').mkdir(parents=True)
         (ch / 'grants' / 'profile-mission-gear-th.bin').write_bytes(b'')
         (ch / 'inventory-mission-gear').mkdir()
         (ch / 'roster-mission-gear').mkdir()
-        env, log, _ = self.run_set('mission1', activity='168', flags=['store-lab.on', 'mission-gear.off'])
+        env, log, _ = self.run_set('mission1', activity='168', flags=['pick-orbit.off', 'mission-gear.off'])
         self.assertEqual({k: env[k] for k in gear}, {k: off[k] for k in gear}, 'flagged off: the tutorial gear')
-        env, log, _ = self.run_set('mission1', activity='168', flags=['store-lab.on'])
+        env, log, _ = self.run_set('mission1', activity='168', flags=['pick-orbit.off'])
         self.assertTrue(env['D1_PROFILE_FILE'].endswith('/characters/grants/profile-mission-gear-th.bin'))
         self.assertIn('khvostov-3598.bin|', env['D1_LOOT_GRANT'])
         self.assertTrue(env['D1_LOOT_GRANT'].endswith('/profile-mission-gear-th.bin'))
@@ -836,16 +831,16 @@ class SetRunDryRun(unittest.TestCase):
         self.assertIn('mission gear', log)
         # Plain mission 1, a pick of 164 and the other sessions never take it.
         for session, activity in (('mission1', ''), ('orbit', ''), ('tower', '')):
-            on, _, _ = self.run_set(session, activity=activity, flags=['store-lab.on'])
-            base, _, _ = self.run_set(session, activity=activity, flags=['store-lab.on', 'mission-gear.off'])
+            on, _, _ = self.run_set(session, activity=activity, flags=['pick-orbit.off'])
+            base, _, _ = self.run_set(session, activity=activity, flags=['pick-orbit.off', 'mission-gear.off'])
             self.assertEqual(on, base, session)
-            self.assertEqual(on.get('D1_SHARED_GEAR_LIGHT'), '', session)   # not a pick: off
-        env, _, _ = self.run_set('mission1', activity='168', flags=['store-lab.on', 'pick-arm.off'])
+            self.assertEqual(on.get('D1_SHARED_GEAR_LIGHT') or '', '', session)   # not a pick: off
+        env, _, _ = self.run_set('mission1', activity='168', flags=['pick-orbit.off', 'pick-arm.off'])
         self.assertNotIn('D1_LOOT_GRANT_AT_SIGNIN', env)
         self.assertFalse(env['D1_PROFILE_FILE'].endswith('mission-gear-th.bin'))
 
     def test_a_saved_guardians_pick_starts_in_orbit(self):
-        flags = ['store-lab.on', 'store-saved-orbit.on', 'pick-orbit.on']
+        flags = []
         self.completed(True)
         env, log, _ = self.run_set('mission1', activity='168', flags=flags)
         self.assertIn('this set starts in orbit', log)
@@ -856,7 +851,7 @@ class SetRunDryRun(unittest.TestCase):
         self.assertNotIn('starts in orbit', self.run_set('mission1', activity='168', flags=flags)[1])
 
     def test_a_tower_set_starts_in_orbit_with_the_saved_guardian(self):
-        flags = ['store-lab.on', 'store-saved-orbit.on', 'pick-orbit.on', 'new-guardian-orbit.on']
+        flags = []
         self.completed(True)
         env, log, _ = self.run_set('tower', flags=flags)
         self.assertIn('tower: this set starts in orbit', log)
@@ -866,7 +861,7 @@ class SetRunDryRun(unittest.TestCase):
         self.assertIn('plays A Guardian Rises first', self.run_set('tower', flags=flags)[1])
 
     def test_an_orbit_set_can_make_a_new_guardian(self):
-        saved = ['store-lab.on', 'store-saved-orbit.on', 'pick-orbit.on']
+        saved = ['new-guardian-orbit.off']
         new = ('D1_CREATE_IF_NEW', 'D1_CREATED_FIXTURES', 'D1_AH_SCRIPTS_SKIP', 'D1_AH_SENSOR_AUTHORITY_ACTIVITIES',
                'D1_AH_SENSOR_AUTHORITY', 'D1_AH_MISSION_STEPS', 'D1_LOOT_GRANT', 'D1_LOOT_GRANT_ROSTER')
         self.completed(True)
@@ -879,7 +874,7 @@ class SetRunDryRun(unittest.TestCase):
                                                          'D1_AH_MISSION_STEPS'], 'off: orbit\'s own')
         self.assertNotIn('d1-postgame-watch', out)
         for session in ('orbit', 'mission1'):   # a finished Guardian's plain mission1 set is an orbit set too
-            env, log, out = self.run_set(session, flags=saved + ['new-guardian-orbit.on'])
+            env, log, out = self.run_set(session, flags=())
             self.assertEqual([k for k in new if not env.get(k)], [], session)
             self.assertEqual((env['D1_CREATE_IF_NEW'], env['D1_AH_SCRIPTS_SKIP']), ('1', '164'))
             for k in ('D1_LOOT_GRANT', 'D1_LOOT_GRANT_ROSTER', 'D1_AH_SENSOR_AUTHORITY'):
@@ -891,17 +886,17 @@ class SetRunDryRun(unittest.TestCase):
             self.assertIn('orbit: script overlay', log)
             self.assertIn('d1-postgame-watch', out)
         self.completed(False)   # a new player: plain mission1, and their orbit set plays A Guardian Rises first, as mission1
-        first, log, _ = self.run_set('mission1', flags=saved + ['new-guardian-orbit.on'])
+        first, log, _ = self.run_set('mission1', flags=())
         self.assertNotIn('starts in orbit', log)
-        env, log, _ = self.run_set('orbit', flags=saved + ['new-guardian-orbit.on'])
+        env, log, _ = self.run_set('orbit', flags=())
         self.assertIn('so this set plays A Guardian Rises first (mission1)', log)
         self.assertEqual((env.get('D1_STORE'), env.get('D1_CREATE_IF_NEW')), ('1', '1'), 'creation, not the shared Guardian')
         self.assertEqual(env['D1_AH_MISSION_STEPS'], first['D1_AH_MISSION_STEPS'])
-        self.assertNotIn('D1_STORE', self.run_set('orbit', flags=saved)[0], 'without new-guardian-orbit.on: as before')
+        self.assertEqual(self.run_set('orbit', flags=saved)[0]['D1_STORE'], '', 'new-guardian-orbit.off')
 
     def test_a_pick_is_held_until_the_prologue_is_completed(self):
         self.completed(False)
-        env, log, _ = self.run_set('mission1', activity='168', flags=['store-lab.on'])
+        env, log, _ = self.run_set('mission1', activity='168')
         self.assertNotIn('D1_AH_ACTIVITY_REMAP', env)
         self.assertIn('playing A Guardian Rises (plain mission1)', log)
         self.assertTrue((self.t / 'logs' / 'talice' / 's1' / 'no-reuse').exists())

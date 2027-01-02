@@ -14,6 +14,9 @@ With --oracle and --eboot (Windows and macOS; d1-linux.sh does the same itself) 
 material nodes need (lab/script-runner/tools/worldexport.py), once, beside the game: no start waits for it. Without it a patrol has its
 enemies only.
 
+What our servers get while they run, this PC gets by itself too: the live game's new weeks and, with --key, the player's own clan. Both are fetched
+while the game runs and kept beside the rows (ours/), so offline the last ones count. No start waits for them or fails without them.
+
 With --activity the game starts in that story mission, strike or raid (the launcher's Missions & strikes), as a dev key's picked mission does on
 our servers: ps4/hosting/d1-activity-env makes the values, and a ready-made Guardian plays it. The player's own are not loaded or changed.
 
@@ -26,6 +29,7 @@ import os
 import re
 import subprocess
 import sys
+import urllib.request
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -38,6 +42,8 @@ ALSO = ('D1_AH_OBJECTIVE_INCOMING_MODE', 'D1_AH_HARD_WIPE', 'D1_AH_HARD_WIPE_EVE
 # linux/d1-linux.sh says the same
 PATROLS_COME = ('Patrols: their beacons and chests are read from your copy of the game while you play, only this first time. '
                 'If a patrol has none yet, go to orbit and start it again a little later.')
+WEEKS = 'https://raw.githubusercontent.com/p3n1cillin/project-tiger-source/main/ps4/fixtures/56578/activities/live-weeks.tsv'   # as ps4/hosting/deploy/d1-autodeploy
+CLANS = 'https://d1reimagined.com/api/clans'
 
 
 class Off(Exception):
@@ -115,6 +121,8 @@ def knobs(node, run, got, activity=0):
     out['server', 'D1_SANDBOX'] = '1'
     out['sidecar', 'D1_SCRIPTS_STATE'] = out['emulator', 'D1_MISSION_STATE'] = '${RUN}/mission-state'
     out['emulator', 'D1_MISSION_CONTROL'] = '${RUN}/ah-control.txt'
+    # What the missions' scripts were told, to play a fault again (tools/script-host/README.md "Recordings"). Here it stays on this PC.
+    out['sidecar', 'D1_SCRIPTS_RECORD'] = '${RUN}/recordings'
     return out
 
 
@@ -139,6 +147,64 @@ def patrols(oracle, eboot, game, update, bundles, run):
     return str(out)
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):   # the key goes to the project's own address only
+    def redirect_request(self, *a):
+        return None
+
+
+def fetch(url, headers={}):
+    request = urllib.request.Request(url, headers={'User-Agent': 'ProjectTiger', **headers})
+    with urllib.request.build_opener(NoRedirect).open(request, timeout=20) as r:
+        return r.read(1 << 20).decode('utf-8')
+
+
+def clan_line(answer):
+    """The player's clan as D1_CLANS takes it (ps4/d1-server/crates/d1-responder/src/clans.rs), '' in none. This PC has one player: whatever
+    name the game signs in with here is a member."""
+    clan = json.loads(answer)['clan']
+    if not clan:
+        return ''
+    row = ['1', clan['name'], clan['tag'], ','.join([m['name'] for m in clan['members']] + ['D1Guardian'])]
+    if any(re.search(r'[\x00-\x1f]', v) for v in row):
+        raise ValueError('not a clan')
+    return '\t'.join(row) + '\n'
+
+
+def refresh(ours, key):
+    """Runs beside the game (main, --refresh)."""
+    def weeks():
+        text = fetch(WEEKS)
+        if not text.startswith('# SPDX'):   # a hotel's sign-in page, say
+            raise ValueError('not the weeks')
+        return text
+
+    def clans():
+        files = [f for f in (Path(key), Path(key).with_suffix('')) if key and f.is_file()]
+        return clan_line(fetch(CLANS, {'Authorization': 'Bearer ' + files[0].read_text(encoding='utf-8-sig').strip()})) if files else ''
+    for name, get in (('live-weeks.tsv', weeks), ('clans.tsv', clans)):
+        try:
+            new = ours / (name + '.new')
+            new.write_bytes(get().encode())
+            os.replace(new, ours / name)
+        except Exception as e:   # offline, or an answer that is none: what is there stays
+            print(f'{name}: not fetched ({type(e).__name__})')
+
+
+def ours(bundles, key, run):
+    """The files of what our servers get while they run, here at once (empty the first time), and their refresh."""
+    folder = Path(bundles).parent / 'ours'
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in ('live-weeks.tsv', 'clans.tsv'):
+        (folder / name).touch()
+    try:
+        with open(run / 'refresh.log', 'w', encoding='utf-8') as f:
+            subprocess.Popen([sys.executable, '-X', 'utf8', '-I', __file__, '--refresh', str(folder), '--key', key], stdin=subprocess.DEVNULL,
+                             stdout=f, stderr=subprocess.STDOUT, **({'creationflags': subprocess.CREATE_NO_WINDOW} if os.name == 'nt' else {}))
+    except OSError:
+        pass   # the files of last time count
+    return {('server', 'D1_LIVE_WEEKS'): str(folder / 'live-weeks.tsv'), ('server', 'D1_CLANS'): str(folder / 'clans.tsv')}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--node', required=True)
@@ -148,6 +214,7 @@ def main(argv=None):
     ap.add_argument('--oracle', default='')
     ap.add_argument('--eboot', default='')
     ap.add_argument('--activity', type=int, default=0)
+    ap.add_argument('--key', default='', help="the file of the secret the project's website knows this player by")
     ap.add_argument('--out', type=Path, required=True)
     a = ap.parse_args(argv)
     sys.stdout.reconfigure(errors='backslashreplace')
@@ -156,6 +223,7 @@ def main(argv=None):
         a.run.mkdir(parents=True, exist_ok=True)
         got = prepare(a.node, a.game, a.update)
         values = knobs(a.node, a.run, got, a.activity)
+        values.update(ours(got['bundles'], a.key, a.run))
         if a.oracle and a.eboot:
             values['server', 'D1_AH_PUBLIC_PATROL_CONTENT'] = patrols(a.oracle, a.eboot, a.game, a.update, got['bundles'], a.run)
         lines = ['# Generated by tools/ps4_setup/d1-this-pc-scripts.py: the mission scripts, with our servers\' values.']
@@ -170,4 +238,6 @@ def main(argv=None):
 
 
 if __name__ == '__main__':
+    if sys.argv[1:2] == ['--refresh']:
+        sys.exit(refresh(Path(sys.argv[2]), sys.argv[4]))
     sys.exit(main())

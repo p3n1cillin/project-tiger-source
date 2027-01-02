@@ -26,10 +26,6 @@ spec = importlib.util.spec_from_file_location('d1_this_pc_scripts', TOOL)
 T = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(T)
 
-# What the script bridge and its script host read.
-SCRIPT_KNOB = re.compile(r'D1_AH_SCRIPTS\w*|D1_SCRIPTS_\w+|D1_AH_HARD_WIPE|D1_AH_OBJECTIVE_\w+|D1_AH_SENSOR_AUTHORITY\w*|D1_AH_MISSION_STEPS'
-                         r'|D1_AH_STRIKE_PLAYLISTS|D1_AH_PLAYLIST_ACTIVITIES|D1_AH_PUBLIC_GROW|D1_AH_WORLDS\w*')
-
 
 def lines(text):
     return {k: v for k, v in re.findall(r'(?m)^\??(D1_\w+)=(.*)$', text)}
@@ -46,6 +42,9 @@ class ThisPcScripts(unittest.TestCase):
         (self.tmp / 'bundles').mkdir()
         self.run_dir.mkdir()
         self.node.write_text('', encoding='utf-8')
+        net = mock.patch.dict(os.environ, {'https_proxy': 'http://127.0.0.1:9'})     # no test fetches anything
+        net.start()
+        self.addCleanup(net.stop)
         self.got = {'tiger': str(self.tmp / 'tiger'), 'bundles': str(self.tmp / 'bundles')}
 
     def tool(self, prepare, *more):
@@ -66,37 +65,43 @@ class ThisPcScripts(unittest.TestCase):
                         f'PROFILES={REPO}/ps4/profiles', f'RUN={self.run_dir}', 'BIN=/b', 'STAGING=/s', 'ROOT=/x', 'TOOLS=/t', 'WORKSPACE=/w'], check=True, capture_output=True, timeout=60)
         return {**lines((out / 'server.env').read_text(encoding='utf-8')), **lines((out / 'sidecar.env').read_text(encoding='utf-8'))}
 
-    def hosted(self):
-        """An orbit set of a player who can make a new Guardian: base.env, orbit.env, the script overlay, new_guardian_env."""
-        env = {k: v for k, v in os.environ.items() if not k.startswith('D1')}
-        env.update(D1H_REPO=str(REPO), D1H_NODE=str(self.node), D1H_TIGER=self.got['tiger'], D1H_BUNDLES=self.got['bundles'])
-        r = subprocess.run([sys.executable, '-X', 'utf8', '-I', str(HOSTING / 'd1-orbit-env'), str(REPO), str(self.run_dir), os.devnull],
-                           capture_output=True, encoding='utf-8', env=env, timeout=60)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        read = lambda name: lines((HOSTING / 'sessions' / name).read_text(encoding='utf-8'))
-        mission = {k: v for k, v in read('mission1.env').items() if k in ('D1_AH_MISSION_STEPS', 'D1_AH_SENSOR_AUTHORITY')}
-        (skip, authority), = re.findall(r'D1_AH_SCRIPTS_SKIP=(\S+) D1_AH_SENSOR_AUTHORITY_ACTIVITIES=(\S+)', (HOSTING / 'd1-set-run').read_text(encoding='utf-8'))
-        got = {**read('base.env'), **read('orbit.env'), **lines(r.stdout), **mission,
-               'D1_AH_SCRIPTS_SKIP': skip, 'D1_AH_SENSOR_AUTHORITY_ACTIVITIES': authority}
-        fixtures = str(REPO / 'ps4' / 'fixtures' / '56578')
-        return {k: v.replace('${FIXTURES}', fixtures).replace('${RUN}', str(self.run_dir)) for k, v in got.items()}
-
-    def test_this_pc_has_the_hosted_script_values(self):
+    def test_the_scripts_are_on_with_this_pcs_own_folders(self):
+        """That the values are our servers' is test_same_everywhere.py's."""
         code, said, out = self.tool(lambda *_: self.got)
         self.assertEqual((code, said.strip()), (0, 'Mission scripts: on'))
-        profile = self.run_dir / 'this-pc.env'
-        profile.write_text(f"@include {REPO / 'tools' / 'launcher' / 'session-base.env'}\n{out.read_text(encoding='utf-8')}", encoding='utf-8')
-        here, hosted = ({k: v.replace('\\', '/') for k, v in x.items()} for x in (self.resolved(profile), self.hosted()))
-        self.assertEqual(here['D1_AH_SCRIPTS_SIDECAR'].replace('"', ''), hosted['D1_AH_SCRIPTS_SIDECAR'])    # quoted here: blanks in the path
-        self.assertEqual(here['D1_AH_SCRIPTS_SIDECAR'].count('"'), 4)
-        here['D1_AH_SCRIPTS_SIDECAR'] = hosted['D1_AH_SCRIPTS_SIDECAR']
-        keys = {k for k in {*here, *hosted} if SCRIPT_KNOB.fullmatch(k) or k in ('D1_TIGER_DIR', 'D1_BUNDLES_DIR')}
-        # Only This PC: the game's F10 page shows where the player's own mission is.
-        self.assertTrue(here['D1_SCRIPTS_STATE'].endswith('/mission-state'), here['D1_SCRIPTS_STATE'])
-        self.assertEqual(here['D1_SANDBOX'], '1')
-        keys = set(keys) - {'D1_SCRIPTS_STATE', 'D1_SANDBOX'}
-        self.assertGreater(len(keys), 60)
-        self.assertEqual({k: (here.get(k, ''), hosted.get(k, '')) for k in sorted(keys) if here.get(k, '') != hosted.get(k, '')}, {}, '(This PC, hosted)')
+        here = {k: v.replace('\\', '/') for k, v in lines(out.read_text(encoding='utf-8')).items()}
+        self.assertEqual(here['D1_AH_SCRIPTS_SIDECAR'].count('"'), 4)     # blanks in the path
+        self.assertEqual((here['D1_SCRIPTS_STATE'], here['D1_SCRIPTS_RECORD'], here['D1_SANDBOX']), ('${RUN}/mission-state', '${RUN}/recordings', '1'))
+        for key in ('D1_LIVE_WEEKS', 'D1_CLANS'):
+            self.assertTrue(Path(here[key]).is_file(), key)     # there before anything was fetched: the Windows start stops at a file that is not
+
+    def test_new_weeks_and_the_own_clan_are_fetched_and_what_is_there_stays_without_them(self):
+        ours, key = self.tmp / 'ours', self.tmp / 'tester-key.txt'
+        ours.mkdir()
+        key.write_text('\ufeffsecret\n', encoding='utf-8')
+        clan = {'name': "Tiger's Own", 'tag': 'TGR', 'members': [{'name': 'Panda'}, {'name': 'Owl_2'}]}
+        sites = {T.WEEKS: '# SPDX weeks\n', T.CLANS: json.dumps({'clan': clan})}
+        asked = []
+
+        def fetch(url, headers={}):
+            asked.append((url, headers))
+            return sites[url]
+        have = lambda: [(ours / n).read_text(encoding='utf-8') for n in ('live-weeks.tsv', 'clans.tsv')]
+        with mock.patch.object(T, 'fetch', fetch), contextlib.redirect_stdout(io.StringIO()) as said:
+            T.refresh(ours, str(key))
+            full = ['# SPDX weeks\n', "1\tTiger's Own\tTGR\tPanda,Owl_2,D1Guardian\n"]
+            self.assertEqual(have(), full)
+            self.assertEqual(asked, [(T.WEEKS, {}), (T.CLANS, {'Authorization': 'Bearer secret'})])      # the key goes to the website only
+            sites.update({T.WEEKS: '<html>sign in to the hotel</html>', T.CLANS: '<html>'})
+            T.refresh(ours, str(key))
+            self.assertEqual(have(), full)
+            sites.clear()     # offline
+            T.refresh(ours, str(key))
+            self.assertEqual(have(), full)
+            sites.update({T.CLANS: '{"clan": null}'})     # left it
+            T.refresh(ours, str(key))
+            self.assertEqual(have()[1], '')
+        self.assertNotIn('secret', said.getvalue())
 
     def test_a_picked_mission_starts_in_it_with_a_ready_made_guardian(self):
         code, said, out = self.tool(lambda *_: self.got, '--activity', '213')
@@ -163,7 +168,7 @@ class ThisPcScripts(unittest.TestCase):
     def test_the_linux_and_macos_runners_take_the_profile_or_stay_as_they_are(self):
         self.node.write_text(f"#!/bin/sh\necho '{json.dumps(self.got)}'\n", encoding='utf-8')
         self.node.chmod(0o755)
-        code = f'. "{REPO}/linux/d1-folders.sh"; D1_SRC="{REPO}"; D1_DATA="{self.tmp}"; D1_GAME=x; mission_scripts /p/base.env "{self.run_dir}" "$1"'
+        code = f'. "{REPO}/linux/d1-folders.sh"; D1_SRC="{REPO}"; D1_DATA="{self.tmp}"; D1_GAME=x; CONF_DIR=x; mission_scripts /p/base.env "{self.run_dir}" "$1"'
         env = {k: v for k, v in os.environ.items() if not k.startswith('D1')}
         killed = 'python3() { return 137; }; '
         for before, node, want in (('', self.node, 0), ('', self.tmp / 'none', 1), (killed, self.node, 1)):

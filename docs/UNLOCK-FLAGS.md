@@ -16,15 +16,13 @@ lists and display checks read them.
 
 ## The default list
 
-`ps4/profiles/lab-base.env` and the launcher's new-Guardian route (`tools/launcher/Start-D1Session.ps1`)
-serve these 36 flags. With them a Guardian can launch story missions, strikes, patrols, raids and the
-Crucible, and the Director shows The Dark Below and House of Wolves as owned. 435 (the Dreadnaught and
-the Taken King's activities) is left out since #726: our servers add it only for a picked activity
-that needs it. With it the Director also shows the Dreadnaught.
+`ps4/profiles/lab-base.env` has the list: our servers and This PC both take it from there, and the launcher's new-Guardian route
+(`tools/launcher/Start-D1Session.ps1`) has a copy. With it a Guardian can launch story missions, strikes, patrols, raids and the
+Crucible, and the Director shows The Dark Below, House of Wolves and the Dreadnaught.
 
 ```
-98,419,433,440,830,832,833,834,1761,2480,2539,2549,2667,2668,2669,2670,3520,3527,3531,3533,3534,3535,
-3536,3544,3558,3568,3587,3594,3595,3912,5015,5021,5436,5987,5998,6029
+98,419,433,440,830,832,833,834,1761,2539,2549,2667,2668,2669,2670,3520,3527,3531,3533,3534,3535,3536,
+3544,3558,3568,3587,3594,3595,3912,5015,5021,5436,5987,5998,6029,435,128,2566
 ```
 
 | Flag | What it does |
@@ -33,7 +31,7 @@ that needs it. With it the Director also shows the Dreadnaught.
 | 418 | The game's first months. The client's own schedule (content 0x80a5e24f) turns it on on 29 August 2014 and off for good on 9 December 2014. 302 sales of twelve vendors ask for it: the first stock of Xûr, the Vanguard, the factions, the quartermasters. The Tower's Cryptarch (vendor 17) asks for it for the three mission items he takes, too (Graven Codex, Archival Files, Warmind Cell: sales 0 to 17). The Reef's Cryptarch (37) has the same sales without it, so that is where these three are handed in (#1984). Not in the list: with it all of that old stock would come back. Read from the content, not tried. |
 | 419, 440 | Needed by the Cosmodrome's first activities: A Guardian Rises, Patrol the Cosmodrome, Restoration, The Dark Within, The Devils' Lair (10 rows). |
 | 433 | No activity rule reads it; in the default list since October (notes/ps4-56578-blockers-2026-10-14.md). |
-| 435 | Needed by 83 activities, among them every Dreadnaught activity (Patrol the Dreadnaught, The Dreadnaught, Dread Patrol, the Taken King strikes and King's Fall). Without it the Dreadnaught is empty. | **Not in the default list since #726**: our servers add it (and 128 for Vault of Glass) only for a picked activity that needs it (tools/launcher/activities.tsv), because some of that content still crashes or stalls.
+| 435 | Needed by 83 activities, among them every Dreadnaught activity (Patrol the Dreadnaught, The Dreadnaught, Dread Patrol, the Taken King strikes and King's Fall). Without it the Dreadnaught is empty. | In the list everywhere, with 128 for the Vault of Glass. `D1_UNLOCK_CLOCK=now` makes the client set both by itself as well.
 | 418, 420, 430, 434 | The times of the game, turned on and off by the client's own calendar (content 0x80a5e24f): 418 from 29 August to 9 December 2014, 420 from then to 19 May 2015, 430 to 15 September 2015, and 434 from that day on, like 435. About 1,000 sales of the vendors ask for one of the first three, so the final build no longer makes them. One case players notice: Master Rahool took the Graven Codex, the Archival Files and the Warmind Cell only while 418 was on; the cryptarch at the Reef still takes them. Do not serve these. |
 | 830, 833, 834 | Read together by 116 activities' join rules (Crucible, the Dreadnaught's strikes and raids among them). The Director's Dark Below requirement reads 830 and 833; with them clear it is not met. |
 | 832 | The Director's Dark Below requirement. Without it The Dark Below shows "requires". |
@@ -132,9 +130,8 @@ its pair clear.
 | 3874 | The Crucible (78 rows) | Crucible ban |
 | 2838 | Read every frame by a settings check (0x546F20); when set, sign-in sends the Guardian into A Guardian Rises instead of orbit | |
 
-For local testing only, the launcher's This PC profiles also serve flag 3914, which makes The Lighthouse selectable without a flawless Trials Passage. The hosted-session flag lists do not include it; a flawless Passage still opens the Lighthouse there.
-
-The same profiles serve flag 2161, which the Heart of the Foundation emblem's own definition asks for (a redemption-code emblem; a This PC run let it be equipped). Hosted sessions do not.
+This PC and our servers serve the same list since January 2027. Until then This PC also had 3914 (The Lighthouse without a flawless Trials Passage) and
+2161 (the redemption-code emblem Heart of the Foundation); a Guardian made on This PC before that keeps them.
 
 The launcher's new-Guardian route served 305 and 3389 (added in October so the Director's Earth page
 showed its nodes, before the patrol rule was read; see notes/ps4-56578-patrol-worlds-2026-12-07.md),

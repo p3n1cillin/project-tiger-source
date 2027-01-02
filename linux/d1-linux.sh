@@ -1067,6 +1067,7 @@ EOF
     if [[ -z "${D1_PKGDIR:-}" ]]; then
         D1_PKGDIR="$(package_dirs)"; [[ -z "$D1_PKGDIR" ]] || export D1_PKGDIR
     fi
+    [[ "$want" != orbit ]] || geared_profile "$bin"
     # The game's own character creation at sign-in (see the header), always: after the profile, so the profile's lines cannot turn it off
     export D1_CREATE_IF_NEW=1
     # Settings "Never kick for inactivity" and "Year 1 gear can reach your Light", as Start-D1Session.ps1 (This PC only)

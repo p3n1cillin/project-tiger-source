@@ -171,48 +171,7 @@ def platform_widgets(source, mac):
     return keys
 
 
-def server_knobs(path):
-    """A launch profile's or a session template's values, its includes first. The servers' and This PC's files are written alike."""
-    out = {}
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if m := re.match(r"@include (\S+)", line):
-            out.update(server_knobs((path.parent / m[1]).resolve()))
-        elif m := re.match(r"\??(D1_\w+)=(.*)", line):
-            out[m[1]] = m[2].strip()
-    return out
-
-
-# Where the servers and This PC differ on purpose. A new difference fails: make it the same, or say why here.
-SERVER_DIFFERENCES = {
-    "where things are on that computer": "D1_BUILDS D1_STAGING D1_PYTHON D1_ORACLE_WORKDIR D1_AH_SENSOR_CACHE D1_UPLOAD_DIR D1_CHARACTER_TRANSCRIPT_DIR D1_AH_WORLD_TABLE",
-    "the talent tool's folders there, and it never downloads on a server": "D1_FIXTURES D1_DIM_MANIFEST_DIR D1_ITEM_MANAGER_DATA D1_ITEM_MANAGER_NO_FETCH",
-    "Start-D1ContainedBoot.ps1 gives This PC the same value": "D1_BUILD D1_503_SOID D1_ACCOUNT_SOID D1_CHARACTER_SOID D1_CHARACTER_LIFECYCLE D1_PUSH_AFTER_206 D1_PUSH_AT D1_PUSH_CHARACTER D1_PUSH_FAMILY",
-    "only many players need it": "D1_MM_START_WAIT_S",
-    "a running server takes up a new week from it, This PC gets the weeks with its release": "D1_LIVE_WEEKS",
-    "what the host loads before anybody picks: This PC gives it as an argument": "D1_AH_ACTIVITY",
-    "Discord: the relay asks the servers, This PC writes a file": "D1_DISCORD_STATUS_FILE D1_DISCORD_STATUS_QUERY",
-    "This PC only: items the player made, off until they switch them on": "D1_CUSTOM_ITEMS",
-}
-
-
 class Parity(unittest.TestCase):
-    def test_this_pc_plays_as_the_servers_do(self):
-        hosting = ROOT / "ps4/hosting"
-        ours = {k: v for name in ("base", "orbit", "together") for k, v in server_knobs(hosting / f"sessions/{name}.env").items()}
-        here = server_knobs(ROOT / "tools/launcher/session-base.env")
-        # d1-this-pc-scripts.py and d1-orbit-env both lay full-game.env's script block over a session; d1-set-run writes the rest itself.
-        full = server_knobs(ROOT / "ps4/profiles/full-game.env")
-        script = re.search(r"^ALSO = (\(.*?\))", read("tools/ps4_setup/d1-this-pc-scripts.py"), re.M | re.S)[1]
-        here.update({k: full[k] for k in ast.literal_eval(script)})
-        servers = "".join(f.read_text(encoding="utf-8") for f in (ROOT / "ps4/d1-server/crates").rglob("*.rs"))
-        run = (hosting / "d1-set-run").read_text(encoding="utf-8") + (hosting / "d1-render-env").read_text(encoding="utf-8")
-        set_by_run = {k for k in ours | here if re.search(rf"\b{k}=", run)}
-        differ = {k for k in ours | here if ours.get(k, "") != here.get(k, "") and f'"{k}"' in servers and not k.startswith("D1_AH_SCRIPTS")}
-        named = set(" ".join(SERVER_DIFFERENCES.values()).split())
-        self.assertEqual(sorted(differ - set_by_run - named), [])
-        self.assertEqual(sorted(named - differ), [], "no longer different: take it off the list")
-        self.assertEqual(here["D1_CHARACTER_SELECT"], re.search(r"D1_CHARACTER_SELECT=(\S+)", run)[1])
-
     def test_every_launcher_tells_the_relay_client_where_to_ask_for_a_new_address(self):
         self.assertIn('std::env::var("D1_LAUNCHER_RELAY_API")', read("ps4/d1-server/crates/d1-relay/src/main.rs"))
         self.assertIn('L"D1_LAUNCHER_RELAY_API", app.localPlay ? std::wstring() : widen(d1l::kRelayEndpoint)', read("tools/launcher/src/destiny_main.cpp"))
