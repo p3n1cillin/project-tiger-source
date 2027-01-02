@@ -19,6 +19,9 @@ Taken and scan missions and surveys.
 | The voices, `moon_patrol_controller.patrol_audio.announcer_*` of the class of who took the mission | row; the client's lines name the speaker `patrol_announcer` and take the last one made (seen with all three there), so one is there at a time |
 | In a fireteam, everybody hears that one | ours |
 | The mission shown as complete for 5 seconds | the HUD's own mode 4 and how long it keeps it (56578) |
+| A survey's two looping sequences: each stops as the other starts | capture (two of the Cosmodrome's surveys); this patrol's have the same two |
+| `_seq_attract` while nobody stands at the place, `_seq_enter_ping` while somebody does; both end with the mission | inferred from the names; the end: ours |
+| `_seq_attract` plays at the survey's `_nav_point` | ours: `_seq_enter_ping`'s definition names the survey's `_sighting_trigger`, `_seq_attract`'s names no row |
 | 20 kills; a survey of 100 steps, ten a second; 5 pieces to collect | ours |
 | What a collect mission's enemies drop, which of them and how often | the loot row's content; the client drops it and says who took up which row's (`0x4064c0`, `0x3f6970`) |
 | A VIP mission's target: one, and its guards, in a private area, from when the mission is taken; its single order | row; that one squad row is the target and how many bodies it has: ours |

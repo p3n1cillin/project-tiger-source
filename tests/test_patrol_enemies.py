@@ -166,9 +166,11 @@ class PatrolVipScripts(unittest.TestCase):
 
 class PatrolSurveys(unittest.TestCase):
     """The survey's two looping sequences as the host is told of them. The rows are made up from the scripts' own names, so it runs everywhere."""
+    PATROL, SURVEYS = PATROL, 6
+
     def setUp(self):
-        names, scripts = Runtime(), [str(REPO / 'ps4' / 'scripts' / '56578' / PATROL)]
-        names.load(scripts, PATROL, None)
+        names, scripts = Runtime(), [str(REPO / 'ps4' / 'scripts' / '56578' / self.PATROL)]
+        names.load(scripts, self.PATROL, None)
         names.start()
         bundles = {}
         for (bundle, name), row in names.by_name.items():
@@ -177,11 +179,11 @@ class PatrolSurveys(unittest.TestCase):
             rows.append({'name': name, 'typeId': kind, 'typeIndex': len(rows)})
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        content = Path(self.tmp.name) / f'{PATROL}.json'
+        content = Path(self.tmp.name) / f'{self.PATROL}.json'
         content.write_text(json.dumps({'bundles': [{'bundle': b, 'rows': r} for b, r in bundles.items()]}), encoding='utf-8')
         self.rt, self.out, self.clock = Runtime(), [], iter(range(1, 10000))
         self.rt.out = self.out.append
-        self.rt.handle({'type': 'hello', 'proto': 1, 'build': '56578', 'activity': PATROL, 'bundles_path': str(content), 'tick_hz': 10}, scripts)
+        self.rt.handle({'type': 'hello', 'proto': 1, 'build': '56578', 'activity': self.PATROL, 'bundles_path': str(content), 'tick_hz': 10}, scripts)
         self.rt.handle({'type': 'start'}, [])
         self.surveys = {n.name.split('.')[0]: n for n in self.rt.natives.values() if n.name.endswith('.pm_bubble')}
         self.playing, self.said = {}, []      # sequence -> its play; every start and stop, in order
@@ -218,7 +220,7 @@ class PatrolSurveys(unittest.TestCase):
         return self.run_for(5)
 
     def test_one_plays_away_from_the_place_the_other_at_it_and_none_afterwards(self):
-        self.assertEqual(len(self.surveys), 6)
+        self.assertEqual(len(self.surveys), self.SURVEYS)
         for survey in self.surveys:
             with self.subTest(survey):
                 attract, ping = f'{survey}._seq_attract', f'{survey}._seq_enter_ping'
@@ -246,6 +248,18 @@ class PatrolSurveys(unittest.TestCase):
                 self.assertEqual([what for _, what in self.run_for(2, {'type': 'mission_dropped'})], ['stop'])
                 self.assertFalse(any(self.playing.values()))
                 self.run_for(2, self.stand(survey, 0))
+
+
+class PatrolSurveysMoon(PatrolSurveys):
+    PATROL, SURVEYS = 'patrol_accel_com01', 4
+
+
+class PatrolSurveysMars(PatrolSurveys):
+    PATROL, SURVEYS = 'patrol_plains_com01', 1
+
+
+class PatrolSurveysVenus(PatrolSurveys):
+    PATROL, SURVEYS = 'patrol_shat_com01', 6
 
 
 @unittest.skipIf(os.name == 'nt', 'the made-up oracle is a script with a #! line')
