@@ -50,6 +50,8 @@
 //                  counter) drive the shader at 30 Hz units; now driven by CLOCK_MONOTONIC * 30
 //   menu model     0xACCD95: the character or item in the menus is drawn if the interface asked for it since the
 //                  last tick; it asks once a frame, so a frame of two ticks hid it (on_menu_model)
+//   animation step 0x33B252, 0x33B3D6: the objects' animations advance by ticks x a tick length copied when the world
+//                  was set up; in slow motion once the clock ran slower than it did then (anim_step)
 //   menu cursor    0xA7E166: gamepad cursor smoothing applies a per-30Hz-frame alpha each frame;
 //                  now converted to continuous time: 1 - (1 - k)^(min(dt, 0.034) * 30)
 //
@@ -291,6 +293,14 @@ static void on_cursor_drag(u64* r, float* x) {
     *kp = d1_cursor_alpha(*kp, dt);
 }
 
+// The animation manager's tick length [+0xC] is copied from the clock once (0x33A6EB, 0x33A865); refreshed before each use.
+static void anim_step(u64 manager) {
+    u64 c = gptr(CLOCK_PTR, 0x10);
+    if (c) *(volatile float*)(manager + 0xC) = *(volatile float*)(c + 8);
+}
+static void anim_step_rbx(u64* r, float* x) { (void)x; anim_step(r[12]); }
+static void anim_step_rdi(u64* r, float* x) { (void)x; anim_step(r[9]); }
+
 // The 3D model of the menus (your Guardian, a Ghost, a weapon). The interface asks for one after a frame's last tick, and
 // each tick's update (0xACCD40) takes the request and clears it. With two ticks in a frame the second found none, and the
 // model was gone for a frame or two: a flicker wherever the frame rate is a little under the engine's. On a tick that isn't
@@ -404,6 +414,10 @@ static void install_rules(void) {
                                    0x48, 0x8D, 0x83, 0x80, 0x05, 0, 0};                    // lea rax, [rbx+0x580]
     if (!code_is(0xACCD8B, s_model, 17) || !d1_detour(0xACCD95, s_model + 10, 7, on_menu_model))
         d1_log("[rate] the menus' 3D model may flicker: unexpected code at eboot+0xaccd8b");
+    static const u8 s_anim[2][5] = {{0xC5, 0xFA, 0x59, 0x43, 0x0C}, {0xC5, 0xFA, 0x59, 0x47, 0x0C}};  // vmulss xmm0, xmm0, [rbx/rdi+0xC]
+    d1_log(code_is(0x33B252, s_anim[0], 5) && code_is(0x33B3D6, s_anim[1], 5) && d1_detour(0x33B252, s_anim[0], 5, anim_step_rbx) &&
+                   d1_detour(0x33B3D6, s_anim[1], 5, anim_step_rdi)
+               ? "[rate] animations follow the clock when its rate changes" : "[rate] animation step not installed: unexpected code");
     // At native console 30 Hz simulation in decoupled mode, leave stock PS4 recoil, jump,
     // ground-window, and weapon rules completely untouched.
     if (g_decoupled && g_sim_rate == 30) {
@@ -511,6 +525,8 @@ static void commit_rate_locked(u32 n, int clock_only) {
         *(volatile u64*)(t + 0x08) = (u64)(1001000.0 / n + 0.5);
         *(volatile u64*)(t + 0x38) = n;
         *(volatile u64*)(t + 0x40) = (u64)(1000000.0 / n + 0.5);
+        u64 w = gptr(WORLD_PTR, 0x10);
+        if (w) *(volatile u32*)(w + 8) = n;  // what the clock goes back to after slow motion or a reset (0x591862, 0x591618)
         if (atomic_exchange(&g_follow_on, 0)) override_byte(0);  // a new rate: back to the accumulator
     }
     *(volatile float*)(c + 0x08) = 1.0f / (float)n;
