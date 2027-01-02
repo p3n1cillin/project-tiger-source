@@ -1113,7 +1113,9 @@ pub async fn session_on(s: Arc<ServerState>, mut sink: BoxSink, mut stream: BoxS
             MODDED_SESSION => &s.modded_peers,
             _ => &s.peers,
         };
-        match hub.join_as(hello.number, hello.peers.unwrap_or(crate::peer::OLD_PEERS), &tester, &hello.install_id, out.clone()) {
+        // 0.1.49 says 32, but its start script refuses a number above 12.
+        let most = hello.peers.filter(|_| hello.release != "0.1.49").unwrap_or(crate::peer::OLD_PEERS);
+        match hub.join_as(hello.number, most, &tester, &hello.install_id, out.clone()) {
             Some(seat) => Some(seat),
             None => {
                 tracing::warn!(%tester, %install, players = hub.held(), "handshake refused: the shared set is full");

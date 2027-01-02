@@ -4012,7 +4012,8 @@ fn modifier_flags_on() -> bool {
 /// Director's cards list the modifiers the activity host puts in force ([`d1_bap::modifier_weeks`], #2148).
 fn with_modifier_flags(indices: Vec<u16>) -> Vec<u16> {
     if !modifier_flags_on() {
-        return indices;
+        let settled = if indices.len() > 50 { d1_bap::modifier_weeks::settled() } else { &[] };
+        return indices.into_iter().filter(|f| !settled.contains(f)).collect();
     }
     let (out, left) = d1_bap::modifier_weeks::with_week(&indices, 50, d1_bap::modifier_weeks::now(), unlock_clock());
     for g in left {

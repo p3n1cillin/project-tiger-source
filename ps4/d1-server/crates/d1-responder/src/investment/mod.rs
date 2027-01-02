@@ -558,7 +558,7 @@ mod tests {
         press(8586, starter_quest::held_line(&state(), LINE).unwrap().0, 1);
         let what = press(8586, seed(8586, true), 1);
         assert_eq!(line(), Some(2), "{what}");
-        // A Guardian Rises, given once and by nobody: dropped at its second step, it is back there with the next quest change.
+        // A Guardian Rises, given once and by nobody: dropped at its second step, the kiosk has that one and no other until it is taken.
         let class = state().class_type;
         let starter = starter_quest::starter_line(class).unwrap();
         let content = starter_quest::line_step(starter, 1).unwrap();
@@ -567,7 +567,14 @@ mod tests {
         let before = store_io::load(&[], 3).unwrap();
         let mut after = before.clone();
         starter_quest::settle(&mut after, &store_io::template(), &mut Vec::new());
-        assert_eq!(starter_quest::held_line(&after, starter).map(|h| h.1), Some(1));
+        assert_eq!(starter_quest::held_line(&after, starter), None);
+        let first = starter_quest::line_step(starter, 0).unwrap();
+        assert!(starter_quest::waits_at_kiosk(content) && !starter_quest::waits_at_kiosk(first));
+        let flags = || crate::player_store::view(starter_quest::kiosk_flags);
+        assert_eq!(flags().map(|f| f.len()), Some(1));
+        let soid = starter_quest::new_step(&mut after, content, &store_io::template()).unwrap();
+        store_io::commit(&before, &after, "taken from the kiosk").unwrap();
+        assert_eq!((starter_quest::held_line(&state(), starter), flags()), (Some((soid, 1)), Some(vec![])));
         // Quick Drops, 30 precision kills: nothing for it with either number, and its pay when it is done.
         for number in [0, 1] {
             let what = press(7616, seed(7616, false), number);

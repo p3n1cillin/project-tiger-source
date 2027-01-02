@@ -384,6 +384,35 @@ void PS4_SYSV_ABI OnGroundCast(D1DetourRegisters* regs, u64) {
 
 bool Readable(u64 address, size_t bytes);
 
+// Two functions take a handle to its object and give back the handle at +0xB8 of it, or -1. The
+// handle they find can be a stale one (native/src/d1guard.c, "handle's owner"): an object whose
+// +0xB8 is -1 then stands in.
+constexpr std::array<u64, 2> HandleOwnerSites = {0xBA7EA0, 0xBA7F59};
+constexpr std::array<u8, 5> HandleOwnerSpan = {0x48, 0x23, 0x74, 0x02, 0x08};
+constexpr std::array<u8, 6> HandleOwnerNext = {0x48, 0x01, 0xC2, 0x48, 0x29, 0xF2};
+alignas(16) const auto g_handle_owner_sink = [] {
+    std::array<u32, 0x30> object{};
+    object[0xB8 / 4] = 0xFFFFFFFF;
+    return object;
+}();
+std::atomic<u32> g_handle_owner_logs{0};
+
+void PS4_SYSV_ABI OnHandleOwner(D1DetourRegisters* regs, u64) {
+    const u64 slot = regs->rdx + regs->rax;
+    if (Readable(slot, 16)) {
+        const u64 object = slot - (regs->rsi & *reinterpret_cast<const u64*>(slot + 8));
+        if (Readable(object + 0xB8, sizeof(u32))) {
+            return;
+        }
+    }
+    if (g_handle_owner_logs.load(std::memory_order_relaxed) < 5 &&
+        g_handle_owner_logs.fetch_add(1, std::memory_order_relaxed) < 5) {
+        LOG_WARNING(Core, "D1 handle-owner guard: stale handle (rdx={:#x}, rax={:#x}); no owner",
+                    regs->rdx, regs->rax);
+    }
+    regs->rdx = reinterpret_cast<u64>(g_handle_owner_sink.data()) - regs->rax;
+}
+
 void CountStaleNodeCheck() {
     using Clock = std::chrono::steady_clock;
     static const auto start = Clock::now();
@@ -838,6 +867,22 @@ void Install() {
         } else {
             LOG_INFO(Core, "D1 handle-unhook guard: unreadable id arrays at eboot+0x7d6aa6 end "
                            "the unhook loop");
+        }
+    }
+    {
+        const auto* base = reinterpret_cast<const u8*>(MemoryPatcher::g_eboot_address);
+        bool ok = true;
+        for (const u64 site : HandleOwnerSites) {
+            ok = ok && std::memcmp(base + site + HandleOwnerSpan.size(), HandleOwnerNext.data(),
+                                   HandleOwnerNext.size()) == 0;
+        }
+        for (const u64 site : HandleOwnerSites) {
+            ok = ok && InstallD1Detour(site, HandleOwnerSpan, OnHandleOwner, false);
+        }
+        if (ok) {
+            LOG_INFO(Core, "D1 handle-owner guard: on");
+        } else {
+            LOG_ERROR(Core, "D1 handle-owner guard: the 56578 code was not found; left alone");
         }
     }
     const char* hg = std::getenv("D1_HANDLE_SLOT_NULL_GUARD");
