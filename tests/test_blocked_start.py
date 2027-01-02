@@ -86,7 +86,7 @@ foreach ($n in 'shadPS4.exe', 'd1-relay.exe') {
 
     def test_every_program_the_boot_starts_uses_it(self):
         text = BOOT.read_text(encoding='utf-8')
-        self.assertEqual(text.count('Start-Process -FilePath'), 2)   # the relay and Start-D1Server, which both name a blocked program
+        self.assertEqual(text.count('Start-Process -FilePath'), 3)   # the relay and Start-D1Server, which both name a blocked program, and the Crucible bots, which the game runs without
         self.assertRegex(text, r'Get-D1BlockedStartHint \(Split-Path \$exe -Leaf\) \$emuStartError .*\$emuStartException\)')
 
     def test_the_relay_start_uses_it(self):
