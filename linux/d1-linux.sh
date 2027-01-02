@@ -15,7 +15,7 @@
 #                                 or Mission 1 (A Guardian Rises) tile; Ctrl-C or closing the game stops all
 #   d1-linux.sh host          this PC's servers with friends on them (d1-link): writes a join code to pass on to friends/code.txt in the data folder. Everybody has a Guardian there of their own
 #   D1_LINK_CODE=... d1-linux.sh join   the game on a friend's PC, with their code. It only lasts while they host
-#   d1-linux.sh hosted [orbit|mission1 [ACTIVITY]|tower|together|test-together]  the same on our servers: d1-relay + emulator, no local servers
+#   d1-linux.sh hosted [orbit|mission1 [ACTIVITY]|tower|together|test-together|modded]  the same on our servers: d1-relay + emulator, no local servers
 #                  (together: what the launcher's Play starts, the shared server set where testers invite each other from the game's roster)
 #   d1-linux.sh perfcheck         while the game runs (second terminal): where the time goes (needs perf)
 #   d1-linux.sh status            what is set up and what is listening
@@ -678,7 +678,7 @@ apply_emu_env() {
 discord_state() { # $1 = the session, $2 = the activity index (Mission 1 only); prints the state line, or nothing for a session that has none
     local name=""
     case "${1:-}" in
-        orbit|together|test-together) printf '%s\n' "In orbit" ;;
+        orbit|together|test-together|modded) printf '%s\n' "In orbit" ;;
         tower) printf '%s\n' "The Tower" ;;
         mission1)
             if [[ "${2:-}" =~ ^[0-9]+$ && -f "${D1_SRC:-}/tools/launcher/activities.tsv" ]]; then
@@ -1212,7 +1212,7 @@ relay_peer_now() { # $1 = the run folder
 }
 TOGETHER_UNSUPPORTED="Our servers can't do Play together yet. Try again later."
 # Play together, on Our servers' set or the Test servers' own.
-shared_session() { [[ "$1" == together || "$1" == test-together ]]; }
+shared_session() { [[ "$1" == together || "$1" == test-together || "$1" == modded ]]; }
 
 # Settings "Run without the emulator (experimental)" (D1_LAUNCHER_NATIVE=1), as on Windows: d1native (the native/ folder of the source) stands in for
 # the emulator, on the project's servers and on This PC alike. native/d1native-emu.sh takes the emulator's command line
@@ -1305,7 +1305,7 @@ Turn it off in Settings to play with the emulator."
     say "d1native stands in for the emulator (Settings: Run without the emulator)"
 }
 
-cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = an activity index (mission1 only)
+cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together | modded, $2 = an activity index (mission1 only)
     set +x
     need D1_GAME; need D1_SRC; need D1_EMU
     check_drives
@@ -1316,7 +1316,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = 
     # tower: on our servers the Tower is Mission 1's own start; the hosted set plays it and goes on to the Tower. Start-D1Session.ps1
     # (hostedTower, relay session = -Session) gives the relay --session tower and the same session-base.env emulator profile.
     # together: what the launcher's Play starts, an Orbit session in the shared server set (the relay's --session together; the same emulator profile).
-    case "$session" in orbit|mission1|tower|together|test-together) ;; *) die "hosted plays orbit, mission1, tower, together or test-together" ;; esac
+    case "$session" in orbit|mission1|tower|together|test-together|modded) ;; *) die "hosted plays orbit, mission1, tower, together, test-together or modded" ;; esac
     if [[ -n "$activity" ]]; then
         [[ "$session" == mission1 && "$activity" =~ ^[0-9]+$ ]] && (( activity >= 1 && activity <= 65535 )) ||
             die "an activity index (1-65535, tools/launcher/activities.tsv) goes only with: hosted mission1 INDEX"

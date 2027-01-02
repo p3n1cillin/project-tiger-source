@@ -26,8 +26,8 @@ dev=0; d1h_is_dev "$D1R_TESTER" && dev=1
 rm -rf "$RUN"; mkdir -p "$RUN/staging" "$LOGS/uploads" "$LOGS/character-transcripts"
 
 log(){ printf '%s %s\n' "$(date -u +%FT%TZ)" "$*" >> "$LOGS/set.log"; }
-# test-together is for tester keys only, so there a missing tier is refused like any other.
-if [[ $D1R_SESSION == test-together ]]; then D1R_TIER=${D1R_TIER:-unknown}; else D1R_TIER=${D1R_TIER:-tester}; fi
+# test-together and modded are for tester keys only, so there a missing tier is refused like any other.
+if [[ $D1R_SESSION == @(test-together|modded) ]]; then D1R_TIER=${D1R_TIER:-unknown}; else D1R_TIER=${D1R_TIER:-tester}; fi
 log "start slot=$slot tester=$D1R_TESTER tier=$D1R_TIER session=$D1R_SESSION release=$(basename "$(readlink -f "$CUR")")"
 # A tier=public set (a keyless Our servers player) is orbit or together only and never takes a chosen activity, so no pick
 # applies to it. d1-slot refuses the same; this guards a hand-written env file. An orbit start may still become mission1
@@ -89,11 +89,11 @@ if [[ $D1R_SESSION == tower ]] && d1h_flag_lab pick-orbit; then
 fi
 # Playing together: one orbit set for everybody who picks the relay's `together` session. Its store is its own
 # (D1H_STORE_ROOT/together); each player starts there from a copy of their own Guardian (D1_STORE_IMPORT, the list d1-slot writes).
-# `test-together` is the Test servers' own such set (store D1H_STORE_ROOT/test-together): the same path, except that the
+# `test-together` is the Test servers' own such set and `modded` the Modded servers' (stores of their own under D1H_STORE_ROOT): the same path, except that the
 # together-*.on flags are not about it and a player with no Guardian of their own always makes one.
-together=0; testset=0
+together=0; testset=0; name=$D1R_SESSION
 CHAT_ARGS=()
-[[ $D1R_SESSION == test-together ]] && testset=1
+[[ $D1R_SESSION == @(test-together|modded) ]] && testset=1
 [[ $D1R_SESSION == together || $testset == 1 ]] && { together=1; D1R_SESSION=orbit; }
 # The reverse: an orbit set whose player has no Guardian that finished A Guardian Rises (no store yet, no character, or
 # the prologue not done) plays it first, as a plain mission1 set (creation, then A Guardian Rises), never the shared
@@ -363,7 +363,8 @@ if [[ $together == 1 ]]; then
   if [[ -f $D1H_PRIVATE/clans.tsv ]]; then printf '%s\n' "D1_CLANS=$D1H_PRIVATE/clans.tsv" >> "$RUN/together.env"; fi
   # together-fresh.on: Our servers keep their own Guardians, so a new player starts with a new Guardian here instead of
   # a copy of the one their key's own store has (that one is the Test server's, with its test gear).
-  if [[ $testset == 0 ]] && d1h_flag together-fresh.on; then printf '%s\n' "D1_STORE_IMPORT=" >> "$RUN/together.env"; fi
+  # The Modded servers never take anybody's Guardian from elsewhere.
+  if [[ $name == modded ]] || { [[ $testset == 0 ]] && d1h_flag together-fresh.on; }; then printf '%s\n' "D1_STORE_IMPORT=" >> "$RUN/together.env"; fi
   # chat.on, chat-test.on: the chat mod's server side, in both shared sets or the Test servers' alone. ShadNet takes the relay's vouched connections on 31317 (the
   # relay opens no such port for a client) and passes mod messages to the responder on 31318. What it keeps is under the
   # store root (a set may write there, not under D1H_PRIVATE); the hub folder is how the two sets reach each other.
@@ -376,7 +377,6 @@ if [[ $together == 1 ]]; then
     CHAT_ARGS=(--seat-bind "$D1R_LOOP_ADDR:31317" --mod-forward "$D1R_LOOP_ADDR:31318" --seat-secret-file "$D1H_ENV_DIR/$slot.seat")
   fi
   merge_env "$RUN/together.env"
-  name=together; [[ $testset == 1 ]] && name=test-together
   log "$name: the shared set, store=$D1R_STORE_DIR"
   # #1255 together-new.on: Our servers are only the shared set, so a player with no Guardian yet makes one here and plays
   # A Guardian Rises first, as an orbit set with new-guardian-orbit.on does; a returning player stops at character select.

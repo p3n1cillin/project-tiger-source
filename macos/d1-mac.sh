@@ -15,7 +15,7 @@
 #   d1-mac.sh config     emulator config.json + users.json: local shadNet on (backs both up first)
 #   d1-mac.sh run [orbit|mission1|PROFILE]  servers + activity host + emulator, as the launcher's Orbit
 #                        (default) or Mission 1 (A Guardian Rises) tile; Ctrl-C or closing the game stops all
-#   d1-mac.sh hosted [orbit|mission1 [ACTIVITY]|tower|together|test-together]  the same on our servers: d1-relay + emulator, no local servers
+#   d1-mac.sh hosted [orbit|mission1 [ACTIVITY]|tower|together|test-together|modded]  the same on our servers: d1-relay + emulator, no local servers
 #   d1-mac.sh tune fast [WxH]  speed settings in config.json: asynchronous, quieter logging and a lower
 #                        internal resolution (default 1280x720); tune default puts them back; tune show
 #   d1-mac.sh items-env  KEY=VALUE lines for tools/item_manager/item_manager.py (the launcher's Items button)
@@ -879,9 +879,9 @@ take_moved_ports() { # $1 = the run folder
 }
 TOGETHER_UNSUPPORTED="Our servers can't do Play together yet. Try again later."
 # Play together, on Our servers' set or the Test servers' own.
-shared_session() { [[ "$1" == together || "$1" == test-together ]]; }
+shared_session() { [[ "$1" == together || "$1" == test-together || "$1" == modded ]]; }
 
-cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = an activity index (mission1 only)
+cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together | modded, $2 = an activity index (mission1 only)
     set +x
     need D1_GAME; need D1_SRC; need D1_EMU
     check_macos
@@ -890,7 +890,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = 
     local session="${1:-orbit}" activity="${2:-}" bin; bin="$(bin_dir)"
     # tower: on our servers the Tower is Mission 1's own start; the hosted set plays it and goes on to the Tower (relay --session tower).
     # together: what the launcher's Play starts, an Orbit session in the shared server set (the relay's --session together).
-    case "$session" in orbit|mission1|tower|together|test-together) ;; *) die "hosted plays orbit, mission1, tower, together or test-together" ;; esac
+    case "$session" in orbit|mission1|tower|together|test-together|modded) ;; *) die "hosted plays orbit, mission1, tower, together, test-together or modded" ;; esac
     if [[ -n "$activity" ]]; then
         [[ "$session" == mission1 && "$activity" =~ ^[0-9]+$ ]] && (( activity >= 1 && activity <= 65535 )) ||
             die "an activity index (1-65535, tools/launcher/activities.tsv) goes only with: hosted mission1 INDEX"
@@ -1083,7 +1083,7 @@ PY
 discord_state() { # $1 = the session, $2 = the activity index (Mission 1 only); prints the state line, or nothing for a session that has none
     local name=""
     case "${1:-}" in
-        orbit|together|test-together) printf '%s\n' "In orbit" ;;
+        orbit|together|test-together|modded) printf '%s\n' "In orbit" ;;
         tower) printf '%s\n' "The Tower" ;;
         mission1)
             if [[ "${2:-}" =~ ^[0-9]+$ && -f "${D1_SRC:-}/tools/launcher/activities.tsv" ]]; then
