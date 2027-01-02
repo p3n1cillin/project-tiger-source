@@ -232,26 +232,35 @@ normal key behaves exactly as a hosted tester does. Set them in `<home>/hosting.
 | own sets | with `D1H_DEV_TESTERS` set, `orbit`, `mission1` and `tower` (a set of one's own) start for dev keys only: everybody else plays in `together`. A file `sessions/<name>.lab-only` does the same for any session. Exit 3; the relay tells the player that the Test and Modded servers have closed |
 | `D1R_TIER` | `public` (a keyless Our servers key, `"tier":"public"` in keys.json) starts together only, one session per tester, no activity: anything else exits 3. Missing or `tester` changes nothing. d1-set-run logs the tier on its start line and refuses a public set with an activity or another session, so no pick ever applies to public. The sudoers `env_keep` line must list every `D1R_*` name the relay sets (a test compares it with `sets.rs`) |
 
-### Rollout flags
+### Flag files: brakes, not switches
 
-Files in `D1H_FLAGS_DIR` (the scripts' own folder on the hosted server; `<home>/flags` for `up`, which creates
-`store-lab.on` and `items.on`):
+What a set offers is decided in the repo, and This PC offers the same (`ps4/profiles/full-game.env`, `tests/test_same_everywhere.py`).
+A file in `D1H_FLAGS_DIR` (the scripts' own folder on the hosted server; `<home>/flags` for `up`) is only for an emergency: it turns
+one part off from the next set's start. The `.on` files of before January 2027 (`chat.on`, `items.on`, `store-lab.on`, ...) are not read any more.
 
 | Flag | Effect |
 |---|---|
-| `store-lab.on` | the player store exists: mission1 sets for every key (saved Guardians), every session for dev keys |
-| `pick-orbit.on` | the Tower session is an Orbit set (`store-saved-orbit.on` counts, not `store-saved-tower.on`); a Missions and Strikes pick by a Guardian who has finished A Guardian Rises starts in orbit, and the player picks missions in the Director one after another (the raids, Echo Chamber and King of the Mountain, which the map does not offer, stay one-mission picks); use it with `store-saved-orbit.on`. A new Guardian plays A Guardian Rises first |
-| `store-saved-orbit.on`, `store-saved-tower.on` | orbit or tower sets of a tester whose store shows A Guardian Rises completed keep the saved Guardian (no creation there) |
-| `new-guardian-orbit.on` | an orbit set of a saved Guardian can also make a new one, who plays A Guardian Rises first; a mission1 set without a pick starts there too. `new-guardian-orbit-lab.on`: dev keys only |
-| `store-pick.on` | the store stays on in sets that play a picked activity (otherwise they run on the shared fixture Guardian, armed from sign-in) |
+| `together-new.off` | the shared set makes no new Guardians |
+| `pvp-bots.off` | no bots in the shared set's Crucible |
+| `friends.off` | the roster lists everybody, not each player's friends |
+| `items.off` | no TIM (below); the relay is given no `--items-port` (`up` at its start, `install-systemd` when it renders the unit) |
+| `chat.off` | no chat in `together` (below) |
+| `public-events.off` | no public events (below) |
+| `recordings.off` | no recordings of missions. Without it each set keeps what its missions' scripts were told in `<set log folder>/recordings` (16 MB a set at most, 14 days, 500 MB in all), to play a fault again offline: [what is in them](../../tools/script-host/README.md#recordings-d1_scripts_recordfolder-off-when-unset-on-on-our-servers). It applies from the next set |
+| `store.off` | no player store in a set of one's own |
+| `pick-orbit.off` | a set of one's own plays its one picked mission, and the Tower session starts as itself. Without it a Guardian who has finished A Guardian Rises starts in orbit and picks missions in the Director (the raids, Echo Chamber and King of the Mountain, which the map does not offer, stay one-mission picks) |
+| `new-guardian-orbit.off` | an orbit set of one's own makes no new Guardian |
 | `pick-arm.off` | revert a store-off pick to the plain tutorial profile |
 | `mission-gear.off` | a store-off pick's shared Guardian wears the tutorial gear only, not a full set (#966) |
-| `items.on` | the shared set has TIM (below); the relay is given `--items-port` (`up` passes it when the flag exists, `install-systemd` renders it into the relay unit when the flag exists at render time). Absent: nothing changes anywhere |
-| `recordings.off` | no recordings of missions. Without it each set keeps what its missions' scripts were told in `<set log folder>/recordings` (16 MB a set at most, 14 days, 500 MB in all), to play a fault again offline: [what is in them](../../tools/script-host/README.md#recordings-d1_scripts_recordfolder-off-when-unset-on-on-our-servers). It applies from the next set |
-| `chat.on` | the chat mod's server side in `together` (below). Absent: nothing changes |
+
+Not finished, so off in the repo, and a file turns them on:
+
+| Flag | Effect |
+|---|---|
+| `store-pick.on` | the store stays on in sets that play a picked activity (otherwise they run on the shared fixture Guardian, armed from sign-in) |
 | `goes-on.on` | in `together` a mission goes on where it was after the servers restart ([docs/the-mission-goes-on.md](../../docs/the-mission-goes-on.md)). Absent: it begins again |
 
-### TIM in the shared set (`items.on`)
+### TIM in the shared set (off with `items.off`)
 
 The item manager that gives items runs on a player's own PC only; no set ever starts it. The shared set's responder answers TIM
 itself on the set's loopback address and `D1H_ITEMS_PORT` (default 8777, the same number as the relay's `--items-port`;
@@ -270,20 +279,20 @@ release zip to `<D1H_PRIVATE>/tim`, or build it (Node 22 with corepack, internet
 
 ### Public events (off with `public-events.off`)
 
-Patrols run public events, enemies on the move and Taken invasions (`D1_AH_PUBLIC_AMBIENT=1` in `sessions/orbit.env`) in every
+Patrols run public events, enemies on the move and Taken invasions (`D1_AH_PUBLIC_AMBIENT=1` in `ps4/profiles/full-game.env`) in every
 set, unless the flag file is there. It counts from the set's next start.
 
 Patrol beacons, chests and material nodes also need the patrols' own content export (`lab/script-runner/README.md`, "Patrols") in
 `<D1H_PRIVATE>/patrol-56578`. Without it the rest runs, and no beacon can be used.
 
-### Chat in the shared set (`chat.on`)
+### Chat in the shared set (off with `chat.off`)
 
 Needs a release whose `shadnet-server`, `d1-responder` and `d1-relay` have it: restart the relay service with the new binary,
 which is what vouches for each player (port 31317, never opened for a client). With an older relay nobody can chat there
 (`D1_CHAT_VOUCHED=1`): names could be faked and mutes walked around.
 
 * The set adds `shadnet-server --seat-bind <loopback>:31317 --mod-forward <loopback>:31318` and `D1_CHAT=1`, and serves
-  the web API once more on `<loopback>:31319` for the relay. With `chat.on`, `d1-slot` (root) makes a new secret at
+  the web API once more on `<loopback>:31319` for the relay. `d1-slot` (root) makes a new secret at
   each start of a shared set, `<D1H_ENV_DIR>/<slot>.seat`, owned by the relay's account (`D1H_RELAY_USER`, here
   `d1relay`; unset: the owner of `D1H_STORE_ROOT`), group `d1srv` (`D1H_SRV_GROUP`), mode 0640, so the relay (`--seat-dir`) and the set can both read
   it and nobody else can write it. Without it the set runs as usual and nobody is vouched for. A player whose game signs in under another name than the relay's still plays, but has no chat.
@@ -309,7 +318,7 @@ rename fails the old Guardian stays and the responder's log says `was NOT applie
 It resets the shared `together` set's Guardian. A key is answered `not_available` where another player's name (a second PC's `name-2`, or a
 tester id) is the same as its own, and `session_open` while any key of its account is in a game.
 
-Character creation at the next sign-in needs the flag that already gives a new player one, `together-new.on`.
+Character creation at the next sign-in is the same as a new player's (not with `together-new.off`).
 
 It is refused while that key has a session open, and once per account in 24 hours. The relay writes the
 request to `<D1H_STORE_ROOT>/.reset/<store folder>/<player>` (the limit: `.reset-limit/`), so the store root must be
@@ -418,12 +427,12 @@ no `d1set@` unit is an error, never a quiet fall back to plain processes.
 4. `d1-tower-areas` rebuilds `<D1H_PRIVATE>/tower-areas` (`d1-release` and `d1-autodeploy` run it at every publish; all
    releases share these tables, so a rollback keeps them, and scripts from before 23 December need one run by hand); the templates now name `${PRIVATE}/tower-areas` and
    `${CACHE}/sensor-cache`.
-5. The Items button (flag `items.on`): publish a release (it now carries `tools/item_manager/index.html`), add `D1H_ITEMS_PORT=8777`
-   to `/etc/d1-hosting.env` (optional, that is the default), create the flag file `items.on` in `D1H_FLAGS_DIR`, re-render
+5. The Items button (TIM): publish a release (it now carries `tools/item_manager/index.html`), add `D1H_ITEMS_PORT=8777`
+   to `/etc/d1-hosting.env` (optional, that is the default), re-render
    with `install-systemd --out DIR` and check that the only change to `d1-relay.service` is ` --items-port 8777` at the end of
    `ExecStart`, install it, and restart the relay in a quiet moment: restarting it ends every running set (the set units are
    bound to it). Sets started before the restart have no item manager; a launcher whose relay does not offer items keeps its
-   Items button greyed. To turn it off again: remove `items.on`, re-render, restart the relay.
+   Items button greyed. To turn it off again: create `items.off` in `D1H_FLAGS_DIR`, re-render, restart the relay.
 6. The deploy job (`deploy/d1-autodeploy`) stays on the host and should call `d1-release` (with `D1H_RELEASE_STAGE=1`) and
    `d1-canary <staged release>`. The tester-key feed puller (`d1-keys-pull` and its timer) also stays host-side: `up` writes one
    fixed key instead.
@@ -475,8 +484,7 @@ Not yet seen: any of this on a real second machine. The tests (`tests/test_hosti
 
 The hosted server's lab experiments are in `d1-set-run` behind flag files (all off without them, and dev keys only):
 `orbit-agr-steps.lab`, `store-pick-lab.on`, `store-activity-clear.on`, `lab-direct-pick.on`, `ah-frames-lab.on`,
-`pick-arm-extra.env` with `pick-arm-extra.testers`, the `*-lab.on` variants of `pick-orbit` and
-`new-guardian-orbit`, the `.recomplete-pending` and `.restore-activity164` marker files of a store, and the candidate
+`pick-arm-extra.env` with `pick-arm-extra.testers`, the `.recomplete-pending` and `.restore-activity164` marker files of a store, and the candidate
 `d1-activity-env.next` overlay. Two helper scripts they call are not in this folder yet, so those two experiments do
 nothing without them: `d1-store-new` (agr-steps) and `d1-recomplete-watch` (the pick-uncomplete experiment).
 

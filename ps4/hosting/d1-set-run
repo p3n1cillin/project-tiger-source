@@ -59,21 +59,19 @@ overlay_failed() {
   [[ $2 == 4 && $D1H_SCRIPTS_OPTIONAL == 1 ]]
 }
 
-# pick-orbit.on: the game's own flow. A Guardian who has finished A Guardian Rises starts in orbit and picks missions in the
+# pick-orbit: the game's own flow. A Guardian who has finished A Guardian Rises starts in orbit and picks missions in the
 # Director, one after another in the same set, instead of a one-mission pick set. A new Guardian still plays A Guardian Rises
 # first (the pick gate below), and a picked 164 replays it. The Director does not offer 12 and 160 (raids), 297 (Echo
 # Chamber) and 387 (King of the Mountain) to a new Guardian, so those keep the one-mission pick.
 # The Taken King and Rise of Iron missions and four strikes are not on our Director yet, so they keep it too.
-# new-guardian-orbit.on (dev keys: new-guardian-orbit-lab.on): an orbit set of a saved Guardian can also make a new one, who
+# new-guardian-orbit: an orbit set of a saved Guardian can also make a new one, who
 # then plays A Guardian Rises as a mission1 set does (below), so a mission1 set without a pick starts in orbit as well.
-# d1h_flag_lab NAME: NAME.on for everyone, or NAME-lab.on for dev keys only.
-d1h_flag_lab() { d1h_flag "$1.on" || { [[ $dev == 1 ]] && d1h_flag "$1-lab.on"; }; }
-ngo=0; d1h_flag_lab new-guardian-orbit && ngo=1
+ngo=0; d1h_on new-guardian-orbit && ngo=1
 # lab-direct-pick.on: dev keys start a picked mission directly (lab checks of a mission's script without driving the
 # Director by hand). Testers are never affected.
 labdirect=0; [[ $dev == 1 ]] && d1h_flag lab-direct-pick.on && labdirect=1
 direct='^(164|12|160|297|235|238|240|241|250|254|259|268|270|273|275|277|291|294|387|389|391|393|395|457|555|561)$'
-if [[ $D1R_SESSION == mission1 && $labdirect == 0 ]] && d1h_flag_lab pick-orbit \
+if [[ $D1R_SESSION == mission1 && $labdirect == 0 ]] && d1h_on pick-orbit \
    && { [[ -n ${D1R_ACTIVITY:-} && ! $D1R_ACTIVITY =~ $direct ]] || [[ -z ${D1R_ACTIVITY:-} && $ngo == 1 ]]; } \
    && python3 "$D1H_SLOTS_DIR/d1-pick-gate" "${D1R_STORE_DIR:-}" > /dev/null 2>&1; then
   log "pick ${D1R_ACTIVITY:-none}: saved Guardian, so this set starts in orbit (the Director picks the mission)"
@@ -81,7 +79,7 @@ if [[ $D1R_SESSION == mission1 && $labdirect == 0 ]] && d1h_flag_lab pick-orbit 
 fi
 # The Tower set has none of orbit's cutscene steps, so a saved Guardian who flew from it to the Tower met a black screen:
 # with pick-orbit it is an orbit set too, and the Tower is picked on the Director.
-if [[ $D1R_SESSION == tower ]] && d1h_flag_lab pick-orbit; then
+if [[ $D1R_SESSION == tower ]] && d1h_on pick-orbit; then
   log "tower: this set starts in orbit (the Director flies to the Tower)"
   D1R_SESSION=orbit
 fi
@@ -93,7 +91,7 @@ CHAT_ARGS=()
 # The reverse: an orbit set whose player has no Guardian that finished A Guardian Rises (no store yet, no character, or
 # the prologue not done) plays it first, as a plain mission1 set (creation, then A Guardian Rises), never the shared
 # fixture Guardian in orbit.
-if [[ $together == 0 && $D1R_SESSION == orbit && $ngo == 1 ]] && d1h_flag_lab pick-orbit \
+if [[ $together == 0 && $D1R_SESSION == orbit && $ngo == 1 ]] && d1h_on pick-orbit \
    && ! ogate=$(python3 "$D1H_SLOTS_DIR/d1-pick-gate" "${D1R_STORE_DIR:-}" 2>&1); then
   log "orbit: ${ogate#held: }, so this set plays A Guardian Rises first (mission1)"
   D1R_SESSION=mission1; D1R_ACTIVITY=
@@ -103,6 +101,7 @@ python3 "$D1H_SLOTS_DIR/d1-render-env" "$D1R_SESSION" \
   RUN="$RUN" STAGING="$RUN/staging" LOGS="$LOGS" STORE="$D1R_STORE_DIR" CACHE="$D1H_CACHE_ROOT" \
   REPO="$CUR/repo" FIXTURES="$CUR/repo/ps4/fixtures/56578" BIN="$CUR/bin" PRIVATE="$D1H_PRIVATE" \
   > "$RUN/server-environment.txt"
+ulist=$(grep -E '^D1_UNLOCK_FLAGS=' "$RUN/server-environment.txt" | cut -d= -f2-)   # before an activity overlay adds its own
 # A mission1 set that plays a chosen activity (relay Hello activity, D1R_ACTIVITY): lay the activity overlay over
 # the rendered environment, its keys replacing the template's (an empty value unsets the knob).
 # Pick gate: a Guardian who has not finished A Guardian Rises plays it first (plain mission1, no remap).
@@ -162,7 +161,7 @@ fi
 # steps instead of the script bridge (164 dropped from the orbit activities list; every other world stays scripted).
 # Gated because D1_AH_SENSOR_AUTHORITY is set-wide (the script bridge sends it with every world's frames), so a returning
 # Guardian flying elsewhere from orbit keeps today's orbit.
-if [[ $D1R_SESSION == orbit && $dev == 1 ]] && d1h_flag orbit-agr-steps.lab && d1h_flag store-lab.on \
+if [[ $D1R_SESSION == orbit && $dev == 1 ]] && d1h_flag orbit-agr-steps.lab && d1h_on store \
    && [[ -x $D1H_SLOTS_DIR/d1-store-new ]] && agrwhy=$("$D1H_SLOTS_DIR/d1-store-new" "$D1R_STORE_DIR"); then
   acts=$(grep -E '^D1_AH_SCRIPTS_ACTIVITIES=' "$RUN/server-environment.txt" | cut -d= -f2-)
   [[ -f $acts ]] || { log "orbit agr-steps: no activities file '$acts'"; exit 1; }
@@ -176,31 +175,23 @@ elif [[ $D1R_SESSION == orbit ]] && d1h_flag orbit-agr-steps.lab; then
   log "orbit agr-steps: off for this set (${agrwhy:-store off for this key})"
 fi
 # Saved Guardians (#699): the player store in the relay's store dir (keyed by account, else by tester: the same dir
-# whatever session the set plays), a new account offered creation. Rolled out by flag files in D1H_FLAGS_DIR:
-#   store-lab.on            the store exists at all: mission1 sets for every tester (a pick excepted, below), every
-#                           session for dev keys (a new Guardian created in orbit black-screens, so testers do not get it)
-#   store-saved-<s>.on      orbit/tower sets (s = orbit or tower) of a tester whose store shows A Guardian Rises completed
-#                           (d1-pick-gate) keep it, WITHOUT D1_CREATE_IF_NEW (creation stays mission1-only); dev keys
-#                           always take this path when the gate applies, and keep the full store when it holds
-#   store-pick.on           the store stays on in pick sets (see below)
-#   items.on                the shared sets answer TIM (moves, equips and locks a player's own items) on their loopback address; the relay
-#                           reaches it with --items-port
-#   pick-arm.off            see "armed from sign-in" below
-#   pick-orbit.on           a pick by a Guardian who has finished A Guardian Rises starts in orbit instead (above)
-#   new-guardian-orbit.on   an orbit set of a saved Guardian can make a new one, and plain mission1 starts there (above)
-#   mission-gear.off        a store-off pick's shared Guardian wears the tutorial gear only, not a full set (below)
-#   together-new.on         the shared set makes a new Guardian for a player who has none, who plays A Guardian Rises first (#1255)
-# No flag, no store: a tester then plays the fixture Guardian.
+# whatever session the set plays), a new account offered creation: mission1 sets for every tester (a pick excepted, below), every
+# session for dev keys; orbit and tower sets of a tester whose store shows A Guardian Rises completed (d1-pick-gate) keep it.
+# Everything a set has is on by itself. Files in D1H_FLAGS_DIR are only brakes, each turns its own part off from the next start:
+#   store.off, pick-orbit.off, new-guardian-orbit.off, pick-arm.off, mission-gear.off      the parts explained here
+#   together-new.off, pvp-bots.off, friends.off, items.off (TIM), chat.off                 the shared set's, below
+#   public-events.off, recordings.off                                                      every set's, below
+# Two things are not finished and stay off in the repo: store-pick.on (the store in pick sets) and goes-on.on.
 storemode=
 if [[ $together == 1 ]]; then :
-elif d1h_flag store-lab.on && [[ $D1R_SESSION == orbit || $D1R_SESSION == tower ]] \
-   && { [[ $dev == 1 ]] || d1h_flag "store-saved-$D1R_SESSION.on"; }; then
+elif ! d1h_on store; then :
+elif [[ $D1R_SESSION == orbit || $D1R_SESSION == tower ]]; then
   if sgate=$(python3 "$D1H_SLOTS_DIR/d1-pick-gate" "${D1R_STORE_DIR:-}" 2>&1); then storemode=saved
     log "store: saved Guardian in $D1R_SESSION ($sgate)"
   elif [[ $dev == 1 ]]; then storemode=full
   else log "store: off in $D1R_SESSION (${sgate#held: })"
   fi
-elif d1h_flag store-lab.on && { [[ $dev == 1 ]] || [[ $D1R_SESSION == mission1 ]]; }; then storemode=full
+elif [[ $dev == 1 || $D1R_SESSION == mission1 ]]; then storemode=full
 fi
 # A saved Guardian (164 completed) does not auto-launch at sign-in even with field [6] = 164, so an applied pick runs
 # STORE-OFF on the fixture tutorial profile: the client auto-launches 164 and the activity host remaps it to the pick,
@@ -242,9 +233,7 @@ if [[ -n $storemode ]]; then
   merge_env "$RUN/store.env"
   log "store: on dir=$D1R_STORE_DIR"
   # A saved account whose unlock flags differ from this session's D1_UNLOCK_FLAGS gets the exact +/- difference queued
-  # in its store-control file, taken at the store's first poll (backup first). The session's own list
-  # (sessions/<session>.env), not the rendered one: an activity overlay adds its own flags there.
-  ulist=$(grep -E '^D1_UNLOCK_FLAGS=' "$D1H_SLOTS_DIR/sessions/$D1R_SESSION.env" | tail -1 | cut -d= -f2-)
+  # in its store-control file, taken at the store's first poll (backup first).
   if [[ -n $ulist ]]; then
     if [[ -x $D1H_SLOTS_DIR/d1-store-unlock-sync ]]; then
       log "$("$D1H_SLOTS_DIR/d1-store-unlock-sync" "$D1R_STORE_DIR" "$RUN/store-control.txt" "$ulist" 2>&1 | tail -1)"
@@ -346,30 +335,30 @@ if [[ $together == 1 ]]; then
   printf '%s\n' D1_STORE=1 "D1_STORE_DIR=$D1R_STORE_DIR" D1_STORE_PLAYER=together-host "D1_STORE_CONTROL=$RUN/store-control.txt" \
     D1_STORE_IMPORT= D1_MP=1 D1_MP_ONE_PLAYER=0 D1_AH_SHARED_INSTANCES=1 D1_AH_DISTINCT_HOST_IDS=1 D1_AH_PUBLIC_GROW=1 \
     D1_SOCIAL=1 D1_SOCIAL_STOCK=0 "D1_SHADNET_PUSH=$D1R_LOOP_ADDR:31316" D1_MM_MIN_PLAYERS= D1_MM_START_WAIT_S= > "$RUN/together.env"
-  # Optional per-match Crucible fill. The relay delivers each player's assignment.
+  # Crucible fill, a match at a time. The relay delivers each player's assignment.
   # Leave the shared matchmaking parameters alone for social spaces and PvE.
-  if d1h_flag pvp-bots.on; then
+  if d1h_on pvp-bots; then
     printf '%s\n' D1_PVP_BOT_FILL=1 D1_BOT_CARDS=1 >> "$RUN/together.env"
     log "Crucible bot fill enabled after 60 seconds in a shared match"
   fi
-  # friends.on: the roster lists each player's friends (the website's list, written by d1-friends-sync), not everyone; who
+  # The roster lists each player's friends (the website's list, written by d1-friends-sync), not everyone; who
   # has added nobody yet still sees every player.
-  if d1h_flag friends.on && [[ -f $D1H_PRIVATE/friends.tsv ]]; then printf '%s\n' "D1_MP_FRIENDS=$D1H_PRIVATE/friends.tsv" >> "$RUN/together.env"; fi
+  if d1h_on friends && [[ -f $D1H_PRIVATE/friends.tsv ]]; then printf '%s\n' "D1_MP_FRIENDS=$D1H_PRIVATE/friends.tsv" >> "$RUN/together.env"; fi
   # The players' clans (the website's list, written by d1-friends-sync): the name on their cards and the roster's Clan page.
   if [[ -f $D1H_PRIVATE/clans.tsv ]]; then printf '%s\n' "D1_CLANS=$D1H_PRIVATE/clans.tsv" >> "$RUN/together.env"; fi
-  # items.on: TIM, for each player's own Guardians and vault (the responder's tim.rs: it moves, equips and locks, and has no
+  # TIM, for each player's own Guardians and vault (the responder's tim.rs: it moves, equips and locks, and has no
   # way to give). The item manager that gives runs on This PC only, never for a set of ours.
-  if d1h_flag items.on; then
+  if d1h_on items; then
     printf '%s\n' "D1_TIM_BIND=$D1R_LOOP_ADDR:$D1H_ITEMS_PORT" "D1_TIM_SECRET_FILE=$D1H_ENV_DIR/$slot.seat" \
       "D1_TIM_PAGE=$D1H_PRIVATE/tim" "D1_TIM_NAMES=$D1H_PRIVATE/item-names" >> "$RUN/together.env"
     for f in tim/index.html item-names/d1-manifest-base.json.gz item-names/d1-manifest-strings-en.json.gz; do
       [[ -r $D1H_PRIVATE/$f ]] || log "TIM: D1H_PRIVATE/$f is missing (README.md): the page cannot open"
     done
   fi
-  # chat.on: the chat mod's server side. ShadNet takes the relay's vouched connections on 31317 (the
+  # The chat mod's server side. ShadNet takes the relay's vouched connections on 31317 (the
   # relay opens no such port for a client) and passes mod messages to the responder on 31318. What it keeps is under the
   # store root (a set may write there, not under D1H_PRIVATE).
-  if d1h_flag chat.on; then
+  if d1h_on chat; then
     chat=$D1H_STORE_ROOT/.chat
     [[ $DRY == 1 ]] || (umask 077; mkdir -p "$chat/hub" "$chat/reports") || log "chat: cannot make $chat"
     printf '%s\n' D1_CHAT=1 D1_CHAT_VOUCHED=1 "D1_CHAT_BIND=$D1R_LOOP_ADDR:31318" "D1_CHAT_ROLES=$D1H_PRIVATE/chat-roles.tsv" \
@@ -381,9 +370,9 @@ if [[ $together == 1 ]]; then
   if d1h_flag goes-on.on; then echo "D1_AH_GOES_ON=$D1R_STORE_DIR/.goes-on" >> "$RUN/together.env"; fi
   merge_env "$RUN/together.env"
   log "together: the shared set, store=$D1R_STORE_DIR"
-  # #1255 together-new.on: Our servers are only the shared set, so a player with no Guardian yet makes one here and plays
-  # A Guardian Rises first, as an orbit set with new-guardian-orbit.on does; a returning player stops at character select.
-  if d1h_flag together-new.on; then
+  # #1255 Our servers are only the shared set, so a player with no Guardian yet makes one here and plays
+  # A Guardian Rises first, as an orbit set does; a returning player stops at character select.
+  if d1h_on together-new; then
     printf '%s\n' D1_CREATE_IF_NEW=1 D1_CHARACTER_SELECT=1 D1_GUARDIANS=3 > "$RUN/together-new.env"
     merge_env "$RUN/together-new.env"
     new_guardian_env

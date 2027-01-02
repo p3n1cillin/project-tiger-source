@@ -83,7 +83,7 @@ d1h_load_env || exit $?
 # Where things live.
 : "${D1H_ROOT:=/srv/d1}"                       # install root: releases/, current, run/, cache/, private/
 : "${D1H_SLOTS_DIR:=$D1H_HERE}"                # these scripts, sessions/ and activities.allow
-: "${D1H_FLAGS_DIR:=$D1H_SLOTS_DIR}"           # rollout flag files (store-lab.on ...); see README.md
+: "${D1H_FLAGS_DIR:=$D1H_SLOTS_DIR}"           # flag files (chat.off ...); see README.md
 : "${D1H_ACTIVITIES:=$D1H_SLOTS_DIR/activities.allow}"   # the relay reads the same file (--activities)
 : "${D1H_STORE_ROOT:=/srv/d1-relay/store}"     # the relay's --store-root
 : "${D1H_LOG_ROOT:=/srv/d1-relay/logs}"        # the relay's --log-root
@@ -114,7 +114,7 @@ d1h_load_env || exit $?
 : "${D1H_ACTIVITY_HOST_BIN:=}"                 # alternate d1-activity-host (dev keys)
 : "${D1H_ACTIVITY_HOST_ENV_FILE:=}"            # extra D1_* lines for the activity host only (dev keys)
 : "${D1H_SCRIPTS_OVERRIDE_DIR:=}"              # <world>/ script folders that replace the release's (dev keys, or <world>/.testers)
-: "${D1H_ITEMS_PORT:=8777}"                    # the port of a set's item manager (the relay's --items-port); used only with the items.on flag
+: "${D1H_ITEMS_PORT:=8777}"                    # the port of a set's item manager (the relay's --items-port); not used while items.off is there
 : "${D1H_SCRIPTS_OPTIONAL:=0}"                 # 1 = a set starts without the script overlays when node/tiger/bundles are missing
 export D1H_ROOT D1H_SLOTS_DIR D1H_FLAGS_DIR D1H_ACTIVITIES D1H_STORE_ROOT D1H_LOG_ROOT D1H_SESSION_MAP D1H_ENV_DIR \
   D1H_RUN_ROOT D1H_RELEASES D1H_CURRENT D1H_PRIVATE D1H_CACHE_ROOT D1H_EBOOT D1H_MANIFEST D1H_NODE D1H_TIGER D1H_BUNDLES \
@@ -132,6 +132,8 @@ d1h_is_dev() {
 }
 # d1h_flag NAME: does the rollout flag file exist?
 d1h_flag() { [[ -e $D1H_FLAGS_DIR/$1 ]]; }
+# d1h_on NAME: a feature every set has, off only while the emergency brake NAME.off is there. What players get is decided in the repo.
+d1h_on() { ! d1h_flag "$1.off"; }
 # d1h_mkdir MODE OWNER-GROUP DIR: make a folder; set its owner only when the settings name one and we are root.
 d1h_mkdir() {
   local mode=$1 grp=$2 dir=$3
