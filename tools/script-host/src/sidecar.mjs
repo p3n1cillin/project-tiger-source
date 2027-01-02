@@ -11,7 +11,7 @@
 // Environment: D1_SCRIPTS_DIR (the script folder, unless `hello` names one),
 // D1_BULLSHCRIPT_DIR or D1_TIGER_DIR (the BullShcript checkout),
 // D1_SCRIPT_HOST_LOG=quiet|lua (stderr detail; default: no Lua notes),
-// D1_SCRIPTS_RECORD=<dir> (all the mission was told, for tools/replay.mjs; off when unset),
+// D1_SCRIPTS_RECORD=<dir> (all the mission was told, for tools/recordings.mjs; off when unset),
 // D1_SCRIPTS_TRACE_CALLS=1 (a short trace of object, interact and squad calls on stderr; off when unset).
 
 import { readFarm } from "./server_farm.mjs";
@@ -278,7 +278,7 @@ export class Sidecar {
     return say(`scripts reloaded, phase ${index} (${fresh.activity.phases[index].name}) started`);
   }
 
-  // OPT-IN (D1_SCRIPTS_RECORD=<dir>): the run's recording, for tools/replay.mjs. Off: not even loaded.
+  // OPT-IN (D1_SCRIPTS_RECORD=<dir>): the run's recording, for tools/recordings.mjs. Off: not even loaded.
   // A public area's own run has no steps to stand still in.
   async startRecord(activity) {
     if (!this.env.D1_SCRIPTS_RECORD || this.record || String(activity).startsWith("ambient_")) return;

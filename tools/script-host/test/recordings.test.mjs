@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Copyright 2027 Project Tiger contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Recordings (src/recorder.mjs) and their replay (tools/replay.mjs). The first tests need no game data. The last plays every
-// recording kept in D1_RECORDINGS_DIR (private, `replay.mjs keep`), and skips without it.
+// Recordings (src/recorder.mjs) and their replay (tools/recordings.mjs). The first tests need no game data. The last plays every
+// recording kept in D1_RECORDINGS_DIR (private, `recordings.mjs keep`), and skips without it.
 
 import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import { inputs, knobsOf, readRecording, Recorder } from "../src/recorder.mjs";
 import { eventsOf, missionsOf, parseHostLog } from "../src/recording_from_log.mjs";
-import { replayAll, verdict } from "../tools/replay.mjs";
+import { replayAll, verdict } from "../tools/recordings.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "d1-recordings-"));
 after(() => rmSync(dir, { recursive: true, force: true }));

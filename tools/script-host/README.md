@@ -40,10 +40,10 @@ is killed keeps all but its last second. The same input gives the same run ([PRO
 play it again here, as fast as the computer can:
 
 ```sh
-node tools/script-host/tools/replay.mjs <recording>          # where it stood still, and whether these scripts get past it
-node tools/script-host/tools/replay.mjs all <folder>         # every recording: what goes on now, what stands still now
-node tools/script-host/tools/replay.mjs keep <recording>     # from now on a test (D1_RECORDINGS_DIR, test/recordings.test.mjs)
-node tools/script-host/tools/replay.mjs from-log <activity-host.log> <folder>   # recordings rebuilt from an older server log
+node tools/script-host/tools/recordings.mjs <recording>          # where it stood still, and whether these scripts get past it
+node tools/script-host/tools/recordings.mjs all <folder>         # every recording: what goes on now, what stands still now
+node tools/script-host/tools/recordings.mjs keep <recording>     # from now on a test (D1_RECORDINGS_DIR, test/recordings.test.mjs)
+node tools/script-host/tools/recordings.mjs from-log <activity-host.log> <folder>   # recordings rebuilt from an older server log
 ```
 
 `D1_REPLAY_SCRIPTS=<an older ps4/scripts/56578>` plays them against other scripts. `all` compares with its last round too

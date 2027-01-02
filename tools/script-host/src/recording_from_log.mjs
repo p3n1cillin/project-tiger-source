@@ -3,7 +3,7 @@
 //
 // A recording (recorder.mjs) made from an activity-host.log, for faults from before there were recordings. It is a
 // reconstruction: the log has no ticks (one per 0.1 s is assumed), names the areas and not the bundles, and says nothing of
-// kills and deeds on a patrol. tools/replay.mjs says how far such a recording follows the original.
+// kills and deeds on a patrol. tools/recordings.mjs says how far such a recording follows the original.
 
 const ROW = String.raw`0x([0-9a-f]+)\/0x([0-9a-f]+)\/(\d+)`;
 const LINE = /^(\S+Z)\s+\w+ (?:conn\{s=(\d+) [^}]*\}: )?d1_activity_host(?:::(\w+))?: (?:⭐ )?(.*)$/;

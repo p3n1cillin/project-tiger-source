@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // D1_SCRIPTS_RECORD=<dir> (off when unset; the sidecar then never loads this file): all a running mission was told, as
-// <dir>/<activity>.<start>.<process id>.jsonl, so that tools/replay.mjs can run it again. One run replays exactly
+// <dir>/<activity>.<start>.<process id>.jsonl, so that tools/recordings.mjs can run it again. One run replays exactly
 // (PROTOCOL.md), so what the sidecar reads is enough. PROTOCOL.md "Recordings" has the format.
 // Who plays is not in it: player keys become p1, p2, …, and no path or knob that holds one is kept.
 
