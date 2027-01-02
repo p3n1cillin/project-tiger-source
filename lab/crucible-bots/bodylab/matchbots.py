@@ -32,7 +32,8 @@ APP = os.path.normpath(os.path.join(MOD, json.load(open(os.path.join(MOD, 'mod.j
 SHAD = os.path.join(APP, 'bin', 'shadPS4', 'user', 'log', 'shad_log.txt')   # where a Windows release has it; guest.log_path() knows the others
 CRUCIBLE = os.path.join(APP, 'ps4', 'fixtures', '56578', 'activities', 'crucible.json')
 OUT = os.path.join(HERE, 'matchbots.txt')
-# The native game starts this with its settings.ini: the bits of "bots" there (native/src/d1bots.h) say which activities get bots
+# The native game starts this with its settings.ini: the bits of "bots" there (native/src/d1bots.h) say which activities get bots. Not the Crucible: This PC's
+# servers say which match gets them, as ours do (server_fill.py, which then runs beside the rest)
 SETTINGS = next((a[9:] for a in sys.argv[1:] if a.startswith('settings=')), None)
 BOT_BITS = ('crucible', 'strike', 'raid', 'arena', 'story', 'patrol')
 # Every bot is somebody (people.py), with a key of its own. Always when the game starts them: a bot with your key dies your death to the
@@ -185,7 +186,7 @@ def chosen_kinds(path):
             m = re.search(r'^bots = (\d+)$', f.read(), re.M)
     except OSError:
         return set()
-    return {k for i, k in enumerate(BOT_BITS) if m and int(m[1]) >> i & 1}
+    return {k for i, k in enumerate(BOT_BITS) if i and m and int(m[1]) >> i & 1}
 
 
 def lobby_watch(state):
@@ -721,13 +722,13 @@ def newest_watcher(claim=False):
         return True
 
 
-def keep_going(wait_s=5.0):
+def keep_going(run=None, wait_s=5.0):
     """Whatever goes wrong in a round is written to matchbots.txt, and it starts over: a watcher that ends without a word leaves the next game without
     bots. Unless a newer watcher runs by then: main() would claim the bots back from it."""
     import traceback
     while True:
         try:
-            return main()
+            return (run or main)()
         except KeyboardInterrupt:
             say('matchbots: stopped (Ctrl+C)')
             raise
@@ -781,7 +782,7 @@ def main():
         seen = time.time()
         if SETTINGS:
             pve_kinds = chosen_kinds(SETTINGS)
-            pve_on, team_gap = True, 'crucible' in pve_kinds
+            pve_on = True
         st, world = client()
         came = worlds()
         # a matchmade search with nobody to find. With "solo_matchmaking" (prepare.py) the game starts it by itself
@@ -810,7 +811,7 @@ def main():
             if st and st.startswith('setup:') and st != 'setup:matchmaking':
                 lobby_watch(follow)
         if st == 'activity:in_world' and last != 'activity:in_world' and world and world.startswith('pvp_'):
-            if not SETTINGS or 'crucible' in pve_kinds:
+            if not SETTINGS:
                 time.sleep(5)           # the spawn settles; bodylab waits for your body too
                 with_friends(one_match, world)
             if once:
@@ -840,4 +841,8 @@ def main():
 
 if __name__ == '__main__':
     guest.behind_the_game()                     # (and so is everything it starts)
+    if SETTINGS:
+        import server_fill
+        newest_watcher(claim=True)
+        threading.Thread(target=keep_going, args=(lambda: server_fill.watch(sys.modules['__main__']),)).start()     # (no daemon: it takes its bots out at the end)
     main() if 'once' in sys.argv[1:] else keep_going()

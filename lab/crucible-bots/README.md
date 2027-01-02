@@ -92,6 +92,8 @@ re-deriving and review before anything here is trusted or wired into the launche
    there yet, so Rumble plays as two teams and the bots walk without routes. A later pull request brings them.
 
 `py -3 lab/crucible-bots/bodylab/matchbots.py` keeps watching; `matchbots.py once` handles one match.
+Started by the native game it leaves the Crucible to the servers, This PC's as well as ours: they say which match gets bots after a minute
+(`D1_PVP_BOT_FILL`, `bodylab/server_fill.py`), and the Director's choice is for strikes, raids and the rest.
 `D1_RUN_STAGING` (run folders) and `D1_SHAD_LOG` (the game's log) override the default locations. On Linux and macOS the run folder
 is found through the file the running game writes to, else in `D1_DATA`.
 

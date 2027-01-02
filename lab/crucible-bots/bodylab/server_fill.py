@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Opt-in local companion for assignments from a shared activity host."""
+"""Plays the bots that an activity host, ours or This PC's own, puts in a Crucible match."""
 import json
 import os
 from pathlib import Path

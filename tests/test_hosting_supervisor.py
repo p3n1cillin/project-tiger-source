@@ -698,7 +698,7 @@ class SetRunDryRun(unittest.TestCase):
     def test_crucible_fill_is_in_the_shared_set_only_until_its_flag_file_says_off(self):
         for session, flags, expected in (('together', [], '1'), ('orbit', [], None), ('together', ['pvp-bots.off'], None)):
             env, _, _ = self.run_set(session, tester=session, tier='tester', flags=flags)
-            self.assertEqual(env.get('D1_PVP_BOT_FILL'), expected, (session, flags))
+            self.assertEqual(env.get('D1_PVP_BOT_FILL') or None, expected, (session, flags))
             self.assertEqual(env.get('D1_BOT_CARDS') or None, expected, (session, flags))
 
     def test_chat_is_in_the_shared_set_only_until_its_flag_file_says_off(self):

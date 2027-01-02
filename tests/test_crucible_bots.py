@@ -120,8 +120,8 @@ class PrivateMatchTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             ini = Path(d) / 'settings.ini'
             self.assertEqual(self.matchbots.chosen_kinds(ini), set(), 'no file: no bots')
-            for text, kinds in (('fps = 60\nbots = 0\n', set()), ('bots = 3\nfps = 60\n', {'crucible', 'strike'}), ('fps = 60\n', set()),
-                                ('bots = 63\n', set(self.matchbots.BOT_BITS))):
+            for text, kinds in (('fps = 60\nbots = 0\n', set()), ('bots = 3\nfps = 60\n', {'strike'}), ('fps = 60\n', set()),
+                                ('bots = 63\n', set(self.matchbots.BOT_BITS) - {'crucible'})):
                 ini.write_text(text)
                 self.assertEqual(self.matchbots.chosen_kinds(ini), kinds)
 

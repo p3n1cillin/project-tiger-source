@@ -204,7 +204,7 @@ int main(void) {
     assert(!d1_ui_open() && !d1_ui_bots_click(0.5f, 0.9f));
     g_director = 1;
     assert(d1_ui_draw(strip, sizeof strip, 1280, 720, 0, box, 4) == 1 && box[0].x >= 0 && box[0].x + box[0].w <= 1280);
-    for (int i = 0, x = box[0].x; i < 6; i++) {
+    for (int i = 1, x = box[0].x; i < 6; i++) {  // not the Crucible: the servers fill it
         while (x < 1280 && !d1_ui_bots_click((x + 0.5f) / 1280, (box[0].y + box[0].h * 0.5f) / 720)) x++;
         assert(g_set.bots == 1 << i);
         g_set.bots = 0;

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Bots that fill a fireteam or a Crucible match (experimental): which activities get them, and the program that plays
-// them (../../lab/crucible-bots/bodylab/matchbots.py). It reads g_set.bots from settings.ini at each start of an activity.
-// D1_BOTS_PYTHON and D1_BOTS_SCRIPT name the program: without them, there is no choice to make. Nor on hosted servers (D1_BOTS_SERVER_FILL=1), where
-// the server says which Crucible match gets bots and the program plays them.
+// them (../../lab/crucible-bots/bodylab/matchbots.py). The servers say which Crucible match gets bots, This PC's as ours. For the
+// rest the player chooses in the Director: the program reads g_set.bots from settings.ini at each start of an activity.
+// D1_BOTS_PYTHON and D1_BOTS_SCRIPT name the program: without them, there are no bots. On hosted servers (D1_BOTS_SERVER_FILL=1)
+// there is no choice to make.
 #include "d1.h"
 #include "settings.h"
 #include "d1bots.h"
@@ -67,8 +68,8 @@ static int start(const char* py, const char* script, const char* arg) {
 }
 
 void d1_bots_poll(void) {
-    static int tried;  // it stays until the game ends, also when everything is off again
-    if (tried || !have_program() || !(g_set.bots || server_fill())) return;
+    static int tried;  // it stays until the game ends
+    if (tried || !have_program()) return;
     tried = 1;
     char arg[4096];
     int n = server_fill() ? snprintf(arg, sizeof arg, "server-fill")

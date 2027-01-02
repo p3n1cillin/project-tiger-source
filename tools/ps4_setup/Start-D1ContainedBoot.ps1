@@ -1347,8 +1347,8 @@ $script:EmuStartedUtc = [DateTime]::UtcNow
 $script:EmuExitLog = Join-Path $out 'emulator-exit.log'
 [IO.File]::WriteAllText($script:EmuExitLog, "started $($script:EmuStartedUtc.ToString('o')) pid=$($emu.Id)`n")
 $receipt.emulatorPid = $emu.Id
-# The bots a hosted server puts in a lone player's Crucible match: the native game starts their program itself (native/src/d1bots.c), shadPS4 does not.
-if ($Hosted -and $env:D1_BOTS_PYTHON -and $env:D1_BOTS_SCRIPT -and (Split-Path (Split-Path $exe) -Leaf) -ne 'native') {
+# The bots the servers put in a Crucible match: the native game starts their program itself (native/src/d1bots.c), shadPS4 does not.
+if ($env:D1_BOTS_PYTHON -and $env:D1_BOTS_SCRIPT -and (Split-Path (Split-Path $exe) -Leaf) -ne 'native') {
     try { Start-Process -FilePath $env:D1_BOTS_PYTHON -ArgumentList ((ConvertTo-D1ProcessArg $env:D1_BOTS_SCRIPT), 'server-fill') -WindowStyle Hidden -ErrorAction Stop }
     catch { Write-Warning "Crucible bots: $($_.Exception.Message)" }
 }

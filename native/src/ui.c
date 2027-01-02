@@ -830,11 +830,11 @@ static void tab_overlay(void) {
     label("Shown in the top-right corner, also while this panel is closed. Full adds a graph of the frame times.", COL_DIM);
     if (!d1_bots_available()) return;
     heading("Bots (experimental)");
-    for (int i = 0; i < D1_BOTS_N; i++) {
+    for (int i = D1_BOTS_FIRST; i < D1_BOTS_N; i++) {
         int on = g_set.bots >> i & 1;
         if (checkbox(d1_bots_names[i], &on)) g_set.bots ^= 1 << i;
     }
-    label("They fill your fireteam, or both teams of a match, from the next start of such an activity on. The Director has the same switches.", COL_DIM);
+    label("They fill your fireteam from the next start of such an activity on. The Director has the same switches. In the Crucible bots take the empty seats by themselves after a minute.", COL_DIM);
 }
 
 // ---- Mods (../../mods): each with its switch; one unfolded to what it says and its settings ----
@@ -1223,7 +1223,7 @@ static int draw_bots(int w, int x0, int y0, int win_w, int win_h) {
     d1_mouse_cursor_norm(&nx, &ny);
     mx = (int)(nx * win_w) - x0; my = (int)(ny * win_h) - y0;
     press0 = 0;
-    for (int i = 0; i < D1_BOTS_N; i++) {
+    for (int i = D1_BOTS_FIRST; i < D1_BOTS_N; i++) {
         int bw = text_w(d1_bots_names[i]) + U(20);
         button_at(x, U(7), bw, bh, d1_bots_names[i], g_set.bots >> i & 1);
         g_bots_box[i][0] = (float)(x0 + x) / win_w;      g_bots_box[i][1] = (float)(y0 + U(7)) / win_h;
@@ -1234,12 +1234,12 @@ static int draw_bots(int w, int x0, int y0, int win_w, int win_h) {
 }
 static int bots_width(void) {
     int w = U(18) + text_w("Bots (experimental)") + U(12);
-    for (int i = 0; i < D1_BOTS_N; i++) w += text_w(d1_bots_names[i]) + U(26);
+    for (int i = D1_BOTS_FIRST; i < D1_BOTS_N; i++) w += text_w(d1_bots_names[i]) + U(26);
     return w;
 }
 int d1_ui_bots_click(float nx, float ny) {
     if (!bots_showing()) return 0;
-    for (int i = 0; i < D1_BOTS_N; i++) {
+    for (int i = D1_BOTS_FIRST; i < D1_BOTS_N; i++) {
         const float* b = g_bots_box[i];
         if (nx < b[0] || nx >= b[2] || ny < b[1] || ny >= b[3]) continue;
         g_set.bots ^= 1 << i;

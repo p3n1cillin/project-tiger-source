@@ -31,12 +31,7 @@ LOCAL = {
     'giving items, and the page that moves a mission on, are for This PC only': 'D1_CUSTOM_ITEMS D1_SANDBOX D1_SCRIPTS_STATE',
     'the value is the program\'s own default': 'D1_PUSH_AFTER_206',
 }
-# Not local, and not the same yet. Nothing may be added here.
-OPEN = {
-    'Crucible bots come by themselves only when the game is told so, and then its Director has no bots for strikes, raids and the rest '
-    '(native/src/d1bots.c); until it can do both, one player starts a match here with the bots chosen in the Director': 'D1_PVP_BOT_FILL D1_MM_MIN_PLAYERS',
-}
-ALLOWED = {k for names in (*LOCAL.values(), *OPEN.values()) for k in names.split()}
+ALLOWED = {k for names in LOCAL.values() for k in names.split()}
 
 
 def put(path, text='', program=False):
