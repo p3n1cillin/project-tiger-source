@@ -38,6 +38,23 @@ pub fn reservations_file_for(snapshot: &Path) -> PathBuf {
     PathBuf::from(s)
 }
 
+/// Whether `account` got into a game with `other` in the last `ms`, by the host's list (`public_registry::entered_file_for`).
+/// Without the feed nobody can say: yes.
+pub fn entered(account: u64, other: u64, ms: u64) -> bool {
+    let Some(mut path) = std::env::var_os(KNOB).filter(|p| !p.is_empty()) else { return true };
+    path.push(".entered");
+    let since = crate::player_store::unix_now().saturating_sub(ms.div_ceil(1000));
+    entered_since(&std::fs::read_to_string(path).unwrap_or_default(), account, other, since)
+}
+
+fn entered_since(text: &str, account: u64, other: u64, since: u64) -> bool {
+    let (account, other) = (format!("{account:#x}"), format!("{other:#x}"));
+    text.lines().any(|l| {
+        let mut w = l.split_whitespace();
+        w.next().and_then(|t| t.parse().ok()).is_some_and(|t: u64| t >= since) && w.next() == Some(&account) && w.any(|o| o == other)
+    })
+}
+
 /// One instance of the host's snapshot.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HostInstance {
@@ -277,6 +294,15 @@ mod tests {
         assert_eq!(place_in_public(0x8001_0030, 1, &mut feed), PublicPlacement::StartNew, "no instance of region 48");
         assert!(parse_snapshot("not json").is_empty());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn who_got_in_with_whom_is_read_from_the_hosts_list() {
+        let text = "100 0xb 0xa 0xc\n200 0xa 0xb\nnonsense\n";
+        assert!(entered_since(text, 0xB, 0xC, 100));
+        assert!(!entered_since(text, 0xB, 0xC, 101), "too long ago");
+        assert!(!entered_since(text, 0xC, 0xB, 0), "C itself never got in");
+        assert!(!entered_since("", 0xB, 0xA, 0));
     }
 
     #[test]

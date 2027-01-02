@@ -266,3 +266,36 @@ fn a_crucible_playlist_groups_whole_fireteams() {
     s.sign_off(c[0].conn, 4);
     assert!(s.matchmaker.queued().is_empty());
 }
+
+/// The Will of Crota, 2 January: seven tries, each into the same running game that never let the player in.
+#[test]
+fn a_player_is_not_offered_again_the_game_they_did_not_get_into() {
+    let mut s = services();
+    let mut a = Client::sign_on(&mut s, 1, "Alpha", 0);
+    let mut b = Client::sign_on(&mut s, 2, "Bravo", 0);
+    let mut c = Client::sign_on(&mut s, 3, "Charlie", 0);
+    a.advertise(&mut s, SLOT_ACTIVITY, STRIKE, 2, 0);
+    let launch = |s: &mut Services, who: &mut Client, now: u64, got_in: bool| {
+        let body = who.base(4, SLOT_ACTIVITY, STRIKE);
+        s.matchmaking_placed(who.conn, &body, now, &mut |_, _| None, &|_, _, _| got_in).unwrap();
+        who.search(s, SLOT_ACTIVITY, STRIKE, None, now)
+    };
+    let (none, sec) = (Vec::<String>::new(), 1000);
+    assert_eq!(launch(&mut s, &mut b, 0, false), ["Alpha"]);
+    assert_eq!(launch(&mut s, &mut b, 10 * sec, false), ["Alpha"], "called off, not failed");
+    assert_eq!(launch(&mut s, &mut b, 100 * sec, true), ["Alpha"], "got in, left and may come back");
+    assert_eq!(launch(&mut s, &mut b, 200 * sec, false), none, "never got in");
+    assert_eq!(b.search(&mut s, SLOT_ACTIVITY, STRIKE, None, 220 * sec), none, "nor later in the same search");
+    assert_eq!(launch(&mut s, &mut c, 220 * sec, false), ["Alpha"], "others still are");
+
+    // A new connection is the same player; another game is offered.
+    s.sign_off(b.conn, 230 * sec);
+    let mut b = Client::sign_on(&mut s, 4, "Bravo", 240 * sec);
+    assert_eq!(launch(&mut s, &mut b, 250 * sec, false), none);
+    a.advertisement = None;
+    a.advertise(&mut s, SLOT_BUBBLE, BUBBLE, 2, 250 * sec);
+    c.advertise(&mut s, SLOT_ACTIVITY, STRIKE, 1, 250 * sec);
+    assert_eq!(launch(&mut s, &mut b, 260 * sec, false), ["Charlie"]);
+    assert_eq!(b.search(&mut s, SLOT_BUBBLE, BUBBLE, Some(1), 260 * sec), ["Alpha"], "a public area is not a match");
+    assert_eq!(launch(&mut s, &mut b, 900 * sec, true), ["Alpha"], "ten minutes on, it may have been their own connection");
+}

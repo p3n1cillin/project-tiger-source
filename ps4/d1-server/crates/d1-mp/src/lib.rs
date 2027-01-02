@@ -28,9 +28,12 @@ pub mod platform_session;
 pub mod store_dir;
 pub mod tutorial;
 
+use d1_bap::matchmaking::{MatchmakingCoreRequest, MM_KIND_MATCHMAKING_CONFIGURATION};
+use std::collections::HashMap;
+
 use fireteam::{ActivityParty, ActivityRef, FireteamError, FireteamRules, FireteamService};
 use identity::{AccountSoid, ConnectionId, FireteamId, IdentityError, IdentityRegistry, OnlineId};
-use matchmaking::{ConfigTable, Directory, DirectoryError, DirectoryReply, MatchFormed, Matchmaker, MatchmakerError};
+use matchmaking::{ConfigTable, Directory, DirectoryAction, DirectoryError, DirectoryReply, MatchFormed, Matchmaker, MatchmakerError};
 use platform_session::PlatformSessions;
 
 /// What other players (and the client's roster) can see of a player.
@@ -103,7 +106,18 @@ pub struct Services {
     pub directory: Directory,
     pub matchmaker: Matchmaker,
     pub sessions: PlatformSessions,
+    /// The game a player was last offered, by what they launched: `(advertisement, its owner, when)`.
+    offered: HashMap<(AccountSoid, u32), (u64, AccountSoid, u64)>,
+    /// The games a player was offered and never got into, and when that was found.
+    missed: HashMap<(AccountSoid, u64), u64>,
 }
+
+/// How long a player is not offered a game they did not get into. Ours: long enough for the next tries, short enough that a broken
+/// connection of their own does not part two players for the evening.
+const MISSED_MS: u64 = 10 * 60 * 1000;
+/// Whoever launches again sooner than this after the last offer called the search off. Ours: the shortest failed entry on our
+/// server took 79 s, and a search asks again every 5 s.
+const CALLED_OFF_MS: u64 = 30_000;
 
 impl Default for Services {
     fn default() -> Self {
@@ -119,6 +133,8 @@ impl Services {
             directory: Directory::new(),
             matchmaker: Matchmaker::new(),
             sessions: PlatformSessions::new(),
+            offered: HashMap::new(),
+            missed: HashMap::new(),
         }
     }
 
@@ -221,7 +237,7 @@ impl Services {
     /// ⭐ BAP 42 from `conn`: the 43 body. Sessions advertised by the searcher's own fireteam are
     /// not offered back to it.
     pub fn matchmaking(&mut self, conn: ConnectionId, body: &[u8], now_ms: u64) -> Result<DirectoryReply, MpError> {
-        self.matchmaking_placed(conn, body, now_ms, &mut |_, _| None)
+        self.matchmaking_placed(conn, body, now_ms, &mut |_, _| None, &|_, _, _| true)
     }
 
     /// [`Self::matchmaking`] with a server-side placement: `place(want, searcher)` returns `None`
@@ -229,24 +245,49 @@ impl Services {
     /// the placement chose, so only their advertisements are offered (an empty list offers none:
     /// the searcher starts its own instance). `searcher` is the connection's account, if it signed
     /// on. The responder places public-bubble searches in the activity host's registry this way.
+    /// `entered(player, other, ms)`: whether `player` got into a game with `other` in the last `ms`. Whoever launches an activity
+    /// again without having got into the game they were offered for it is not offered that one for [`MISSED_MS`].
     pub fn matchmaking_placed(
         &mut self,
         conn: ConnectionId,
         body: &[u8],
         now_ms: u64,
         place: &mut dyn FnMut(&matchmaking::Want, Option<AccountSoid>) -> Option<Vec<AccountSoid>>,
+        entered: &dyn Fn(AccountSoid, AccountSoid, u64) -> bool,
     ) -> Result<DirectoryReply, MpError> {
         let searcher = self.identity.session(conn).map(|s| s.account);
         let team = searcher.and_then(|a| self.fireteams.fireteam_of(a));
-        let exclude: Vec<ConnectionId> = team
+        let mut exclude: Vec<ConnectionId> = team
             .map(|t| t.accounts().into_iter().filter_map(|a| self.identity.connection_of(a)).collect())
             .unwrap_or_default();
         let size = team.map_or(1, |t| t.size()) as u32;
+        let req = MatchmakingCoreRequest::decode(body).unwrap_or_default();
+        let activity_search = req.search_slot.unwrap_or(0) == 0;
+        if let Some(me) = searcher.filter(|_| activity_search) {
+            self.missed.retain(|_, t| now_ms.saturating_sub(*t) < MISSED_MS);
+            if req.request_kind == Some(MM_KIND_MATCHMAKING_CONFIGURATION) {
+                let launched = req.matchmaking_key.map_or(0, |k| k.activity_hash);
+                if let Some((ad, owner, t)) = self.offered.remove(&(me, launched)) {
+                    let since = now_ms.saturating_sub(t);
+                    if since >= CALLED_OFF_MS && !entered(me, owner, since) {
+                        self.missed.insert((me, ad), now_ms);
+                    }
+                }
+            }
+            exclude.extend(self.directory.advertisements().filter(|a| a.slot == 0 && self.missed.contains_key(&(me, a.id))).map(|a| a.owner));
+        }
         let identity = &self.identity;
         let mut owners = |w: &matchmaking::Want| {
             place(w, searcher).map(|accounts| accounts.into_iter().filter_map(|a| identity.connection_of(a)).collect())
         };
-        Ok(self.directory.handle_placed(conn, body, &exclude, size, now_ms, &mut owners)?)
+        let reply = self.directory.handle_placed(conn, body, &exclude, size, now_ms, &mut owners)?;
+        if let (Some(me), DirectoryAction::Searched { slot: 0, set_id, found, .. }) = (searcher, &reply.action) {
+            let ad = found.first().and_then(|id| self.directory.advertisement(*id));
+            if let Some((id, owner)) = ad.and_then(|a| Some((a.id, self.identity.session(a.owner)?.account))) {
+                self.offered.insert((me, *set_id), (id, owner, now_ms));
+            }
+        }
+        Ok(reply)
     }
 
     /// The leader launches `activity` with the fireteam: the size check, then the record that the
