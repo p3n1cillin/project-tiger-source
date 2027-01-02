@@ -3883,7 +3883,7 @@ class Launcher(QMainWindow, d1_identity.Window):
 
     # open/external: the folders; the Discord invite is not published anywhere the launcher can read, so it is "not available" as on Windows
     def ui_open_external(self, act):
-        folder = {"logs-folder": self.runs_dir(), "data-folder": data_dir()}.get(act["target"])
+        folder = {"logs-folder": self.runs_dir(), "data-folder": data_dir(), "mods-folder": data_dir() / "mods"}.get(act["target"])
         if folder is None:
             self.say("web UI ignored an action that is not available")
             return

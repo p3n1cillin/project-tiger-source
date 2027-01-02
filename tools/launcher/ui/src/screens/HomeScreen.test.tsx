@@ -10,6 +10,7 @@ import type { ClientAction, InfoState, PlayMode } from "@/bridge/messages";
 
 afterEach(cleanup);
 const onEvents = vi.fn();
+const onBuild = vi.fn();
 
 const info: InfoState = { rotation: "", players: "", status: "", news: "Servers restart soon", teleport: false, teleportKey: "F1", language: 1, setup: "Setup 5 of 5", setupState: "Setup complete", setupNext: "", setupHint: "", playMode: "" };
 const friends: FriendsView = {
@@ -26,7 +27,7 @@ const radio = (name: string) => screen.getByRole<HTMLInputElement>("radio", { na
 // The page as App shows it: the choice is kept outside.
 function Home({ onAction = vi.fn(), view = noFriends, more = {}, testerMode = true }: { onAction?: (a: ClientAction) => void; view?: FriendsView; more?: Partial<InfoState>; testerMode?: boolean }) {
   const [choice, setChoice] = useState<PlayMode | null>(null);
-  return <HomeScreen info={{ ...info, ...more }} friends={view} releaseLabel="" testerMode={testerMode} choice={choice} onChoice={setChoice} onAction={onAction} onEvents={onEvents} />;
+  return <HomeScreen info={{ ...info, ...more }} friends={view} releaseLabel="" testerMode={testerMode} choice={choice} onChoice={setChoice} onAction={onAction} onBuild={onBuild} onEvents={onEvents} />;
 }
 
 describe("Where to play", () => {
@@ -55,16 +56,12 @@ describe("Where to play", () => {
     fireEvent.click(text("Play on This PC"));
     fireEvent.click(screen.getByText("Missions & strikes"));
     fireEvent.click(screen.getByLabelText("Test teleport (F1)"));
-    fireEvent.click(screen.getByText("Open TIM"));
-    fireEvent.click(screen.getByText("Give items"));
-    fireEvent.click(screen.getByText("Mission sandbox"));
+    fireEvent.click(screen.getByText(/^Build/));
+    expect(onBuild).toHaveBeenCalledOnce();
     expect(onAction.mock.calls.map(([a]) => a)).toEqual([
       { type: "home/play", payload: { mode: "this-pc", session: "mission1" } },
       { type: "home/open", payload: { target: "activities" } },
       { type: "tools/teleport", payload: { enabled: true } },
-      { type: "tools/open-tim" },
-      { type: "tools/open-items" },
-      { type: "tools/open-sandbox" },
     ]);
   });
 });
