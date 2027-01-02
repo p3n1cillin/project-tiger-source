@@ -60,7 +60,7 @@ struct BridgeAction {
     std::string name;    // RenameGuardian: a valid Guardian name. Friends (not refresh): a valid Guardian name (accountNameOk). Clan: a clan's or a Guardian's name, for the website to check
     std::string tag;     // Clan "create"
     std::string key;     // SaveKey: the text as pasted, not checked yet; a secret (wipe it after use, never log it)
-    std::string server;  // StartOver: "this-pc", "ours" or "test"
+    std::string server;  // StartOver: whose Guardian (guardianWhere)
     std::map<std::string, std::string> keys;  // SaveKeys: action id -> key name, one for every action, each a bindableKey
     std::string error;   // non-empty when Invalid; never the payload
 };

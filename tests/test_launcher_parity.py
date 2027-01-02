@@ -222,17 +222,19 @@ class Parity(unittest.TestCase):
 
     def test_start_over_offers_the_same_guardians_everywhere(self):
         import re as _re
-        bridge = _re.search(r'^GUARDIANS = \((.*?)\)', read("linux/d1_ui_bridge.py"), _re.M)[1]
-        unix = set(_re.findall(r'"([^"]+)"', bridge))
-        self.assertEqual(unix, {"this-pc", "ours", "test"})
-        cpp = read("tools/launcher/src/ui_bridge.cpp")
-        self.assertEqual(set(_re.findall(r'to != "([^"]+)"', cpp)), unix, "Windows")
+        unix = {"ours", "test", "modded", "this-pc", "test-this-pc", "modded-this-pc"}
+        bridge = read("linux/d1_ui_bridge.py")
+        self.assertEqual(set(_re.findall(r'"([^"]+)"', _re.search(r'^MODES = \((.*?)\)', bridge, _re.M)[1])), unix)
+        self.assertIn("\nGUARDIANS = MODES", bridge)
+        cpp = read("tools/launcher/src/hosted.cpp").split("std::string guardianWhere(", 1)[1].split("\n}", 1)[0]
+        self.assertEqual(set(_re.findall(r'server == "([^"]+)"', cpp)), unix, "Windows")
         ts = _re.search(r'export type GuardianServer = (.*?);', read("tools/launcher/ui/src/bridge/messages.ts"))[1]
         self.assertEqual(set(_re.findall(r'"([^"]+)"', ts)), unix, "the Servers page")
         page = read("tools/launcher/ui/src/screens/ServersScreen.tsx")
-        self.assertEqual(set(_re.findall(r'\{ value: "([^"]+)", label: "My Guardian', page)), unix)
-        qt = read("linux/d1-launcher.py").split("def fill_guardian_choice", 1)[1].split("def ", 1)[0]
-        self.assertEqual(set(_re.findall(r'\("([\w-]+)", "[^"]+"\)', qt)), unix, "the Linux and macOS settings window")
+        self.assertEqual(set(_re.findall(r'\{ value: "([^"]+)", label: "[^"]+", where:', page)), unix)
+        qt = read("linux/d1-launcher.py")
+        for name, pair in (("GUARDIAN_SERVERS = {", r'"([\w-]+)": "'), ("HOME_MODES = (", r'\("([\w-]+)", "')):
+            self.assertEqual(set(_re.findall(pair, qt.split("\n" + name, 1)[1].split("\n\n", 1)[0])), unix, "the Linux and macOS " + name)
         imgui = read("tools/launcher/src/destiny_settings.cpp")
         self.assertEqual(len(_re.findall(r'offer\("##startover', imgui)), len(unix), "the Windows settings screen")
 

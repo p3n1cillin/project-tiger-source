@@ -114,7 +114,7 @@ export interface KeysState {
   error: string;
 }
 // The Servers page. Its actions apply at once; each is answered with this. It never carries the tester key, masked or not: only whether one is saved.
-export type GuardianServer = "this-pc" | "ours" | "test";  // whose Guardian starts over
+export type GuardianServer = "ours" | "test" | "modded" | "this-pc" | "test-this-pc" | "modded-this-pc";  // whose Guardian starts over
 export interface ServersState {
   servers: "hosted" | "local";  // what Setup prepares and the older screens use; each Play on the home chooses its own
   thisPcWhy: string;    // why This PC cannot be chosen; "" when it can
