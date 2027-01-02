@@ -257,6 +257,8 @@ int main() {
 
     // --- the boot's "still preparing its graphics" line on the start screen.
     EXPECT(graphicsWaitDetail("2026-12-24T10:00:00Z emulator started\n").empty());
+    EXPECT(nobodyAnswersDetail("2027-01-02T10:00:00Z servers ready (local)\n").empty());
+    EXPECT(has(nobodyAnswersDetail("2027-01-02T10:00:00Z waiting for our servers or a player's PC\n"), "You get in by yourself"));
     EXPECT(graphicsWaitDetail("2026-12-24T10:02:00Z the emulator is still preparing its graphics\n") ==
           "The game is still preparing its graphics. This can take a few minutes.");
 

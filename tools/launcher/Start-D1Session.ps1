@@ -353,7 +353,6 @@ function Set-D1TakeOver([string]$Dir) {
     $env:D1_TAKEOVER_DIR = $Dir   # the native game reads it too
     Remove-Item -LiteralPath (Join-Path $Dir 'moved') -ErrorAction SilentlyContinue
     $env:D1_TAKEOVER_SERVE = $null
-    if ($env:D1_TAKEOVER_WINDOWS -ne '1') { return }   # this PC joins but does not host until that was seen to work on Windows
     try {
         $bin = Get-D1ServerBin
         if ((Test-D1Wine) -or -not $bin -or @('shadnet-server', 'd1-responder', 'd1-activity-host', 'd1-pkg' | Where-Object { -not (Test-Path -LiteralPath (Join-Path $bin "$_.exe")) }).Count) { return }
@@ -470,6 +469,7 @@ function Wait-HostedOutcome([int]$Seconds) {
             return ((@(Get-Content -LiteralPath $statusFile -TotalCount 1 -ErrorAction SilentlyContinue)[0]) + '').Trim()
         }
         if ($Seconds -le 0) { break }
+        if ($statusFile -and (Test-Path -LiteralPath "$statusFile.waiting")) { $deadline = (Get-Date).AddSeconds($Seconds) }   # nobody answers yet: no end to that wait but Cancel
         Start-Sleep -Milliseconds 500
     } while ((Get-Date) -lt $deadline)
     ''
@@ -481,7 +481,7 @@ $D1OutcomeExit['unknown-key'] = 76
 function Exit-Session([int]$Code, [int]$WaitSeconds = 0) {
     if ($Hosted -and $statusFile) {
         $outcome = Wait-HostedOutcome $WaitSeconds
-        Remove-Item -LiteralPath $statusFile -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $statusFile, "$statusFile.waiting" -Force -ErrorAction SilentlyContinue
         if ($D1OutcomeExit.ContainsKey($outcome)) { exit $D1OutcomeExit[$outcome] }
         # The boot reported a failure (the relay or the emulator's contained network): an error code, whatever the script before returned.
         # So did a boot that said nothing in all that time: the launcher then stops what is still there.

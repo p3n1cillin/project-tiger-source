@@ -6,7 +6,7 @@ use crate::mux::{out_queue, End, Limits, Mux, Side};
 use crate::direct::Direct;
 use crate::peer::{PeerLink, PeerSockets, MAX_PEERS, OLD_PEERS, PEER_PORTS};
 use crate::ports::Allowlist;
-use crate::takeover::{Outage, TakeOver, Way};
+use crate::takeover::{Outage, TakeOver, Way, TRIES};
 use crate::ws::{pump, Ack, BoxSink, BoxStream, Hello, WsIn, WsOut, MAX_MESSAGE, SUBPROTOCOL};
 use futures_util::{SinkExt, StreamExt};
 use std::fmt;
@@ -119,6 +119,8 @@ pub enum ClientEvent {
     /// Another program holds the game's port `port` on this PC: the client listens on `host` instead.
     Moved { port: u16, host: u16 },
     Reconnecting,
+    /// Our servers don't answer, and the game has not started yet: this client goes on trying, and looks for a player's PC.
+    Waiting,
     /// Whose servers the game is on, when that changed: ours, this PC, a player's PC, none.
     Servers(&'static str),
     /// The items listener is up on 127.0.0.1 at this port (the real one, also when `--items-port 0` asked for any).
@@ -140,6 +142,7 @@ impl ClientEvent {
             ClientEvent::Ready { session, slot } => format!("d1-relay: ready session={session} slot={slot}"),
             ClientEvent::Servers(whose) => format!("d1-relay: servers {whose}"),
             ClientEvent::Reconnecting => "d1-relay: reconnecting".to_string(),
+            ClientEvent::Waiting => "d1-relay: waiting".to_string(),
             ClientEvent::Moved { port, host } => format!("d1-relay: moved {port}={host}"),
             ClientEvent::Way { n, direct } => format!("d1-relay: player {n} {}", if *direct { "direct" } else { "through the server" }),
             ClientEvent::PeerAddress { n, player } => format!("d1-relay: peer address=10.78.0.{n} player={player}"),
@@ -645,8 +648,13 @@ pub async fn run(cfg: ClientConfig, events: mpsc::UnboundedSender<ClientEvent>) 
                 }
             },
         };
-        if let (Some(t), None, Attempt::Failed(_)) = (&cfg.take_over, &outage, &attempt) {
+        if let (None, Attempt::Failed(_)) = (&outage, &attempt) {
             fails.1 += 1;
+            if fails.1 == TRIES && !announced {
+                let _ = events.send(ClientEvent::Waiting);
+            }
+        }
+        if let (Some(t), None, Attempt::Failed(_)) = (&cfg.take_over, &outage, &attempt) {
             if t.gone(fails.1, fails.0) {
                 let url = cfg.url.clone();
                 match t.outage(move || { let url = url.clone(); async move { connect(&url).await.is_ok() } }).await {
@@ -898,6 +906,7 @@ mod tests {
         assert_eq!(ClientEvent::ItemsNotOffered.line(), "d1-relay: items not offered");
         assert_eq!(ClientEvent::ItemsCannotBind.line(), "d1-relay: items cannot bind");
         assert_eq!(ClientEvent::Reconnecting.line(), "d1-relay: reconnecting");
+        assert_eq!(ClientEvent::Waiting.line(), "d1-relay: waiting");
         assert_eq!(ClientEvent::Moved { port: 8080, host: 28180 }.line(), "d1-relay: moved 8080=28180");
         assert_eq!(ClientEvent::Ready { session: "s-1".into(), slot: 2 }.line(), "d1-relay: ready session=s-1 slot=2");
     }

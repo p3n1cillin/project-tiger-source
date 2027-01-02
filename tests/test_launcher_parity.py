@@ -238,6 +238,12 @@ class Parity(unittest.TestCase):
         imgui = read("tools/launcher/src/destiny_settings.cpp")
         self.assertEqual(len(_re.findall(r'offer\("##startover', imgui)), len(unix), "the Windows settings screen")
 
+    def test_the_wait_for_servers_that_do_not_answer_is_one_line_everywhere(self):
+        line = "Our servers don't answer. You get in by yourself as soon as they, or another player's PC, can take you."
+        for path in ("linux/d1-linux.sh", "macos/d1-mac.sh", "linux/d1-launcher.py", "tools/launcher/src/hosted.cpp", "tools/ps4_setup/Start-D1ContainedBoot.ps1"):
+            self.assertIn(line, read(path), path)
+        self.assertIn('"d1-relay: waiting"', read("ps4/d1-server/crates/d1-relay/src/client.rs"))
+
     def test_shared_actions_and_options(self):
         src = read("linux/d1_ui_bridge.py")
         unix = unix_contract(src)

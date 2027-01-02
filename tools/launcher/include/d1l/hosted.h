@@ -208,6 +208,7 @@ std::string hostedWaitDetail(long long secondsSinceStart, bool emulatorStarted);
 // The start screen's line once the boot wrote that the emulator is still preparing its graphics (`bootProgress`: the run's
 // boot-progress.log); "" until then. linux/d1-launcher.py shows the same sentence.
 std::string graphicsWaitDetail(std::string_view bootProgress);
+std::string nobodyAnswersDetail(std::string_view bootProgress);  // Our servers don't answer, and no player's PC can take over yet
 
 // --- the child's environment -----------------------------------------------------------------------------------------------
 constexpr const wchar_t* kRelayUrlEnv = L"D1_LAUNCHER_RELAY_URL";
