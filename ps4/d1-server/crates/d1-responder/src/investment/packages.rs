@@ -315,7 +315,7 @@ pub fn open(s: &mut Snapshot, content: u16, template: &[u8]) -> Result<String, R
 
 fn give_prize(s: &mut Snapshot, (item, quantity, instanced, level): Prize, template: &[u8]) -> Result<String, Refusal> {
     if instanced {
-        let soid = s.give_instance(item, at_level(template, item, level)).map_err(|e| Refusal::new(Status::NoRoom, e))?;
+        let soid = s.give_reward(item, at_level(template, item, level)).map_err(|e| Refusal::new(Status::NoRoom, e))?;
         return Ok(format!("{item} as {soid:#x}"));
     }
     let cap = crate::content::item_hash(item).map_or(u32::MAX, crate::rewards::currencies::cap);

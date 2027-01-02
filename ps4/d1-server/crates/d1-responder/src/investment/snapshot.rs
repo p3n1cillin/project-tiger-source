@@ -307,6 +307,23 @@ impl Snapshot {
         }
     }
 
+    /// [`Self::give_instance`] for a reward: a level 40 Guardian's has the Light of what they wear or a little more, within the item's own
+    /// range, as what drops has (`rewards::light::given_light`). A package gave 250 to who wore 357 (a tester's report, 2 January 2027).
+    pub fn give_reward(&mut self, content: u16, element: Vec<u8>) -> Result<u64, String> {
+        let soid = self.give_instance(content, element)?;
+        let level = crate::progression::character_level(&self.profile).unwrap_or(0);
+        let def = crate::content::item_hash(content).and_then(|h| crate::rewards::tables::tables().items.get(&h)).filter(|d| d.primary_max > 0);
+        let basis = crate::player_store::gear_light(&self.profile, |s| self.elements.get(&s).cloned());
+        let (true, Some(def), Some(basis)) = (level >= 40 && crate::content::drop_light_enabled(), def, basis) else { return Ok(soid) };
+        let light = crate::rewards::light::given_light(&mut crate::rewards::Rng::new(soid), basis, def);
+        let (Some(l), Some(e)) = (crate::content::level_for_drop_light(light), self.elements.get_mut(&soid)) else { return Ok(soid) };
+        if e.len() == element::BYTES {
+            element::set_i32(e, element::LEVEL, l);
+            e[element::CURVE_OFFSET..element::CURVE_OFFSET + 2].fill(0);
+        }
+        Ok(soid)
+    }
+
     /// `instance` is now a `content`, in the slot it is in.
     pub fn replace_content(&mut self, instance: u64, content: u16) -> Result<(), String> {
         let Some(Place::Profile { slot, .. }) = self.locate(instance) else {
@@ -505,6 +522,27 @@ pub mod tests {
         assert_eq!(Some(given(banded, "1")), crate::content::level_for_drop_light(min.max(1)));
         assert_eq!(given(free, "1"), 10);
         assert_eq!(given(bounty_content(), "1"), 40, "a quest step or bounty is no gear");
+    }
+
+    /// A Vanguard package gave 250 to a Guardian with 357 (a tester's report, 2 January 2027).
+    #[test]
+    fn a_reward_follows_the_light_worn_at_level_40() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        std::env::set_var("D1_DROP_LIGHT", "1");
+        let mut s = snapshot();
+        crate::progression::set_progress(&mut s.profile, crate::progression::CHARACTER_LEVEL_INDEX, 10_000_000).unwrap();
+        let mut worn = vec![0; element::BYTES];
+        element::set_i32(&mut worn, element::LEVEL, crate::content::level_for_drop_light(357).unwrap());
+        s.elements.insert(0x401, worn);
+        for i in 0..EQUIPPED_COUNT {
+            equip(&mut s, i, 0x401);
+        }
+        let basis = crate::player_store::gear_light(&s.profile, |i| s.elements.get(&i).cloned()).unwrap();
+        let soid = s.give_reward(6363, vec![0; element::BYTES]).unwrap(); // 250 to 400
+        std::env::remove_var("D1_DROP_LIGHT");
+        let light = crate::content::level_primary(element::i32_at(&s.elements[&soid], element::LEVEL)).unwrap();
+        assert_eq!(crate::progression::character_level(&s.profile), Some(40));
+        assert!(basis >= 350 && (basis..=basis + 10).contains(&light), "{light} for {basis}");
     }
 
     fn bounty_content() -> u16 {

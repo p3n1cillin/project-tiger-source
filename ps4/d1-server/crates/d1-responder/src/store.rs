@@ -229,6 +229,8 @@ pub const VAULT_ARMOR: u8 = 0x16;
 /// voting for either; which is Lost Items and which Messages is open (see the note).
 pub const LOST_ITEMS: u8 = 0x10;
 pub const BOUNTIES: u8 = 0x1a;
+/// One slot, of things that are only shown or handed in.
+pub const HIDDEN: u8 = 0x12;
 /// One slot of reward pseudo-items ("Experience", "Of Iron Made"): granted, never kept.
 pub const TEMPORARY: u8 = 0x13;
 pub const QUESTS: u8 = 0x25;

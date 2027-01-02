@@ -673,7 +673,7 @@ fn pay_passed(s: &mut Snapshot, template: &[u8]) -> Vec<String> {
             return None;
         }
         let content = crate::content::item_index(item)?;
-        let soid = s.give_instance(content, super::packages::at_level(template, content, level)).ok()?;
+        let soid = s.give_reward(content, super::packages::at_level(template, content, level)).ok()?;
         s.set_attribute(paid, true.into());
         Some(format!("quest {line:#010x}: step {step}'s reward {item} given as {soid:#x}"))
     }).collect()
@@ -1958,6 +1958,29 @@ mod tests {
         let paid = s.clone();
         assert_eq!(turn_in(&mut s, 120, 4, &[], &T), Ok(None));
         assert_eq!(s, paid, "paid once");
+    }
+
+    /// Shiro-4 refused it for good: its "Legendary Engram" had a hidden slot, which another shown reward was in.
+    #[test]
+    fn this_corrupted_land_pays_two_engrams() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let mut s = as_class(1);
+        crate::investment::snapshot::tests::with_instance(&mut s, 8477, 0x77E, vec![0; el::BYTES]);
+        crate::investment::snapshot::tests::with_instance(&mut s, 799, 0x77F, vec![0; el::BYTES]);
+        let what = turn_in(&mut s, 120, 4, &[], &T).unwrap().expect("the step is done");
+        assert_eq!(what.matches("engram ").count(), 2, "{what}");
+        assert_eq!(s.given.iter().filter(|i| s.content_of(**i).is_some_and(|c| crate::tables::tables().items[&c].item_type == 8)).count(), 2);
+    }
+
+    /// No quest step puts a reward that is only shown into the hidden slot.
+    #[test]
+    fn outbreak_primes_steps_leave_the_hidden_slot_free() {
+        let mut s = as_class(1);
+        for step in 8448..=8457 {
+            let b = &crate::tables::tables().bounties[&step];
+            assert!(super::super::bounties::pay(&mut s, &b.rewards, None, &|_| T.to_vec(), &mut Vec::new()), "{step}");
+        }
+        assert!(s.instance_slot(799).is_ok());
     }
 
     #[test]

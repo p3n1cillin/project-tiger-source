@@ -188,10 +188,20 @@ pub(super) fn pay(s: &mut Snapshot, rewards: &[(u16, u32)], curves: Option<&crat
                 if (amount == 0 && !instanced) || TIERS.contains(&reward) {
                     continue;
                 }
+                if reward == LEGENDARY_ENGRAM {
+                    room &= give_engrams(s, amount, element(reward), notes);
+                    continue;
+                }
+                // "Unknown Rewards", "Legendary Weapon": words for the screen. Their one hidden slot was full from the second one on, and
+                // the quest stuck (the ten steps of Outbreak Prime's; "Return to Shiro-4", a tester's report, 2 January 2027).
+                if matches!(crate::content::bucket_of(reward), Some(crate::store::HIDDEN | crate::store::TEMPORARY)) {
+                    notes.push(format!("{reward}: only shown"));
+                    continue;
+                }
                 let r = if let Some(old) = first_ship(s, reward) {
                     super::husk::become_next(s, old, crate::rewards::ARCADIA_SERVICED).map(|()| format!("the first ship {old:#x} is repaired"))
                 } else if instanced {
-                    s.give_instance(reward, element(reward)).map(|soid| format!("{reward} as {soid:#x}"))
+                    s.give_reward(reward, element(reward)).map(|soid| format!("{reward} as {soid:#x}"))
                 } else {
                     let cap = crate::content::item_hash(reward).map_or(u32::MAX, crate::rewards::currencies::cap);
                     s.give(reward, amount, cap).map(|n| format!("{n} of {reward}"))
@@ -202,6 +212,30 @@ pub(super) fn pay(s: &mut Snapshot, rewards: &[(u16, u32)], curves: Option<&crat
         }
     }
     room
+}
+
+/// The quest reward "Legendary Engram" that the client shows.
+const LEGENDARY_ENGRAM: u16 = 4380;
+
+/// `amount` Legendary engrams as an enemy drops them, each for another slot. False: no room for all.
+fn give_engrams(s: &mut Snapshot, amount: u32, element: Vec<u8>, notes: &mut Vec<String>) -> bool {
+    use crate::rewards::engrams::{engram_for, SLOTS};
+    let first = s.minted.first().map_or(0, |m| *m as usize % SLOTS.len());
+    let mut left = amount;
+    for slot in SLOTS.iter().cycle().skip(first).take(SLOTS.len()) {
+        if left == 0 {
+            break;
+        }
+        let Some(engram) = engram_for(d1_loadout::model::Tier::Legendary, slot.bucket_hash()).and_then(crate::content::item_index) else { continue };
+        if let Ok(soid) = s.give_instance(engram, element.clone()) {
+            notes.push(format!("engram {engram} as {soid:#x}"));
+            left -= 1;
+        }
+    }
+    if left > 0 {
+        notes.push(format!("no room for {left} engrams"));
+    }
+    left == 0
 }
 
 /// The Guardian's damaged ship, when `reward` is the same one repaired: it is that ship, not a second one.
@@ -229,7 +263,7 @@ fn pay_gear(s: &mut Snapshot, content: u16, instance: u64, template: &[u8], note
         items.retain(|i| super::starter_quest::of_use(s, *i));
         let Some(&item) = rng.pick(&items) else { continue };
         if crate::tables::tables().items.get(&item).is_some_and(|d| d.instanced()) {
-            let soid = s.give_instance(item, template.to_vec()).map_err(|e| Refusal::new(Status::NoRoom, e))?;
+            let soid = s.give_reward(item, template.to_vec()).map_err(|e| Refusal::new(Status::NoRoom, e))?;
             notes.push(format!("gear {item} as {soid:#x}"));
         } else {
             let cap = crate::content::item_hash(item).map_or(u32::MAX, crate::rewards::currencies::cap);
