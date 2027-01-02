@@ -238,6 +238,7 @@ fn client_cfg(r: &Rig, key: &str) -> ClientConfig {
         peer_net: client::DEFAULT_PEER_NET,
         direct: false,
         take_over: None,
+        ask: None,
         status_file: None,
     }
 }
@@ -1322,6 +1323,7 @@ async fn other_install_gets_session_busy_after_the_wait_and_the_client_gives_up(
         peer_net: client::DEFAULT_PEER_NET,
         direct: false,
         take_over: None,
+        ask: None,
         status_file: None,
     };
     let (tx, mut rx) = mpsc::unbounded_channel();
@@ -1754,6 +1756,7 @@ fn plain_client_cfg(url: &str, port: u16) -> ClientConfig {
         peer_net: client::DEFAULT_PEER_NET,
         direct: false,
         take_over: None,
+        ask: None,
         status_file: None,
     }
 }
@@ -1854,6 +1857,44 @@ async fn client_revoked_key_reconnects_then_is_refused_with_exit_3() {
     assert_eq!(e.exit_code(), 3);
     assert_eq!(e.to_string(), "d1-relay: refused: unknown key");
     assert_eq!(count.load(std::sync::atomic::Ordering::SeqCst), 2);
+}
+
+/// The launcher made its key (or the player the Guardian name) a moment ago: the relay fetches the newest keys file and lets them in.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_key_made_just_now_gets_in_and_bad_ones_cost_one_fetch() {
+    use std::os::unix::fs::PermissionsExt;
+    let (new, other) = (format!("d1t_{}", "N".repeat(32)), format!("d1t_{}", "B".repeat(32)));
+    let keys = write_keys(&[("key-a", "alice")]);
+    let dir = keys.parent().unwrap().to_path_buf();
+    let (program, runs) = (dir.join("pull"), dir.join("runs"));
+    let newest = format!(
+        r#"{{"keys":[{{"key_sha256":"{}","tester":"newcomer","account":"a8c1925cfb72e","name":"New_One","start":"fresh"}}]}}"#,
+        sha256_hex(&new)
+    );
+    std::fs::write(&program, format!("#!/bin/sh\necho run >> {}\necho '{newest}' > {}\n", runs.display(), keys.display())).unwrap();
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let state = ServerState::new(KeyStore::open(keys).unwrap(), Arc::new(Allowlist::standard()), Sets::Static { slot: 7, targets: Targets { lab: ip(TARGET_LAB), loopback: ip(TARGET_LOOP), port_offset: 0 } }, ServerLimits::default())
+        .with_keys_pull(program);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}/relay/v1", listener.local_addr().unwrap());
+    tokio::spawn(async move { server::serve(listener, Arc::new(state), std::future::pending::<()>()).await });
+    let say = |key: String| {
+        let url = url.clone();
+        async move {
+            let (mut s, mut r) = raw_connect(&url).await;
+            raw_hello_as(&mut s, &mut r, &key, "orbit").await
+        }
+    };
+    assert_eq!(say(new.clone()).await["ok"], true);
+    assert_eq!(hook_lines(&runs).len(), 1);
+    assert_eq!(say(new).await["ok"], true);
+    assert_eq!(hook_lines(&runs).len(), 1, "a player the file knows by name is not looked up again");
+    let bad = futures_util::future::join_all((0..8).map(|_| say(other.clone()))).await;
+    assert!(bad.iter().all(|a| a["error"] == "unknown key"), "{bad:?}");
+    assert!(hook_lines(&runs).len() <= 3, "{} fetches", hook_lines(&runs).len());
+    assert_eq!(say("no key at all".into()).await["error"], "unknown key");
+    assert!(hook_lines(&runs).len() <= 3);
 }
 
 /// An update of the servers with a game running: they end the session and answer "server full" until they open again.
@@ -3148,6 +3189,7 @@ fn peer_cfg(url: &str, install: &str, net: [u8; 2]) -> ClientConfig {
         peer_net: net,
         direct: false,
         take_over: None,
+        ask: None,
         status_file: None,
     }
 }

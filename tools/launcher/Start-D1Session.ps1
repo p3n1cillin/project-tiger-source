@@ -354,7 +354,6 @@ function Set-D1TakeOver([string]$Dir) {
     $env:D1_TAKEOVER_DIR = $Dir   # the native game reads it too
     Remove-Item -LiteralPath (Join-Path $Dir 'moved') -ErrorAction SilentlyContinue
     $env:D1_TAKEOVER_SERVE = $null
-    if ($env:D1_TAKEOVER_WINDOWS -ne '1') { return }   # this PC joins but does not host until that was seen to work on Windows
     try {
         $bin = Get-D1ServerBin
         if ((Test-D1Wine) -or -not $bin -or @('shadnet-server', 'd1-responder', 'd1-activity-host', 'd1-pkg' | Where-Object { -not (Test-Path -LiteralPath (Join-Path $bin "$_.exe")) }).Count) { return }
@@ -376,7 +375,7 @@ if ($Hosted) {
     $keyFile = if ($friends) { Join-Path $env:D1_LAUNCHER_FRIENDS_DIR 'key.txt' } else { Join-Path $appData 'tester-key.txt' }
     # The key is only checked for being there; it is never printed, logged or copied, and the relay gets the file's path.
     $keyLine = if (Test-Path -LiteralPath $keyFile -PathType Leaf) { @(Get-Content -LiteralPath $keyFile -TotalCount 1)[0] } else { '' }
-    if (-not $friends -and (-not $keyLine -or -not $keyLine.Trim())) { throw 'Hosted servers: no tester key. Get one with /tester-key in the Discord.' }
+    if (-not $friends -and (-not $keyLine -or -not $keyLine.Trim())) { throw 'Hosted servers: no Guardian on this PC yet. Press Play in Destiny.exe.' }
     $relay = [ordered]@{
         KeyFile = $keyFile; Session = $Session
         InstallId = (Get-D1InstallId (Join-Path $appData 'install-id.txt') -NoWrite:$DryRun)
@@ -471,6 +470,7 @@ function Wait-HostedOutcome([int]$Seconds) {
             return ((@(Get-Content -LiteralPath $statusFile -TotalCount 1 -ErrorAction SilentlyContinue)[0]) + '').Trim()
         }
         if ($Seconds -le 0) { break }
+        if ($statusFile -and (Test-Path -LiteralPath "$statusFile.waiting")) { $deadline = (Get-Date).AddSeconds($Seconds) }   # nobody answers yet: no end to that wait but Cancel
         Start-Sleep -Milliseconds 500
     } while ((Get-Date) -lt $deadline)
     ''
@@ -482,7 +482,7 @@ $D1OutcomeExit['unknown-key'] = 76
 function Exit-Session([int]$Code, [int]$WaitSeconds = 0) {
     if ($Hosted -and $statusFile) {
         $outcome = Wait-HostedOutcome $WaitSeconds
-        Remove-Item -LiteralPath $statusFile -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $statusFile, "$statusFile.waiting" -Force -ErrorAction SilentlyContinue
         if ($D1OutcomeExit.ContainsKey($outcome)) { exit $D1OutcomeExit[$outcome] }
         # The boot reported a failure (the relay or the emulator's contained network): an error code, whatever the script before returned.
         # So did a boot that said nothing in all that time: the launcher then stops what is still there.
@@ -689,7 +689,7 @@ if (($Session -in 'orbit', 'tower' -or $shared) -and -not $missionTower) {
         $fullArgs += @('-Set', ($set -join ','))
         if ($DryRun) {
             $planned
-            if ($Hosted) { "hosted servers: d1-relay.exe client --url (hidden) --key-file $($relay.KeyFile) --install-id $($relay.InstallId) --release `"$($relay.Release)`" --session $($relay.Session)$(if ($ItemsPort -gt 0) { " --items-port $ItemsPort" }) (no local server starts; the tester key is not printed)" }
+            if ($Hosted) { "hosted servers: d1-relay.exe client --url (hidden) --key-file $($relay.KeyFile) --install-id $($relay.InstallId) --release `"$($relay.Release)`" --session $($relay.Session)$(if ($ItemsPort -gt 0) { " --items-port $ItemsPort" }) (no local server starts; the secret is not printed)" }
             "would write: $gen, a profile of the settings' knobs (all optional) with '@include $includeName' (a relative name, so a repository path with blanks works)"
             if ($PlayTrace) { 'play trace: D1_PLAYTRACE=<run folder>\boot\playtrace.txt (the run folder the emulator log goes to; the lab launcher expands the run''s ${RUN})' }
             Show-Command $Session (@($pwsh) + $fullArgs + '-DryRun')
@@ -874,7 +874,7 @@ if ($DryRun) {
     elseif ($missionTower) { 'the Tower on This PC: Mission 1''s start; the post-game watch publishes the rewards screens and CONTINUE goes to the Tower' }
     'emulator environment (profile ' + (Split-Path $profilePath -Leaf) + ', then the settings; empty = unset):'
     $env_.GetEnumerator() | ForEach-Object { '  {0,-26} {1}' -f $_.Key, $(if ($_.Value -eq '') { '(unset)' } else { $_.Value }) }
-    if ($Hosted) { "hosted servers: d1-relay.exe client --url (hidden) --key-file $($relay.KeyFile) --install-id $($relay.InstallId) --release `"$($relay.Release)`" --session $($relay.Session)$(if ($Activity -gt 0) { " --activity $Activity" })$(if ($ItemsPort -gt 0) { " --items-port $ItemsPort" }) (started by d1-lab-served.ps1 instead of the servers; the tester key is not printed)" }
+    if ($Hosted) { "hosted servers: d1-relay.exe client --url (hidden) --key-file $($relay.KeyFile) --install-id $($relay.InstallId) --release `"$($relay.Release)`" --session $($relay.Session)$(if ($Activity -gt 0) { " --activity $Activity" })$(if ($ItemsPort -gt 0) { " --items-port $ItemsPort" }) (started by d1-lab-served.ps1 instead of the servers; the secret is not printed)" }
     "would remove before the start: $S\profile-push.bin, .item, .soid, $S\ah-control.txt, $S\account-push.bin"
     if ($Hosted) { 'post-game screens: not started (the hosted servers run their own copy)' } else { Show-Command 'background, hidden: the post-game screens' $watch }
     Show-Command 'waits for "in gameplay (112)"' $agr

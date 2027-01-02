@@ -170,7 +170,7 @@ release updates. What's different:
 - **Update** updates the Project Tiger release folder (servers, relay, patches). A release that brings
   d1native ready-built replaces that too; one you built yourself isn't changed.
 
-Your linux.env, tester key, Guardian name and game folders are shared with the original
+Your linux.env, sign-in, Guardian name and game folders are shared with the original
 launcher, so both keep working side by side. `launcher/` is GPL-2.0-or-later, like the Project
 Tiger source it comes from (`launcher/LICENSE`).
 

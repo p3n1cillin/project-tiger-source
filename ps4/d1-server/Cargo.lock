@@ -1591,6 +1591,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "iroh",
+ "reqwest",
  "rustls",
  "serde",
  "serde_json",

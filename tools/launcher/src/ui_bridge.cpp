@@ -445,7 +445,6 @@ std::string encodeServersMessage(const ServersSnapshot& s) {
     Json payload = Json::object();
     payload["servers"] = Json::string(s.servers == Servers::Local ? "local" : "hosted");
     payload["thisPcWhy"] = Json::string(sanitizeBridgeText(s.thisPcWhy));
-    payload["keySaved"] = Json::boolean(s.keySaved);
     payload["guardian"] = Json::string(accountNameOk(s.guardian) ? s.guardian : std::string());
     payload["renameWhy"] = Json::string(sanitizeBridgeText(s.renameWhy));
     payload["resetWhy"] = Json::string(sanitizeBridgeText(s.resetWhy));
@@ -774,15 +773,8 @@ BridgeAction parseClientAction(std::string_view jsonText) {
         act.servers = to->asString() == "local" ? Servers::Local : Servers::Hosted;
         return act;
     }
-    if (kind == "settings/save-key") {  // what is wrong with a key is said by the caller (keyProblemText)
-        const Json* payload = doc.find("payload");
-        const Json* to = payload ? payload->find("key") : nullptr;
-        if (!to || !to->isString()) {
-            act.error = "settings/save-key requires payload.key";
-            return act;
-        }
-        act.type = ActionType::SaveKey;
-        act.key = to->asString();
+    if (kind == "settings/sign-in") {
+        act.type = ActionType::SignIn;
         return act;
     }
     if (kind == "settings/start-over") {

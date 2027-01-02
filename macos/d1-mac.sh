@@ -5,7 +5,7 @@
 #
 # Two ways to play:
 #   This PC   the servers run on this Mac (run)
-#   hosted    the game plays on our servers through d1-relay and your tester key (hosted)
+#   hosted    the game plays on our servers through d1-relay (hosted)
 #
 #   d1-mac.sh prepare [hosted]  plain ELF + served manifest from your dump (once); "prepare hosted" writes only the client patch
 #   d1-mac.sh net-up     lo0 aliases 10.77.0.2 (the lab address), 127.77.0.2 (the contained network's host side) and 127.78.0.1-32
@@ -42,7 +42,7 @@
 #               created, instead of the ready-made Titan (the responder's D1_CREATE_IF_NEW; the same opt-in as linux/d1-linux.sh)
 #
 # Hosted play also needs, in ~/.config/ProjectTiger/:
-#   tester-key     your tester key, one line (mode 600; /tester-key in our Discord). It is only ever handed to d1-relay as a file.
+#   tester-key.txt who plays on this PC: a secret our servers know it by, one line (mode 600), made at the first Play (d1_identity.py).
 #   launcher.env   a line D1_RELAY_URL=... (also looked for in $D1_SRC and the folder above this script), or set
 #                  D1_LAUNCHER_RELAY_URL for one run. Without either, the address is asked of the project's API with the key,
 #                  as the Windows launcher does (GET https://d1reimagined.com/api/tester/relay). The address
@@ -810,7 +810,7 @@ read_relay_url() {
     printf '%s' "$u"
 }
 
-# The address from the project's API with the tester key (the Windows launcher does the same: tools/launcher/src/hosted_win.cpp). The key
+# The address from the project's API with this PC's secret (the Windows launcher does the same: tools/launcher/src/hosted_win.cpp). The key
 # goes in a header file (mode 600), never on a command line. The address is printed nowhere; only d1-relay's command line carries it.
 RELAY_API="${D1_RELAY_API:-https://d1reimagined.com/api/tester/relay}"
 fetch_relay_url() { # $1 = the key file
@@ -899,16 +899,19 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together | modd
     [[ -x "$bin/d1-relay" ]] || die "missing $bin/d1-relay: cd $D1_SRC/ps4/d1-server && cargo build --release"
     [[ -x "$D1_EMU/shadps4" ]] || die "no emulator at $D1_EMU/shadps4: build the emulator (branch d1)"
 
-    # The tester key is only checked for being there: it is never printed, logged or copied; the relay gets the file's path.
+    # The secret is only checked for being there: it is never printed, logged or copied; the relay gets the file's path.
     local keyfile="" f key1
-    for f in "$CONF_DIR/tester-key" "$CONF_DIR/tester-key.txt"; do [[ -f "$f" ]] && { keyfile="$f"; break; }; done
-    [[ -n "$keyfile" ]] || die "no tester key: put it in $CONF_DIR/tester-key (one line, chmod 600). Get one with /tester-key in our Discord."
+    for f in "$CONF_DIR/tester-key.txt" "$CONF_DIR/tester-key"; do [[ -f "$f" ]] && { keyfile="$f"; break; }; done
+    [[ -n "$keyfile" ]] || keyfile="$CONF_DIR/tester-key.txt"
+    f="$HERE/d1_identity.py"; [[ -f "$f" ]] || f="$HERE/../linux/d1_identity.py"
+    python3 -I "$f" "$keyfile" || die "no Guardian on this PC yet"   # none saved: it gets one of its own
     IFS= read -r key1 < "$keyfile" || true
-    [[ -n "${key1//[[:space:]]/}" ]] || die "the tester key file is empty: $keyfile"
+    [[ -n "${key1//[[:space:]]/}" ]] || die "the sign-in file is empty: $keyfile"
     unset key1
     [[ "$(stat -f %Lp "$keyfile" 2>/dev/null)" =~ ^[0-7]00$ ]] || say "NOTE: $keyfile can be read by other users: chmod 600 it"
     local _d1_relay_url; _d1_relay_url="$(read_relay_url)"
-    if [[ -z "$_d1_relay_url" ]]; then _d1_relay_url="$(fetch_relay_url "$keyfile")"; fi
+    local ask=""   # the relay client asks there again when the address is dead; never for an address set by hand
+    if [[ -z "$_d1_relay_url" ]]; then _d1_relay_url="$(fetch_relay_url "$keyfile")"; ask="$RELAY_API"; fi
     [[ -n "$_d1_relay_url" ]] || die "no relay address: add D1_RELAY_URL=... to $CONF_DIR/launcher.env, or set D1_LAUNCHER_RELAY_URL for one run"
     # Nothing else may carry the address, the key or an ambient D1_SERVERS/D1_RELAY_* setting on to the emulator.
     unset D1_LAUNCHER_RELAY_URL D1_RELAY_URL D1_RELAY_KEY D1_SERVERS D1_NET_SELF
@@ -973,7 +976,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together | modd
     # The Settings switch "Connect straight to other players" (D1_LAUNCHER_DIRECT, on unless 0).
     local direct=1; [[ "${D1_LAUNCHER_DIRECT:-}" != 0 ]] || direct=0
     # a Mac goes on with another player's PC (docs/players-pcs-take-over.md), but doesn't run the servers for others
-    D1_TAKEOVER_DIR="$D1_DATA/take-over" D1_DISCORD_STATUS_FILE="$statusfile" D1_DIRECT="$direct" "$bin/d1-relay" ${_d1_relay_args[@]+"${_d1_relay_args[@]}"} </dev/null >"$out/relay.log" 2>"$out/relay.err.log" & local relay=$!; pids+=("$relay")
+    D1_LAUNCHER_RELAY_API="$ask" D1_TAKEOVER_DIR="$D1_DATA/take-over" D1_DISCORD_STATUS_FILE="$statusfile" D1_DIRECT="$direct" "$bin/d1-relay" ${_d1_relay_args[@]+"${_d1_relay_args[@]}"} </dev/null >"$out/relay.log" 2>"$out/relay.err.log" & local relay=$!; pids+=("$relay")
     unset _d1_relay_url _d1_relay_args
     if (( RELAY80 )); then
         local r specs=()
@@ -986,7 +989,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together | modd
         ! system_auth || root_relays "${specs[@]}"
     fi
     say "connecting to our servers (the first start of a session can take a few minutes)..."
-    local t=0 line="" bad=""
+    local t=0 line="" bad="" waiting=""
     while (( t < 300 )); do
         line="$(grep -hE '^d1-relay: ready session=[^[:space:]]+ slot=[0-9]+[[:space:]]*$' "$out/relay.log" "$out/relay.err.log" 2>/dev/null | head -n 1 || true)"
         [[ -z "$line" ]] || break
@@ -997,11 +1000,16 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together | modd
         if [[ -n "$bad" ]]; then
             case "$bad" in
                 *"refused: server full"*) say "Hosted servers: $bad"; say "The servers are full or being updated: wait a while and start again."; exit 75 ;;
-                *"refused: unknown key"*) say "Hosted servers: $bad"; say "Check your tester key with /tester-key in our Discord."; exit 76 ;;
+                *"refused: unknown key"*) say "Hosted servers: $bad"; say "Our servers do not know the Guardian on this PC. Press Play in the launcher: it asks whether to sign in with Discord or to start new."; exit 76 ;;
                 *"refused: unknown session"*) ! shared_session "$session" || die "$TOGETHER_UNSUPPORTED"; die "Hosted servers: $bad" ;;
                 *"cannot bind"*) die "Hosted servers: $bad (is the address on lo0? run d1-mac.sh net-up)" ;;
                 *) die "Hosted servers: $bad (the relay's own lines are in $out/relay.log and relay.err.log; they may name our servers, so do not post them as they are)" ;;
             esac
+        fi
+        # Our servers don't answer: d1-relay goes on trying, and looks for a player's PC. No time limit while that is so, and one line about it.
+        if grep -qx 'd1-relay: waiting' "$out/relay.log" 2>/dev/null; then
+            [[ -n "$waiting" ]] || say "Our servers don't answer. You get in by yourself as soon as they, or another player's PC, can take you."
+            waiting=1; t=0
         fi
         sleep 1; t=$((t + 1))
     done
@@ -1243,9 +1251,9 @@ cmd_status() {
         choose_net 2>/dev/null || true
         say "emulator: $D1_EMU/shadps4; network for hosted: $NET$( (( EMU_OFFSET > 0 )) && echo ", ports 80/443 at +$EMU_OFFSET" )"
     fi
-    local kf="missing"; for f in "$CONF_DIR/tester-key" "$CONF_DIR/tester-key.txt"; do [[ -s "$f" ]] && kf="present"; done
+    local kf="missing"; for f in "$CONF_DIR/tester-key.txt" "$CONF_DIR/tester-key"; do [[ -s "$f" ]] && kf="present"; done
     local ru="asked of the project's API"; [[ -n "$(read_relay_url)" ]] && ru="set in launcher.env"   # only whether it is there, never its value
-    say "hosted play: tester key $kf; relay address $ru; d1-relay $( [[ -n "${D1_SRC:-}" && -x "$(bin_dir)/d1-relay" ]] && echo built || echo "not built" )"
+    say "hosted play: sign-in $kf; relay address $ru; d1-relay $( [[ -n "${D1_SRC:-}" && -x "$(bin_dir)/d1-relay" ]] && echo built || echo "not built" )"
     local a p
     for a in "$LAB_IP" 127.0.0.1; do for p in 80 443 8080 8443 31313 31315 32556; do
         port_up "$a" "$p" && say "listening: $a:$p"

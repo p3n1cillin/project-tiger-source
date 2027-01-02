@@ -6,7 +6,7 @@
 counterpart of the Windows tester flow and of [the macOS runner](../macos/README.md). It plays two ways:
 
 - **This PC** (`run`): the servers run on your machine, as **This PC** does on Windows.
-- **Hosted** (`hosted`): the game plays on our servers (the VPS) through `d1-relay`, with your tester key.
+- **Hosted** (`hosted`): the game plays on our servers (the VPS) through `d1-relay`.
 
 It reuses the macOS helpers by path (`macos/d1-profile.py`, `macos/d1-self-to-elf.py`, `macos/mission1.env`), so keep the
 `macos/` folder next to `linux/`. Nothing here talks to any service except our servers in hosted mode. Read [TESTING.md](../docs/TESTING.md) first: what
@@ -23,7 +23,7 @@ under [What is not proven yet](#what-is-not-proven-yet).
   fallback below, `ip` (iproute2) and `sudo`.
 - The emulator, built from the fork's `d1` branch (next section).
 - The server programs (see "Server programs"). Hosted play needs only `d1-relay`.
-- For hosted play: a tester key (`/tester-key` in our Discord) and the release's `launcher.env`.
+- For hosted play: nothing more. At the first Play the launcher gets this PC an identity of its own; nobody types a key.
 
 ## Build the emulator
 
@@ -155,10 +155,10 @@ post-game watch belong to local servers (`d1-agr-run.ps1`) and are not used: the
 
 Put these in `${XDG_CONFIG_HOME:-~/.config}/ProjectTiger/`:
 
-- `tester-key`: your key on one line, `chmod 600`. The script only checks that the file is not empty; it never prints or copies
-  the key and hands it to `d1-relay` as the file's path (`--key-file`).
+- `tester-key.txt` (or the older `tester-key`): the secret our servers know this PC by, one line, mode 600. `linux/d1_identity.py` makes it
+  at the first Play. It is never printed or copied; `d1-relay` gets the file's path (`--key-file`).
 - `launcher.env` (optional): a line `D1_RELAY_URL=...`. Without one, the script asks the project's API for the address with
-  your key, as the Windows launcher does (`GET https://d1reimagined.com/api/tester/relay`, the key in a mode 600 header file,
+  that secret, as the Windows launcher does (`GET https://d1reimagined.com/api/tester/relay`, the secret in a mode 600 header file,
   never on a command line). The script also looks for a `launcher.env` in `D1_SRC` and in the
   folder above `linux/`. You can instead set `D1_LAUNCHER_RELAY_URL` for one run. The script never prints, logs or writes this address. Only `d1-relay`'s own command line
   carries it (as on Windows), and the script takes it, the key and any `D1_RELAY_*` setting out of the environment before the
@@ -169,7 +169,7 @@ How it starts (the same as the Windows boot, `tools/ps4_setup/Start-D1ContainedB
 `d1-relay client --url ... --key-file ... --install-id ... --release ... --session orbit|mission1|tower` listens on the game's local
 ports and carries them to our servers. The script waits for its `ready` line (up to 5 minutes for a cold set) and shows
 its exact refusals (`server full`, `unknown key`, a port it could not bind), then starts the emulator on the contained network.
-The install id is a UUID made once in `install-id` beside your key. The release is the first line of `RELEASE.txt`
+The install id is a UUID made once in `install-id` beside it. The release is the first line of `RELEASE.txt`
 when the folder has one.
 
 On a full set, `hosted` ends with exit code 75: wait a little and start again. An unknown key ends with 76 (the launcher's codes).
@@ -275,7 +275,7 @@ where a new Guardian starts is up to the game and the servers), the "What works 
 - **Options** (Display, Controls, Servers, Advanced) writes `~/.config/ProjectTiger/linux.env`. Display: render size, window mode, frame rate target,
   Keep game speed with its lowest frame rate, the frame counter, the 60 Hz option and the **Test teleport** (testing only; the switch names your key, F1 by default: a Teleport forward
   button in the game's settings panel (F10 unless you changed it), for getting past stuck doors while testing missions; it sets `D1_TELEPORT=1`). Controls: the PC layout, keyboard prompts, invert Y and the mouse
-  sensitivities. Servers: Our servers or This PC, where Play starts on This PC and the Test server (Automatic, Orbit, Mission 1, Tower), the tester key and your Guardian name.
+  sensitivities. Servers: Our servers or This PC, where Play starts on This PC and the Test server (Automatic, Orbit, Mission 1, Tower), **Sign in with Discord** (your Guardian on another PC, friends, clans) and your Guardian name.
   On This PC the game's own character creation always opens at
   sign-in until a Guardian exists (race, gender, class: Titan, Hunter or Warlock, and the look), and the Guardian is saved between sessions with its class's
   starting gear (the responder's `D1_CREATE_IF_NEW`, set by `d1-linux.sh` for every This PC run; the old "Guardian on This PC" choice and
@@ -284,7 +284,7 @@ where a new Guardian starts is up to the game and the servers), the "What works 
   (`tools/ps4_setup/d1-tower-npcs.py`; a failure costs only the extra characters), and **Start the item manager with the game** (on by default, `D1_LAUNCHER_START_ITEMS=0` turns it off)
   starts the item manager with every Play on This PC and ends it with the game, as on Windows, without opening the page (F10 > Tester does). Advanced: the game and update folders and the developer options. There is no key-binding page on
   Linux yet.
-- **Setup** has the game folder, the tester key and the checks (tools, folders, servers, game files, network, emulator settings, ports, key), each
+- **Setup** has the game folder and the checks (tools, folders, servers, game files, network, emulator settings, ports), each
   with a Run button, and **Set up everything**.
 - On the project's servers Play first asks for your account: the Guardian name other players see (and "Start fresh" or "Jump in" the first time), as the
   Windows launcher does; Options > Servers > Change name... changes it.

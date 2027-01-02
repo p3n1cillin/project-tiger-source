@@ -39,7 +39,7 @@ HANDLERS = {
     "settings/get-servers": "ui_get_servers",
     "settings/set-servers": "ui_set_servers",
     "settings/rename-guardian": "ui_rename_guardian",
-    "settings/save-key": "ui_save_key",
+    "settings/sign-in": "ui_sign_in",
     "settings/start-over": "ui_start_over",
     "tools/teleport": "ui_tools_teleport",
     "tools/open-items": "ui_tools_open_items",
@@ -122,8 +122,6 @@ def parse_action(text):
         return None, "settings/save-keys requires a key that can be bound for every action"
     if kind == "settings/set-servers" and p.get("servers") not in ("hosted", "local"):
         return None, "settings/set-servers requires payload.servers of hosted or local"
-    if kind == "settings/save-key" and not isinstance(p.get("key"), str):
-        return None, "settings/save-key requires payload.key"         # what is wrong with a key is said by the launcher (key_problem)
     if kind == "settings/start-over" and p.get("confirmed") is not True:
         return None, "settings/start-over requires payload.confirmed"
     if kind == "settings/start-over" and p.get("server") not in GUARDIANS:
@@ -591,9 +589,9 @@ def lend_keys(folder, input_config):
         replace_file(str(file), want)
 
 
-def servers_message(servers, guardian, key_saved, rename_why="", notice="", error="", reset_why=""):
-    """The state/servers message (ServersState in messages.ts). There is no field for the tester key, on purpose: only whether one is saved."""
-    return message("state/servers", {"servers": "local" if servers == "local" else "hosted", "thisPcWhy": "", "keySaved": bool(key_saved), "guardian": guardian if name_ok(guardian) else "",
+def servers_message(servers, guardian, rename_why="", notice="", error="", reset_why=""):
+    """The state/servers message (ServersState in messages.ts)."""
+    return message("state/servers", {"servers": "local" if servers == "local" else "hosted", "thisPcWhy": "", "guardian": guardian if name_ok(guardian) else "",
                                      "renameWhy": sanitize(rename_why), "resetWhy": sanitize(reset_why), "notice": sanitize(notice), "error": sanitize(error)})
 
 
