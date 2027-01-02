@@ -17,7 +17,7 @@ while (( $# )); do case $1 in
 HERE=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
 F=${D1M_FROM:-} T=${D1M_TO:-}   # both roots, for the tests; empty otherwise
 step() { echo "== $*"; }
-there() { ssh -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new "$to" "$@"; }
+there() { ssh -o ControlPath=none -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new "$to" "$@"; }
 # remote NAME=value...: runs the script on stdin there, with these values
 remote() { there "env T=$T $* bash -s"; }
 
@@ -65,7 +65,7 @@ remote "name=$name" <<'EOS'
 set -euo pipefail; export DEBIAN_FRONTEND=noninteractive
 # caddy: the front that holds the certificate (the relay speaks plain WebSocket on loopback).
 need=(); for p in sudo python3 openssl curl nftables unattended-upgrades caddy; do dpkg -s $p >/dev/null 2>&1 || need+=($p); done
-(( ${#need[@]} == 0 )) || { apt-get -qq update; apt-get -qq -y install "${need[@]}" >/dev/null; }
+(( ${#need[@]} == 0 )) || { apt-get -qq -o DPkg::Lock::Timeout=300 update; apt-get -qq -y -o DPkg::Lock::Timeout=300 install "${need[@]}" >/dev/null; }
 for g in d1reports d1relayadmin; do getent group $g >/dev/null || groupadd --system $g; done
 id d1srv >/dev/null 2>&1 || useradd --system --user-group --home-dir /srv/d1/home --shell /usr/sbin/nologin d1srv
 id d1relay >/dev/null 2>&1 || useradd --system --user-group --home-dir /srv/d1-relay --shell /usr/sbin/nologin d1relay
@@ -148,7 +148,7 @@ step "Settings, flags and keys: only what is missing there"
 (cd "$F/" && find etc/d1-hosting.env etc/d1-relay/{keys-feed.token,admin.token,site.env,tester-notice.webhook} srv/d1-relay/keys.json \
   srv/d1/slots \( -name '*.on' -o -name '*.off' -o -name '*.lab-only' -o -type f ! -path 'srv/*' -o -path srv/d1-relay/keys.json \) -type f -print 2>/dev/null || true) |
   LC_ALL=C sort -u | tar -C "$F/" -c --no-recursion --verbatim-files-from -T - |
-  there "rm -rf $T/srv/.arriving; install -d -m 700 $T/srv/.arriving && tar -C $T/srv/.arriving -xp && cp -an $T/srv/.arriving/{etc,srv} $T/; rm -rf $T/srv/.arriving"
+  there "rm -rf $T/srv/.arriving; install -d -m 700 $T/srv/.arriving && tar -C $T/srv/.arriving -xp && cd $T/srv/.arriving && find . -type f -exec sh -c '[ -e \"\$0/\$1\" ] || cp -a \"\$1\" \"\$0/\$1\"' ${T:-/} {} \\; ; rm -rf $T/srv/.arriving"
 
 step "The two machines know each other"
 # Here too: the two programs, their units and who the other one is. Nothing of it is started.

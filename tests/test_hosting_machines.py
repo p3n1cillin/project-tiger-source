@@ -268,6 +268,18 @@ class Machines(unittest.TestCase):
         self.assertIn('20250120T010000', names)       # an hour of the last 24 kept
         self.assertNotIn('20250105T020000', names)    # older than 14 days with a copy
         self.assertLessEqual(len(names), 3 + 24 + 14)
+        # d1-retention: after 30 days all of them go, but the newest only when no new ones come.
+        for p in self.copies():
+            os.utime(p, (1, 1))
+        last = self.copies()[-1]
+        shutil.copy(HOSTING / 'd1h-common.sh', self.roots['second'] / 'srv/d1/slots')
+        shutil.copy(HOSTING / 'd1-retention', self.roots['second'] / 'srv/d1/slots')
+        retention = lambda: self.run_on('second', 'D1H_LOG_ROOT=/srv/none D1H_SESSION_MAP=/srv/none /srv/d1/slots/d1-retention')
+        retention()
+        self.assertEqual(self.copies(), [last])
+        os.utime(root / 'synced', (1, 1))
+        retention()
+        self.assertEqual(self.copies(), [])
 
     # ---- the record
 
@@ -398,6 +410,7 @@ class Machines(unittest.TestCase):
         self.assertEqual([f for f in have if 'bak' in f or 'backups' in f or 'aside' in f or 'lab-9' in f or 'old0000' in f or 'home/' in f or 'pause' in f.rsplit('/', 1)[-1]
                           and not f.endswith('.conf') or f.endswith('copy.key')], [])
         self.assertEqual((new / 'srv/d1/private/item-names').stat().st_mode & 0o777, 0o750)
+        self.assertEqual((new / 'srv/d1-relay').stat().st_mode & 0o7777, 0o2771, 'the settings left the folders as they were')
         self.assertEqual(os.readlink(new / 'srv/d1/current'), '/srv/d1/releases/abc1234')
         self.assertIn('bind 203.0.113.5', (new / 'etc/caddy/Caddyfile').read_text())
         self.assertIn('tcp dport { 22, 443 } accept', (new / 'etc/nftables.conf').read_text())
