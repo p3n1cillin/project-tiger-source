@@ -1,0 +1,208 @@
+# SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The live game's weeks (d1_bap::modifier_weeks), kept by hand; where a group is here, this goes before modifier-weeks.tsv.
+# Sources: notes/ps4-56578-modifiers-2026-12-28.md, "Which week". Columns: the activities; the kind; a reset (Unix seconds, Tuesday
+# 09:00 UTC); the unlock flags that are on; what they are.
+#   cycle: the group's weeks in order, from that reset, over and over
+#   list: the same, for what else changes for these activities (which list, which raid is the week's)
+#   week: the live game's week of that reset, seen; goes before the cycle. Add one line a group and week here.
+# The Nightfall, the lists and the featured raid repeat in the live game. The Heroic strikes', the stories' and the Elders'
+# modifiers do not: for a week without a line they play 52 live weeks of 2022 and 2023 (the Elders: their 16 of 2016). That is ours.
+activities	kind	reset	flags	what
+71,461,483,627	cycle	1747126800	3417,3419,3427,3432,6551,7162	The Nexus: Arc Burn, Specialist, Ironclad, Airborne, Daybreak
+71,461,483,627	cycle	1747126800	3421,3423,3426,3430,6552,7161	The Will of Crota: Epic, Brawler, Grounded, Chaff, Match Game
+71,461,483,627	cycle	1747126800	3417,3418,3422,3424,3463,7161	Cerberus Vae III: Epic, Berserk, Fresh Troops, Airborne, Catapult
+71,461,483,627	cycle	1747126800	3423,3425,3427,3432,5496,7161	Winter's Run: Epic, Specialist, Chaff, Ironclad, Exposure
+71,461,483,627	cycle	1747126800	3417,3419,3428,3431,5732,7162	The Wretched Eye: Arc Burn, Small Arms, Juggler, Airborne, Daybreak
+71,461,483,627	cycle	1747126800	3418,3423,3430,3431,3461,7161	Dust Palace: Epic, Berserk, Small Arms, Chaff, Match Game
+71,461,483,627	cycle	1747126800	3419,3422,3425,3427,5735,7161	Sepiks Perfected: Epic, Arc Burn, Ironclad, Catapult, Exposure
+71,461,483,627	cycle	1747126800	3423,3426,3428,3432,3465,7161	The Undying Mind: Epic, Specialist, Juggler, Grounded, Chaff
+71,461,483,627	cycle	1747126800	3417,3421,3424,3435,3471,7162	Blighted Chalice: Void Burn, Brawler, Fresh Troops, Airborne, Daybreak
+71,461,483,627	cycle	1747126800	3422,3424,3426,3430,6550,7161	The Shadow Thief: Epic, Grounded, Fresh Troops, Match Game, Catapult
+71,461,483,627	cycle	1747126800	3423,3427,3428,3432,6551,7161	The Nexus: Epic, Specialist, Juggler, Chaff, Ironclad
+71,461,483,627	cycle	1747126800	3424,3425,3431,3433,3469,7161	Fallen S.A.B.E.R.: Epic, Solar Burn, Small Arms, Fresh Troops, Exposure
+71,461,483,627	cycle	1747126800	3417,3418,3419,3421,3468,7162	The Sunless Cell: Arc Burn, Berserk, Brawler, Airborne, Daybreak
+71,461,483,627	cycle	1747126800	3418,3424,3431,3435,5496,7162	Winter's Run: Void Burn, Berserk, Small Arms, Fresh Troops, Daybreak
+71,461,483,627	cycle	1747126800	3425,3427,3432,3433,5736,7162	The Abomination Heist: Solar Burn, Specialist, Ironclad, Exposure, Daybreak
+71,461,483,627	cycle	1747126800	3421,3426,3427,3435,3467,7162	Shield Brothers: Void Burn, Brawler, Grounded, Ironclad, Daybreak
+71,461,483,627	cycle	1747126800	3419,3427,3428,3431,5735,7162	Sepiks Perfected: Arc Burn, Small Arms, Juggler, Ironclad, Daybreak
+71,461,483,627	cycle	1747126800	3419,3427,3433,3435,6550,7162	The Shadow Thief: Arc Burn, Solar Burn, Void Burn, Ironclad, Daybreak
+71,461,483,627	cycle	1747126800	3422,3424,3425,3430,5732,7161	The Wretched Eye: Epic, Fresh Troops, Match Game, Catapult, Exposure
+71,461,483,627	cycle	1747126800	3418,3427,3432,3435,3461,7161	Dust Palace: Epic, Void Burn, Berserk, Specialist, Ironclad
+71,461,483,627	cycle	1747126800	3426,3427,3431,3433,6552,7162	The Will of Crota: Solar Burn, Small Arms, Grounded, Ironclad, Daybreak
+71,461,483,627	cycle	1747126800	3423,3425,3428,3432,3465,7161	The Undying Mind: Epic, Specialist, Juggler, Chaff, Exposure
+71,461,483,627	cycle	1747126800	3417,3419,3422,3427,3468,7161	The Sunless Cell: Epic, Arc Burn, Ironclad, Airborne, Catapult
+71,461,483,627	cycle	1747126800	3418,3423,3424,3431,3471,7161	Blighted Chalice: Epic, Berserk, Small Arms, Chaff, Fresh Troops
+71,461,483,627	cycle	1747126800	3421,3426,3427,3435,3463,7162	Cerberus Vae III: Void Burn, Brawler, Grounded, Ironclad, Daybreak
+71,461,483,627	cycle	1747126800	3418,3424,3430,3431,6551,7161	The Nexus: Epic, Berserk, Small Arms, Fresh Troops, Match Game
+71,461,483,627	cycle	1747126800	3421,3423,3426,3427,5736,7161	The Abomination Heist: Epic, Brawler, Grounded, Chaff, Ironclad
+71,461,483,627	cycle	1747126800	3417,3422,3425,3430,6552,7161	The Will of Crota: Epic, Match Game, Airborne, Catapult, Exposure
+71,461,483,627	cycle	1747126800	3427,3428,3432,3433,3469,7162	Fallen S.A.B.E.R.: Solar Burn, Specialist, Juggler, Ironclad, Daybreak
+71,461,483,627	cycle	1747126800	3417,3418,3422,3424,5639,7161	Echo Chamber: Epic, Berserk, Fresh Troops, Airborne, Catapult
+71,461,483,627	cycle	1747126800	3423,3424,3426,3431,5732,7161	The Wretched Eye: Epic, Small Arms, Grounded, Chaff, Fresh Troops
+71,461,483,627	cycle	1747126800	3419,3421,3425,3430,3461,7161	Dust Palace: Epic, Arc Burn, Brawler, Match Game, Exposure
+71,461,483,627	cycle	1747126800	3427,3428,3432,3435,3467,7162	Shield Brothers: Void Burn, Specialist, Juggler, Ironclad, Daybreak
+71,461,483,627	cycle	1747126800	3417,3422,3424,3428,3465,7161	The Undying Mind: Epic, Juggler, Fresh Troops, Airborne, Catapult
+71,461,483,627	cycle	1747126800	3423,3425,3427,3431,5735,7161	Sepiks Perfected: Epic, Small Arms, Chaff, Ironclad, Exposure
+71,461,483,627	cycle	1747126800	3421,3426,3427,3435,3463,7161	Cerberus Vae III: Epic, Void Burn, Brawler, Grounded, Ironclad
+71,461,483,627	cycle	1747126800	3418,3430,3432,3433,5496,7162	Winter's Run: Solar Burn, Berserk, Specialist, Match Game, Daybreak
+71,461,483,627	cycle	1747126800	3426,3427,3432,3435,3471,7161	Blighted Chalice: Epic, Void Burn, Specialist, Grounded, Ironclad
+71,461,483,627	cycle	1747126800	3425,3427,3431,3433,3469,7161	Fallen S.A.B.E.R.: Epic, Solar Burn, Small Arms, Ironclad, Exposure
+71,461,483,627	cycle	1747126800	3418,3422,3423,3430,5639,7161	Echo Chamber: Epic, Berserk, Chaff, Match Game, Catapult
+71,461,483,627	cycle	1747126800	3419,3427,3433,3435,6550,7162	The Shadow Thief: Arc Burn, Solar Burn, Void Burn, Ironclad, Daybreak
+71,461,483,627	cycle	1747126800	3421,3426,3427,3435,3468,7161	The Sunless Cell: Epic, Void Burn, Brawler, Grounded, Ironclad
+71,461,483,627	cycle	1747126800	3423,3428,3430,3432,6551,7161	The Nexus: Epic, Specialist, Juggler, Chaff, Match Game
+71,461,483,627	cycle	1747126800	3422,3424,3425,3428,3467,7161	Shield Brothers: Epic, Juggler, Fresh Troops, Catapult, Exposure
+71,461,483,627	cycle	1747126800	3417,3418,3419,3431,5736,7162	The Abomination Heist: Arc Burn, Berserk, Small Arms, Airborne, Daybreak
+71,461,483,627	cycle	1747126800	3422,3426,3428,3430,6552,7161	The Will of Crota: Epic, Juggler, Grounded, Match Game, Catapult
+71,461,483,627	cycle	1747126800	3423,3424,3427,3432,5732,7161	The Wretched Eye: Epic, Specialist, Chaff, Fresh Troops, Ironclad
+71,461,483,627	cycle	1747126800	3423,3425,3430,3431,5496,7161	Winter's Run: Epic, Small Arms, Chaff, Match Game, Exposure
+71,461,483,627	cycle	1747126800	3417,3418,3421,3435,5639,7162	Echo Chamber: Void Burn, Berserk, Brawler, Airborne, Daybreak
+71,461,483,627	cycle	1747126800	3418,3428,3430,3432,3463,7161	Cerberus Vae III: Epic, Berserk, Specialist, Juggler, Match Game
+71,461,483,627	cycle	1747126800	3421,3423,3426,3427,3471,7161	Blighted Chalice: Epic, Brawler, Grounded, Chaff, Ironclad
+71,461,483,627	cycle	1747126800	3417,3424,3425,3431,3469,7161	Fallen S.A.B.E.R.: Epic, Small Arms, Fresh Troops, Airborne, Exposure
+71,461,483,627	cycle	1747126800	3419,3427,3433,3435,3461,7162	Dust Palace: Arc Burn, Solar Burn, Void Burn, Ironclad, Daybreak
+71,461,483,627	cycle	1747126800	3422,3423,3424,3426,3468,7161	The Sunless Cell: Epic, Grounded, Chaff, Fresh Troops, Catapult
+71,461,483,627	cycle	1747126800	3417,3419,3428,3432,5735,7161	Sepiks Perfected: Epic, Arc Burn, Specialist, Juggler, Airborne
+71,461,483,627	cycle	1747126800	3423,3425,3430,3431,6550,7161	The Shadow Thief: Epic, Small Arms, Chaff, Match Game, Exposure
+71,461,483,627	cycle	1747126800	3418,3421,3427,3435,3465,7162	The Undying Mind: Void Burn, Berserk, Brawler, Ironclad, Daybreak
+71,461,483,627	cycle	1747126800	3418,3422,3424,3430,3467,7161	Shield Brothers: Epic, Berserk, Fresh Troops, Match Game, Catapult
+71,461,483,627	cycle	1747126800	3425,3427,3431,3433,5736,7161	The Abomination Heist: Epic, Solar Burn, Small Arms, Ironclad, Exposure
+71,461,483,627	cycle	1747126800	3421,3423,3426,3428,5639,7161	Echo Chamber: Epic, Brawler, Juggler, Grounded, Chaff
+320,505	cycle	1651568400	3437,3438,3440	2022-05-03: Arc Burn, Berserk, Brawler
+320,505	cycle	1651568400	3437,3450,3452	2022-05-10: Solar Burn, Berserk, Small Arms
+320,505	cycle	1651568400	3437,3450,3453	2022-05-17: Void Burn, Berserk, Small Arms
+320,505	cycle	1651568400	3436,3441,3443	2022-05-24: Airborne, Fresh Troops, Catapult
+320,505	cycle	1651568400	3436,3449,3451	2022-05-31: Specialist, Airborne, Exposure
+320,505	cycle	1651568400	3441,3449,3453	2022-06-07: Void Burn, Catapult, Exposure
+320,505	cycle	1651568400	3438,3441,3449	2022-06-14: Arc Burn, Catapult, Exposure
+320,505	cycle	1651568400	3445,3450,3452	2022-06-21: Solar Burn, Small Arms, Ironclad
+320,505	cycle	1651568400	3438,3441,3443	2022-06-28: Arc Burn, Fresh Troops, Catapult
+320,505	cycle	1651568400	3438,3443,3451	2022-07-05: Arc Burn, Specialist, Fresh Troops
+320,505	cycle	1651568400	3443,3451,3452	2022-07-12: Solar Burn, Specialist, Fresh Troops
+320,505	cycle	1651568400	3445,3450,3452	2022-07-19: Solar Burn, Small Arms, Ironclad
+320,505	cycle	1651568400	3438,3441,3446	2022-07-26: Arc Burn, Juggler, Catapult
+320,505	cycle	1651568400	3440,3445,3453	2022-08-02: Void Burn, Brawler, Ironclad
+320,505	cycle	1651568400	3437,3450,3453	2022-08-09: Void Burn, Berserk, Small Arms
+320,505	cycle	1651568400	3443,3450,3452	2022-08-16: Solar Burn, Small Arms, Fresh Troops
+320,505	cycle	1651568400	3437,3440,3452	2022-08-23: Solar Burn, Berserk, Brawler
+320,505	cycle	1651568400	3438,3446,3451	2022-08-30: Arc Burn, Specialist, Juggler
+320,505	cycle	1651568400	3436,3446,3451	2022-09-06: Specialist, Juggler, Airborne
+320,505	cycle	1651568400	3445,3450,3452	2022-09-13: Solar Burn, Small Arms, Ironclad
+320,505	cycle	1651568400	3442,3451,3452	2022-09-20: Solar Burn, Specialist, Chaff
+320,505	cycle	1651568400	3441,3449,3453	2022-09-27: Void Burn, Catapult, Exposure
+320,505	cycle	1651568400	3438,3441,3449	2022-10-04: Arc Burn, Catapult, Exposure
+320,505	cycle	1651568400	3441,3446,3453	2022-10-11: Void Burn, Juggler, Catapult
+320,505	cycle	1651568400	3437,3438,3440	2022-10-18: Arc Burn, Berserk, Brawler
+320,505	cycle	1651568400	3436,3441,3442	2022-10-25: Airborne, Chaff, Catapult
+320,505	cycle	1651568400	3442,3450,3453	2022-11-01: Void Burn, Small Arms, Chaff
+320,505	cycle	1651568400	3436,3441,3446	2022-11-08: Juggler, Airborne, Catapult
+320,505	cycle	1651568400	3443,3450,3453	2022-11-15: Void Burn, Small Arms, Fresh Troops
+320,505	cycle	1651568400	3440,3445,3453	2022-11-22: Void Burn, Brawler, Ironclad
+320,505	cycle	1651568400	3441,3442,3453	2022-11-29: Void Burn, Chaff, Catapult
+320,505	cycle	1651568400	3436,3441,3446	2022-12-06: Juggler, Airborne, Catapult
+320,505	cycle	1651568400	3441,3443,3453	2022-12-13: Void Burn, Fresh Troops, Catapult
+320,505	cycle	1651568400	3436,3441,3449	2022-12-20: Airborne, Catapult, Exposure
+320,505	cycle	1651568400	3438,3441,3449	2022-12-27: Arc Burn, Catapult, Exposure
+320,505	cycle	1651568400	3436,3441,3446	2023-01-03: Juggler, Airborne, Catapult
+320,505	cycle	1651568400	3442,3451,3452	2023-01-10: Solar Burn, Specialist, Chaff
+320,505	cycle	1651568400	3440,3445,3453	2023-01-17: Void Burn, Brawler, Ironclad
+320,505	cycle	1651568400	3440,3443,3452	2023-01-24: Solar Burn, Brawler, Fresh Troops
+320,505	cycle	1651568400	3436,3441,3443	2023-01-31: Airborne, Fresh Troops, Catapult
+320,505	cycle	1651568400	3436,3449,3451	2023-02-07: Specialist, Airborne, Exposure
+320,505	cycle	1651568400	3438,3443,3451	2023-02-14: Arc Burn, Specialist, Fresh Troops
+320,505	cycle	1651568400	3436,3443,3451	2023-02-21: Specialist, Airborne, Fresh Troops
+320,505	cycle	1651568400	3436,3441,3446	2023-02-28: Juggler, Airborne, Catapult
+320,505	cycle	1651568400	3437,3440,3452	2023-03-07: Solar Burn, Berserk, Brawler
+320,505	cycle	1651568400	3438,3446,3451	2023-03-14: Arc Burn, Specialist, Juggler
+320,505	cycle	1651568400	3440,3445,3452	2023-03-21: Solar Burn, Brawler, Ironclad
+320,505	cycle	1651568400	3449,3451,3452	2023-03-28: Solar Burn, Specialist, Exposure
+320,505	cycle	1651568400	3440,3442,3452	2023-04-04: Solar Burn, Brawler, Chaff
+320,505	cycle	1651568400	3440,3445,3453	2023-04-11: Void Burn, Brawler, Ironclad
+320,505	cycle	1651568400	3436,3446,3451	2023-04-18: Specialist, Juggler, Airborne
+320,505	cycle	1651568400	3443,3450,3452	2023-04-25: Solar Burn, Small Arms, Fresh Troops
+573,574,575,576,577	cycle	1651568400	6836,6840	2022-05-03: Brawler, Juggler
+573,574,575,576,577	cycle	1651568400	6841,6848	2022-05-10: Grounded, Airborne
+573,574,575,576,577	cycle	1651568400	6840,6849	2022-05-17: Juggler, Catapult
+573,574,575,576,577	cycle	1651568400	6834,6848	2022-05-24: Void Burn, Airborne
+573,574,575,576,577	cycle	1651568400	6832,6838	2022-05-31: Arc Burn, Small Arms
+573,574,575,576,577	cycle	1651568400	6834,6836	2022-06-07: Void Burn, Brawler
+573,574,575,576,577	cycle	1651568400	6837,6849	2022-06-14: Catapult, Lightswitch
+573,574,575,576,577	cycle	1651568400	6836,6847	2022-06-21: Brawler, Exposure
+573,574,575,576,577	cycle	1651568400	6839,6840	2022-06-28: Specialist, Juggler
+573,574,575,576,577	cycle	1651568400	6833,6836	2022-07-05: Solar Burn, Brawler
+573,574,575,576,577	cycle	1651568400	6847,6848	2022-07-12: Airborne, Exposure
+573,574,575,576,577	cycle	1651568400	6833,6849	2022-07-19: Solar Burn, Catapult
+573,574,575,576,577	cycle	1651568400	6832,6838	2022-07-26: Arc Burn, Small Arms
+573,574,575,576,577	cycle	1651568400	6839,6845	2022-08-02: Specialist, Ironclad
+573,574,575,576,577	cycle	1651568400	6840,6849	2022-08-09: Juggler, Catapult
+573,574,575,576,577	cycle	1651568400	6833,6839	2022-08-16: Solar Burn, Specialist
+573,574,575,576,577	cycle	1651568400	6836,6837	2022-08-23: Brawler, Lightswitch
+573,574,575,576,577	cycle	1651568400	6840,6849	2022-08-30: Juggler, Catapult
+573,574,575,576,577	cycle	1651568400	6832,6848	2022-09-06: Arc Burn, Airborne
+573,574,575,576,577	cycle	1651568400	6835,6839	2022-09-13: Berserk, Specialist
+573,574,575,576,577	cycle	1651568400	6847,6849	2022-09-20: Catapult, Exposure
+573,574,575,576,577	cycle	1651568400	6837,6839	2022-09-27: Specialist, Lightswitch
+573,574,575,576,577	cycle	1651568400	6838,6843	2022-10-04: Small Arms, Chaff
+573,574,575,576,577	cycle	1651568400	6832,6849	2022-10-11: Arc Burn, Catapult
+573,574,575,576,577	cycle	1651568400	6839,6845	2022-10-18: Specialist, Ironclad
+573,574,575,576,577	cycle	1651568400	6846,6848	2022-10-25: Airborne, Match Game
+573,574,575,576,577	cycle	1651568400	6832,6838	2022-11-01: Arc Burn, Small Arms
+573,574,575,576,577	cycle	1651568400	6836,6847	2022-11-08: Brawler, Exposure
+573,574,575,576,577	cycle	1651568400	6837,6839	2022-11-15: Specialist, Lightswitch
+573,574,575,576,577	cycle	1651568400	6847,6848	2022-11-22: Airborne, Exposure
+573,574,575,576,577	cycle	1651568400	6839,6840	2022-11-29: Specialist, Juggler
+573,574,575,576,577	cycle	1651568400	6837,6838	2022-12-06: Small Arms, Lightswitch
+573,574,575,576,577	cycle	1651568400	6836,6846	2022-12-13: Brawler, Match Game
+573,574,575,576,577	cycle	1651568400	6835,6848	2022-12-20: Berserk, Airborne
+573,574,575,576,577	cycle	1651568400	6838,6846	2022-12-27: Small Arms, Match Game
+573,574,575,576,577	cycle	1651568400	6837,6839	2023-01-03: Specialist, Lightswitch
+573,574,575,576,577	cycle	1651568400	6833,6849	2023-01-10: Solar Burn, Catapult
+573,574,575,576,577	cycle	1651568400	6838,6840	2023-01-17: Small Arms, Juggler
+573,574,575,576,577	cycle	1651568400	6841,6849	2023-01-24: Grounded, Catapult
+573,574,575,576,577	cycle	1651568400	6846,6848	2023-01-31: Airborne, Match Game
+573,574,575,576,577	cycle	1651568400	6832,6838	2023-02-07: Arc Burn, Small Arms
+573,574,575,576,577	cycle	1651568400	6835,6849	2023-02-14: Berserk, Catapult
+573,574,575,576,577	cycle	1651568400	6836,6845	2023-02-21: Brawler, Ironclad
+573,574,575,576,577	cycle	1651568400	6847,6848	2023-02-28: Airborne, Exposure
+573,574,575,576,577	cycle	1651568400	6841,6849	2023-03-07: Grounded, Catapult
+573,574,575,576,577	cycle	1651568400	6835,6848	2023-03-14: Berserk, Airborne
+573,574,575,576,577	cycle	1651568400	6837,6838	2023-03-21: Small Arms, Lightswitch
+573,574,575,576,577	cycle	1651568400	6843,6849	2023-03-28: Chaff, Catapult
+573,574,575,576,577	cycle	1651568400	6834,6839	2023-04-04: Void Burn, Specialist
+573,574,575,576,577	cycle	1651568400	6835,6848	2023-04-11: Berserk, Airborne
+573,574,575,576,577	cycle	1651568400	6839,6847	2023-04-18: Specialist, Exposure
+573,574,575,576,577	cycle	1651568400	6832,6836	2023-04-25: Arc Burn, Brawler
+320,505	week	1798534800	3438,3441,3449	2026-12-29: Arc Burn, Exposure, Catapult
+573,574,575,576,577	week	1798534800	6846,6848	2026-12-29: Match Game, Airborne
+333,334	cycle	1460451600	5452,5486,5488,5492	week 1 of 2016
+333,334	cycle	1460451600	5453,5479,5481,5484	week 2 of 2016
+333,334	cycle	1460451600	5454,5485,5491,5495	week 3 of 2016
+333,334	cycle	1460451600	5455,5480,5487,5489	week 4 of 2016
+333,334	cycle	1460451600	5456,5478,5482,5485	week 5 of 2016
+333,334	cycle	1460451600	5457,5483,5486,5490	week 6 of 2016
+333,334	cycle	1460451600	5458,5478,5484,5491	week 7 of 2016
+333,334	cycle	1460451600	5459,5482,5487,5493	week 8 of 2016
+333,334	cycle	1460451600	5460,5486,5488,5490	week 9 of 2016
+333,334	cycle	1460451600	5461,5483,5485,5495	week 10 of 2016
+333,334	cycle	1460451600	5462,5481,5484,5493	week 11 of 2016
+333,334	cycle	1460451600	5463,5479,5487,5490	week 12 of 2016
+333,334	cycle	1460451600	5464,5479,5486,5492	week 13 of 2016
+333,334	cycle	1460451600	5465,5481,5484,5488	week 14 of 2016
+333,334	cycle	1460451600	5466,5485,5490,5491	week 15 of 2016
+333,334	cycle	1460451600	5467,5480,5482,5487	week 16 of 2016
+333,334	week	1798534800	5465,5479,5487,5490	2026-12-29: Berserk, Juggler, Super Kill Bonus; Fallen, Hive, Vex
+573,574,575,576,577	list	1798534800	6856	The Iron Lords
+573,574,575,576,577	list	1798534800	6852	Earth and Moon
+573,574,575,576,577	list	1798534800	6853	Mars and Venus
+573,574,575,576,577	list	1798534800	6854	Dark Champions
+573,574,575,576,577	list	1798534800	6855	The Taken War
+619,620,621,622,623,624,625,626	list	1798534800	6921	Vault of Glass
+619,620,621,622,623,624,625,626	list	1798534800	6923	King's Fall
+619,620,621,622,623,624,625,626	list	1798534800	6924	Wrath of the Machine
+619,620,621,622,623,624,625,626	list	1798534800	6922	Crota's End
+357,358,359,361,366	list	1798534800	5862	Mayhem Rumble
+357,358,359,361,366	list	1798534800	5806	Combined Arms
+357,358,359,361,366	list	1798534800	5884	Zone Control
+357,358,359,361,366	list	1798534800	5859	Mayhem Clash
+357,358,359,361,366	list	1798534800	5812	Doubles

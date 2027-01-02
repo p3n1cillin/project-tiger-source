@@ -102,7 +102,7 @@ pub fn enabled() -> bool {
 /// option replaces an earlier one, as in the client's table. `own_rules`: with those of [`DARKNESS`].
 pub fn of(activity: u16, launched: Option<u32>, now: i64, own_rules: bool) -> Vec<(u32, OptionValue)> {
     let c = content();
-    let week: Vec<u16> = d1_bap::modifier_weeks::groups().iter().flat_map(|g| g.flags(now)).copied().collect();
+    let week: Vec<u16> = d1_bap::modifier_weeks::flags(now).collect();
     let playlist = launched.and_then(|h| c.activities.values().find(|a| a.hash == h)).filter(|a| a.index != activity);
     let mut out: Vec<(u32, OptionValue)> = Vec::new();
     for a in c.activities.get(&activity).into_iter().chain(playlist) {
@@ -125,8 +125,8 @@ mod tests {
     use super::*;
 
     const NIGHTFALL: u32 = 0xA085_18F5; // 627, the Age of Triumph's
-    /// The five weeks of the Nightfall's calendar, from 28 March 2017.
-    const FIRST: i64 = 1_490_691_600;
+    /// The first of the Nightfall's sixty weeks, 13 May 2025.
+    const FIRST: i64 = 1_747_126_800;
     const WEEK: i64 = 7 * 86_400;
 
     fn value(options: &[(u32, OptionValue)], name: u32) -> Option<OptionValue> {
@@ -135,22 +135,22 @@ mod tests {
 
     #[test]
     fn a_nightfall_strike_has_the_weeks_modifiers() {
-        // Week 1: Arc, Solar and Void Burn, Ironclad, and Daybreak (everything recharges seven times as fast).
+        // Week 1: Arc Burn, Specialist, Ironclad, Airborne, and Daybreak (everything recharges seven times as fast).
         let o = of(564, Some(NIGHTFALL), FIRST, false);
-        for burn in [0x31D4_78B4, 0xAD7C_4580, 0x5ECF_50CF, 0xBB76_79EB, 0x1914_E2D4, 0xCF60_62E0] {
+        for burn in [0x31D4_78B4, 0xAD7C_4580] {
             assert_eq!(value(&o, burn), Some(OptionValue::Float(2.0)), "{burn:#x}");
         }
         assert_eq!(value(&o, 0x554E_F48C), Some(OptionValue::Enum(0x8080_4651, 2)), "Ironclad");
         for charge in [0x4CD5_F555, 0x3814_D76E, 0x871D_2FE8] {
             assert_eq!(value(&o, charge), Some(OptionValue::Float(7.0)), "{charge:#x}");
         }
-        // Week 2: Juggler and Specialist, no Solar Burn.
-        let o = of(564, Some(NIGHTFALL), FIRST + WEEK, false);
+        assert_eq!(value(&o, 0xE294_AAF0), Some(OptionValue::Float(2.0)), "Specialist");
+        // Week 11: Juggler, no Solar Burn, Epic.
+        let o = of(564, Some(NIGHTFALL), FIRST + 10 * WEEK, false);
         assert_eq!(value(&o, 0x4A89_4792), Some(OptionValue::Float(0.0)), "Juggler");
         assert_eq!(value(&o, 0x8EDB_7194), Some(OptionValue::Bool(false)), "Juggler");
-        assert_eq!(value(&o, 0xE294_AAF0), Some(OptionValue::Float(2.0)), "Specialist");
         assert_eq!((value(&o, 0x5ECF_50CF), value(&o, 0x4CD5_F555)), (None, None));
-        assert_eq!(o, of(564, Some(NIGHTFALL), FIRST + 6 * WEEK, false), "the five weeks start over");
+        assert_eq!(o, of(564, Some(NIGHTFALL), FIRST + 70 * WEEK, false), "the sixty weeks start over");
     }
 
     #[test]
@@ -181,7 +181,7 @@ mod tests {
         use crate::native::NativeCodec;
         let mut seen: Vec<Vec<(u32, OptionValue)>> = Vec::new();
         for a in content().activities.values() {
-            for w in 0..5 {
+            for w in 0..60 {
                 // 564 stands for the strikes: a playlist's sets are the same for each.
                 for o in [of(a.index, None, FIRST + w * WEEK, true), of(564, Some(a.hash), FIRST + w * WEEK, true)] {
                     if !seen.contains(&o) {
