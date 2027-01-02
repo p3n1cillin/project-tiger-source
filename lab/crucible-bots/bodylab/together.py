@@ -23,6 +23,7 @@ The brains (brainsrun.py) drive them like the others: they are players of this g
 session, which the game's own roster shows as your fireteam, with a ship each. A bot's entry is a copy of yours, and yours changes with the destination you
 pick: whoever put them in asks again then (copied), or the game waits for them. Seen in one running game by one person, a launch to a patrol included."""
 import os
+import random
 import struct
 import sys
 import time
@@ -89,10 +90,16 @@ def bot_ids(n):
     return tuple(first + (n << 16) for first in (0x0B070001, 0xD1B0700000001001, 0xD1B0700000001501))
 
 
-def order(base, what, count, who=None):
+def called(match):
+    """{number: name}: what the bots of that match are called. Without one they have the name of the player at their console, on the list and over the head."""
+    import names
+    return dict(enumerate(random.Random(match).sample(sorted({n for kind in names.NAMES.values() for n in kind}), MOST)))
+
+
+def order(base, what, count, who=None, names_=None):
     """The page together.c works on: what to do, room for its answer, and the bots' ids. who: {number: name} of those who are to be in the fireteam's own
-    session, instead of `count` in the activity's."""
-    names = [(who or {}).get(n, '') for n in range(MOST)]
+    session, instead of `count` in the activity's. names_: {number: name} of the latter."""
+    names = [(who or names_ or {}).get(n, '') for n in range(MOST)]
     return struct.pack('<QII', base, what, count) + struct.pack('<4i', 0, 0, -1, -1) + struct.pack(f'<{MOST}i', *[-1] * MOST) \
         + b''.join(struct.pack('<3Q', *bot_ids(n)) for n in range(MOST)) + struct.pack('<II', sum(1 << n for n in who or ()), who is not None) \
         + b''.join(struct.pack('<20s34s', n.encode('ascii')[:16], n.encode('utf-16-le')[:32]) for n in names) + struct.pack('<iiQ', 0, 0, 0)
@@ -161,12 +168,12 @@ class Together:
             patch(p, base + s, call_to(s, TRAMP + 0x20 * (s in PUT_SITES)))
         return code
 
-    def ask(self, what, count=0, who=None):
+    def ask(self, what, count=0, who=None, names_=None):
         """Have the game do it, once, on the thread that owns the session."""
         page = self.p.alloc(0x1000)
         if not page:
             raise OSError('no memory in the game')
-        blank = order(self.base, what, count, who)
+        blank = order(self.base, what, count, who, names_)
         self.p.write(page, blank)
         phantom.call_live(self.game, self.code + ENTRY, 0, self.say, rsi=page, absolute=True)
         return answer(self.p.read(page, len(blank)))
@@ -216,7 +223,7 @@ def play_along(game, control, count, say=print, wait=6.0, at=None):
         let_in(game)
         guards(game, say)
         tell_host(control, bin(now['players'] & 0xFFFFF).count('1') - len(now['bots']) + count)
-    got = t.ask(ADD if count else OUT, count)
+    got = t.ask(ADD if count else OUT, count, names_=called(os.environ.get('CB_MATCH', '')))
     say(f"{len(got['bots'])} bots on the session's list (players {got['players']:#b}, you are {got['me']}): {WHY.get(got['why'], got['why'])}")
     end = time.time() + wait
     while time.time() < end:
