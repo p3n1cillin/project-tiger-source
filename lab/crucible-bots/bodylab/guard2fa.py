@@ -12,6 +12,7 @@ import os, sys, struct, json
 HERE = os.path.dirname(os.path.abspath(__file__)); MOD = os.path.dirname(HERE)
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(MOD, 'lab'))
 import lab
+from saved import saved
 SITE, CONT, BAIL, TRAMP = 0x2FA305, 0x2FA30D, 0x2FA3FF, 0x18D4680  # 56578 eboot address, unverified
 ORIG = bytes.fromhex('488b5db0c6430c01')
 CAVE = bytes.fromhex('488b5db04885db740ac6430c01ff2514000000ff0516000000ff2500000000'
@@ -21,7 +22,7 @@ STATE = os.path.join(HERE, 'guard2fa.json')
 
 
 def _state():
-    return json.load(open(STATE)) if os.path.exists(STATE) else {}
+    return saved(STATE)
 
 
 def install(g, say=print):

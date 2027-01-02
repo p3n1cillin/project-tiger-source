@@ -12,6 +12,7 @@ import os, sys, struct, json
 HERE = os.path.dirname(os.path.abspath(__file__)); MOD = os.path.dirname(HERE)
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(MOD, 'lab'))
 import lab
+from saved import saved
 SITE, CONT, BAIL, TRAMP = 0x82BD99, 0x82BDA0, 0x82BDBA, 0x18D43E0  # 56578 eboot address, unverified
 ORIG = bytes.fromhex('498b44244031c9')
 CAVE = bytes.fromhex('498b442420488d880000004048c1e91f751f498b442430488d880000004048c1e91f750d498b44244031c9ff250c000000'
@@ -21,7 +22,7 @@ STATE = os.path.join(HERE, 'guard829.json')
 
 
 def _state():
-    return json.load(open(STATE)) if os.path.exists(STATE) else {}
+    return saved(STATE)
 
 
 def install(g, say=print):

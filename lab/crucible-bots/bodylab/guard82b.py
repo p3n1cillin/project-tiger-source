@@ -11,6 +11,7 @@ import os, sys, struct, json
 HERE = os.path.dirname(os.path.abspath(__file__)); MOD = os.path.dirname(HERE)
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(MOD, 'lab'))
 import lab
+from saved import saved
 SITE, CONT, BAIL, TRAMP = 0x82BEB7, 0x82BEC2, 0x82BEDE, 0x18D4640  # 56578 eboot address, unverified
 ORIG = bytes.fromhex('48235407084801c74829d7')
 # 14 Dec 17:55: the cave also bails when the table pointer (rdi) is null or tiny: run 17:48 crashed INSIDE this cave
@@ -22,7 +23,7 @@ STATE = os.path.join(HERE, 'guard82b.json')
 
 
 def _state():
-    return json.load(open(STATE)) if os.path.exists(STATE) else {}
+    return saved(STATE)
 
 
 def install(g, say=print):

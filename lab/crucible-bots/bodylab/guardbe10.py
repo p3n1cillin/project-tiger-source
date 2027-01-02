@@ -18,6 +18,7 @@ import os, sys, struct, json
 HERE = os.path.dirname(os.path.abspath(__file__)); MOD = os.path.dirname(HERE)
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(MOD, 'lab'))
 import lab
+from saved import saved
 SITE, CONT, BAIL, TRAMP = 0x82BDBA, 0x82BDC3, 0x82BDC8, 0x18D4440  # 56578 eboot address, unverified
 ORIG = bytes.fromhex('4c89ff4489f64c89e2')
 CAVE = bytes.fromhex('49833c24007e12498b442408488d880000004048c1e91f750f4c89ff4489f64c89e2ff250c000000'
@@ -27,7 +28,7 @@ STATE = os.path.join(HERE, 'guardbe10.json')
 
 
 def _state():
-    return json.load(open(STATE)) if os.path.exists(STATE) else {}
+    return saved(STATE)
 
 
 def install(g, say=print):

@@ -12,6 +12,7 @@ import os, sys, struct, json
 HERE = os.path.dirname(os.path.abspath(__file__)); MOD = os.path.dirname(HERE)
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(MOD, 'lab'))
 import lab
+from saved import saved
 SITE, TRAMP = 0x13D203, 0x18D46C0  # 56578 eboot address, unverified
 ORIG = bytes.fromhex('c4c17828440010c3')
 CAVE = bytes.fromhex('498d4c00104881f900000100721448baffffffffff7f00004839d17705c5f82801c3ff0508000000'
@@ -21,7 +22,7 @@ STATE = os.path.join(HERE, 'guard13d.json')
 
 
 def _state():
-    return json.load(open(STATE)) if os.path.exists(STATE) else {}
+    return saved(STATE)
 
 
 def install(g, say=print):

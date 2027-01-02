@@ -8,6 +8,7 @@ to ask, so the call is left out and the body goes like the others; how often, wh
 return addresses, read from the frames) are kept in our own page and said in the brains' log. Every other body goes the game's own way.
     guardcac.py install | status | remove"""
 import json, os, struct, sys
+from saved import saved
 HERE = os.path.dirname(os.path.abspath(__file__)); MOD = os.path.dirname(HERE)
 SITE, TRAMP = 0xCAC82C, 0x18D4700  # 56578 eboot address, unverified
 ORIG = bytes.fromhex('498b064c89f7ff5038')
@@ -21,7 +22,7 @@ _SAID = {}
 
 
 def _state():
-    return json.load(open(STATE)) if os.path.exists(STATE) else {}
+    return saved(STATE)
 
 
 def install(g, say=print):

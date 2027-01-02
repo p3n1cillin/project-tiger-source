@@ -9,6 +9,7 @@ which of its abilities it was isn't known.
 With no record there is nobody to tell: both go on to their end then, and each time is counted. The player's own go the game's way.
     guard5f5.py install | status | remove"""
 import json, os, struct, sys
+from saved import saved
 HERE = os.path.dirname(os.path.abspath(__file__)); MOD = os.path.dirname(HERE)
 # (site, its code, where it goes on, where it ends, code padding for the way to our page: together.py's ends at 0x18D4780)
 SITES = [(0x5F541A, bytes.fromhex('c6801005000001'), 0x5F5421, 0x5F5454, 0x18D4780),   # begins; 56578 eboot addresses, read in the code
@@ -18,10 +19,7 @@ STATE = os.path.join(HERE, 'guard5f5.json')
 
 
 def _state():
-    if not os.path.exists(STATE):
-        return {}
-    with open(STATE, encoding='utf-8') as f:
-        return json.load(f)
+    return saved(STATE)
 
 
 def cave(k, orig, cont, bail):

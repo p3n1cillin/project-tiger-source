@@ -12,6 +12,7 @@ import os, sys, struct, json
 HERE = os.path.dirname(os.path.abspath(__file__)); MOD = os.path.dirname(HERE)
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(MOD, 'lab'))
 import lab
+from saved import saved
 SITE, CONT, BAIL, TRAMP = 0x65BDD2, 0x65BDDC, 0x65C19D, 0x18D4600  # 56578 eboot address, unverified
 ORIG = bytes.fromhex('418b87d804000083f8ff')
 CAVE = bytes.fromhex('4d85f67410418b87d804000083f8ffff250c000000ff0516000000ff25080000001111111111111111'
@@ -21,7 +22,7 @@ STATE = os.path.join(HERE, 'guard65c.json')
 
 
 def _state():
-    return json.load(open(STATE)) if os.path.exists(STATE) else {}
+    return saved(STATE)
 
 
 def install(g, say=print):

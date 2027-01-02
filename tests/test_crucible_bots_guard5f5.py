@@ -16,6 +16,7 @@ from unittest import mock
 BODYLAB = Path(__file__).resolve().parents[1] / 'lab' / 'crucible-bots' / 'bodylab'
 with mock.patch.object(sys, 'path', [str(BODYLAB), *sys.path]):
     import guard5f5
+    from saved import saved
 
 SIZE = 0x18D5000
 
@@ -117,6 +118,19 @@ class Guard(unittest.TestCase):
         brain = (BODYLAB / 'brain.py').read_text(encoding='utf-8')
         self.assertIn('guard5f5.install(game, say)', brain)
         self.assertIn("'guard5f5'", (BODYLAB / 'together.py').read_text(encoding='utf-8'))
+
+
+class Saved(unittest.TestCase):
+    def test_a_file_a_crash_left_damaged_is_no_file(self):
+        """Zeros in a guard's file kept the bots out of every match after the PC had crashed."""
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / 'guard.json'
+            self.assertEqual(saved(file), {})
+            for was, want in ((b'\0' * 40, {}), (b'', {}), (b'{"base": 1', {}), (b'\xff\xfe', {}), (b'[]', {}), (b'{"base": 1}', {'base': 1})):
+                file.write_bytes(was)
+                self.assertEqual(saved(file), want, was)
+        raw = [g.name for g in BODYLAB.glob('guard*.py') if 'json.load' in g.read_text(encoding='utf-8')]
+        self.assertEqual(raw, [], 'every guard reads its file with saved()')
 
 
 if __name__ == '__main__':
