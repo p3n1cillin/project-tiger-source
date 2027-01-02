@@ -36,6 +36,7 @@
         if (!Array.isArray(m.servers) || !m.servers.length ||
             !m.servers.every(s => s === 'our' || s === 'test' || s === 'this-pc'))
             fail('Its "servers" must list "our", "test" or "this-pc".');
+        if (m.group !== undefined && (typeof m.group !== 'string' || m.group.length > 31)) fail('Its "group" must be text, at most 31 characters.');
         const settings = m.settings === undefined ? [] : m.settings;
         if (!Array.isArray(settings) || settings.length > 32) fail('Its "settings" must be a list of at most 32.');
         const seen = new Set();
@@ -51,7 +52,7 @@
                                          Number.isFinite(s.step) && s.step > 0 && s.min <= s.max)) bad();
             if (!valid(s, s.default)) bad();
         }
-        return JSON.stringify({ name: m.name, version: m.version, author: m.author, description: m.description,
+        return JSON.stringify({ name: m.name, version: m.version, author: m.author, description: m.description, group: m.group || '',
                                 main: m.main, here: m.servers.includes(server), settings: JSON.stringify(settings) });
     }
 

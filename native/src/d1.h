@@ -127,11 +127,14 @@ void d1_shot_square(void);          // vk.c: like the F12 screenshot, the square
 void d1_shot_key(void);             // the screenshot key: also to the clipboard (g_set.shot_copy)
 int d1_shot_busy(void);
 void d1_damage_install(void);       // d1damage.c: how hard the player hits enemies and they hit back, for the mods
+void d1_ammo_fill(void);            // all three kinds, for the mods (d1play.c)
 void d1_ammo_install(void);         // d1ammo.c: using an Ammo Synthesis fills that ammunition
 void d1_sparrow_install(void);      // d1sparrow.c: a quick press of the button that calls the Sparrow, for the mods
 int d1_local_entity(u32* entity);   // d1tele.c: the local Guardian's entity handle
 int d1_local_unit(u64* player, u64* unit);  // d1tele.c: where the local player's record and Guardian lie
 int d1_object(u32 handle, u64* at);  // d1tele.c: where the object with this handle lies
+void d1_tele_place(const float pos[3]);  // there, in this world, on the next tick
+const char* d1_local_body(u64* unit, u64* transform, u64* body);  // our Guardian's; NULL, or why there is none
 void d1_tele_install(void);         // d1tele.c: Game:Main tick hook for queued teleports
 void d1_tele_note_tick_hook(void);  // d1tele.c: notes an existing Game:Main tick caller
 int d1_tele_tick(void);             // d1tele.c: applies any queued teleport on Game:Main

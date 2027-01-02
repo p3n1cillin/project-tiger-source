@@ -3,12 +3,12 @@
     "name": "Easier enemies",
     "version": "1.0.0",
     "author": "Project Tiger contributors",
-    "description": "For playing alone: your hits do more to enemies and theirs do less to you. The Crucible stays as it is.",
+    "description": "Your hits do more to enemies and theirs do less to you. The Crucible stays as it is.",
     "licence": "GPL-2.0-or-later",
     "game": "56578",
     "api": 1,
     "main": "main.js",
-    "servers": ["this-pc"],
+    "servers": ["test", "this-pc"],
     "settings": [
         { "key": "dealt", "type": "choice", "label": "Your damage", "options": ["As in the game", "Half more", "Double", "Triple"], "default": "Half more" },
         { "key": "taken", "type": "choice", "label": "Damage you take", "options": ["As in the game", "Three quarters", "Half", "A quarter"], "default": "Half" }
