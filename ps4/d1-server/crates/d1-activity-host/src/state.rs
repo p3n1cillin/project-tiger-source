@@ -4767,10 +4767,11 @@ impl ActivityInstance {
         // For good: the last one of a fireteam still has what the others left him. On patrol also for a lone player, who walks in
         // and out of the same areas.
         let patrol = self.is_patrol_ground() && self.has_a_fight();
+        let social = crate::open_world::SocialSpace::from_world_name(&self.activity_name).is_some();
         if link.peers().len() > 1 || patrol {
-            link.set_hands_over(patrol || self.shares_a_fight());
+            link.set_hands_over(patrol || social || self.shares_a_fight());
         }
-        link.set_social(crate::open_world::SocialSpace::from_world_name(&self.activity_name).is_some());
+        link.set_social(social);
         link.tick(now);
         let orders = link.take_slot_orders();
         orders
@@ -7039,9 +7040,29 @@ mod tests {
         assert!(told(&mut a).is_empty() && told(&mut c).is_empty(), "once");
         let (mut b, epoch, again) = member(3, "city_tower_d1");
         assert_eq!((epoch, again), (1, b_ran), "the place is free for the next one, who starts where the others are");
-        // The first member, who ran the Tower's own people as well: they come anew with the next one's grant.
+        // Whoever ran the hall walks out of it: one who is there goes on with its people, or each of them stands there twice.
+        let in_area = |i: &mut ActivityInstance, area: u32| {
+            let mut udt21 = vec![0u8; 0x220];
+            udt21[0xB8..0xBC].copy_from_slice(&(area << 3).to_le_bytes());
+            udt21[0xBC..0xC0].copy_from_slice(&1u32.to_le_bytes());
+            i.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: udt21 }, now);
+        };
+        in_area(&mut a, 3);
+        in_area(&mut b, 3);
+        let mut hall = crate::entity::EntitySlotMask::empty();
+        (0..crate::entity::ENTITY_INDEX_COUNT).filter(|i| a_ran.get(*i)).take(57).for_each(|i| _ = hall.set(i));
+        let mut image = vec![0u8; 0x604];
+        image[0] = 3;
+        image[4..].copy_from_slice(&hall.to_struct_bytes());
+        a.on_client_message(&ClientMessage::Other { user_defined_type: 32, struct_image: image }, now);
+        in_area(&mut a, 0); // answered with A's own step
+        let none = crate::entity::EntitySlotMask::empty();
+        assert_eq!((told(&mut b), told(&mut c)), (vec![(23, 2, hall.clone())], vec![(23, 2, none)]));
+        // The first member leaves, with all it still ran: the hall's people stay.
         drop(a);
-        assert_eq!((told(&mut b), told(&mut c)), (vec![(24, 2, a_ran.clone())], vec![(24, 2, a_ran)]));
+        let mut rest = a_ran;
+        rest.subtract(&hall);
+        assert_eq!((told(&mut b), told(&mut c)), (vec![(24, 3, rest.clone())], vec![(24, 3, rest)]));
         drop((b, c));
         // Where a fight is shared it is handed on instead, and the other's game says what it cannot take over.
         let (a, ..) = member(4, "strike_devils_lair");
@@ -9096,9 +9117,12 @@ mod tests {
         };
         let member = |conn: u64| member_of(conn, true);
         let later = now + Duration::from_secs(6);
-        let sent = |i: &mut ActivityInstance, t| match i.sensor_due(t).map(|p| p.message) {
-            Some(AhMessage::SensorAuthUpdate { payload }) => Some(payload),
-            _ => None,
+        let sent = |i: &mut ActivityInstance, t| {
+            i.slot_orders(t);
+            match i.sensor_due(t).map(|p| p.message) {
+                Some(AhMessage::SensorAuthUpdate { payload }) => Some(payload),
+                _ => None,
+            }
         };
         // Alone, a shareable world is served byte for byte as one that is not, and nothing follows.
         let lone = |shareable: bool| {
@@ -9143,7 +9167,9 @@ mod tests {
 
         // An area given up gets its next number shortly after: alone, for the owner, and never for another.
         let gave_up = |i: &mut ActivityInstance, area: u8| {
-            i.on_client_message(&ClientMessage::Other { user_defined_type: 32, struct_image: vec![area, 0, 0, 0] }, now);
+            let mut image = vec![0u8; 0x604];
+            image[0] = area;
+            i.on_client_message(&ClientMessage::Other { user_defined_type: 32, struct_image: image }, now);
         };
         // The member's number for area 1, 0 when it is not granted it.
         let seq = |i: &ActivityInstance| {
@@ -9177,6 +9203,7 @@ mod tests {
         in_area(&mut d, 1);
         d.heartbeat_due(later);
         while sent(&mut d, later).is_some() {} // its list and its share: from here on it is served
+        gave_up(&mut c, 2); // as it left it: nobody waits for that
         assert_eq!(there_and_back(&mut d), None);
         assert_eq!((seq(&c), seq(&d)), (4, 0), "not the owner: nothing");
         // The owner gives the area up and leaves before it is due back: the other gets it, once.
