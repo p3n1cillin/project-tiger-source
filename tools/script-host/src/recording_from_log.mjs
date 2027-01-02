@@ -69,6 +69,7 @@ export function eventsOf(log, run, { bundles }) {
   let held = 0;
   let wiped = false;
   const lastOf = new Map();
+  const named = new Map(); // connection -> when its log last named a trigger
   for (let i = 0; i < log.length; i++) {
     const { at, conn, from, text } = log[i];
     let m;
@@ -102,9 +103,13 @@ export function eventsOf(log, run, { bundles }) {
       if (bundles.has(Number.parseInt(m[1], 16))) push({ squad: row(), live: Number(m[4]) });
     } else if (from === "state" && party && (m = pattern(`^player trigger ${ROW} reported`).exec(text))) {
       if (bundles.has(Number.parseInt(m[1], 16))) once({ type: "trigger", ...row() });
-    } else if (from === "state" && mission && (m = /^incident (\d+) reported by the client/.exec(text))) push({ incident: Number(m[1]), conn });
+      // The log names a trigger the first time only; the report itself has a line of its own, before this one.
+      const report = out.findLast((e) => e.again === conn);
+      if (report?.t === t || (report && t - report.t < 0.05)) delete report.again;
+      named.set(conn, at);
+    } else if (from === "state" && mission && (m = /^incident (\d+) reported by the client/.exec(text))) push({ incident: Number(m[1]), conn, ...(Number(m[1]) === TRIGGER && { again: conn }) });
     else if (from === "state" && party && (m = /^public instance .*: incidents \[([\d, ]+)\] → mission/.exec(text))) {
-      for (const id of m[1].split(", ")) push({ incident: Number(id), conn });
+      for (const id of m[1].split(", ")) push({ incident: Number(id), conn, ...(Number(id) === TRIGGER && !(at - named.get(conn) < 50) && { again: conn }) });
     } else if (from === "state" && party && (m = /^public instance .*: interaction (0x[0-9a-f]+) → mission/.exec(text))) {
       push({ use: { type: "interaction", names: [Number(m[1])] }, conn });
     } else if (from === "state" && mission && (m = /^client is now in slice set (\d+)/.exec(text))) push({ area: Number(m[1]) });
@@ -154,14 +159,19 @@ const keyOf = ({ bundle, type_index }) => `${bundle}/${type_index}`;
 export function rebuild(events, { handle, record, slices, members }) {
   const roster = new Map(); // squad -> bodies as the scripts placed it last
   const films = new Map();
+  const armed = new Map(); // trigger -> when the scripts armed it last
+  const passed = new Map(); // trigger -> its report, of those the log named
   const told = new Set(); // squads whose losses are known: their own live count is not passed on
   const been = new Set();
+  const due = new Set(); // armed and not reported since
   let ticks = 0;
   const give = (msg) => {
+    if (msg.type === "trigger") passed.set(keyOf(msg), msg), due.delete(keyOf(msg));
     record.input(msg);
     for (const m of handle(msg)) {
       for (const { item, kind, state = {} } of m.type === "rows" ? m.changes : []) {
         const key = `${item.bundle}/${item.typeIndex}`;
+        if (kind === "playerTrigger" && armed.get(key) !== state.armedAt) armed.set(key, state.armedAt), due.add(key);
         if (kind === "squad") roster.set(key, state.roster ?? []);
         if (kind === "cinematic") state.playing ? films.set(key, { bundle: item.bundle, type_index: item.typeIndex }) : films.delete(key);
       }
@@ -197,7 +207,17 @@ export function rebuild(events, { handle, record, slices, members }) {
     else if (e.incident === DIED) give({ type: "player_died", key: label(e.conn) });
     else if (FILM.has(e.incident)) {
       if (films.size === 1) give({ type: FILM.get(e.incident), ...[...films.values()][0], key: label(e.conn) });
-    } else if (e.incident !== undefined && e.incident !== TRIGGER) give({ type: "incident", id: e.incident });
+    } else if (e.again) loose = ticks;
+    else if (e.incident !== undefined && e.incident !== TRIGGER) give({ type: "incident", id: e.incident });
+  };
+  // A trigger that was gone through before, the log does not say which: the first of those the scripts have armed again, or do
+  // within the 10 s their wait looks back (after a wipe the report comes before the step begins again).
+  let loose;
+  const settle = () => {
+    if (loose === undefined) return;
+    const again = [...passed].find(([key]) => due.has(key));
+    if (again) give(again[1]);
+    if (again || ticks - loose > 100) loose = undefined;
   };
   for (const e of events) {
     if (e.t <= 0) {
@@ -215,5 +235,6 @@ export function rebuild(events, { handle, record, slices, members }) {
     }
     for (; ticks < Math.floor(e.t * 10); ticks++) give({ type: "tick", now: ticks + 1 });
     each(e);
+    settle();
   }
 }

@@ -71,7 +71,7 @@ class Course {
   }
 }
 
-export async function replay(path, { goOn = GO_ON } = {}) {
+export async function replay(path, { goOn = GO_ON, onLine = null } = {}) {
   const { head, lines } = readRecording(path);
   const [hello] = lines;
   const hz = hello.tick_hz ?? 10;
@@ -87,6 +87,12 @@ export async function replay(path, { goOn = GO_ON } = {}) {
   const client = new SimClient(session, { slices: readBundlesFile(bundlesPathFor(hello.activity, process.env)).slices });
   const now = new Course();
   const waits = () => client.threads().filter((x) => !x.waitingOn.startsWith("until time")).map((x) => `${x.name}: ${x.waitingOn}`);
+  // The enemies the scripts placed who have not fallen: how many the game last said stand, and whether they have seen anybody.
+  const standing = () => [...client.squads].filter(([, s]) => s.state === "alive" || s.state === "placed").map(([key, s]) => {
+    const { bundle, row } = client.rows.get(key);
+    const seen = session.squadEngaged.get(session.api.itemKey(bundle, row.typeIndex));
+    return `${client.name(key)}: ${s.state === "placed" ? `${s.want} placed, never reported` : `${s.alive} of ${s.want} alive`}${seen === false ? ", has noticed nobody" : ""}`;
+  });
   // The longest the scripts waited for the same things, cues of music and lines left out.
   const still = { seconds: 0 };
   let same = { text: "", from: 0 };
@@ -122,10 +128,11 @@ export async function replay(path, { goOn = GO_ON } = {}) {
       if (msg.type === "players") client.party = Math.max(1, msg.players.length);
       if (msg.type === "tick") client.tickNo++;
       client.input(msg);
+      onLine?.(msg, client, waits);
       now.at(client.t);
       if (msg.type === "tick") watch();
     }
-    atEnd = { step: now.steps.at(-1)?.name, steps: now.steps.length, end: now.end, t: client.t, waits: waits() };
+    atEnd = { step: now.steps.at(-1)?.name, steps: now.steps.length, end: now.end, t: client.t, waits: waits(), squads: standing() };
     if (now.end === null && goOn > 0) {
       recorded = false;
       Object.assign(client, { areas, later });
@@ -249,7 +256,7 @@ async function main([verb, a, b, ...rest]) {
       say(`  longest wait for the same: ${r.still.seconds} s from ${r.still.from} s on, in ${r.still.step}`);
       for (const w of r.still.waits) say(`    ${w}`);
     }
-    if (r.now !== "goes on" || r.then === "stood") for (const w of r.atEnd.waits) say(`  at the recording's end it waits: ${w}`);
+    if (r.now !== "goes on" || r.then === "stood") for (const w of [...r.atEnd.waits, ...r.atEnd.squads]) say(`  at the recording's end: ${w}`);
   }
   return undefined;
 }
