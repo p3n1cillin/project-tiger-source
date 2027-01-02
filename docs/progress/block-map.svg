@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="686" viewBox="0 0 880 686" role="img" aria-label="Block map: one square per activity, by kind and state" font-family='system-ui, -apple-system, "Segoe UI", sans-serif'>
 <title>Block map: one square per activity, by kind and state</title>
-<desc>One square per activity (234), grouped by kind, ordered by activity index. States: works in game 86, partial 24, offline only 61, stub 63, missing 0.</desc>
+<desc>One square per activity (234), grouped by kind, ordered by activity index. States: works in game 89, partial 23, offline only 59, stub 63, missing 0.</desc>
 <style>
 :root{--surface:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;--base:#c3c2b7;--grid:#e1e0d9;--stroke:#c3c2b7;--s0:#104281;--t0:#ffffff;--s1:#256abf;--t1:#ffffff;--s2:#5598e7;--t2:#0b0b0b;--s3:#86b6ef;--t3:#0b0b0b;--s4:#e1e0d9;--t4:#0b0b0b}
 @media (prefers-color-scheme: dark){:root{--surface:#1a1a19;--ink:#f0efec;--ink2:#c3c2b7;--muted:#898781;--base:#383835;--grid:#2c2c2a;--stroke:#383835;--s0:#cde2fb;--t0:#0b0b0b;--s1:#86b6ef;--t1:#0b0b0b;--s2:#3987e5;--t2:#0b0b0b;--s3:#1c5cab;--t3:#ffffff;--s4:#2c2c2a;--t4:#ffffff}}
@@ -25,7 +25,7 @@
 <text x="488" y="64" class="ink2" font-size="12">stub</text>
 <rect class="f4" x="620" y="54" width="12" height="12" rx="2"/>
 <text x="638" y="64" class="ink2" font-size="12">missing</text>
-<text x="20" y="106" class="ink" font-size="12" font-weight="bold">Story missions (50): 42 works in game, 2 partial, 1 offline only, 5 stub</text>
+<text x="20" y="106" class="ink" font-size="12" font-weight="bold">Story missions (50): 43 works in game, 1 partial, 1 offline only, 5 stub</text>
 <rect class="f1" x="20" y="116" width="12" height="12" rx="2" data-state="partial" data-id="164"><title>164 A Guardian Rises: partial</title></rect>
 <rect class="f0" x="34" y="116" width="12" height="12" rx="2" data-state="works in game" data-id="166"><title>166 Restoration: works in game</title></rect>
 <rect class="f0" x="48" y="116" width="12" height="12" rx="2" data-state="works in game" data-id="168"><title>168 The Dark Within: works in game</title></rect>
@@ -68,7 +68,7 @@
 <rect class="f0" x="566" y="116" width="12" height="12" rx="2" data-state="works in game" data-id="387"><title>387 King of the Mountain: works in game</title></rect>
 <rect class="f0" x="580" y="116" width="12" height="12" rx="2" data-state="works in game" data-id="389"><title>389 The Walls Come Down: works in game</title></rect>
 <rect class="f0" x="594" y="116" width="12" height="12" rx="2" data-state="works in game" data-id="391"><title>391 The Plaguelands: works in game</title></rect>
-<rect class="f1" x="608" y="116" width="12" height="12" rx="2" data-state="partial" data-id="393"><title>393 Download Complete: partial</title></rect>
+<rect class="f0" x="608" y="116" width="12" height="12" rx="2" data-state="works in game" data-id="393"><title>393 Download Complete: works in game</title></rect>
 <rect class="f0" x="622" y="116" width="12" height="12" rx="2" data-state="works in game" data-id="395"><title>395 The Iron Tomb: works in game</title></rect>
 <rect class="f3" x="636" y="116" width="12" height="12" rx="2" data-state="stub" data-id="573"><title>573 Earth and Moon: stub</title></rect>
 <rect class="f3" x="650" y="116" width="12" height="12" rx="2" data-state="stub" data-id="574"><title>574 Mars and Venus: stub</title></rect>
@@ -234,15 +234,15 @@
 <rect class="f2" x="342" y="494" width="12" height="12" rx="2" data-state="offline only" data-id="458"><title>458 A Khvostov Rising: offline only</title></rect>
 <rect class="f0" x="356" y="494" width="12" height="12" rx="2" data-state="works in game" data-id="459"><title>459 A Symbol of Honor: works in game</title></rect>
 <rect class="f1" x="370" y="494" width="12" height="12" rx="2" data-state="partial" data-id="460"><title>460 Beauty in Delivery: partial</title></rect>
-<text x="20" y="536" class="ink" font-size="12" font-weight="bold">Strike playlists (17): 5 works in game, 12 offline only</text>
+<text x="20" y="536" class="ink" font-size="12" font-weight="bold">Strike playlists (17): 7 works in game, 10 offline only</text>
 <rect class="f2" x="20" y="546" width="12" height="12" rx="2" data-state="offline only" data-id="280"><title>280 Vanguard Legacy: offline only</title></rect>
 <rect class="f2" x="34" y="546" width="12" height="12" rx="2" data-state="offline only" data-id="281"><title>281 Taken War: offline only</title></rect>
 <rect class="f0" x="48" y="546" width="12" height="12" rx="2" data-state="works in game" data-id="282"><title>282 The Will of Crota: works in game</title></rect>
-<rect class="f2" x="62" y="546" width="12" height="12" rx="2" data-state="offline only" data-id="283"><title>283 Fallen S.A.B.E.R.: offline only</title></rect>
+<rect class="f0" x="62" y="546" width="12" height="12" rx="2" data-state="works in game" data-id="283"><title>283 Fallen S.A.B.E.R.: works in game</title></rect>
 <rect class="f2" x="76" y="546" width="12" height="12" rx="2" data-state="offline only" data-id="284"><title>284 The Sunless Cell: offline only</title></rect>
 <rect class="f2" x="90" y="546" width="12" height="12" rx="2" data-state="offline only" data-id="285"><title>285 Shield Brothers: offline only</title></rect>
 <rect class="f2" x="104" y="546" width="12" height="12" rx="2" data-state="offline only" data-id="286"><title>286 Echo Chamber: offline only</title></rect>
-<rect class="f2" x="118" y="546" width="12" height="12" rx="2" data-state="offline only" data-id="287"><title>287 The Shadow Thief: offline only</title></rect>
+<rect class="f0" x="118" y="546" width="12" height="12" rx="2" data-state="works in game" data-id="287"><title>287 The Shadow Thief: works in game</title></rect>
 <rect class="f2" x="132" y="546" width="12" height="12" rx="2" data-state="offline only" data-id="298"><title>298 Dust Palace: offline only</title></rect>
 <rect class="f0" x="146" y="546" width="12" height="12" rx="2" data-state="works in game" data-id="299"><title>299 Cerberus Vae III: works in game</title></rect>
 <rect class="f0" x="160" y="546" width="12" height="12" rx="2" data-state="works in game" data-id="301"><title>301 The Undying Mind: works in game</title></rect>

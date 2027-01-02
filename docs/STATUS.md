@@ -1,6 +1,6 @@
 # Contributor checkpoint
 
-Updated: 1 January 2027
+Updated: 2 January 2027
 
 New here? Start with [GETTING-STARTED.md](GETTING-STARTED.md); [ARCHITECTURE.md](ARCHITECTURE.md) and
 [GLOSSARY.md](GLOSSARY.md) explain the pieces and the terms, and [the notes index](../notes/README.md) finds
@@ -23,7 +23,7 @@ release.
 
 For testers, in plain words. The figures come from the [register](../ps4/status/coverage.tsv), which follows what testers finish on Our servers.
 
-- **Story:** <!-- count:story -->42 of 50<!-- /count --> missions and <!-- count:quest -->20 of 26<!-- /count --> quests work in game. Some still have places where you can get stuck.
+- **Story:** <!-- count:story -->43 of 50<!-- /count --> missions and <!-- count:quest -->20 of 26<!-- /count --> quests work in game. Some still have places where you can get stuck.
 - **Strikes, raids and Prison of Elders:** <!-- count:strike -->11 of 22<!-- /count --> strikes, <!-- count:raid -->2 of 4<!-- /count --> raids and <!-- count:arena -->2 of 9<!-- /count --> arena activities work in game. King's Fall and Wrath of the Machine run in part.
 - **Your Guardian:** all three classes can be created and are saved. Levels, Light, reputation, bounties, quests, vendors and engrams count. Deleting a Guardian does not work yet.
 - **Playing together (beta):** on Our servers you see each other, invite each other from the game's own menu, and play missions, strikes, raids and Crucible as a fireteam.
@@ -42,8 +42,8 @@ An activity with several levels counts once, with its best state; the evidence i
 
 ### Story missions
 
-- **Works in game (42):** A Kell Rising, A Rising Tide, A Stranger's Call, Cayde's Stash, Chamber of Night, Enemy of My Enemy, Exclusion Zone, Eye of a Gate Lord, Fist of Crota, Ishtar Collective, King of the Mountain, Last Rites, Lost to Light, Outbound Signal, Paradox, Queen's Ransom, Regicide, Restoration, Scourge of Winter, Shrine of Oryx, Siege of the Warmind, Summoner's Circle, The Archive, The Black Garden, The Buried City, The Coming War, The Dark Beyond, The Dark Within, The Dreadnaught, The Garden's Spire, The Iron Tomb, The Last Array, The Plaguelands, The Promethean Code, The Ruling House, The Silent Fang, The Sword of Crota, The Wakening, The Walls Come Down, The Warmind, The World's Grave, Wolves' Gambit
-- **Partial (2):** A Guardian Rises, Download Complete
+- **Works in game (43):** A Kell Rising, A Rising Tide, A Stranger's Call, Cayde's Stash, Chamber of Night, Download Complete, Enemy of My Enemy, Exclusion Zone, Eye of a Gate Lord, Fist of Crota, Ishtar Collective, King of the Mountain, Last Rites, Lost to Light, Outbound Signal, Paradox, Queen's Ransom, Regicide, Restoration, Scourge of Winter, Shrine of Oryx, Siege of the Warmind, Summoner's Circle, The Archive, The Black Garden, The Buried City, The Coming War, The Dark Beyond, The Dark Within, The Dreadnaught, The Garden's Spire, The Iron Tomb, The Last Array, The Plaguelands, The Promethean Code, The Ruling House, The Silent Fang, The Sword of Crota, The Wakening, The Walls Come Down, The Warmind, The World's Grave, Wolves' Gambit
+- **Partial (1):** A Guardian Rises
 - **Offline only (1):** Ritual of Sacrifice
 - **Stub (5):** Dark Champions, Earth and Moon, Mars and Venus, The Iron Lords, The Taken War
 
