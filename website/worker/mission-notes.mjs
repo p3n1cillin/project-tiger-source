@@ -230,7 +230,7 @@ export function registerMessages(groups){
  const out=[];let cur='# Mission status\n✅ works · 🟡 partly · 🧪 only tried without the game · ⬜ not built yet\nA mission that works can still have bugs: see #known-issues.';
  const add=t=>{if(cur.length+1+t.length>1950){out.push(cur);cur=t;}else cur+='\n'+t;};
  for(const g of groups){add('## '+g.label);for(const p of g.played||[])add(`${p.good?'✅':'🟡'} **${p.text}** ${p.names.join(', ')}`.slice(0,1900));for(const s of g.states)add(`${MARK[s.state]} ${s.names.join(', ')}`.slice(0,1900));}
- add('-# The sentences come from what players did on our servers in the last 7 days; the rest, which nobody has played lately, from the status register on GitHub. Details: `/mission-status mission:<name>`.');
+ add('-# The sentences come from what players did on our servers in the last 7 days; where too few have played, the state is from the status register on GitHub. Details: `/mission-status mission:<name>`.');
  return [...out,cur];
 }
 export async function missionBoard(env,{load=fetch,state=makeState(env.DB),groups}={}){
