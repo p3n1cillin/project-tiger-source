@@ -8,12 +8,17 @@
 # steps a second. Incidents by name hash: one of the four the original hosts said for a survey taken
 # (capture: two of them); done, bounty_complete and the one recorded for it. 50 Vanguard reputation
 # as since the update of April 2016 (Game Informer, 3 April 2016). Ours: 100 steps, 300 XP (measured by Project Golden Age).
-# Not written: the two sequences at the place (_seq_attract, _seq_enter_ping).
+# The two sequences at the place both loop (row). Capture (two surveys): each stops as the other starts. _seq_attract while nobody
+# stands there and _seq_enter_ping while somebody does: inferred from their names. From the mission shown until it is over: ours.
+# _seq_enter_ping's definition names the survey's _sighting_trigger itself and _seq_attract's names no row, so it is given one: that
+# it is the survey's _nav_point is ours.
 # 250 Glimmer: what recordings of the original show most often for a patrol mission (14 payments); that this kind pays it: ours.
 
 player_objective _player_objective
 nav_point _nav_point
 player_monitor pm_bubble
+sequence _seq_attract
+sequence _seq_enter_ping
 bool dropped = false
 
 def drop():
@@ -21,6 +26,7 @@ def drop():
 
 def run():
     int done = 0
+    bool inside = false
     dropped = false
     announce_incident(0x69eda96c + random_range(0, 3))
     _player_objective.set_patrol(6)
@@ -29,11 +35,22 @@ def run():
     _player_objective.set_incoming()
     sleep(2)
     _player_objective.set_active()
+    _seq_attract.start(_nav_point)
     while done < 100 and not dropped:
+        if inside and not pm_bubble.test_any_inside():
+            inside = false
+            _seq_enter_ping.stop()
+            _seq_attract.start(_nav_point)
         sleep_until(pm_bubble.test_any_inside() or dropped)
+        if not inside and not dropped:
+            inside = true
+            _seq_attract.stop()
+            _seq_enter_ping.start()
         done = done + 1
         _player_objective.progress_update(done)
         sleep(0.1)
+    _seq_attract.stop()
+    _seq_enter_ping.stop()
     if not dropped:
         pay_patrol_mission(50, 250, 300, 0x382e9e8f)
         _player_objective.show_complete()

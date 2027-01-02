@@ -54,7 +54,7 @@ sets this up with `D1_PATROL_ENEMIES=1` ([what was seen](../../notes/ps4-56578-p
 Their public events are in the event bundles' scripts (`tools/script-host/tools/story-gen/events.mjs`): an objective has a countdown
 (`timer_activate(seconds)`, `timer_start()`, `timer_pause()`, `timer_clear()`, `timer_get_current()`, `timer_is_complete()`) and
 `set_public_event_tier(tier)`, `drop_squad(squad, n)` asks for n bodies as `place(n)` does, and a sequence's `stop()` goes to the
-game. What a player uses there (the Ghost at a Warsat) comes as `interaction`, as on a patrol,
+game (a patrol's too). What a player uses there (the Ghost at a Warsat) comes as `interaction`, as on a patrol,
 and that a zone is captured as `capturable` (`capturable _zone`, bound to its object: `reset()`, `lock()`, `unlock()`, `is_captured()`).
 What hangs from a ship (the Walker) sits in the ship's `passenger` row: `seat(member)` before the member is placed, `release()` to let it fall.
 Its squad stands through it, without bodies of its own, and the member says how much health it has left (`get_health_fraction()`).
