@@ -356,9 +356,10 @@ script sc_gateway():
     sq_gateway_hive_melee.set_task("0x01B09D9F")  # ours (name match)
     carry_mark(sq_gateway_hive_melee)
     sq_gateway_hive_melee.place()
-    sleep_until(squads_dead([sq_gateway_hive_drop, sq_gateway_turret, sq_gateway_ranged01, sq_gateway_thrall01, sq_gateway_thrall02, sq_gateway_hive_melee], []))
+    squads_dead([sq_gateway_hive_drop, sq_gateway_turret, sq_gateway_ranged01, sq_gateway_thrall01, sq_gateway_thrall02, sq_gateway_hive_melee], [])  # the next group does not wait for them (onward.mjs)
     sleep_until(pt_court.is_triggered())
     fight([sq_court_hive01], [])
+    sleep_until(squads_dead([sq_gateway_hive_drop, sq_gateway_turret, sq_gateway_ranged01, sq_gateway_thrall01, sq_gateway_thrall02, sq_gateway_hive_melee], []))
 
 def begin_bowl():
     sc_bowl.wake()
@@ -382,17 +383,25 @@ script sc_bowl():
     sq_pod_wizard.set_task("0xB9606E24")  # ours (name match)
     carry_mark(sq_pod_wizard)
     sq_pod_wizard.place()
-    sleep_until(squads_dead([sq_pod_boomer_acolytes, sq_pod_knights, sq_pod_wizard], []))
+    squads_dead([sq_pod_boomer_acolytes, sq_pod_knights, sq_pod_wizard], [])  # the next group does not wait for them (onward.mjs)
     sleep_until(pt_tube.is_triggered() or pt_objective.is_triggered() or pt_arena_end.is_triggered())
     tg_ketch_lt2.activate()
-    fight([sq_tube_fallen01, sq_tube_hive01], [])
+    place_squads([sq_tube_fallen01, sq_tube_hive01], [])
+    squads_dead([sq_tube_fallen01, sq_tube_hive01], [])  # the next group does not wait for them (onward.mjs)
     sleep_until(pt_objective.is_triggered() or pt_arena_end.is_triggered())
-    fight([sq_tube_obj_hive01, sq_tube_obj_hive02, sq_tube_obj_hive03, sq_tube_obj_fallen02], [])
+    place_squads([sq_tube_obj_hive01, sq_tube_obj_hive02, sq_tube_obj_hive03, sq_tube_obj_fallen02], [])
+    squads_dead([sq_tube_obj_hive01, sq_tube_obj_hive02, sq_tube_obj_hive03, sq_tube_obj_fallen02], [])  # the next group does not wait for them (onward.mjs)
     sleep_until(pt_arena_end.is_triggered())
+    sleep_until(squads_dead([sq_pod_boomer_acolytes, sq_pod_knights, sq_pod_wizard], []))
+    sleep_until(squads_dead([sq_tube_fallen01, sq_tube_hive01], []))
+    sleep_until(squads_dead([sq_tube_obj_hive01, sq_tube_obj_hive02, sq_tube_obj_hive03, sq_tube_obj_fallen02], []))
     bowl_done = true
 
 def bowl_cleared():
     return bowl_done
+
+def tube_reached():
+    return pt_tube.is_triggered() or pt_objective.is_triggered() or pt_arena_end.is_triggered()
 
 def exit_reached():
     return pt_exit_launchtubes.is_triggered()

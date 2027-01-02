@@ -272,9 +272,11 @@ script sc_deck():
     sleep_until(group_dead([sq_performance01, sq_performance02, sq_performance03]))
     place_group([sq_named_centurion])
     sleep_until(group_dead([sq_anchor, sq_named_centurion, sq_guard01, sq_guard02]))
-    fight([sq_fodder01, sq_fodder02, sq_rabbit, sq_named_wizard])
+    place_group([sq_fodder01, sq_fodder02, sq_rabbit, sq_named_wizard])
+    group_dead([sq_fodder01, sq_fodder02, sq_rabbit, sq_named_wizard])  # the next group does not wait for them (onward.mjs)
     sleep_until(pt_lockdown.is_triggered())
     fight([sq_rush])
+    sleep_until(group_dead([sq_fodder01, sq_fodder02, sq_rabbit, sq_named_wizard]))
     deck_done = true
 
 def deck_cleared():

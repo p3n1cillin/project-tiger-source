@@ -26,6 +26,7 @@ for (const world of ["pandora", "reliquary", "overlord", "kingpin"]) {
 // the specs write on exit, so this goes after them
 const { applyArrival } = await import("../arrival.mjs");
 const { applyPositions, applyRecorded } = await import("../recorded.mjs");
+const { applyOnward } = await import("../onward.mjs");
 const { applyWaves } = await import("../waves.mjs");
 const { applySequences } = await import("../sequences.mjs");
 const { flyPlaced } = await import("../ships.mjs");
@@ -35,6 +36,7 @@ process.on("exit", () => {
   applyRecorded();
   applyWaves();
   applySequences();
+  applyOnward();
   applyPositions();
   for (const [world, script, id] of [["strike_pandora", "enc_tower_pandora", 0x36befb56], ["strike_reliquary", "enc_hive_shore_reliquary", 0x3e36929d]]) {
     const file = `${OUT}/${world}/es/${world}/${world}/${script}.es`;

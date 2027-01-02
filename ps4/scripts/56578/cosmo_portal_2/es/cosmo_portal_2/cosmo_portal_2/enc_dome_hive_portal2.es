@@ -732,14 +732,17 @@ script sc_hillside():
         pt_final_hillside.reset()
     sleep_until(pt_spawn_boss_attack01.is_triggered())
     place_group([sq_hillside_hive01, sq_hillside_hive02])
-    sleep_until(group_dead([sq_hillside_hive01, sq_hillside_hive02]))
+    group_dead([sq_hillside_hive01, sq_hillside_hive02])  # the next group does not wait for them (onward.mjs)
     sleep_until(pt_hill01.is_triggered())
     place_group([sq_hillside_hive03, sq_hillside_hive04, sq_hillside_thrall01, sq_hillside_thrall02, sq_hillside_thrall03, sq_hillside_cleavers])
-    sleep_until(group_dead([sq_hillside_hive03, sq_hillside_hive04, sq_hillside_thrall01, sq_hillside_thrall02, sq_hillside_thrall03, sq_hillside_cleavers]))
+    group_dead([sq_hillside_hive03, sq_hillside_hive04, sq_hillside_thrall01, sq_hillside_thrall02, sq_hillside_thrall03, sq_hillside_cleavers])  # the next group does not wait for them (onward.mjs)
     sleep_until(pt_spawn_boss_attack02.is_triggered())
     place_group([sq_hillside_wizards, sq_hillside_thrall04, sq_hillside_thrall05, sq_hillside_thrall06, sq_hillside_boomer01, sq_hillside_reinforce])
-    sleep_until(group_dead([sq_hillside_wizards, sq_hillside_thrall04, sq_hillside_thrall05, sq_hillside_thrall06, sq_hillside_boomer01, sq_hillside_reinforce]))
+    group_dead([sq_hillside_wizards, sq_hillside_thrall04, sq_hillside_thrall05, sq_hillside_thrall06, sq_hillside_boomer01, sq_hillside_reinforce])  # the next group does not wait for them (onward.mjs)
     sleep_until(pt_final_hillside.is_triggered())
+    sleep_until(group_dead([sq_hillside_hive01, sq_hillside_hive02]))
+    sleep_until(group_dead([sq_hillside_hive03, sq_hillside_hive04, sq_hillside_thrall01, sq_hillside_thrall02, sq_hillside_thrall03, sq_hillside_cleavers]))
+    sleep_until(group_dead([sq_hillside_wizards, sq_hillside_thrall04, sq_hillside_thrall05, sq_hillside_thrall06, sq_hillside_boomer01, sq_hillside_reinforce]))
     hillside_done = true
 
 def hillside_cleared():
