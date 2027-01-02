@@ -24,6 +24,8 @@ squad wave_3_spawn_owner_squad
 squad boss_squad
 static_array<squad, 4> wave_4_squads
 performance boss_performance
+objective boss_objective
+squad_member boss_squad__boss
 hop_on invulnerability_hop_on
 object_filter invulnerability_filter
 quest_sightline_squadwait cw_0
@@ -440,9 +442,12 @@ script sc_echo():
     invulnerability_filter.clear()
     invulnerability_filter.add(boss_squad)
     invulnerability_hop_on.set_filter(invulnerability_filter)
+    boss_squad.set_objective(boss_objective)
+    boss_squad.set_task("phase_0")
     place_squads([boss_squad], [wave_4_squads])
     boss_performance.start_performance("0xF1FD5203", "complete")
     sc_entrance.wake()
+    sc_stages.wake()
     shade_spawner_object.set_device_position(1)
     sleep_until(squads_dead([boss_squad], []))
     taken_fx_object.set_device_position(0)
@@ -450,6 +455,17 @@ script sc_echo():
 
 def echo_cleared():
     return echo_done
+
+# The content has four orders for him, phase_0 to phase_3 (names found by their hashes): he goes from one to the next as his health
+# falls, where he kept to one place before. The quarters are ours.
+script sc_stages():
+    sleep_until_timeout(boss_squad__boss.is_alive(), 30)
+    sleep_until(echo_done or boss_squad__boss.get_health_fraction() <= 0.75)
+    boss_squad.set_task("phase_1")
+    sleep_until(echo_done or boss_squad__boss.get_health_fraction() <= 0.5)
+    boss_squad.set_task("phase_2")
+    sleep_until(echo_done or boss_squad__boss.get_health_fraction() <= 0.25)
+    boss_squad.set_task("phase_3")
 
 # His entrance: the content's own (elevator_taken_ultra_knight_spawn). That nobody can hurt him meanwhile is inferred from the names of
 # the rows; the 5 s are ours. They run on the clock alone, so he cannot stay out of reach.
