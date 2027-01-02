@@ -40,10 +40,10 @@ int d1_mission_parse(const char* text, D1Mission* m) {
 // ---- the enemies in the game (build 56578) ----
 // As tools/ps4_setup/d1_squad_tracking.py reads them: the squads of the world that is loaded, each squad's members, and where each
 // member's entity is. A link that doesn't hold leaves that one out.
-typedef struct { D1Read read; uint64_t image; } Game;
-static uint64_t u64_at(Game g, uint64_t a) { uint64_t v; return a > 0xFFFF && g.read(a, &v, 8) ? v : 0; }
-static uint32_t u32_at(Game g, uint64_t a) { uint32_t v; return a > 0xFFFF && g.read(a, &v, 4) ? v : 0xFFFFFFFF; }
-static uint16_t u16_at(Game g, uint64_t a) { uint16_t v; return a > 0xFFFF && g.read(a, &v, 2) ? v : 0xFFFF; }
+typedef struct { D1Read peek; uint64_t image; } Game;
+static uint64_t u64_at(Game g, uint64_t a) { uint64_t v; return a > 0xFFFF && g.peek(a, &v, 8) ? v : 0; }
+static uint32_t u32_at(Game g, uint64_t a) { uint32_t v; return a > 0xFFFF && g.peek(a, &v, 4) ? v : 0xFFFFFFFF; }
+static uint16_t u16_at(Game g, uint64_t a) { uint16_t v; return a > 0xFFFF && g.peek(a, &v, 2) ? v : 0xFFFF; }
 
 static uint64_t resolve(Game g, uint32_t handle) {
     if (!handle || handle == 0xFFFFFFFF) return 0;
@@ -53,7 +53,7 @@ static uint64_t resolve(Game g, uint32_t handle) {
     uint32_t stride = u32_at(g, rec + 48);
     if (!data || !stride || stride > 0x100000) return 0;
     uint64_t entry = data + (uint64_t)(handle & 0x1FFF) * stride;
-    return g.read(entry + 8, &link, 8) ? entry - ((uint64_t)(int64_t)(int32_t)u32_at(g, rec + 52) & link) : 0;
+    return g.peek(entry + 8, &link, 8) ? entry - ((uint64_t)(int64_t)(int32_t)u32_at(g, rec + 52) & link) : 0;
 }
 
 // a {serial, handle} pair is still the one it was made for
@@ -65,7 +65,7 @@ static int current(Game g, uint32_t serial, uint32_t handle) {
     uint64_t pool = u64_at(g, data + (uint64_t)slot * stride + 0x18), entries = u64_at(g, pool + 8);
     uint32_t offset = u32_at(g, pool + 0x1C), size = u32_at(g, pool + 0x20), now;
     if (!entries || !size || size > 0x100000 || (handle & 0x1FFF) >= u16_at(g, u64_at(g, pool) + 0x1C)) return 0;
-    return g.read(entries + offset + (uint64_t)(handle & 0x1FFF) * size, &now, 4) && now == serial;
+    return g.peek(entries + offset + (uint64_t)(handle & 0x1FFF) * size, &now, 4) && now == serial;
 }
 
 static int member_pos(Game g, uint32_t handle, float pos[3]) {
@@ -78,21 +78,21 @@ static int member_pos(Game g, uint32_t handle, float pos[3]) {
     uint64_t places = u64_at(g, g.image + 0x2692228);
     if (!places || u32_at(g, g.image + 0x2692230) != 240) return 0;
     uint64_t at = places + (uint64_t)(entity & 0x1FFF) * 240;
-    if (!resolve(g, u32_at(g, at + 0x54)) || !g.read(at + 0xE0, pos, 12)) return 0;
+    if (!resolve(g, u32_at(g, at + 0x54)) || !g.peek(at + 0xE0, pos, 12)) return 0;
     for (int i = 0; i < 3; i++)
         if (!isfinite(pos[i]) || fabsf(pos[i]) > 1e6f) return 0;
     return 1;
 }
 
-int d1_enemies(D1Read read, uint64_t image, D1Enemy* out, int max) {
-    Game g = {read, image};
+int d1_enemies(D1Read peek, uint64_t image, D1Enemy* out, int max) {
+    Game g = {peek, image};
     int n = 0;
     uint64_t table = image + 0x1AD5000, first, stride = u64_at(g, table + 16);
     uint16_t world = u16_at(g, image + 0x25D6FF8);
     int16_t list[2];
-    if (world == 0xFFFF || !stride || stride > 0x100000 || !read(table, &first, 8)) return 0;
+    if (world == 0xFFFF || !stride || stride > 0x100000 || !peek(table, &first, 8)) return 0;
     uint64_t content = u64_at(g, table + first + world * stride + 0x30);
-    if (!content || !read(content + 0x2BD1C + 4, list, 4) || list[0] < 0 || list[0] >= 8192 || list[1] < 0 || list[1] > 512) return 0;
+    if (!content || !peek(content + 0x2BD1C + 4, list, 4) || list[0] < 0 || list[0] >= 8192 || list[1] < 0 || list[1] > 512) return 0;
     for (int i = 0; i < list[1] && n < max; i++) {
         uint16_t at = u16_at(g, content + 0x2A51C + 2 * (uint64_t)(list[0] + i));
         uint64_t rec = content + 0x510 + (uint64_t)at * 0x38, squad = at == 0xFFFF ? 0 : resolve(g, u32_at(g, rec + 16));
@@ -101,13 +101,13 @@ int d1_enemies(D1Read read, uint64_t image, D1Enemy* out, int max) {
         uint8_t who[16];  // the row it is: its bundle, its type (1: a squad), its index
         uint64_t sensor = resolve(g, u32_at(g, squad + 0x1A8));
         int32_t members = (int32_t)u32_at(g, squad + 0x278);
-        if (!sensor || !read(sensor, who, sizeof who) || who[4] != 1 || members < 0 || members > 32) continue;
+        if (!sensor || !peek(sensor, who, sizeof who) || who[4] != 1 || members < 0 || members > 32) continue;
         uint32_t bundle, pair[2];
         int16_t index;
         memcpy(&bundle, who, 4);
         memcpy(&index, who + 6, 2);
         for (int k = 0; k < members && n < max; k++) {
-            if (!read(squad + 0x27C + 8 * (uint64_t)k, pair, 8) || !current(g, pair[0], pair[1]) || !member_pos(g, pair[1], out[n].pos)) continue;
+            if (!peek(squad + 0x27C + 8 * (uint64_t)k, pair, 8) || !current(g, pair[0], pair[1]) || !member_pos(g, pair[1], out[n].pos)) continue;
             out[n].bundle = bundle;
             out[n++].index = index;
         }
@@ -319,6 +319,60 @@ static void places_write(void) {
     snprintf(g_note, sizeof g_note, ok ? "Saved." : "The places couldn't be saved.");
 }
 
+static void events(void) {
+    static int open;
+    static const char* const event[][2] = {  // a word of its rows' name (the servers' event_times.rs)
+        {"Any", ""}, {"Warsat", "countdown"}, {"Extraction crews", "multipoint"}, {"Walker", "tank_drop"}, {"Target", "event_patrol"},
+        {"Vex sacrifices", "vex_block"}, {"Two factions fight", "skirmish"}, {"Pikes", "pike_gang"}, {"Taken invasion", "taken"}};
+    static const char* const now[] = {"Start now"};
+    if (!T->fold("Public events", &open)) return;
+    T->text("On a patrol, in the area you are in. Each area has some of these; it begins in a few seconds.", 1);
+    for (int i = 0; i < COUNT(event); i++) {
+        char b[80];
+        if (!found(event[i][0]) || T->row(event[i][0], now, 1)) continue;
+        snprintf(b, sizeof b, "public-event %s", event[i][1]);
+        ask(b);
+    }
+}
+
+static volatile int g_names;  // the page's thread writes them, the picture's reads
+static volatile float g_near = 60;
+static void overlay(void) {
+    static int open;
+    if (!T->fold("On the screen", &open)) return;
+    int names = g_names;
+    float near = g_near;
+    if (T->check("Names over enemies", &names)) g_names = names;
+    if (T->slider("Up to", &near, 5, 300, "%.0f m")) g_near = near;
+}
+int d1_tester_overlay_on(void) { return g_names; }
+
+static float dot(const float a[3], const float b[3]) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+int d1_view_point(const D1View* v, const float p[3], float w, float h, float* x, float* y) {
+    const float *a = v->ahead, *u = v->up, right[3] = {a[1] * u[2] - a[2] * u[1], a[2] * u[0] - a[0] * u[2], a[0] * u[1] - a[1] * u[0]};
+    const float d[3] = {p[0] - v->place[0], p[1] - v->place[1], p[2] - v->place[2]};
+    float far = dot(d, a), half = tanf(v->fov / 2) * 9 / 16;  // the height stays in any shape of picture
+    if (!(far > 0.1f) || !(half > 0)) return 0;
+    *x = w / 2 + dot(d, right) / far / half * h / 2;
+    *y = h / 2 - dot(d, u) / far / half * h / 2;
+    return *x >= 0 && *x < w && *y >= 0 && *y < h;
+}
+
+void d1_tester_overlay(D1Read peek, uint64_t image, const D1Mission* m, const D1View* v, float w, float h, D1Label label) {
+    static D1Enemy e[96];
+    if (!g_names) return;
+    for (int i = 0, n = d1_enemies(peek, image, e, COUNT(e)); i < n; i++) {
+        float d[3] = {e[i].pos[0] - v->place[0], e[i].pos[1] - v->place[1], e[i].pos[2] - v->place[2]}, x, y, far = sqrtf(dot(d, d));
+        if (far > g_near || !d1_view_point(v, e[i].pos, w, h, &x, &y)) continue;
+        const char* name = "enemy";
+        for (int k = 0; m && k < m->groups; k++)
+            if (m->group[k].bundle == e[i].bundle && m->group[k].index == e[i].index) { name = m->group[k].name; break; }
+        char b[110];
+        snprintf(b, sizeof b, "%s  %.0f m", name, far);
+        label(x, y, b);
+    }
+}
+
 static void player(void) {
     static int open, unhurt, one_hit;
     static char name[48];
@@ -365,7 +419,7 @@ void d1_tester_page(const D1Tester* t) {
     T = t;
     M = T->mission();
     g_here = T->pos(g_me);
-    if (!(frame++ % 15)) g_enemies = M ? d1_enemies(T->read, T->image, g_enemy, COUNT(g_enemy)) : 0;
+    if (!(frame++ % 15)) g_enemies = M ? d1_enemies(T->peek, T->image, g_enemy, COUNT(g_enemy)) : 0;
     on_the_way();
     T->input("Search missions, steps, enemies and places", g_find, sizeof g_find);
     if (g_note[0]) T->text(g_note, 1);
@@ -373,5 +427,7 @@ void d1_tester_page(const D1Tester* t) {
     missions();
     mission();
     enemies();
+    events();
+    overlay();
     player();
 }

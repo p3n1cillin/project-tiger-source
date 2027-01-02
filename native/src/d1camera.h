@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // d1native: a camera of its own, away from the Guardian, and pictures all the way round, for the mods (d1camera.c).
 #pragma once
+#include "d1tester.h"
 #include "d1.h"
 
 // any thread
@@ -14,5 +15,7 @@ int d1_camera_place(float place[3]);                  // where the free one is; 
 int d1_camera_panorama(void);                         // six square pictures from where the camera is. 0: not now
 
 // Game:Main
+void d1_camera_seen(u64 camera, const u8* stack);      // on_fov, after all that moves it
+int d1_camera_view(D1View* v);            // the last picture's; 0: none yet
 void d1_camera_apply(u64 camera, unsigned char* stack, float* fov_degrees); // before the game uses the camera it has worked out; fov: changed when it isn't the game's
 void d1_camera_frame(u64 cui_manager);                // once a frame: the HUD is away meanwhile

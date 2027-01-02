@@ -35,6 +35,14 @@ int d1_tele_status(char* out, int n) { snprintf(out, (size_t)n, "status"); retur
 void d1_teleport(float metres, char* status, int n) { (void)metres; (void)status; (void)n; }
 void d1_damage_testing(int unhurt, int one_hit) { (void)unhurt, (void)one_hit; }
 void d1_teleport_to(const float pos[3]) { (void)pos; }
+void d1_tele_place(const float pos[3]) { (void)pos; }
+int d1_mem_valid(u64 p, u64 n) { (void)p, (void)n; return 0; }
+void d1_ammo_fill(void) {}
+int d1_camera_place(float place[3]) { (void)place; return 0; }
+int d1_camera_view(D1View* v) { (void)v; return 0; }
+int d1_travel_here(void) { return 0; }
+int d1_travel_may(int activity) { (void)activity; return -1; }
+int d1_travel_go(int activity) { (void)activity; return 0; }
 void d1_shot_request(void) {}
 int d1_doing(char* out, size_t n) { snprintf(out, n, "The Wakening (Story mission · Moon)"); return 1; }
 int d1_log_error(int i, char* out, size_t n) { if (i < D1_LOG_ERRORS) snprintf(out, n, "12:00:0%d [net] the link was lost", i); return i < D1_LOG_ERRORS; }

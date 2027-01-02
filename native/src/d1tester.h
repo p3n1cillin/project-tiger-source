@@ -39,9 +39,9 @@ typedef struct {
     int index;
     float pos[3];
 } D1Enemy;
-// The enemies that stand in the game now, read only. `read`: n bytes at an address of the game, 0 when it can't be read.
+// The enemies that stand in the game now, read only. `peek`: n bytes at an address of the game, 0 when it can't be read.
 typedef int (*D1Read)(uint64_t at, void* out, size_t n);
-int d1_enemies(D1Read read, uint64_t image, D1Enemy* out, int max);
+int d1_enemies(D1Read peek, uint64_t image, D1Enemy* out, int max);
 
 typedef struct {
     // drawing. A row's answer: which of its buttons was clicked, `n` for its text, else -1
@@ -59,7 +59,7 @@ typedef struct {
     int (*ask)(const char* command);             // one `sandbox` line (docs/CHECKS.md)
     FILE* (*file)(const char* mode);             // the saved places, in the player's own settings folder
     // the game
-    D1Read read;
+    D1Read peek;
     uint64_t image;
     int (*pos)(float pos[3]);
     void (*go)(const float pos[3]);
@@ -71,6 +71,16 @@ typedef struct {
     int (*travel_go)(int activity);
 } D1Tester;
 void d1_tester_page(const D1Tester* t);
+
+// What the page's "On the screen" switched on, over the game's picture (w by h), once per picture. `view`: where the game's
+// camera is, its way ahead and up, and its field of view across at 16:9 in radians. `m` is the caller's own, for its thread.
+typedef struct {
+    float place[3], ahead[3], up[3], fov;
+} D1View;
+typedef void (*D1Label)(float x, float y, const char* s);  // centred on x
+int d1_tester_overlay_on(void);
+void d1_tester_overlay(D1Read peek, uint64_t image, const D1Mission* m, const D1View* view, float w, float h, D1Label label);
+int d1_view_point(const D1View* view, const float p[3], float w, float h, float* x, float* y);  // 0: behind or beside the picture
 
 #ifdef __cplusplus
 }

@@ -36,6 +36,7 @@ void d1_sparrow_frame(void) {}
 void d1_camera_frame(u64 mgr) { (void)mgr; }
 int d1_camera_away(void) { return 0; }
 void d1_camera_apply(u64 camera, u8* stack, float* fov) { (void)camera, (void)stack, (void)fov; }
+void d1_camera_seen(u64 camera, const u8* stack) { (void)camera, (void)stack; }
 u8* d1_detour_stack(u64* regs) { return (u8*)regs; }
 void d1_play_input(u64 slots) { (void)slots; }
 float d1_play_zoom(void) { return 1; }
