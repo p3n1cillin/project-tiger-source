@@ -9,10 +9,10 @@ const UC = "enc_uppercitadel_m4";
 const HM = "enc_hellmouth_amb1";
 
 // A henge wave as the Hellmouth's bundle keeps it (rows pf_encounter_simple_henge_wave1_a/_b: two squads, _squad[0..1], and the prefab's
-// AI objective with one task per squad, in the export's order). Our name for the class. `never`: the wave holds the Hive major knight, the
-// squad this script treats as the first Blade Prince (ours: the export names no prince; this is the only major knight of the Hellmouth),
-// so its wait is never carried on (carry.mjs: a squad the game has not reported alive keeps the objective open and the script says so).
-const wave = (suffix, tasks, never) => {
+// AI objective with one task per squad, in the export's order). Our name for the class. `prince`: the wave holds the Hive major knight, the
+// squad this script treats as the first Blade Prince (ours: the export names no prince; this is the only major knight of the Hellmouth).
+// Its wait is an ordinary one: the game does not always make these squads, and then nobody could go on.
+const wave = (suffix, tasks, prince) => {
   const name = `${W}_${suffix}`;
   const slot = (i) => `    _w${i}.mark()\n    _squad[${i}].set_objective(_objective)\n    _squad[${i}].set_task("${tasks[i]}")  # the task of the squad's index in the prefab's objective\n    _squad[${i}].place()`;
   const idx = [0, 1];
@@ -20,7 +20,7 @@ const wave = (suffix, tasks, never) => {
 #
 # es\\${W}\\${name}.esu
 #
-${comment(`A henge wave of the Hellmouth bundle (${HM}): rows <name>._squad[0] and [1], and <name>._objective with a task for each squad (the export's tasks, in its order). The script places the squads with that objective and task and waits for them by the world's shared wait (${W}_squadwait.esu).${never ? " This wave has the Hive major knight, the squad the script treats as the first Blade Prince (ours); its wait is never carried on, so a wave the game has not reported alive holds the objective, and the script says what it waits for every 60 s." : ""} Our name for the class.`)}
+${comment(`A henge wave of the Hellmouth bundle (${HM}): rows <name>._squad[0] and [1], and <name>._objective with a task for each squad (the export's tasks, in its order). The script places the squads with that objective and task and waits for them by the world's shared wait (${W}_squadwait.esu).${prince ? " This wave has the Hive major knight, the squad the script treats as the first Blade Prince (ours)." : ""} Our name for the class.`)}
 
 static_array<squad, 2> _squad
 objective _objective
@@ -31,13 +31,13 @@ ${idx.map(slot).join("\n")}
 
 def fallen():
     ok = true
-${idx.map((i) => `    if not _w${i}.gone(_squad[${i}], "${HM}.${suffix}._squad[${i}]", ${never}, "${never ? "the first Blade Prince's wave" : ""}"):\n        ok = false`).join("\n")}
+${idx.map((i) => `    if not _w${i}.gone(_squad[${i}], "${HM}.${suffix}._squad[${i}]", false, ""):\n        ok = false`).join("\n")}
     return ok
 
 # one step of the clock (called once a second by the bundle); true while a carry-on is held back for want of any squad report
 def observe():
     held = false
-${idx.map((i) => `    held = _w${i}.observe(_squad[${i}], "${HM}.${suffix}._squad[${i}]", ${never}, "${never ? "the first Blade Prince's wave" : ""}") or held`).join("\n")}
+${idx.map((i) => `    held = _w${i}.observe(_squad[${i}], "${HM}.${suffix}._squad[${i}]", false, "") or held`).join("\n")}
     return held
 `];
 };
@@ -114,7 +114,7 @@ pf_objective_hellmouth_goto.finish()`,
       name: "phase_m4_hellmouth",
       region: "hellmouth",
       short: "go to the henge, kill",
-      comment: `the Hellmouth. Two objectives in the capture's order: goto the henge (a volume with its own trigger) and kill. The kill is the henge's own two waves from the Hellmouth bundle (${HM}): the first wave's two squads, then the second's, whose second squad holds the Hive major knight, taken here as the first Blade Prince (ours: no row of the export names a prince, the squad is the only major knight there). The objective finishes once both waves have fallen; the prince's wave is never carried on, so a prince the game has not reported alive, or one still alive, keeps it open. The waves come in that order (ours; the capture does not serve this bundle).`,
+      comment: `the Hellmouth. Two objectives in the capture's order: goto the henge (a volume with its own trigger) and kill. The kill is the henge's own two waves from the Hellmouth bundle (${HM}): the first wave's two squads, then the second's, whose second squad holds the Hive major knight, taken here as the first Blade Prince (ours: no row of the export names a prince, the squad is the only major knight there). The objective finishes once both waves have fallen; a squad the game did not make, or that stands where it sees nobody, is not waited for for ever (the shared wait). The waves come in that order (ours; the capture does not serve this bundle).`,
       objectives: ["pf_objective_hellmouth_henge_goto", "pf_objective_hellmouth_henge_kill"],
       encs: [HM],
       body: `pf_objective_hellmouth_henge_goto.announce()
