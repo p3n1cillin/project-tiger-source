@@ -336,7 +336,7 @@ export function phaseText(original, steps) {
   // A phase of several steps says which one runs, for the sandbox's timeline.
   const marked = parts.flatMap((p) => (parts.length > 1 ? [`print("draft-step ${p.id}")`, ...p.lines] : p.lines));
   const before = [...main.before];
-  const first = before.findIndex((l) => /^(@|script |def )/.test(l));
+  const first = before.findIndex((l) => /^(@(?!hard_wipe)|script |def )/.test(l)); // @hard_wipe heads the file
   before.splice(first, 0, ...added.values(), ...(added.size ? [""] : []));
   const after = [...main.after];
   if (imports.length > 0) {
