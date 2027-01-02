@@ -52,4 +52,8 @@ This is the only mode with a drawn countdown.
 - C: https://www.youtube.com/watch?v=T8bolrQohEA "Full Event (All Maps, 12+ Players)" (2026, private, overview only)
 
 ## Differences with the project
-`crucible.json` has a 600 s limit and no end countdown. No time limit was seen in the videos.
+The race is one object of the map, `checkpoint_racing.race_track` (kind 25, value `0x80803218`): the time it starts, the time it ends
+and the laps. The client counts down, lets the Sparrows go and counts gates and laps itself; until 2 January 2027 this project never sent
+it, so the Sparrows stood on the grid for ever. A lap comes as incident 3643 `racing_lap_complete`. Ours: 15 s from play to the start
+(the original shows the riders meanwhile), and a 600 s limit; no time limit was seen in the videos. The layout of the value is read from
+the client and is the same in [Project Golden Age](../../CREDITS.md).

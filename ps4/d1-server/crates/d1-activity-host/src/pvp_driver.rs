@@ -847,6 +847,11 @@ impl MatchDriver {
         self.m.ends_at()
     }
 
+    /// Somebody came in: the race ends with [`Self::ends_at`].
+    pub fn race_won(&self) -> bool {
+        self.m.race_won()
+    }
+
     /// When play started: every client's clock counts from here.
     pub fn playing_since(&self) -> Option<Millis> {
         self.playing_since
@@ -1294,6 +1299,11 @@ impl MatchDriver {
         }
         if self.lifetime == 3 {
             self.deeds(&about, heard);
+        }
+        if self.mode.is_race() && heard.has(pvp::RACE_LAP) {
+            tracing::info!("⭐ crucible: host {:#018x}: a lap of {:#x}", self.setup.host, about[0]);
+            let fx = self.m.handle(MatchEvent::Incident { name: pvp::RACE_LAP.into(), player: Some(about[0]), team: None });
+            self.apply(fx);
         }
         // A Crest falls, is seen and is taken in the clients: this is all there is to do for one.
         if self.mode.objective.as_deref() == Some("crests") && heard.has(pvp_objectives::CREST_SECURED) {
@@ -2029,6 +2039,7 @@ impl MatchDriver {
                 },
                 MatchEffect::Scoreboard(_) => board = true,
                 MatchEffect::RoundWon { round, team } => self.round_ends(round, team),
+                MatchEffect::RaceWon => self.published.push(Publish::Clock),
                 MatchEffect::Mercy => {
                     tracing::info!("⭐ crucible: host {:#018x}: the mercy rule is active", self.setup.host);
                     self.published.push(Publish::Clock);
@@ -2982,6 +2993,33 @@ pub(crate) mod tests {
         assert_eq!((m.shown.stage, m.shown.result), (Stage::Nothing, 2));
         m.tick(145_000);
         assert_eq!(m.shown.stage, Stage::SparkComing { at: 160_000, wait: 15_000 });
+    }
+
+    #[test]
+    fn a_race_is_won_by_its_laps_and_ends_half_a_minute_after_the_first_came_in() {
+        let mut m = for_two("sparrow_racing", 1);
+        assert_eq!(m.mode().goal(), Some(3), "laps, whatever the mode's record says of points");
+        let lap = |m: &mut MatchDriver, by: u64, who: u64, at| {
+            m.tick(at);
+            m.heard(id(by), &says(&[pvp::RACE_LAP], Some(who)), at);
+        };
+        for (n, at) in [(1, 110_000), (2, 120_000), (1, 200_000), (2, 205_000)] {
+            lap(&mut m, n, n, at);
+            lap(&mut m, 3 - n, n, at + 200); // the other racer's game tells it too
+        }
+        m.death(id(1), &Heard { names: vec![pvp::fnv1("player_died")], killer: Some(id(2)), victim: Some(id(1)), ..Heard::default() }, 210_000);
+        assert!(!m.race_won() && m.ends_at().unwrap() > 600_000);
+        lap(&mut m, 2, 2, 290_000);
+        assert!(m.race_won());
+        assert_eq!(m.ends_at(), Some(320_000));
+        lap(&mut m, 1, 1, 300_000);
+        lap(&mut m, 2, 2, 310_000);
+        m.tick(319_900);
+        assert_eq!((m.ends_at(), m.lifetime()), (Some(320_000), 3), "the second does not put it off");
+        m.tick(320_000);
+        assert!(m.over() || m.lifetime() > 3);
+        let r = m.m.result().unwrap();
+        assert_eq!(r.standings.iter().map(|s| (s.player, s.score)).collect::<Vec<_>>(), [(id(2), 3.0), (id(1), 3.0)], "who came in first is first");
     }
 
     #[test]

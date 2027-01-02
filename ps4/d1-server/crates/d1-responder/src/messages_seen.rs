@@ -35,11 +35,16 @@ pub enum Scope {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Marks {
     None,
+    /// Only [`NEVER_TRUE`].
+    NeverTrue,
     /// Those that wait for nothing: their condition holds with the flags every session serves, so it
     /// did on the Guardian's first day. What a player earns or an event brings still comes, once.
     FirstDay,
     All,
 }
+
+/// "Silver Purchased. You now have funds in your account": nobody buys Silver here, and the flag it waits for is on for every Guardian.
+const NEVER_TRUE: &str = "silver_purchase";
 
 struct Message {
     scope: Scope,
@@ -54,7 +59,7 @@ struct Message {
 
 impl Message {
     fn is_marked(&self, marks: Marks) -> bool {
-        self.welcome && (marks == Marks::All || marks == Marks::FirstDay && self.first_day)
+        marks != Marks::None && self.name == NEVER_TRUE || self.welcome && (marks == Marks::All || marks == Marks::FirstDay && self.first_day)
     }
 }
 
@@ -91,8 +96,8 @@ pub fn marks(guardian: bool) -> Marks {
     let knob = FORCE.with(std::cell::Cell::get).map_or(knob, String::from);
     match knob.trim() {
         "" | "0" => Marks::None,
-        "auto" if guardian => crate::player_store::view(|s| s.old_news()).unwrap_or(Marks::None),
-        "auto" => Marks::None,
+        "auto" if guardian => crate::player_store::view(|s| s.old_news()).filter(|m| *m != Marks::None).unwrap_or(Marks::NeverTrue),
+        "auto" => Marks::NeverTrue,
         _ => Marks::All,
     }
 }
@@ -314,7 +319,7 @@ mod tests {
     #[test]
     fn a_ready_made_guardian_gets_none_of_them_whatever_is_closed() {
         with_store(false, |store| {
-            assert_eq!(marks(false), Marks::None, "an account without a Guardian");
+            assert_eq!(marks(false), Marks::NeverTrue, "an account without a Guardian");
             for kept in [&[][..], &["crucible_unlock"], &["crucible_unlock", "eververse_available", "comet_welcome", "d15_spring_start"]] {
                 store.lock().unwrap().record.account.account_user_data = (!kept.is_empty()).then(|| vec![0; account::IMAGE_LEN]);
                 store.lock().unwrap().chr_mut().played = !kept.is_empty();
@@ -329,9 +334,10 @@ mod tests {
     fn a_new_guardian_gets_them_and_a_long_played_one_only_what_is_new() {
         with_store(true, |store| {
             let done = |i: u16| store.lock().unwrap().chr_mut().completions.insert(i, Default::default());
-            assert_eq!(marks(true), Marks::None, "still being made");
+            assert_eq!(marks(true), Marks::NeverTrue, "still being made");
+            assert!(!left(&[], Scope::Account).contains(&NEVER_TRUE), "nobody bought Silver");
             store.lock().unwrap().mark_created().unwrap();
-            assert_eq!(marks(true), Marks::None);
+            assert_eq!(marks(true), Marks::NeverTrue);
             done(164);
             done(165);
             assert!(left(&[], Scope::Account).contains(&"crucible_unlock"), "the first arrival in orbit");

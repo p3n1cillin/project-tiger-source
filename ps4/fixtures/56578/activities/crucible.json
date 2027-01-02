@@ -900,7 +900,7 @@
    "teams": 0,
    "team_size": 6,
    "max_players": 6,
-   "score_limit": null,
+   "score_limit": 3,
    "time_limit_s": 600,
    "rounds": null,
    "tie": "draw",
@@ -930,7 +930,7 @@
      "credit": "player"
     },
     {
-     "incident": "race_finished",
+     "incident": "racing_lap_complete",
      "points": 1,
      "stat": "score",
      "credit": "player"

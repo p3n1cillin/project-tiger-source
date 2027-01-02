@@ -171,6 +171,10 @@ impl ModeDef {
         self.teams == 0
     }
 
+    pub fn is_race(&self) -> bool {
+        self.objective.as_deref() == Some("race")
+    }
+
     /// What wins the match, as the client's `score_to_win` has it: the score, or the rounds of a mode played in rounds.
     pub fn goal(&self) -> Option<i32> {
         self.rounds.as_ref().map(|r| f64::from(r.wins_needed)).or(self.score_limit).map(|v| v as i32)
@@ -280,6 +284,11 @@ impl RecordRules {
 
     /// Put the record's numbers in place of `m`'s own.
     fn apply(&self, m: &mut ModeDef) {
+        // A race is its laps: the record's points and limit are those every record begins with.
+        if m.is_race() {
+            m.time_limit_s = Some(self.time_limit_s);
+            return;
+        }
         match m.rounds.as_mut() {
             Some(r) => {
                 (r.wins_needed, r.time_limit_s) = (self.score_to_win as u32, Some(self.time_limit_s));
@@ -434,6 +443,9 @@ pub struct CrucibleData {
     #[serde(default)]
     pub lobby: Lobby,
 }
+
+/// A racer's lap is done (56578 incident 3643).
+pub const RACE_LAP: &str = "racing_lap_complete";
 
 /// The modes the Crucible must have.
 pub const REQUIRED_MODES: [&str; 10] =
@@ -859,11 +871,17 @@ pub enum MatchEffect {
     RoundWon { round: u32, team: Option<i32> },
     /// The mercy rule: the clock has [`MERCY_MS`] left.
     Mercy,
+    /// Somebody won the race: the others have [`RACE_ENDS_MS`] to come in.
+    RaceWon,
     Ended(MatchResult),
 }
 
 /// How long a match goes on once the mercy rule is active: in a recorded one the clock falls to 0:10 (notes/crucible-modes/salvage.md).
 pub const MERCY_MS: Millis = 10_000;
+/// "Race ends in", from the first to come in (notes/crucible-modes/sparrow-racing.md).
+pub const RACE_ENDS_MS: Millis = 30_000;
+/// The same lap told again, by another racer's game: nobody rides one in less. Ours.
+const SAME_LAP_MS: Millis = 10_000;
 
 /// Lobby and countdown timings (stand-ins: the client's own pregame timer is content).
 #[derive(Clone, Copy, Debug)]
@@ -904,6 +922,9 @@ pub struct CrucibleMatch {
     held: bool,
     /// The mercy rule is active.
     mercy: bool,
+    /// A race: each racer's last lap, and who came in, in that order.
+    laps: BTreeMap<CharacterId, Millis>,
+    home: Vec<CharacterId>,
     /// Rounds: when the zone that decides this one closes.
     tiebreaker_ends: Option<Millis>,
 }
@@ -923,6 +944,8 @@ impl CrucibleMatch {
             result: None,
             held: false,
             mercy: false,
+            laps: BTreeMap::new(),
+            home: Vec::new(),
             tiebreaker_ends: None,
         }
     }
@@ -1139,6 +1162,16 @@ impl CrucibleMatch {
                     self.round_over(*round, Some(t), &rules, &mut fx);
                     return fx;
                 }
+                if let (true, Some(p)) = (name == RACE_LAP, player) {
+                    let told = self.laps.get(&p).is_some_and(|t| self.now < t + SAME_LAP_MS);
+                    if told || self.home.contains(&p) {
+                        return fx;
+                    }
+                    self.laps.insert(p, self.now);
+                    if self.mode.score_limit.is_some_and(|l| self.scoreboard.player_stat(p, score_hash()) + 1.0 >= l) {
+                        self.home.push(p);
+                    }
+                }
                 if self.score_incident(&name, &players, team) {
                     fx.push(MatchEffect::Scoreboard(self.scoreboard.state()));
                     self.check_limits(&mut fx);
@@ -1154,6 +1187,10 @@ impl CrucibleMatch {
         for r in self.rules.iter().filter(|r| r.incident_name == h && r.flags & SCOPE_PLAYER != 0) {
             self.scoreboard.apply_rule(&ScoreRule { flags: SCOPE_PLAYER, ..r.clone() }, &[player], None);
         }
+    }
+
+    pub fn race_won(&self) -> bool {
+        !self.home.is_empty()
     }
 
     /// One more in the column `stat` of `player`'s.
@@ -1199,7 +1236,8 @@ impl CrucibleMatch {
                 place: 0,
             })
             .collect();
-        v.sort_by(|a, b| b.score.total_cmp(&a.score).then(b.kills.total_cmp(&a.kills)).then(a.deaths.total_cmp(&b.deaths)));
+        let came = |p| self.home.iter().position(|h| *h == p);
+        v.sort_by(|a, b| b.score.total_cmp(&a.score).then(came(a.player).cmp(&came(b.player))).then(b.kills.total_cmp(&a.kills)).then(a.deaths.total_cmp(&b.deaths)));
         for (i, s) in v.iter_mut().enumerate() {
             s.place = u32::try_from(i + 1).unwrap_or(u32::MAX);
         }
@@ -1221,7 +1259,17 @@ impl CrucibleMatch {
         }
         if self.mode.is_ffa() {
             let top = self.standings().first().map(|s| s.score).unwrap_or(0.0);
-            if self.mode.score_limit.is_some_and(|l| top >= l) || matches!(self.phase, MatchPhase::SuddenDeath { .. }) {
+            let limit = self.mode.score_limit.is_some_and(|l| top >= l);
+            if let (true, true, MatchPhase::Playing { ends_at, .. }) = (limit, self.mode.is_race(), &mut self.phase) {
+                // The others may still come in: "Race ends in" 30 s after the first.
+                if !std::mem::replace(&mut self.mercy, true) {
+                    let at = self.now + RACE_ENDS_MS;
+                    *ends_at = Some(ends_at.map_or(at, |e| e.min(at)));
+                    fx.push(MatchEffect::RaceWon);
+                }
+                return false;
+            }
+            if limit || matches!(self.phase, MatchPhase::SuddenDeath { .. }) {
                 self.end(None, false, fx);
                 return true;
             }

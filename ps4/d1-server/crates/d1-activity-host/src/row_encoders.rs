@@ -257,6 +257,9 @@ pub const TAG_MUSIC: u32 = 0x8080_3116;
 /// detaches as the matches change (56578 0x122750, every fifth update: 0x122830 attaches, 0x1229c0 detaches); with the
 /// bool set it attaches only when the row's value changes. Its B (`0x8080048A`): `+4` the effect is on something.
 pub const KIND_HOP_ON: u8 = 24;
+/// `checkpoint_racing.race_track` of the four race maps.
+pub const KIND_RACE_TRACK: u8 = 25;
+pub const TAG_RACE_TRACK: u32 = 0x8080_3218;
 pub const TAG_HOP_ON: u32 = 0x8080_065C;
 pub const HOP_ON_LEN: usize = 96;
 /// The hop-on target "every player": a `0x80800C8F` holding one typed value, the empty `0x80800E32`.

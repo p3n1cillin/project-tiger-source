@@ -1301,6 +1301,23 @@ fn match_clock(play_at: Option<Instant>, host: Option<u64>) -> Option<(i32, u64)
     Some((ticks, h))
 }
 
+/// How long the racers stand on the grid once play begins. Ours: a game that loads longer than the countdown is there before the start.
+const RACE_COUNTDOWN_MS: u64 = 15_000;
+
+/// The race track's value (`0x80803218`): two times of the activity host's clock (`0x8080055B`: i32 and the host's id), the start and the
+/// end, and the laps. The client ends the race at the end as soon as it names a host, so it stays 0 until there is one.
+fn race_track_image(host: u64, start: i32, end: Option<i32>, laps: i32) -> Vec<u8> {
+    let mut b = vec![0u8; 40];
+    for (o, t) in [(0, Some(start)), (16, end)] {
+        if let Some(t) = t {
+            b[o..o + 4].copy_from_slice(&t.to_le_bytes());
+            b[o + 8..o + 16].copy_from_slice(&host.to_le_bytes());
+        }
+    }
+    b[32..36].copy_from_slice(&laps.to_le_bytes());
+    b
+}
+
 /// What the top HUD needs from a scoreboard image ([`scoreboard_rows`] has the layout and where
 /// each field was read): every team row active, team ids moved to the Crucible ids (16..), and
 /// the match clock when `clock` is known. Nothing else in the image changes.
@@ -1403,6 +1420,7 @@ impl CrucibleConn {
     /// the match's time left on the frame group's timer row.
     fn match_clock_row(&mut self, now: Instant) {
         use crate::row_encoders as re;
+        self.race_track_row(now);
         let (Some(host), Some(a)) = (self.host, self.activity.as_ref()) else { return };
         let group = a.world.lifetime.group;
         let Some(key) = self.rows.rows().map(|(k, _)| *k).filter(|k| k.group == group && k.kind == re::KIND_TIMER).min_by_key(|k| k.index) else {
@@ -1425,6 +1443,29 @@ impl CrucibleConn {
         let img = timer_image(left, start, rate);
         self.rows.set(key, Row { has_a: true, has_b: false, a: Some((re::TAG_TIMER, img)), b: None });
         tracing::info!("crucible: match clock: timer row {key} counts down {left} world ticks from stamp {start} at rate {rate}");
+    }
+
+    /// The race's own object: when it starts, when it is over once somebody came in, and its laps. The client counts down to the
+    /// start, lets the Sparrows go and counts gates and laps itself; without this row they stand on the grid for ever.
+    fn race_track_row(&mut self, now: Instant) {
+        use crate::row_encoders as re;
+        let Some(host) = self.host else { return };
+        let ms = self.config.ms(now);
+        let race = self.config.registry.lock().ok().and_then(|r| {
+            let d = r.get(host).filter(|d| d.mode().is_race())?;
+            let end = d.ends_at().filter(|_| d.race_won());
+            Some((d.playing_since()?, end, d.mode().goal()?))
+        });
+        let Some((since, end, laps)) = race else { return };
+        let Some(key) = self.rows.rows().map(|(k, _)| *k).find(|k| k.kind == re::KIND_RACE_TRACK) else {
+            tracing::warn!("crucible: this map has no race track row (kind 25): the race cannot start");
+            return;
+        };
+        let stamp = i64::from(self.stamp(now));
+        let at = |t: u64| (stamp + (t as i64 - ms as i64) / 100).max(1) as i32;
+        let (start, end) = (at(since + RACE_COUNTDOWN_MS), end.map(at));
+        self.rows.set(key, Row { has_a: true, has_b: false, a: Some((re::TAG_RACE_TRACK, race_track_image(host, start, end, laps))), b: None });
+        tracing::info!("⭐ crucible: race track {key}: start at stamp {start}, end {end:?}, {laps} lap(s)");
     }
 
     /// A round's clock before the round: the whole of its time, standing still.
@@ -2593,6 +2634,29 @@ mod tests {
         // The row's stamp is the session stamp plus the time since it was taken (100 ms units).
         assert!((5_000..5_100).contains(&start), "start {start}");
         assert_eq!(rate, (per_s / STAMPS_PER_SECOND) as f32, "the rate turns 10 Hz stamps into world ticks");
+    }
+
+    #[test]
+    fn a_race_starts_by_its_track_row_and_the_row_ends_it_once_somebody_came_in() {
+        let image = race_track_image(HOST, 1234, None, 3);
+        let word = |b: &[u8], at: usize| i32_at(b, at);
+        assert_eq!((word(&image, 0), &image[8..16], word(&image, 32)), (1234, &HOST.to_le_bytes()[..], 3));
+        assert!(image[16..32].iter().all(|b| *b == 0), "no end before there is one: the client would end the race at once");
+        let image = race_track_image(HOST, 1234, Some(2000), 3);
+        assert_eq!((word(&image, 16), &image[24..32]), (2000, &HOST.to_le_bytes()[..]));
+
+        let b = Bench::new("sparrow_racing", None, DriverConfig::default());
+        let mut c = b.conn(0);
+        b.registry.lock().unwrap().formed(crate::pvp_driver::MatchSetup { host: HOST, map: b.map, playlist: b.line.playlist.unwrap(), expected_players: Some(1), fireteams: vec![] });
+        c.on_client_message(&join_request(&identity(1, 11), 11), HOST, 470, Some(0), true, b.at(0));
+        let track = RowKey { group: 0x3977_4ee1, kind: crate::row_encoders::KIND_RACE_TRACK, index: 1 };
+        c.rows.load_world(vec![(track, Row { has_a: true, has_b: true, a: None, b: None })], None);
+        run(&b, std::slice::from_mut(&mut c), 0, 9_000);
+        assert!(c.rows.get(&track).unwrap().a.is_none(), "nothing before play");
+        run(&b, std::slice::from_mut(&mut c), 9_000, 10_500);
+        let (tag, image) = c.rows.get(&track).unwrap().a.clone().expect("the race has its start");
+        assert_eq!((tag, word(&image, 32)), (crate::row_encoders::TAG_RACE_TRACK, 3));
+        assert!(word(&image, 0) > 0);
     }
 
     #[test]
