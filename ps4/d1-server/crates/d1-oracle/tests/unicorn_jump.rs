@@ -21,6 +21,7 @@ fn faults_come_back_as_errors() {
 #[cfg(all(windows, target_env = "msvc", target_arch = "x86_64"))]
 mod protected {
     use std::ffi::c_void;
+    use std::io::Write;
     use std::os::windows::ffi::OsStrExt;
     use std::ptr::{null, null_mut};
 
@@ -138,7 +139,8 @@ mod protected {
             "shadow stack: {shadow:x?}"
         );
         // Not asserted, the runtime is Microsoft's: c0000409 here is the fault this crate avoids.
-        println!("shadow stack {shadow:x?}; the C runtime's own longjmp: off {:x?}, Control Flow Guard {:x?}",
+        // Straight to stderr, which cargo test shows for a passing test too.
+        let _ = writeln!(std::io::stderr(), "shadow stack {shadow:x?}; the C runtime's own longjmp: off {:x?}, Control Flow Guard {:x?}",
             run("protected::runtime_longjmp", [0, 0]), run("protected::runtime_longjmp", CFG));
     }
 
