@@ -3080,9 +3080,11 @@ fn without_emblem((name, payload): (String, Vec<u8>)) -> (String, Vec<u8>) {
     }
 }
 
-/// Whether a family rooted at `root` is not the player's (`own`) but somebody else's: another player's, or a bot's.
+/// Whether a family rooted at `root` is not the player's (`own`) but somebody else's. Nobody need be signed on as that account: a game asks
+/// for every name in its match, its bots' too, and each has an account from then on. Taken for the player's own, the bots' cards began the
+/// player's numbers again at 1, and the first kill with them in the match took the player out of it (2 Jan, launcher 0.1.49: 7 matches).
 fn anothers_card(root: u64, own: u64) -> bool {
-    players::of_account(root).is_some_and(|o| o.account != own) || bot_cards::bot_of(root).is_some()
+    root != own
 }
 
 /// The cards served for `root_soid`'s roster: its own, on or off ([`offline_cards`]).
@@ -7123,6 +7125,9 @@ mod tests {
         assert_eq!(players::run_as(b, || next_loadout_version(0)), 1);
         players::run_as(a, || reset_loadout_version(0));
         assert_eq!((players::run_as(a, || next_loadout_version(0)), players::run_as(b, || next_loadout_version(0))), (1, 2));
+        // the card of a name nobody is signed on as (a bot's) is not the player's own
+        let (own, bot) = (a.unwrap().account, player_store::Identity::allocated(93).account);
+        assert!(anothers_card(bot, own) && !anothers_card(own, own));
     }
 
     #[test]
