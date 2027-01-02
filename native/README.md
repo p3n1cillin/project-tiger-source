@@ -739,9 +739,10 @@ Or set `D1_CAPTURE_FRAME=N` to capture frame N. Captures go to `<user dir>/captu
   Above 1080p the interface keeps its 1080p layout and the Director's nodes are placed for the new
   size (both found and first fixed in that fork).
   4K needs more GPU memory and is the less tested of the two.
-- `D1_ASPECT=21:9` (experimental; the picture and the HUD were seen in the game, the placing of its 16:9 menus, loading screens and videos is still being worked on): the game renders at 2560x1080, and the cameras are told the picture's shape
-  (eboot+0x18DCC60 and +0x18DCC64), from which the game widens the field of view itself. `D1_DISPLAY` and F10's output size don't count with it, and a
-  render size above 1080p is drawn at 1080p; 720p and 864p work. How the game's interface, made for 16:9, looks in it is not known.
+- Ultrawide (experimental, off by default): F10 > Video, "Ultrawide 21:9" (`ultrawide = 1` in settings.ini), or `D1_ASPECT=21:9` / `16:9`, which wins over it. Starts with the next launch.
+  The game renders at 2560x1080, and the cameras are told the picture's shape (eboot+0x18DCC60 and +0x18DCC64), from which the game widens the field of view itself. `D1_DISPLAY` and F10's output size don't count
+  with it, and a render size above 1080p is drawn at 1080p; 720p and 864p work. What the interface has only in 16:9 is put right as it is drawn: full-screen pictures cover the display (their top and bottom cut), logos and
+  loading art go to the middle, videos too with black beside them. The menus' sliding layers are put right in the game's own sum (eboot+0x98E510), so buttons are where the cursor looks for them. `[wide]` in the log lists the parts.
 - `D1_CRASH_GUARDS=0`: leave out the null-pointer guards in the entity-bucket update loop (eboot+0x4cd7ea, a mid-mission crash with fault address 0x8) and the two handle-slot lookups that share its pattern (eboot+0x336b67, eboot+0xd2348). With them on, a null entry is skipped the way the game skips an empty one; the log says `[guard] ... caught a null pointer` when one fires.
 - `D1_CRASH_GUARDS` also covers the render guards (the fork's): a stale node in the per-frame cull loop (eboot+0x935322), a stale id array when a world is left (eboot+0x7d6aa6), an unregistered slice set on loading (eboot+0x3458d3) and the game's call-stack capture following a bad link (eboot+0x5d2ef..0x6494e). A guard whose bytes do not match is left out and the `[guard] render guards` line says NOT FOUND.
 - `D1_CRASH_GUARDS` also covers the session result (eboot+0x2b6294): a new session whose good answer arrives while the game asks about it no longer counts as failed, which put the player back at the title. The log says `[guard] session result` when it happens.

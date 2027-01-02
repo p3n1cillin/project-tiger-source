@@ -96,6 +96,7 @@ typedef struct {
     float teleport_distance;      // F10 > Tester, metres
     int resolution;               // height the scene is drawn at: 720, 864, 1080, 1440 or 2160; more than the display's is taken at start (see d1_settings_resolution)
     int display;                  // height the interface is drawn for and the scene is scaled to: 0 as the scene's (1080 at least), 1080, 1440, 2160; taken at start
+    int wide;                     // 1: the game draws 21:9 (experimental); taken at start (see d1_settings_wide)
     int fsr;                      // FSR 1 when the window is larger than the picture
     int full_aa;                  // 1: a scene of the display's size goes through the temporal upscaler too, for its anti-aliasing (d1_scene_want)
     int upscale;                  // D1_UP_*: what makes the display's picture of a smaller scene (d1upscale.c); 3.1 and 4 count only where they run
@@ -118,8 +119,8 @@ void d1_settings_load(void);  // once at start (environment variables still win 
 int d1_settings_resolution(int* fixed);  // the scene's height; *fixed: D1_RESOLUTION (the launcher) says so, not F10
 void d1_settings_screen(int w, int h);  // the screen's size, before the first question for the display's: only where FSR 3.1 or 4 can be loaded
 int d1_settings_display(void);           // the height of the display buffers and the interface to start with: 1080, 1440 or 2160, never less than the scene's
-int d1_settings_display_width(void);     // its width: 16:9, or 2560 with D1_ASPECT=21:9
-int d1_settings_wide(void);              // D1_ASPECT=21:9 (experimental)
+int d1_settings_display_width(void);     // its width: 16:9, or 2560 for 21:9
+int d1_settings_wide(int* fixed);        // 21:9 (experimental); *fixed: D1_ASPECT says so, not F10 (NULL: don't ask)
 void d1_settings_save(void);  // writes settings.ini and Destiny 2 cvars.xml (called after each change)
 int d1_cvars_load(const char* path);     // reads Destiny 2 cvars.xml key_bindings into g_set.keys
 int d1_cvars_save(const char* path);     // writes g_set.keys in Destiny 2 cvars.xml format
