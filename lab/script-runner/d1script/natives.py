@@ -208,6 +208,11 @@ class Squad(EventRow):
         self.rt.note_place(self)
         self._send()
 
+    def m_respawn(self, *_):
+        """place(), and its enemies come in through a door or a cave instead of standing there."""
+        self.spawn_mode = LET_GO
+        self._place()
+
     m_spawn = m_place
     m_create = m_place
 
@@ -271,6 +276,8 @@ class Squad(EventRow):
 
     def m_held_down(self, seconds=0):
         # One the script itself took away is down at once (tools/script-host, comeAndGo): no count of it comes any more.
+        if self.absent() and self.placed:   # not at once: a script that brings it back each time would never stop
+            return self.rt.tick - self.place_tick >= float(seconds) * self.rt.tick_hz
         if self.absent() or self.assumed_dead() or self.taken_at is not None:
             return True
         return self.zero_since is not None and self.rt.tick - self.zero_since >= float(seconds) * self.rt.tick_hz
@@ -995,7 +1002,7 @@ class Sequence(Row):
 
     def m_stop(self, *_):
         self.m_skip()
-        if self.rt.ambient and self.id:     # a public area's only: a mission's runs as before
+        if (self.rt.patrol or self.rt.ambient) and self.id:     # patrols and public areas only: a mission's runs as before
             self.emit({})
 
 

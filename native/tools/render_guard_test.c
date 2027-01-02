@@ -425,7 +425,7 @@ int main(void) {
     // the render guards: every site's bytes are the real executable's
     assert(code[0x935322] == 0xE9 && code[0x935341] == 0xE9 && code[0x7D6AA6] == 0xE9 && code[0x3458D3] == 0xE9);
     assert(code[0xB621B0] == 0xE9 && code[0x65FD84] == 0xE9);
-    static const u32 typed[] = {0x102C243, 0x102C2B3, 0x102CE73, 0x102CEE3, 0x102D88B, 0x102DFEB, 0x32F5C0};
+    static const u32 typed[] = {0x102C243, 0x102C2B3, 0x102CE73, 0x102CEE3, 0x102D88B, 0x102DFEB, 0x32F5C0, 0x4147CA, 0xB5ED3B};
     for (int i = 0; i < 7; i++) assert(code[typed[i]] == 0xE9);
     u64 rax = 1;
     assert(d1_guard_fault(base + 0x5D3C0, &rax) && *(u64*)rax == 0 && ((u64*)rax)[1] == 0);
