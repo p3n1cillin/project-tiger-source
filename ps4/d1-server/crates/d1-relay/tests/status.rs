@@ -150,6 +150,7 @@ async fn start(url: String, lab: &str) -> (tokio::task::JoinHandle<client::Clien
         peer_net: client::DEFAULT_PEER_NET,
         direct: false,
         take_over: None,
+        ask: None,
         status_file: Some(file.clone()),
     };
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();

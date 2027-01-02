@@ -211,6 +211,13 @@ class Parity(unittest.TestCase):
         self.assertEqual(sorted(named - differ), [], "no longer different: take it off the list")
         self.assertEqual(here["D1_CHARACTER_SELECT"], re.search(r"D1_CHARACTER_SELECT=(\S+)", run)[1])
 
+    def test_every_launcher_tells_the_relay_client_where_to_ask_for_a_new_address(self):
+        self.assertIn('std::env::var("D1_LAUNCHER_RELAY_API")', read("ps4/d1-server/crates/d1-relay/src/main.rs"))
+        self.assertIn('L"D1_LAUNCHER_RELAY_API", app.localPlay || app.testPlay ? L"" : widen(d1l::kRelayEndpoint)', read("tools/launcher/src/destiny_main.cpp"))
+        for script in ("linux/d1-linux.sh", "macos/d1-mac.sh"):
+            self.assertIn('fetch_relay_url "$keyfile")"; ask="$RELAY_API"; fi', read(script))
+            self.assertEqual(read(script).count('D1_LAUNCHER_RELAY_API="$ask"'), 1, script)
+
     def test_gui_choices_and_backend_readers(self):
         args = [read(path) for path in ("linux/d1-launcher.py", "tools/launcher/src/destiny_settings.cpp", "linux/d1-linux.sh", "macos/d1-mac.sh")]
         self.assertEqual(enum_errors(*args), [])

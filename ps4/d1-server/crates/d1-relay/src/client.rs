@@ -65,6 +65,75 @@ pub struct ClientConfig {
     pub direct: bool,
     /// Go on with another player's PC when Our servers are gone (`crate::takeover`); only with the `together` session.
     pub take_over: Option<Arc<TakeOver>>,
+    /// Where Our servers are now, when `url` stops answering. None: `url` stays.
+    pub ask: Option<Arc<Ask>>,
+}
+
+/// Asks the website where Our servers are: after `TRIES` failed tries in a row, then once in `every`.
+pub struct Ask {
+    api: String,
+    every: Duration,
+    st: Mutex<Asked>,
+}
+
+#[derive(Default)]
+struct Asked {
+    /// The website's other address, once it answered.
+    url: Option<String>,
+    fails: u32,
+    at: Option<Instant>,
+}
+
+impl Ask {
+    pub fn new(api: String, every: Duration) -> Arc<Ask> {
+        Arc::new(Ask { api, every, st: Mutex::default() })
+    }
+
+    /// One more failed try: whether to ask now.
+    fn due(&self) -> bool {
+        let mut s = self.st.lock().unwrap();
+        s.fails += 1;
+        let due = s.fails >= TRIES && s.at.is_none_or(|t| t.elapsed() >= self.every);
+        if due {
+            s.at = Some(Instant::now());
+        }
+        due
+    }
+
+    /// No answer, or none that can be used: None. Nothing of it is logged.
+    async fn address(&self, key: &str) -> Option<String> {
+        let web = reqwest::Client::builder()
+            .tls_backend_preconfigured(tls_config().as_ref().clone())
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(Duration::from_secs(10))
+            .build()
+            .ok()?;
+        // X-Again: nobody pressed Play, so the website does not count it
+        let r = web.get(&self.api).bearer_auth(key).header("X-Again", "1").send().await.ok()?.error_for_status().ok()?;
+        let v: serde_json::Value = serde_json::from_slice(&r.bytes().await.ok()?).ok()?;
+        v["relay_url"].as_str().filter(|u| url_allowed(u)).map(str::to_string)
+    }
+}
+
+/// One connection to Our servers, where the website says they are when the address at hand is dead.
+async fn ours(cfg: &ClientConfig) -> Result<(BoxSink, BoxStream), String> {
+    let Some(ask) = &cfg.ask else { return connect(&cfg.url).await };
+    let url = ask.st.lock().unwrap().url.clone().unwrap_or_else(|| cfg.url.clone());
+    let (up, moved) = match connect(&url).await {
+        Ok(up) => (up, None),
+        Err(e) if !ask.due() => return Err(e),
+        Err(e) => match ask.address(&cfg.key).await.filter(|new| *new != url) {
+            Some(new) => (connect(&new).await?, Some(new)),
+            None => return Err(e),
+        },
+    };
+    let mut s = ask.st.lock().unwrap();
+    s.fails = 0;
+    if moved.is_some() {
+        tracing::info!("our servers are on another machine now");
+        s.url = moved;
+    }
+    Ok(up)
 }
 
 /// The address block the fork emulator's games talk to each other on.
@@ -543,7 +612,7 @@ enum Attempt {
 
 /// One try at Our servers.
 async fn dial(cfg: &ClientConfig, direct: Option<String>, number: Option<u8>) -> Attempt {
-    match connect(&cfg.url).await {
+    match ours(cfg).await {
         Ok((sink, stream)) => handshake(cfg, direct, number, sink, stream, true).await,
         Err(e) => Attempt::Failed(e),
     }
@@ -656,8 +725,8 @@ pub async fn run(cfg: ClientConfig, events: mpsc::UnboundedSender<ClientEvent>) 
         }
         if let (Some(t), None, Attempt::Failed(_)) = (&cfg.take_over, &outage, &attempt) {
             if t.gone(fails.1, fails.0) {
-                let url = cfg.url.clone();
-                match t.outage(move || { let url = url.clone(); async move { connect(&url).await.is_ok() } }).await {
+                let cfg = cfg.clone();
+                match t.outage(move || { let cfg = cfg.clone(); async move { ours(&cfg).await.is_ok() } }).await {
                     Ok(o) => {
                         outage = Some(o);
                         t.moved(None);
@@ -833,6 +902,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_website_is_asked_after_the_first_tries_then_now_and_then() {
+        let ask = Ask::new(String::new(), Duration::from_secs(3600));
+        let asked: Vec<bool> = (0..TRIES * 3).map(|_| ask.due()).collect();
+        assert_eq!(asked.iter().position(|&a| a), Some(TRIES as usize - 1));
+        assert_eq!(asked.iter().filter(|&&a| a).count(), 1);
+        ask.st.lock().unwrap().at = Instant::now().checked_sub(Duration::from_secs(3600));
+        assert!(ask.due());
+    }
+
+    #[test]
     fn plain_ws_is_loopback_only() {
         // The same vectors, with the same results, are in the launcher's hosted_tests.cpp and tests/test_hosted_contained.py.
         let long = format!("ws://127.0.0.1/{}", "a".repeat(498));
@@ -947,6 +1026,7 @@ mod tests {
             peer_net: DEFAULT_PEER_NET,
             direct: false,
             take_over: None,
+            ask: None,
             status_file: None,
         };
         (cfg, p)

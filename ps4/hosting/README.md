@@ -67,6 +67,7 @@ Each tester gets their own set on their own pair of loopback addresses `127.77.<
 | `d1-canary` | the headless check a staged release passes |
 | `d1-retention`, `systemd/`, `install-systemd` | the hosted server's units, retention timer and sudoers rule |
 | `d1-keys-pull`, `d1-recycle-idle` (+ `systemd/` timers) | hosted server only: the players' identities (hashes) from the website into the relay's keys file every minute, and at once when the relay meets one it does not know (`D1R_KEYS_PULL=<path of d1-keys-pull>` in the relay's environment), so a first Play works right away (a failed fetch keeps the last good file); sets still on an older release restart once empty (after 04:00Z: a 10-minute notice in #tester-chat first). Not installed by `install-systemd` and not used by `up`. |
+| `d1-friends-sync`, `d1-status-push`, `d1-bug-link`, `d1_sessions.py` (+ `systemd/` timers) | hosted server only: friends, clans and who plays (a minute), what runs for `/status` (a minute), and the sessions and logs of each report (5 minutes). Who plays comes from the relay's journal (`d1_sessions.py`), not from a database. |
 | `setup-machine`, `move`, `d1-world`, `d1-guardians-copy` (+ `systemd/` timers) | hosted server only: a second machine and which of the two is Our servers ("Two machines") |
 | `sessions/*.env`, `activities.allow` | the session templates and the activity allowlist |
 | `d1h-common.sh`, `hosting.env.example` | the settings (`D1H_*`) every script reads |
@@ -483,11 +484,13 @@ weeks, sharing what did not change. The key for it (`/etc/d1-relay/copy.key`) ca
 To get one Guardian back, take its `account-<id>.json` from `files/together/` of a copy, with no set running.
 
 **A move** copies while people play, closes, copies the rest, compares both sides, changes the record and opens the other machine: about two
-minutes, in which nobody's PC takes over. Players press Play again, because a game that runs keeps the old address. If anything fails before the
+minutes, in which nobody's PC takes over. A game that runs follows by itself: its relay client asks the website for the address after
+its first failed tries, before any player's PC takes over (launcher 0.1.50; with an older one, press Play again). If anything fails before the
 record changes, the old machine opens again. If the new one does not open, the record runs out after 3 minutes and the old one takes over.
 
-Not moved: whatever else runs beside the servers and is not in this folder (a dashboard, the status push, report intake). `d1-friends-sync`
-reads who is playing from the dashboard's database, so without one there, friends and the player count show nobody.
+Friends, the player count, `/status` and the restarts for a new release belong to the machine in charge: `d1-world` switches their timers on and
+off with it. Reports go on arriving where `setup-machine` ran, and `d1-bug-link` there finds the sessions of both machines and brings the logs
+of those it needs. Not moved: whatever else runs beside the servers and is not in this folder (a dashboard shows only its own machine).
 
 Not yet seen: any of this on a real second machine. The tests (`tests/test_hosting_machines.py`) use folders as machines.
 

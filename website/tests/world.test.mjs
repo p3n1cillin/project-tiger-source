@@ -53,6 +53,10 @@ test('the launcher gets the address of the machine in the record, and never anot
  const e={...env,TESTER_HOSTED_ENABLED:'1'},{key}=await issueKey(e,'111111111111100001',Date.now());
  const ask=(x,country)=>testerRelay(new Request('https://d1reimagined.com/api/tester/relay',{headers:{Authorization:'Bearer '+key,...(country?{'CF-IPCountry':country}:{})}}),x);
  assert.equal((await (await ask(e,'DE')).json()).relay_url,B);
+ // The relay client of a running game asks too, when its address went dead: nobody pressed Play.
+ const counted=async()=>[(await env.DB.prepare('SELECT SUM(starts) n FROM starts_by_country').first()).n,(await env.DB.prepare('SELECT COUNT(*) n FROM tester_key_uses').first()).n];
+ const before=await counted(),again=await testerRelay(new Request('https://d1reimagined.com/api/tester/relay',{headers:{Authorization:'Bearer '+key,'X-Again':'1'}}),e);
+ assert.equal((await again.json()).relay_url,B);assert.deepEqual(await counted(),before);assert.deepEqual(before,[1,1]);
  const none=await ask({...e,RELAY_URLS:JSON.stringify({first:A})});
  assert.equal(none.status,503);assert.ok(!(await none.text()).includes('wss:'));
  assert.equal((await (await ask({...e,WORLD_RECORD:'0'})).json()).relay_url,OLD);

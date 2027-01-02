@@ -130,7 +130,7 @@ there "systemctl stop d1-firewall-undo.timer 2>/dev/null; systemctl enable -q nf
 step "Files: release, scripts, units, what comes from the game"
 # What both sides must have alike. One line per file (path, kind, size, time or target): what differs there is sent.
 list='find srv/d1/{eboot,manifests,node22,third-party,private,cache/sensor-cache,slots,relay/{d1-relay,REVISION},releases/$rev}
-  etc/systemd/system/{d1-relay.service,d1set@.service,d1-keys-pull.*,d1-friends-sync.*,d1-guardians-sync.*,d1-retention.*,d1-recycle-idle.*}{,.d} etc/tmpfiles.d/d1set.conf etc/sudoers.d/d1-relay
+  etc/systemd/system/{d1-relay.service,d1set@.service,d1-keys-pull.*,d1-friends-sync.*,d1-guardians-sync.*,d1-retention.*,d1-recycle-idle.*,d1-status-push.*}{,.d} etc/tmpfiles.d/d1set.conf etc/sudoers.d/d1-relay var/lib/d1-autodeploy/deploys.jsonl
   \( -path srv/d1/private/backups -o -path srv/d1/private/triage -o -path "srv/d1/private/lab-*" -o -path srv/d1/private/reports-lab -o -name "*aside*" -path "srv/d1/private/*"
      -o -path "srv/d1/slots/*" \( -name "*.on" -o -name "*.off" -o -name "*.lab-only" -o -name signin-pause -o -name __pycache__ -o -path srv/d1/slots/tests -o -path srv/d1/slots/systemd \)
      -o \( -path "srv/d1/slots/*" -o -path "etc/*" \) \( -name "*.bak*" -o -name "*.prev" -o -name "*.new" \) \) -prune

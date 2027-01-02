@@ -20,6 +20,9 @@ clients are told of nobody, and nobody takes over. A player's own switch is the 
   The server passes the scores on, so everybody has the same order before an outage. Upload and round trip are not in it.
 - **Who belongs here.** Everybody this player was ever in the shared set with (`company.json`, the last 64), not only who was there at the end.
   Nobody else is asked or let in. While Our servers are up, only those there now are connected.
+- **Moved?** With the fourth failed try in a row, and then at most every three minutes, the client asks the website where Our servers are
+  (`D1_LAUNCHER_RELAY_API`, from the launcher) and goes there if that is another address and it answers. So it comes before anybody takes over. No
+  answer changes nothing, and an address the player set by hand stays.
 - **Gone** means four failed tries in a row over at least 8 seconds, and not before the time an announced update is over. Who still
   reaches Our servers says so to the others, and then nobody takes over.
 - **One host.** Each PC votes for the best it sees; one hosts only with the votes of all it sees, after they stayed the same for 6 seconds

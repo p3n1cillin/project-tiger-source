@@ -111,6 +111,67 @@ class Site:
         self.server.server_close()
 
 
+def journal(*lines):
+    return ''.join(json.dumps({'__REALTIME_TIMESTAMP': str(int(at * 1e6)), 'MESSAGE': list(f'\x1b[2mINFO\x1b[0m d1_relay::server: {text}'.encode())}) + '\n' for at, text in lines)
+
+
+def start(tester, session, slot=1, install='pc-1'):
+    return f'session start tester={tester} session={session} log_session={session} name=together slot={slot} install={install} release=0.1.50 launcher=0.1.50'
+
+
+@linux
+class WhoPlays(unittest.TestCase):
+    def read(self, *lines):
+        sys.path.insert(0, str(HOSTING))
+        self.addCleanup(sys.path.remove, str(HOSTING))
+        return load('d1_sessions.py').read(journal(*lines).splitlines())
+
+    def test_the_relays_journal_says_who_plays(self):
+        got = self.read((1, start('ann', 's0')), (5, 'd1-relay server listening on 127.0.0.1:8475'), (10, start('ann', 's1')), (11, start('bob', 's2', 2, '')),
+                        (20, 'session end tester=ann session=s1 end=PeerClose(1000)'), (21, 'session end tester=eve session=gone end=Closed'))
+        self.assertEqual([(s['tester'], s['slot'], s['install'], s['started'], s['ended']) for s in got],
+                         [('ann', 1, 'pc-1', 1, 5), ('ann', 1, 'pc-1', 10, 20), ('bob', 2, '', 11, None)])
+
+    def test_a_report_gets_its_sessions_and_the_shared_sets_log(self):
+        played = self.read((1000, start('ann', 's1')), (3000, 'session end tester=ann session=s1 end=Closed'), (3100, start('ann', 's2')), (3100, start('ann', 's3', 1, 'pc-2')),
+                           (3100, start('bob', 's4', 1, 'pc-3')), (9000, start('ann', 's5')))
+        link = load('d1-bug-link')
+        with tempfile.TemporaryDirectory() as d:
+            link.LOGS = d
+            for name, text in (('together/a', '1970-01-01T00:10:00Z start slot=1 tester=together\n1970-01-01T00:51:40Z stop slot=1\n'), ('together/b', '1970-01-01T00:51:39Z start slot=1 tester=together\n'),
+                               ('together/c', '1970-01-01T00:10:00Z start slot=2 tester=together\n'), ('ann/s2', '')):
+                Path(d, name).mkdir(parents=True)
+                Path(d, name, 'set.log').write_text(text)
+            at = '1970-01-01T01:00:00Z'
+            got = link.find([{'id': 'R-1', 'at': at, 'testers': [], 'install': 'pc-1', 'session': None}, {'id': 'B-1', 'at': at, 'testers': ['bob']}, {'id': 'B-2', 'at': at, 'testers': []}], played)
+        self.assertEqual({i: [(s['session'], sorted(s['log_dirs'])) for s in v] for i, v in got.items()},
+                         {'R-1': [('s1', ['together/a']), ('s2', ['ann/s2', 'together/a', 'together/b'])], 'B-1': [('s4', ['together/a', 'together/b'])], 'B-2': []})
+
+    def test_the_logs_of_a_session_on_the_other_machine_are_brought_here(self):
+        link, sessions = load('d1-bug-link'), self.read((time.time() - 9000, start('ann', 's1')))
+        with tempfile.TemporaryDirectory() as d:
+            here, there = Path(d, 'here'), Path(d, 'there')
+            here.mkdir()
+            (there / 'ann/s1').mkdir(parents=True)
+            (there / 'ann/s1/set.log').write_text('x')
+            report = {'id': 'R-1', 'at': '2027-01-07T10:00:00Z', 'testers': []}
+            found = {'R-1': [{**sessions[0], 'log_dirs': ['ann/s1', '../../etc']}]}
+            link.REPORTS, link.LOGS, link.asked, link.d1_sessions.sessions = d, str(here), lambda: [report], lambda days: []
+            link.os.environ['D1W_PEER_SSH'] = 'second'
+            self.addCleanup(link.os.environ.pop, 'D1W_PEER_SSH')
+
+            def gone(*a, **k):
+                raise subprocess.TimeoutExpired('ssh', 1)
+            link.other = gone
+            link.main()
+            self.assertEqual(list(Path(d, 'links').iterdir()), [], 'asked again the next time')
+            link.other = lambda command, **how: json.dumps(found).encode() if command.endswith(' find') else \
+                subprocess.run(['bash', '-c', command.replace(str(here), str(there))], capture_output=True, check=True).stdout
+            link.main()
+            self.assertEqual((here / 'ann/s1/set.log').read_text(), 'x')
+            self.assertEqual(json.loads(Path(d, 'links/R-1.json').read_text())['testers'], ['ann'])
+
+
 # What runs a command "on" a machine: its folder takes the place of /. Reads the folder from $ROOT.
 AS = r'''#!/bin/bash
 export D1H_STORE_ROOT=$ROOT/srv/d1-relay/store D1W_COPIES=$ROOT/srv/d1-copies D1W_STATE=$ROOT/var/lib/d1-world/state.json D1W_HOLD=$ROOT/run/d1-world.hold \
@@ -339,6 +400,8 @@ class Machines(unittest.TestCase):
         self.assertTrue((self.roots['first'] / 'srv/d1/slots/takeover.on').exists())
         self.assertNotIn(self.site.url + '/relay', r.stdout + r.stderr, 'no address is shown')
         self.save('0000000000000001', 33, 'second')
+        timers = lambda m: [x for x in (self.roots[m] / 'systemctl.log').read_text().splitlines() if 'd1-status-push.timer' in x and not x.startswith('cat')]
+        self.assertEqual((timers('first'), timers('second')), (['disable --now d1-status-push.timer'], ['enable --now d1-status-push.timer']))
         self.move('--go')
         self.assertEqual((self.open_on(), self.level('0000000000000001', 'first'), self.site.record['epoch']), (['first'], 33, 3))
         self.assertEqual((self.tick('first'), self.tick('second')), ('', ''))
@@ -389,7 +452,10 @@ class Machines(unittest.TestCase):
         self.write(first / 'srv/d1-relay/keys.json', '{"keys": []}')
         self.write(first / 'etc/d1-hosting.env', 'D1H_SRV_USER=d1srv\n')
         self.write(first / 'etc/d1-relay/admin.token', 'admin')
-        for u in ('d1-relay.service', 'd1-relay.service.bak-1', 'd1-relay.service.d/pause.conf', 'd1set@.service', 'd1-keys-pull.timer'):
+        for f in ('d1-status-push', 'd1_sessions.py'):
+            shutil.copy(HOSTING / f, first / 'srv/d1/slots')
+        self.write(first / 'var/lib/d1-autodeploy/deploys.jsonl', '{}\n')
+        for u in ('d1-status-push.timer', 'd1-bug-link.timer', 'd1-relay.service', 'd1-relay.service.bak-1', 'd1-relay.service.d/pause.conf', 'd1set@.service', 'd1-keys-pull.timer'):
             self.write(first / 'etc/systemd/system' / u, u)
         self.write(first / 'etc/sudoers.d/d1-relay', 'rule')
         self.write(first / 'etc/tmpfiles.d/d1set.conf', 'd')
@@ -403,9 +469,10 @@ class Machines(unittest.TestCase):
         self.assertIn('1 players on the shared server', r.stdout)
         have = {p.relative_to(new).as_posix() for p in new.rglob('*') if p.is_file() or p.is_symlink()}
         for f in ('eboot/later.elf', 'node22/bin/npm', 'third-party/tiger/a b.js', 'private/item-names/names.json', 'releases/abc1234/bin/d1-responder', 'slots/chat.on',
-                  'slots/d1-world', 'slots/sessions/together.env', 'relay/d1-relay', 'current'):
+                  'slots/d1-world', 'slots/d1-status-push', 'slots/d1_sessions.py', 'slots/sessions/together.env', 'relay/d1-relay', 'current'):
             self.assertIn('srv/d1/' + f, have)
-        self.assertLessEqual({'etc/d1-hosting.env', 'etc/d1-relay/admin.token', 'etc/d1-relay/keys-feed.token', 'srv/d1-relay/keys.json', 'etc/systemd/system/d1-world.timer',
+        self.assertNotIn('etc/systemd/system/d1-bug-link.timer', have, 'reports stay where they arrive')
+        self.assertLessEqual({'etc/systemd/system/d1-status-push.timer', 'var/lib/d1-autodeploy/deploys.jsonl', 'etc/d1-hosting.env', 'etc/d1-relay/admin.token', 'etc/d1-relay/keys-feed.token', 'srv/d1-relay/keys.json', 'etc/systemd/system/d1-world.timer',
                               'etc/systemd/system/d1-relay.service.d/pause.conf', 'etc/sudoers.d/d1-relay'}, have)
         self.assertEqual([f for f in have if 'bak' in f or 'backups' in f or 'aside' in f or 'lab-9' in f or 'old0000' in f or 'home/' in f or 'pause' in f.rsplit('/', 1)[-1]
                           and not f.endswith('.conf') or f.endswith('copy.key')], [])

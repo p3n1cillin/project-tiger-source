@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GET /api/tester/relay — the launcher asks where the hosted servers' relay is, with its identity (tester-keys.mjs).
 // Contract (pinned with the launcher):
-//   Authorization: Bearer <tester key>; no body, no query string.
+//   Authorization: Bearer <tester key>; no body, no query string. X-Again: 1 from the relay client of a running game.
 //   200 {"relay_url"}            the key is active and its Discord account, if it has one, is not banned
 //   401 {"error":"key_invalid"}  missing, malformed, unknown or revoked
 //   403 {"error":"role_missing"} its Discord account was banned; the key is revoked too
@@ -100,9 +100,12 @@ export async function testerRelay(request,env,{now=Date.now(),load=fetch}={}){
  const relay=await relayAddress(env);
  if(!relay){note('no_address');return answer(503,{error:'paused',message:'Hosted play is paused for now. Check the Project Tiger Discord for news.'});}
  note('ok');
- await countStart(env,request,now).catch(()=>{});
- // Staff can match a report or a failed start to the tester by this time (/tester-info at:).
- await env.DB.prepare('INSERT INTO tester_key_uses(tester,at) VALUES(?,?)').bind(row.tester,new Date(now).toISOString()).run().catch(()=>{});
+ // X-Again: the relay client of a running game, whose address went dead. Nobody pressed Play.
+ if(!request.headers.get('X-Again')){
+  await countStart(env,request,now).catch(()=>{});
+  // Staff can match a report or a failed start to the tester by this time (/tester-info at:).
+  await env.DB.prepare('INSERT INTO tester_key_uses(tester,at) VALUES(?,?)').bind(row.tester,new Date(now).toISOString()).run().catch(()=>{});
+ }
  const from=await seenFrom(env,request);
  await env.DB.prepare('UPDATE tester_keys SET seen_from=? WHERE key_sha256=? AND seen_from IS NOT ?').bind(from,row.key_sha256,from).run().catch(()=>{});
  // tester: the id only (never the Discord user); the launcher puts it in its bug reports.

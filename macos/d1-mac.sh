@@ -910,7 +910,8 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together | modd
     unset key1
     [[ "$(stat -f %Lp "$keyfile" 2>/dev/null)" =~ ^[0-7]00$ ]] || say "NOTE: $keyfile can be read by other users: chmod 600 it"
     local _d1_relay_url; _d1_relay_url="$(read_relay_url)"
-    if [[ -z "$_d1_relay_url" ]]; then _d1_relay_url="$(fetch_relay_url "$keyfile")"; fi
+    local ask=""   # the relay client asks there again when the address is dead; never for an address set by hand
+    if [[ -z "$_d1_relay_url" ]]; then _d1_relay_url="$(fetch_relay_url "$keyfile")"; ask="$RELAY_API"; fi
     [[ -n "$_d1_relay_url" ]] || die "no relay address: add D1_RELAY_URL=... to $CONF_DIR/launcher.env, or set D1_LAUNCHER_RELAY_URL for one run"
     # Nothing else may carry the address, the key or an ambient D1_SERVERS/D1_RELAY_* setting on to the emulator.
     unset D1_LAUNCHER_RELAY_URL D1_RELAY_URL D1_RELAY_KEY D1_SERVERS D1_NET_SELF
@@ -975,7 +976,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together | modd
     # The Settings switch "Connect straight to other players" (D1_LAUNCHER_DIRECT, on unless 0).
     local direct=1; [[ "${D1_LAUNCHER_DIRECT:-}" != 0 ]] || direct=0
     # a Mac goes on with another player's PC (docs/players-pcs-take-over.md), but doesn't run the servers for others
-    D1_TAKEOVER_DIR="$D1_DATA/take-over" D1_DISCORD_STATUS_FILE="$statusfile" D1_DIRECT="$direct" "$bin/d1-relay" ${_d1_relay_args[@]+"${_d1_relay_args[@]}"} </dev/null >"$out/relay.log" 2>"$out/relay.err.log" & local relay=$!; pids+=("$relay")
+    D1_LAUNCHER_RELAY_API="$ask" D1_TAKEOVER_DIR="$D1_DATA/take-over" D1_DISCORD_STATUS_FILE="$statusfile" D1_DIRECT="$direct" "$bin/d1-relay" ${_d1_relay_args[@]+"${_d1_relay_args[@]}"} </dev/null >"$out/relay.log" 2>"$out/relay.err.log" & local relay=$!; pids+=("$relay")
     unset _d1_relay_url _d1_relay_args
     if (( RELAY80 )); then
         local r specs=()

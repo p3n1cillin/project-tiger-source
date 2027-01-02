@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # move [--go]: Our servers change to the other machine, with every Guardian (README.md, "Two machines"). Without --go it only
 # looks and says what it would do. The same command again moves them back. Run it as root on the machine setup-machine ran on.
-# Players are out for about two minutes and press Play again. Until the record changes, any failure opens the old machine again.
+# Players are out for about two minutes; a running game follows by itself. Until the record changes, any failure opens the old machine again.
 set -euo pipefail
 go=0; case ${1:-} in '') ;; --go) go=1;; *) sed -n '3,6s/^# \?//p' "$0" >&2; exit 2;; esac
 F=${D1M_FROM:-}; S=/srv/d1/slots

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Real d1-relay processes over the internet: three players with a game running, Our servers killed under them, then the host.
+"""Real d1-relay processes over the internet: three players with a game running, Our servers killed under them, then the host. Before that Our servers move to another machine, which the website names.
 
     take-over-test.py path/to/d1-relay
 
@@ -11,7 +11,7 @@ release's own start script (Start-D1Session.ps1), with stand-ins for the game an
 The games here are programs that hold a connection to the client's local port for as long as they run and sign in again on it after a loss, and
 the servers answer with who they are and who they were asked by. Needs the internet (the players find each other through iroh's relays).
 Linux (port 443 of a loopback address: as root, or with net.ipv4.ip_unprivileged_port_start=0) and Windows. docs/players-pcs-take-over.md"""
-import hashlib, json, os, re, shutil, socket, subprocess, sys, tempfile, threading, time
+import hashlib, http.server, json, os, re, shutil, socket, subprocess, sys, tempfile, threading, time
 from pathlib import Path
 
 PACE, T0 = 1.0, time.time()
@@ -141,7 +141,7 @@ class Player:
         self.dir.mkdir(exist_ok=True)
         (self.dir / "key").write_text(f"key-of-{name}")
         me = me or INSTALL[0] or [sys.executable, os.path.abspath(__file__), "servers", name, f"127.99.{100 + n}.2", "22000", str(DIR / "doing")]
-        env = {**INSTALL[1], "TAKE_OVER_NAME": name, "D1_DIRECT": "1", "D1_TAKEOVER_DIR": str(self.dir / "take"), "D1_TAKEOVER_SERVE": json.dumps(me if score else []),
+        env = {**INSTALL[1], "TAKE_OVER_NAME": name, "D1_LAUNCHER_RELAY_API": f"http://127.0.0.1:{site.server_port}/", "D1_DIRECT": "1", "D1_TAKEOVER_DIR": str(self.dir / "take"), "D1_TAKEOVER_SERVE": json.dumps(me if score else []),
                "D1_TAKEOVER_PACE": str(int(PACE * 1000)), "D1_TAKEOVER_SCORE": str(score)}
         self.log = self.dir / "client.log"
         self.proc = subprocess.Popen(
@@ -194,10 +194,28 @@ def until(what, ok, most=240 if WINDOWS else 90):
     say("OK " + what)
 
 
+class Site(http.server.BaseHTTPRequestHandler):
+    """The website's /api/tester/relay: where Our servers are, for whoever has a key."""
+    url, asked = "", 0
+
+    def do_GET(self):
+        ok = self.headers["Authorization"].startswith("Bearer key-of-") and self.headers["X-Again"] == "1"
+        Site.asked += 1
+        self.send_response(200 if ok else 401)
+        self.end_headers()
+        self.wfile.write(json.dumps({"relay_url": Site.url} if ok else {}).encode())
+
+    def log_message(self, *_):
+        pass
+
+
+site = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Site)
+threading.Thread(target=site.serve_forever, daemon=True).start()
 INSTALL = windows_install() if WINDOWS else (None, dict(os.environ))
-with socket.socket() as s:
+with socket.socket() as s, socket.socket() as s2:
     s.bind(("127.0.0.1", 0))
-    free = s.getsockname()[1]
+    s2.bind(("127.0.0.1", 0))
+    free, second = s.getsockname()[1], s2.getsockname()[1]
 ours = Ours(free)
 ours.start()
 time.sleep(1)
@@ -210,6 +228,13 @@ try:
     until("each knows the others, and has their own Guardian", lambda: all(
         len(company(p)) == 3 and json.loads((p.dir / "take/guardian.json").read_text())["player"] == p.name if (p.dir / "take/guardian.json").exists() else False for p in players))
     before = {p.name: p.numbers() for p in players}
+
+    ours.kill()
+    Site.url, ours.port, free = f"ws://127.0.0.1:{second}/relay/v1", second, second
+    ours.start()
+    say("Our servers move to another machine")
+    until("all three play there", lambda: all("another machine" in p.log.read_text() and p.on == "ours" for p in players))
+    assert not any("player's PC" in p.log.read_text() for p in players), "a player's PC took over"
 
     ours.kill()
     say("Our servers are killed under the running games")

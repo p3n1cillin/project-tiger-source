@@ -20,8 +20,8 @@ COPIES = Path(os.environ.get('D1W_COPIES', '/srv/d1-copies'))
 TOKEN = Path(os.environ.get('D1W_TOKEN_FILE', '/etc/d1-relay/keys-feed.token'))
 COPY = [sys.executable, str(Path(__file__).resolve().with_name('d1-guardians-copy'))]
 HEALTH = os.environ.get('D1W_HEALTH', 'http://127.0.0.1:8475/healthz')
-# These tell the website what goes on here, so they run on the machine in charge only.
-TIMERS = ('d1-friends-sync.timer', 'd1-guardians-sync.timer', 'd1-status-push.timer')
+# These tell the website what goes on here, or restart sets, so they run on the machine in charge only.
+TIMERS = ('d1-friends-sync.timer', 'd1-guardians-sync.timer', 'd1-recycle-idle.timer', 'd1-status-push.timer')
 OLD_COPY = 600   # seconds the copy may be older than the end of the record
 
 
