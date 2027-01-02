@@ -473,6 +473,8 @@ def clear_way():
     o_warden.set_device_position(1)  # recorded in the Prison of Elders: 14.6 s after the field door, 8 s before the room's own
 
 def enter_field():
+    # ours: in footage of the original he is gone about 15 s after the field door opened; here he hovers at the end of the tunnel for good
+    o_warden.delete_object()
     sleep(2)
     fallen_door.set_device_position(1)
     sleep_until_timeout(pm_fallen.test_any_inside() and pm_fallen.test_all_inside(), 30)

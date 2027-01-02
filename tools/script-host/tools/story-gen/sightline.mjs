@@ -159,8 +159,21 @@ def entered():
         e.obj("taken_fx_object", "shade_spawner_object");
         const comes = echoComes({ squad: "boss_squad", performance: "boss_performance", hopOn: "invulnerability_hop_on", filter: "invulnerability_filter" });
         comes.declare(e);
+        e.decl("objective", "boss_objective");
+        e.decl("squad_member", "boss_squad__boss");
         const fx = ["taken_fx_object.snap_device_position(0.9)", "taken_fx_object.create()", "shade_spawner_object.create()", "shade_spawner_object.set_device_position(0)"];
-        return `${sections(e, { echo: [{ x: fx }, { pw: [/^wave_1_/] }, { pw: [/^wave_2_/] }, { pw: [/^wave_3_/] }, { x: comes.before }, { p: ["boss_squad", /^wave_4_/] }, { x: [...comes.after, "shade_spawner_object.set_device_position(1)"] }, { w: ["boss_squad"] }, { x: ["taken_fx_object.set_device_position(0)"] }] })}
+        return `${sections(e, { echo: [{ x: fx }, { pw: [/^wave_1_/] }, { pw: [/^wave_2_/] }, { pw: [/^wave_3_/] }, { x: [...comes.before, "boss_squad.set_objective(boss_objective)", 'boss_squad.set_task("phase_0")'] }, { p: ["boss_squad", /^wave_4_/] }, { x: [...comes.after, "sc_stages.wake()", "shade_spawner_object.set_device_position(1)"] }, { w: ["boss_squad"] }, { x: ["taken_fx_object.set_device_position(0)"] }] })}
+
+# The content has four orders for him, phase_0 to phase_3 (names found by their hashes): he goes from one to the next as his health
+# falls, where he kept to one place before. The quarters are ours.
+script sc_stages():
+    sleep_until_timeout(boss_squad__boss.is_alive(), 30)
+    sleep_until(echo_done or boss_squad__boss.get_health_fraction() <= 0.75)
+    boss_squad.set_task("phase_1")
+    sleep_until(echo_done or boss_squad__boss.get_health_fraction() <= 0.5)
+    boss_squad.set_task("phase_2")
+    sleep_until(echo_done or boss_squad__boss.get_health_fraction() <= 0.25)
+    boss_squad.set_task("phase_3")
 
 ${comes.script}`;
       },

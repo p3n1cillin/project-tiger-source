@@ -74,6 +74,12 @@ describe("rule name", () => {
     assert.deepEqual(pickNameTask(tasks, "sq_grunts", hash), { index: 1, label: "grunts" });
     assert.equal(pickNameTask(tasks, "sq_unused", hash), undefined);
   });
+  it("writes the number onto the word last: ridgeline_3_a takes ridgeline3, wave_1_a takes wave01", () => {
+    assert.deepEqual(pickNameTask([task("ridgeline2"), task("ridgeline3")], "sq_ridgeline_3_a", hash), { index: 1, label: "ridgeline3" });
+    assert.deepEqual(pickNameTask([task("wave01")], "sq_wave_1_a", hash), { index: 0, label: "wave01" });
+    assert.deepEqual(pickNameTask([task("wave1"), task("wave")], "sq_wave_1", hash), { index: 1, label: "wave" });
+  });
+
   it("tries the plural only when no exact name is there", () => {
     assert.deepEqual(pickNameTask([task("hall_troopers")], "sq_hall_trooper_c", hash), { index: 0, label: "hall_troopers" });
     assert.deepEqual(pickNameTask([task("hall_trooper_as"), task("hall_troopers"), task("hall_trooper")], "sq_hall_trooper_a", hash), { index: 2, label: "hall_trooper" });

@@ -99,30 +99,19 @@ pub fn members(playlist: u32) -> Vec<u32> {
     committed().lists.get(&playlist).map(|(_, list)| list.iter().map(|e| e.activity_hash).collect()).unwrap_or_default()
 }
 
-/// The flags the responder serves for the events that are on at `now` (unix seconds): the Iron Banner's and the seasons'.
+/// The flags the responder serves for what is on at `now` (unix seconds): the Iron Banner's, the seasons', and the week's, by which a
+/// Nightfall list has one strike.
 pub fn event_flags(now: u64) -> Vec<u16> {
-    [d1_bap::iron_banner::flags(now), d1_bap::seasons::flags(now)].concat()
+    let week = d1_bap::modifier_weeks::flags(now as i64).collect();
+    [d1_bap::iron_banner::flags(now), d1_bap::seasons::flags(now), week].concat()
 }
 
-/// The week of `activity` at `now` (unix seconds), where its playlist lists it alone, once for each week: the place of the entry the
-/// content's calendar has on. The Challenge of the Elders (337, 338) is the only one: which bosses it has, and beside them its
-/// modifiers ([`d1_bap::modifier_weeks`]), go by it. The calendar has sixteen weeks; after them it starts over, as a player's guide to
-/// the sixteenth says it did, and as the modifiers do.
+/// The week of `activity` at `now` (unix seconds), where its playlist lists it alone, once for each week: the place of the entry whose
+/// flag is on. The Challenge of the Elders (337, 338) is the only one: which bosses it has goes by it.
 pub fn week(activity: u16, now: i64) -> Option<u32> {
-    let all = committed();
-    let (_, list) = all.lists.values().find(|(_, list)| list.len() > 1 && list.iter().all(|e| e.activity == activity))?;
-    let dated: Vec<(i32, i64, i64)> = list.iter()
-        .filter_map(|e| match e.needs[..] {
-            [(1, flag)] => {
-                let &(from, until) = all.dates.get(&u16::try_from(flag).ok()?)?.first()?;
-                Some((e.place, from as i64, until? as i64))
-            }
-            _ => None,
-        })
-        .collect();
-    let (first, last) = (dated.iter().map(|d| d.1).min()?, dated.iter().map(|d| d.2).max()?);
-    let then = first + (now - first).rem_euclid(last - first);
-    dated.iter().find(|(_, from, until)| (*from..*until).contains(&then)).and_then(|d| u32::try_from(d.0).ok())
+    let (_, list) = committed().lists.values().find(|(_, list)| list.len() > 1 && list.iter().all(|e| e.activity == activity))?;
+    let on: HashSet<u16> = d1_bap::modifier_weeks::flags(now).collect();
+    list.iter().find(|e| !e.needs.is_empty() && holds(&e.needs, &|f| on.contains(&f)) == Some(true)).and_then(|e| u32::try_from(e.place).ok())
 }
 
 impl PlaylistEntries {
@@ -254,11 +243,13 @@ mod tests {
         assert_eq!((week(337, FIRST - 1), week(337, FIRST + 16 * WEEK - 1), week(337, FIRST + 16 * WEEK)), (Some(15), Some(15), Some(0)));
         let modifiers = d1_bap::modifier_weeks::groups().iter().find(|g| g.activities.contains(&333)).expect("its modifiers");
         for day in 0..2 * 16 * 7 {
-            let now = FIRST + 550 * WEEK + day * DAY as i64 + 3600;
+            // From 31 March 2026, before the live game's own weeks in the table (from 29 December 2026; bosses 13 in the first).
+            let now = FIRST + 520 * WEEK + day * DAY as i64 + 3600;
             let w = week(338, now).expect("a week");
             assert_eq!(week(337, now), Some(w));
             assert_eq!(modifiers.flags(now), modifiers.flags(FIRST + i64::from(w) * WEEK), "week {w}");
         }
+        assert_eq!(week(338, 1_798_534_800), Some(13), "Fallen, Hive, Vex");
         assert_eq!((week(131, FIRST), week(275, FIRST)), (None, None), "nothing else has its weeks this way");
     }
 

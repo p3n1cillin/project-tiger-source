@@ -38,25 +38,29 @@ export const spec = {
       comment: `the start (inferred from its number, 01), so once the party is ready the activity goes live here. One objective, pf_obj_cleanse_arc (an incoming and a completion line, no trigger of its own). The ambient squads of the meditation bundle (${MEDITATE}) are placed as it starts, then the three meditation sites in the order of their numbers (ours): at each the site's effect object is created, its dropship squad placed and, once its encounter trigger has fired, its squad placed and fought; each site is done when a player has entered the phase's volume over it (the phase's monitors pm_meditate_volume_1 to 3, bound to _tr_objective_volume_1 to 3 by their numbers, inferred; in game these waits would stall if nobody enters) and its squad is dead. The meditation progress monitors, the respawn squads, the later meditation sequences and the nav points are not written.`,
       objectives: ["pf_obj_cleanse_arc"],
       decls: [
-        ["trigger_volume", "_tr_objective_volume_1"], ["player_monitor", "pm_meditate_volume_1"],
+        ["static_array<nav_point, 3>", "_ap_meditate_sites"], ["trigger_volume", "_tr_objective_volume_1"], ["player_monitor", "pm_meditate_volume_1"],
         ["trigger_volume", "_tr_objective_volume_2"], ["player_monitor", "pm_meditate_volume_2"],
         ["trigger_volume", "_tr_objective_volume_3"], ["player_monitor", "pm_meditate_volume_3"],
       ],
       encs: [MEDITATE],
       body: `${READY}
 pf_obj_cleanse_arc.announce()
+pf_obj_cleanse_arc._player_objective.nav_point_activate(_ap_meditate_sites[0])  # the place to stand in, one after the other (ours)
 ${MEDITATE}.begin_ambient()
 ${MEDITATE}.begin_site1()
 sleep_until(pm_meditate_volume_1.test_any_inside())
 sleep_until(${MEDITATE}.site1_cleared())
 ${MEDITATE}.begin_site2()
+pf_obj_cleanse_arc._player_objective.nav_point_activate(_ap_meditate_sites[1])
 # or somebody has been there already: who ran through before this wait is not asked to come back (ours)
 sleep_until(pm_meditate_volume_2.was_entered() or pm_meditate_volume_2.test_any_inside())
 sleep_until(${MEDITATE}.site2_cleared())
 ${MEDITATE}.begin_site3()
+pf_obj_cleanse_arc._player_objective.nav_point_activate(_ap_meditate_sites[2])
 # or somebody has been there already: who ran through before this wait is not asked to come back (ours)
 sleep_until(pm_meditate_volume_3.was_entered() or pm_meditate_volume_3.test_any_inside())
 sleep_until(${MEDITATE}.site3_cleared())
+pf_obj_cleanse_arc._player_objective.nav_point_clear()
 pf_obj_cleanse_arc.finish()`,
     },
     {

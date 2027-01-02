@@ -63,6 +63,7 @@ cargo run --manifest-path ps4/d1-server/Cargo.toml --bin d1-responder -- --knobs
 | `D1_ACTIVITY_FOLLOW_FILE` | `<unset>` | write each kind-4 matchmaking request's activity hash here (read by the Activity Host) |
 | `D1_UNLOCK_CLOCK` | `<unset>` | ⭐ the unlock schedule clock in 0x80801941 field [1] on BOTH 503 and 205: `now` = the present Unix seconds each time, which the ammo syntheses' cooldown needs too; a decimal integer = that Unix-seconds value; unset/empty/0 = off (bodies as before). Dated flags (435 TTK, 128 VoG) apply only when the clock is sent. Not applied to D1_503_RAW/D1_205_RAW |
 | `D1_MODIFIER_FLAGS` | `0` | 1 = the unlock flags of the week's modifiers are served besides, so the Director's cards list them (Nightfall, Heroic strikes, ...; ps4/fixtures/56578/activities/modifier-weeks.tsv); D1_AH_CONTENT_OPTIONS puts them in force |
+| `D1_LIVE_WEEKS` | `<unset>` | a newer live-weeks.tsv (ps4/fixtures/56578/activities): its weeks go before the built-in ones, in the responder and the activity host; read again every minute, so a running server takes up a new week; a missing or invalid file changes nothing |
 | `D1_UNLOCK_FLAGS` | `<unset>` | ⭐ unlock-flag INDICES (<= 50) served on BOTH 503 and 205, decoded back before use |
 | `D1_504_RAW` | `<unset>` | 504 login_character body override |
 | `D1_701_RAW` | `<unset>` | 701 body override |
@@ -190,6 +191,10 @@ cargo run --manifest-path ps4/d1-server/Cargo.toml --bin d1-responder -- --knobs
 | `D1_CHAT_VOUCHED` | `0` | with D1_CHAT: 1 = only connections the relay vouches for may chat (set for the hosted shared sets) |
 | `D1_CHAT_ROLES` | `<unset>` | with D1_CHAT: TSV tester<TAB>title<TAB>admin 0\|1, read again as it changes; only for connections the relay vouches for |
 | `D1_CHAT_SEAT_BIND` | `<unset>` | with D1_CHAT: a loopback address:port serving the web API for the relay's vouched connections; unset: no fireteam chat |
+| `D1_TIM_BIND` | `<unset>` | a loopback address:port serving TIM (read, move, equip, lock; nothing is ever given) to the relay's vouched connections; unset: no TIM |
+| `D1_TIM_SECRET_FILE` | `<unset>` | with D1_TIM_BIND: the file with the set's secret, which the relay sends before each connection |
+| `D1_TIM_PAGE` | `<unset>` | with D1_TIM_BIND: the folder of the built page (tools/tim/build.py) |
+| `D1_TIM_NAMES` | `<unset>` | with D1_TIM_BIND: the folder of the public item definitions (tools/item_manager/manifest_fetch.py) |
 | `D1_CHAT_SECRET_FILE` | `<unset>` | with D1_CHAT: the file with the set's secret, which shadnet-server and the relay send; needed with D1_CHAT_VOUCHED |
 | `D1_CHAT_STATE` | `<unset>` | with D1_CHAT: JSON file keeping mutes across restarts |
 | `D1_CHAT_REPORTS` | `<unset>` | with D1_CHAT: folder /report writes to (at most 200 files); unset: no reports |

@@ -15,7 +15,9 @@
 //!   offending stream. The session as a whole may hold `session_cap` inbound bytes, beyond which
 //!   it is closed.
 
+use crate::direct::Way;
 use crate::frame::{Frame, MAX_DATA, MAX_PEER_DATA, ST_FAILED, ST_NOT_ALLOWED, ST_OK, ST_TOO_MANY, T_DATA};
+use crate::measure::Measure;
 use crate::peer::{Dir, PeerCounts, PeerLink};
 use crate::ports::Allowlist;
 use crate::status::Dialed;
@@ -71,7 +73,7 @@ pub const HIGH_WATER: usize = 1 << 20;
 pub const LOW_WATER: usize = 256 << 10;
 pub const MAX_STREAMS: usize = 256;
 pub const MAX_FLOWS: usize = 64;
-pub const PING_EVERY: Duration = Duration::from_secs(15);
+pub const PING_EVERY: Duration = Duration::from_secs(5);
 pub const DEAD_AFTER: Duration = Duration::from_secs(45);
 pub const UDP_IDLE: Duration = Duration::from_secs(120);
 /// Pings answered per second; the excess is dropped.
@@ -134,6 +136,8 @@ pub enum End {
 #[derive(Clone)]
 pub struct OutQueue {
     tx: mpsc::UnboundedSender<Vec<u8>>,
+    /// PEER frames: sent before whatever else waits, as one that comes late is worth nothing.
+    first: mpsc::UnboundedSender<Vec<u8>>,
     queued: Arc<AtomicUsize>,
     notify: Arc<Notify>,
     overflow: Arc<AtomicBool>,
@@ -144,6 +148,7 @@ pub struct OutQueue {
 
 pub struct OutRx {
     rx: mpsc::UnboundedReceiver<Vec<u8>>,
+    first: mpsc::UnboundedReceiver<Vec<u8>>,
     queued: Arc<AtomicUsize>,
     notify: Arc<Notify>,
 }
@@ -154,24 +159,30 @@ pub fn out_queue() -> (OutQueue, OutRx) {
 
 pub fn out_queue_with_cap(hard_cap: usize) -> (OutQueue, OutRx) {
     let (tx, rx) = mpsc::unbounded_channel();
+    let (first, first_rx) = mpsc::unbounded_channel();
     let queued = Arc::new(AtomicUsize::new(0));
     let notify = Arc::new(Notify::new());
     (
         OutQueue {
             tx,
+            first,
             queued: queued.clone(),
             notify: notify.clone(),
             overflow: Arc::new(AtomicBool::new(false)),
             hard_cap,
             counts: Arc::default(),
         },
-        OutRx { rx, queued, notify },
+        OutRx { rx, first: first_rx, queued, notify },
     )
 }
 
 impl OutRx {
     pub async fn recv(&mut self) -> Option<Vec<u8>> {
-        let b = self.rx.recv().await?;
+        let b = tokio::select! {
+            biased;
+            Some(b) = self.first.recv() => b,
+            b = self.rx.recv() => b?,
+        };
         self.queued.fetch_sub(b.len(), Ordering::Relaxed);
         self.notify.notify_waiters();
         Some(b)
@@ -179,7 +190,7 @@ impl OutRx {
 }
 
 impl OutQueue {
-    fn push(&self, b: Vec<u8>) {
+    fn push(&self, tx: &mpsc::UnboundedSender<Vec<u8>>, b: Vec<u8>) {
         if self.overflow.load(Ordering::Relaxed) {
             return; // the session is being closed; stop growing the queue
         }
@@ -187,11 +198,11 @@ impl OutQueue {
         if now > self.hard_cap {
             self.overflow.store(true, Ordering::Relaxed);
         }
-        let _ = self.tx.send(b);
+        let _ = tx.send(b);
     }
 
     pub fn send(&self, f: &Frame) {
-        self.push(f.encode());
+        self.push(if matches!(f, Frame::Peer { .. }) { &self.first } else { &self.tx }, f.encode());
     }
 
     pub fn send_data(&self, id: u32, data: &[u8]) {
@@ -199,7 +210,7 @@ impl OutQueue {
         v.push(T_DATA);
         v.extend_from_slice(&id.to_be_bytes());
         v.extend_from_slice(data);
-        self.push(v);
+        self.push(&self.tx, v);
     }
 
     pub fn queued(&self) -> usize {
@@ -327,6 +338,8 @@ pub struct Mux {
     state: Mutex<State>,
     /// Server: what this session is connected to (the Discord status, [`crate::status`]).
     pub dialed: Arc<Dialed>,
+    /// Server: how well this player is connected ([`crate::measure`]).
+    pub measure: Arc<Measure>,
     /// Client: where a STATUS frame goes. Unset: it is ignored.
     pub on_status: OnceLock<Arc<dyn Fn(&[u8]) + Send + Sync>>,
     /// Client: where COMPANY and GUARDIAN frames go.
@@ -399,9 +412,11 @@ impl Mux {
                 item_opens: VecDeque::new(),
             }),
             dialed: Arc::default(),
+            measure: Arc::default(),
             on_status: OnceLock::new(),
             take_over: OnceLock::new(),
         });
+        mux.measure.name(mux.short_id());
         match &mux.peer {
             Some(PeerLink::Server { n, .. }) => mux.out.counts.name(mux.short_id(), *n),
             Some(PeerLink::Client(ps, _)) => mux.out.counts.name(mux.short_id(), ps.me),
@@ -422,6 +437,7 @@ impl Mux {
     /// Abort every stream task and flow and refuse new ones. Local sockets close as tasks drop.
     pub fn shutdown(&self) {
         self.out.counts.end();
+        self.measure.end();
         let mut st = self.state.lock().unwrap();
         st.closed = true;
         st.streams.clear();
@@ -435,6 +451,13 @@ impl Mux {
         }
         st.flow_keys.clear();
         st.items.clear();
+    }
+
+    /// Client: what it has to say of its direct connections, for the server's log.
+    fn links(&self) -> Option<Vec<u8>> {
+        let Some(PeerLink::Client(_, Some(d))) = &self.peer else { return None };
+        let links = d.links();
+        (!links.is_empty()).then(|| serde_json::to_vec(&serde_json::json!({ "links": links })).unwrap_or_default())
     }
 
     /// The session's short id for logs (the label is `tester/session` on a server).
@@ -606,9 +629,13 @@ impl Mux {
         let h = tokio::spawn(async move {
             let connect = async {
                 if let Some((seat_addr, line)) = seat {
-                    if let Ok(mut s) = TcpStream::connect(seat_addr).await {
-                        s.write_all(line.as_bytes()).await?;
-                        return Ok(s);
+                    match TcpStream::connect(seat_addr).await {
+                        Ok(mut s) => {
+                            s.write_all(line.as_bytes()).await?;
+                            return Ok(s);
+                        }
+                        Err(e) if items => return Err(e),
+                        Err(_) => {}
                     }
                 }
                 TcpStream::connect(addr).await
@@ -683,7 +710,13 @@ impl Mux {
             return Ok(());
         }
         let addr = targets.addr(1, port);
-        self.spawn_connect(&mut st, id, addr, 0, true, None);
+        // A set several players share is told whose connection it is; one it cannot be told is nobody's and is not opened.
+        let seat = self.seat.get().map(|line| (addr, line.clone()));
+        if self.peer.is_some() && seat.is_none() {
+            self.out.send(&Frame::OpenResult { id, status: ST_NOT_ALLOWED });
+            return Ok(());
+        }
+        self.spawn_connect(&mut st, id, addr, 0, true, seat);
         Ok(())
     }
 
@@ -727,8 +760,9 @@ impl Mux {
 
     /// Client: a datagram from this PC's game for player `dst`, sent from its port `sport` to `port`.
     pub fn client_peer(&self, dst: u8, sport: u16, port: u16, data: &[u8]) {
-        if matches!(&self.peer, Some(PeerLink::Client(_, Some(d))) if d.send(dst, sport, port, data)) {
-            return;
+        // Both ways at once: the first copy counts, the other is dropped there (`Direct::first`).
+        if let Some(PeerLink::Client(_, Some(d))) = &self.peer {
+            d.send(dst, sport, port, data);
         }
         // UDP is lossy: shed rather than wait
         let kept = if data.len() > MAX_PEER_DATA {
@@ -872,7 +906,7 @@ impl Mux {
     fn handle(self: &Arc<Self>, f: Frame) -> Result<(), End> {
         match (&self.side, f) {
             (_, Frame::Ping(n)) => self.out.send(&Frame::Pong(n)),
-            (_, Frame::Pong(_)) => {}
+            (_, Frame::Pong(_)) => {} // `run` takes it
             (Side::Server(t), Frame::OpenTcp { id, role, port }) => {
                 return self.server_open_tcp(t, id, role, port);
             }
@@ -922,6 +956,7 @@ impl Mux {
             }
             (_, Frame::Peer { peer, sport, port, data }) => match (&self.side, &self.peer) {
                 (Side::Server(_), Some(PeerLink::Server { hub, n, token })) => hub.route(*n, *token, peer, sport, port, data),
+                (Side::Client, Some(PeerLink::Client(_, Some(d)))) if !d.first(Way::Relay, peer, sport, port, &data) => {}
                 (Side::Client, Some(PeerLink::Client(ps, _))) => self.out.counts.count(Dir::Received, ps.deliver(peer, sport, port, &data)),
                 _ => {}
             },
@@ -947,7 +982,10 @@ impl Mux {
             }
             (Side::Server(_), Frame::Company(json)) => {
                 if let (Some(PeerLink::Server { hub, n, token }), Ok(v)) = (&self.peer, serde_json::from_slice::<serde_json::Value>(&json)) {
-                    hub.score(*n, *token, v["score"].as_u64().unwrap_or(0));
+                    if let Some(score) = v["score"].as_u64() {
+                        hub.score(*n, *token, score);
+                    }
+                    self.measure.links(&v["links"]);
                 }
             }
             (Side::Server(_), Frame::Status(_) | Frame::Ways(_) | Frame::Guardian { .. }) => return Err(End::Protocol("STATUS, WAYS or GUARDIAN sent to a server".into())),
@@ -986,6 +1024,7 @@ impl Mux {
                                 pings += 1;
                                 pings > PINGS_PER_SEC
                             } => {}
+                            Ok(Frame::Pong(n)) => self.measure.trip((started.elapsed().as_millis() as u64).saturating_sub(n)),
                             Ok(Frame::Data { id, data }) => {
                                 if let Err(e) = self.data_frame(id, data).await { return e }
                             }
@@ -996,7 +1035,8 @@ impl Mux {
                         }
                     }
                 },
-                _ = tick.tick() => {
+                due = tick.tick() => {
+                    self.measure.late(due.elapsed());
                     if self.out.overflowed() {
                         return End::Overload("outgoing queue over the hard cap".into());
                     }
@@ -1006,6 +1046,9 @@ impl Mux {
                     if last_ping.elapsed() >= PING_EVERY {
                         last_ping = Instant::now();
                         self.out.send(&Frame::Ping(started.elapsed().as_millis() as u64));
+                        if let Some(links) = self.links() {
+                            self.out.send(&Frame::Company(links));
+                        }
                     }
                     self.sweep_flows();
                 }
@@ -1023,6 +1066,23 @@ mod tests {
         let addr = l.local_addr().unwrap();
         let (a, b) = tokio::join!(TcpStream::connect(addr), l.accept());
         (a.unwrap(), b.unwrap().0)
+    }
+
+    #[tokio::test]
+    async fn what_the_games_say_to_each_other_passes_what_waits() {
+        let (out, mut rx) = out_queue();
+        for _ in 0..8 {
+            out.send_data(1, &[0; MAX_DATA]);
+        }
+        let peer = Frame::Peer { peer: 2, sport: 2001, port: 2001, data: b"now".to_vec() };
+        out.send(&peer);
+        assert_eq!(Frame::decode(&rx.recv().await.unwrap()).unwrap(), peer);
+        for _ in 0..8 {
+            assert!(matches!(Frame::decode(&rx.recv().await.unwrap()).unwrap(), Frame::Data { .. }));
+        }
+        assert_eq!(out.queued(), 0);
+        drop(out);
+        assert!(rx.recv().await.is_none());
     }
 
     /// A client mux that was told the server offers items, with one items stream (id 1) open to a fake program.

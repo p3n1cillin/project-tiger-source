@@ -1413,6 +1413,9 @@ const ACTOR_MAX_ATOMS: usize = 32;
 const ACTOR_DROP: usize = 0x8C0;
 const ACTOR_DROP_SQUADS: usize = 8;
 const ACTOR_DROP_ID: usize = 0x904;
+/// Which of the three lists of a member's characters the client takes (56578 `0x105bf0`, `0x1798b3`): 0 the normal one, 1 the hard
+/// one (Crota's End: the cursed Thrall, the sword Knights and the Ogres are majors in it), 2 a third, nearly always as the second.
+const SQUAD_VERSION: usize = 0x40;
 /// How a squad comes into the world, for the squad row's `+0x75` and a named member's `+5` (56578 `0x102c10`, `0x104380`):
 /// 0 placed, 2 respawned or let go by its carrier, 3 a carrier has it and the client makes no body of it by itself.
 const SPAWN_MODE: &str = "spawnMode";
@@ -1659,6 +1662,9 @@ pub struct RowEncoders {
     rows_wanted: (bool, bool),
     rows_activities: Vec<u32>,
     rows_everywhere: bool,
+    /// `D1_AH_SCRIPTS_HARD_ACTIVITIES=16,620`: here every squad comes in its hard version, and whether this run is one.
+    hard_activities: Vec<u32>,
+    hard: bool,
     /// `D1_AH_OBJECTIVE_NO_NAV=1`: objectives go out without their nav point (the null reference, as an objective with no
     /// navPoints does). An objective naming a nav point is followed within about a second by the client's crash at
     /// eboot+0x3458d3 (a slice-set registry slot with handle -1) on three Venus missions (#805); with no nav point it is not.
@@ -1756,6 +1762,8 @@ impl RowEncoders {
             rows_wanted: (knob("D1_AH_SCRIPTS_SQUAD_GENERATION"), knob("D1_AH_SCRIPTS_HOP_ONS")),
             rows_everywhere: rows_everywhere_knob(),
             rows_activities: activity_list(std::env::var("D1_AH_SCRIPTS_ROWS_ACTIVITIES").ok().as_deref()),
+            hard_activities: activity_list(std::env::var("D1_AH_SCRIPTS_HARD_ACTIVITIES").ok().as_deref()),
+            hard: false,
             objective_no_nav: std::env::var("D1_AH_OBJECTIVE_NO_NAV").is_ok_and(|v| v.trim() == "1"),
             no_nav_all: std::env::var("D1_AH_OBJECTIVE_NO_NAV").is_ok_and(|v| v.trim() == "1"),
             no_nav_activities: activity_list(std::env::var("D1_AH_OBJECTIVE_NO_NAV_ACTIVITIES").ok().as_deref()),
@@ -1902,6 +1910,7 @@ impl RowEncoders {
         let here = self.rows_hold(activity);
         (self.squad_generation, self.hop_ons) = (self.rows_wanted.0 && here, self.rows_wanted.1 && here);
         self.object_countdown = self.countdown_wanted || self.rows();
+        self.hard = self.hard_activities.contains(&activity);
         self.objective_no_nav = self.no_nav_all || self.no_nav_activities.contains(&activity);
         self.objective_no_nav
     }
@@ -2251,6 +2260,7 @@ impl RowEncoders {
                 // placement was 1 (hangar, 866 s), BullShcript's place() wave 0: generation =
                 // wave + 1.
                 put_u32(&mut image, 0x44, (wave + 1) as u32);
+                image[SQUAD_VERSION] = u8::from(self.hard);
                 let (mut emptied, mut widest, mut fallen) = (false, 0, Vec::new());
                 if self.leaves() {
                     let all = self.squad_generation;
@@ -4282,6 +4292,19 @@ mod hop_on_tests {
         with["drop"] = json!({"id": 3, "squads": [item(KIND_SQUAD, 14)]});
         let i = image(&mut e, KIND_SQUAD, "squad", with);
         assert_eq!((u32_at(&i, 0x58), i[0x5C], i16::from_le_bytes([i[0x5E], i[0x5F]]), u32_at(&i, 0x70)), (Some(7), KIND_SQUAD, 14, Some(3)));
+    }
+
+    /// A hard raid asks for the hard version of every enemy, the normal one for none.
+    #[test]
+    fn a_hard_activity_takes_the_squads_hard_version() {
+        let mut e = RowEncoders::new();
+        e.hard_activities = vec![16];
+        let state = json!({"wave": 0, "roster": [2], "bodies": 2, "placedAt": 5});
+        let version = |e: &mut RowEncoders, activity: u32| {
+            e.for_activity(activity);
+            image(e, KIND_SQUAD, "squad", state.clone())[SQUAD_VERSION]
+        };
+        assert_eq!((version(&mut e, 15), version(&mut e, 16), version(&mut e, 15)), (0, 1, 0));
     }
 
     /// A zone names the filter that says who counts; a trigger group the volume its script bound it to.

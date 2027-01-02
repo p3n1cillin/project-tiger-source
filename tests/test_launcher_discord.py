@@ -39,7 +39,7 @@ def knobs(script, env, session="orbit", activity="", tsv=TSV):
 class Knobs(unittest.TestCase):
     def test_on_by_default_with_the_state_named_after_the_session(self):
         for script in SCRIPTS:
-            for session, state in (("orbit", "In orbit"), ("together", "In orbit"), ("test-together", "In orbit"), ("tower", "The Tower"),
+            for session, state in (("orbit", "In orbit"), ("together", "In orbit"), ("tower", "The Tower"),
                                    ("mission1", "A Guardian Rises")):
                 self.assertEqual(knobs(script, {}, session), ("1", state), (script, session))
 
@@ -113,6 +113,9 @@ class HostedStatus(unittest.TestCase):
             self.assertNotIn(word, relay)
         session = (ROOT / "tools" / "launcher" / "Start-D1Session.ps1").read_text(encoding="utf-8")
         self.assertIn("$env_['D1_DISCORD_STATUS_FILE'] = $statusFilePath", session)
+        # no emulator has this one: as a knob the profile dropped it, and no Windows player was ever connected directly (until 0.1.49)
+        self.assertIn("$env:D1_DIRECT = if ($own['D1_LAUNCHER_DIRECT'] -eq '0') { '0' } else { '1' }", session)
+        self.assertNotIn("$knobs['D1_DIRECT']", session)
 
 
 class Setting(unittest.TestCase):

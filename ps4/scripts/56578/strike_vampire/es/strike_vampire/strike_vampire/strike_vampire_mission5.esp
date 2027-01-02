@@ -6,6 +6,7 @@
 # Phase 5, phase_moonbay_tank: the tank and its drop.
 
 strike_vampire_objective kill_tank_generic_objective
+nav_point bay_nav_point
 object bay_entrance_door_object
 object bay_exit_door_object
 encounter_handle bundle_9f24395b
@@ -20,8 +21,10 @@ script main():
     bay_entrance_door_object.set_device_position(1)
     bay_exit_door_object.create()
     kill_tank_generic_objective.announce()
+    kill_tank_generic_objective._player_objective.nav_point_activate(bay_nav_point)  # waypoint: by analogy (ours)
     bundle_9f24395b.begin_tank()
     sleep_until(bundle_9f24395b.tank_cleared())
+    kill_tank_generic_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     kill_tank_generic_objective.finish()
     bay_exit_door_object.set_device_position(1)
 

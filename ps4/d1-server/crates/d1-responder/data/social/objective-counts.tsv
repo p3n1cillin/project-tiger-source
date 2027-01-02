@@ -616,8 +616,10 @@ objective	event	where	text
 285203299	encounter:aksis	*	SIVA Control Grids from the raid's leaders (one each, ours)
 3563336721	medal:patrol_kill	*	A Lay of the Land: a patrol of each type
 4231055974	medal:patrol_collect	*	A Lay of the Land: a patrol of each type
-3284901427	medal:patrol_survey	*	A Lay of the Land: a patrol of each type
-2543452877	medal:patrol_scan	*	A Lay of the Land: a patrol of each type
+3284901427	medal:patrol_survey	*	A Lay of the Land: a scan or a survey ("Survey a Location" and "Scout an Area": which is which is not known)
+3284901427	medal:patrol_scan	*	A Lay of the Land: a scan or a survey ("Survey a Location" and "Scout an Area": which is which is not known)
+2543452877	medal:patrol_scan	*	A Lay of the Land: a scan or a survey ("Survey a Location" and "Scout an Area": which is which is not known)
+2543452877	medal:patrol_survey	*	A Lay of the Land: a scan or a survey ("Survey a Location" and "Scout an Area": which is which is not known)
 796869464	medal:patrol_vip	*	A Lay of the Land: a patrol of each type
 1820208222	medal:patrol_vip	3393213630	Remnants of Darkness: high-value targets
 11751138	medal:patrol_vip	4233735899	Remnants of Darkness: high-value targets

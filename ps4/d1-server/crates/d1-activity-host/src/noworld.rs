@@ -229,8 +229,8 @@ pub fn strike_playlists_on() -> bool {
 }
 
 /// Each playlist of the client's own `lists` that names no world itself -> the activities it can be served as, in the client's
-/// order. A member needs a world, a weight and its flags; where no member's flags are set, all count (a Nightfall's flag is its
-/// week's, which the host does not know). One per world, and only worlds in `scripted` unless the playlist has none. The
+/// order. A member needs a world, a weight and its flags; where no member's flags are set, all count. A Nightfall has its
+/// week's strike. One per world, and only worlds in `scripted` unless the playlist has none. The
 /// Crucible's playlists are left out: they pick a map and a mode.
 ///
 /// The Tower's names the ordinary Tower itself, and is here only while a seasonal event's entry holds. Ours: of two events at a
@@ -331,7 +331,12 @@ mod tests {
         assert_eq!((&lists[&0x53B8_CF38][..], &of("arena_champion=x", &[])[&0x53B8_CF38][..]), (&[335, 336][..], &[335][..]));
         assert_eq!((&lists[&0xF790_34A8][..], &lists[&0x63C6_2A1A][..]), (&[337][..], &[338][..]));
         // A Nightfall is a week's; a strike list holds a strike once, Echo Chamber only where it is owned.
-        assert_eq!((lists[&0x4D11_B2E4].len(), lists[&0x5A75_F57D].len(), of("", &[833])[&0x5A75_F57D].len()), (16, 14, 15));
+        assert_eq!((lists[&0x4D11_B2E4].len(), lists[&0x5A75_F57D].len(), of("", &[833])[&0x5A75_F57D].len()), (1, 14, 15));
+        let nightfall = |now| {
+            let lists = PlaylistEntries::parse(&entries, &flags, &|_| true, HashSet::new()).unwrap();
+            strike_playlists_from(&root.join("worlds"), &lists, "", now).unwrap()[&0xA085_18F5].clone()
+        };
+        assert_eq!((nightfall(1_798_534_800), nightfall(1_799_139_600)), (vec![565], vec![504]), "The Nexus, then The Abomination Heist");
         assert!(!lists.contains_key(&0x8AE8_DA69), "the Tower has a world of its own");
         // Each event's Tower, and the Festival's Iron Temple.
         for (flags, tower) in [(&[6733][..], 3), (&[392], 4), (&[4147], 6), (&[6516], 7), (&[392, 6516], 7)] {

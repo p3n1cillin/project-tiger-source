@@ -14,6 +14,7 @@
 # (pm_dig_site) and the action point are not written.
 
 quest_rock_objective pf_obj_find_sunbreakers
+nav_point ap_apex
 trigger_volume tv_apex
 player_monitor pm_apex bind(tv_apex)
 encounter_handle bundle_ff87b71e
@@ -24,9 +25,11 @@ script complete(): pass
 
 script main():
     pf_obj_find_sunbreakers.announce()
+    pf_obj_find_sunbreakers._player_objective.nav_point_activate(ap_apex)  # waypoint: by analogy (ours)
     bundle_ff87b71e.begin_approach()
     sleep_until(pm_apex.was_entered() or pm_apex.test_any_inside())
     sleep_until(bundle_ff87b71e.approach_cleared())
+    pf_obj_find_sunbreakers._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     pf_obj_find_sunbreakers.finish()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)

@@ -13,6 +13,7 @@
 # here and 0.9 s after a change of the same light in The First Firewall.
 
 act_cosmo_m6_rasputin_objective sp_objective_kill
+nav_point np_core
 location rasputin
 encounter_handle enc_rasputin_m6
 encounter_handle bundle_ef78ad7a  # recorded sequences
@@ -25,9 +26,11 @@ script main():
     enc_rasputin_m6.make_recorded_3()
     enc_rasputin_m6.alarm_lights()
     sp_objective_kill.announce()
+    sp_objective_kill._player_objective.nav_point_activate(np_core)  # waypoint: by analogy (ours)
     enc_rasputin_m6.open_doors()  # stand-in (ours): opened when the area's objective starts
     enc_rasputin_m6.begin_boss()
     sleep_until(enc_rasputin_m6.boss_cleared())
+    sp_objective_kill._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     sp_objective_kill.finish()
     enc_rasputin_m6.open_recorded_3()
 

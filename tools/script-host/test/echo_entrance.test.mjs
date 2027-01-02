@@ -32,8 +32,11 @@ const SCENES = [
 const ENTRANCE = 0xf1fd5203;
 const skip = !findBullshcript() ? "no built BullShcript checkout" : ![...WORLDS, ...SCENES].every((w) => bundlesPathFor(w.world, process.env)) ? "no content export (set D1_BUNDLES_DIR)" : false;
 
+const rowsOf = (w) => readBundlesFile(bundlesPathFor(w.world, process.env)).bundles.find((b) => b.bundle >>> 0 === w.bundle).rows;
+
 // [second, what]: "comes" (the squad is placed), "entrance", "on" and "off" (the hop-on), "done". `wipeAfter`: seconds after he first comes.
-async function play(w, { wipeAfter, seconds = 500 } = {}) {
+// `healths`: what is left of him, one each ten seconds after he came; `tasks`: the orders he got.
+async function play(w, { wipeAfter, seconds = 500, healths = [] } = {}) {
   process.env.D1_AH_SCRIPTS_HOP_ONS = "1"; // as on our servers: without the row settings a performance's second name does not go out
   const bs = await loadBullshcript();
   const bundles = readBundlesFile(bundlesPathFor(w.world, process.env));
@@ -46,6 +49,7 @@ async function play(w, { wipeAfter, seconds = 500 } = {}) {
   assert.deepEqual(session.loaded().compile_errors, []);
   const client = clientReporter(session, bundles, { fall: 30 });
   const events = [];
+  const tasks = [];
   let now = 0, placed, filter, scene;
   const typeId = { hopOn: 24, machine: 40, objectFilter: 33, squad: 1 };
   const take = (out) => {
@@ -55,6 +59,7 @@ async function play(w, { wipeAfter, seconds = 500 } = {}) {
       for (const c of m.type === "rows" ? m.changes : []) {
         if (c.item.bundle >>> 0 !== w.bundle) continue;
         const name = rows.find((r) => r.typeId === typeId[c.kind] && r.typeIndex === c.item.typeIndex)?.name;
+        if (name === w.squad && c.state.task !== undefined && c.state.task !== tasks.at(-1)) tasks.push(c.state.task);
         if (name === w.hopOn) events.push([now, c.state.filter ? "on" : "off"]);
         if (name === w.filter) filter = c.state;
         if (name === w.performance && c.state.performance?.generation !== scene) {
@@ -76,15 +81,23 @@ async function play(w, { wipeAfter, seconds = 500 } = {}) {
     now = i / session.tickHz;
     take(session.handle({ now: i, type: "tick" }));
     const first = events.find((e) => e[1] === "comes");
+    const hurt = first ? healths[(now - first[0]) / 10 - 1] : undefined;
+    if (hurt !== undefined) take(session.handle({ type: "actor_health", bundle: w.bundle, type_index: rows.find((r) => r.name === `${w.squad}__boss`).typeIndex, fraction: hurt }));
     if (wipeAfter !== undefined && first && wipeAt === undefined && now >= first[0] + wipeAfter) {
       wipeAt = now;
       take([...session.handle({ type: "hard_wipe" }), ...session.handle({ key: "0", type: "player_spawned" })]);
     }
   }
-  return { at: (what) => events.filter((e) => e[1] === what).map((e) => e[0]), filter, wipeAt };
+  return { at: (what) => events.filter((e) => e[1] === what).map((e) => e[0]), filter, tasks, wipeAt };
 }
 
 describe("the Echo of Oryx comes in", { skip }, () => {
+  it("quest_sightline: each quarter of his health gives him his next order, phase_0 to phase_3", async () => {
+    const w = WORLDS.find((x) => x.world === "quest_sightline");
+    const tasks = rowsOf(w).find((r) => r.name === "boss_objective").tasks.map((t) => t.name >>> 0);
+    const { fnv1 } = (await loadBullshcript()).api;
+    assert.deepEqual((await play(w, { healths: [1, 0.7, 0.45, 0.2] })).tasks, [0, 1, 2, 3].map((n) => tasks.indexOf(fnv1(`phase_${n}`) >>> 0)));
+  });
   for (const w of WORLDS) {
     it(`${w.world}: with his entrance, out of reach for five seconds`, async () => {
       const run = await play(w);

@@ -101,9 +101,11 @@ the Sleeper Simulant) and 4768 (its core): in the list of 50 they stayed on unti
 
 ## The week's modifiers
 
-With `D1_MODIFIER_FLAGS=1` the responder adds the flags of the week's modifiers (Nightfall 3410 to 3435, 5766, 5767, 7161,
-7162; Heroic strikes 3436 to 3453; weekly story 6832 to 6849; Challenge of the Elders 5478 to 5495), so that the Director's
-cards list them. The container holds 50 flags. Where they don't all fit, with the clock served (`D1_UNLOCK_CLOCK`), the flags the client's own
+With `D1_MODIFIER_FLAGS=1` the responder adds the flags of the week as the live game has it (`activities/live-weeks.tsv`): the modifiers
+(Nightfall 3417 to 3435, 7161, 7162; Heroic strikes 3436 to 3453; weekly story 6832 to 6849; Challenge of the Elders 5478 to
+5495), the Nightfall's strike (3461 to 3471, 5496, 5639, 5732 to 5736, 6550 to 6552), the Elders' bosses (5452 to 5477), the story
+list (6852 to 6856), the featured raid (6921 to 6924) and the weekly Crucible playlist (5806, 5812, 5859, 5862, 5884), so that the
+Director's cards list them. The container holds 50 flags. Where they don't all fit, with the clock served (`D1_UNLOCK_CLOCK`), the flags the client's own
 schedule leaves on for good (419, 433, 440 and 5998 of the default list) are left out to make room, and a group that does not
 fit whole is not shown. See [the modifiers note](../notes/ps4-56578-modifiers-2026-12-28.md).
 

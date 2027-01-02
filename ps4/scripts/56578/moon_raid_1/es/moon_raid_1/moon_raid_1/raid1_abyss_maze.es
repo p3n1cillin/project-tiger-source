@@ -65,16 +65,18 @@ object o_darkness_snare_protection
 static_array<object, 6> o_darkness_snare_protection_bridge
 hop_on ho_darkness_snare
 object_filter of_darkness_snare
+object_filter of_cleared        # never filled
 sequence au_hive_wave_announce
 encounter_handle moon_raid_1_audio
 int first_knight_seconds = 22    # after the Abyss starts, in one run of the original; no trigger is seen
 int second_knight_seconds = 52   # after the first
-int refill_seconds = 5           # thrall keep coming, on the way and as the bridge builds: ours, as are the counts
+int gone_seconds = 3             # a group none of whom is counted may still stand: the client's count falls to 0 for a moment
 int crowded = 24                 # no more of them while so many stand: the client has room for 40 units (see the README)
 int finale_knight_seconds = 25   # from the first two knights at the plate to the next
 int latest = -1                  # the three places the party reached last
 int before = -1
 int earlier = -1
+int level = -1                   # the level it is on
 bool bridge_stands = false
 moon_raid_1_abyss_sigil finale_sigil
 trigger_volume tv_bridge
@@ -127,7 +129,7 @@ script ss_abyss():
         sq_thrall[i].set_objective(obj_grid)
     for sq in sq_thrall_triggered:
         sq.set_objective(obj_grid)
-    # the tasks by their names in the content: knights_0 and _1, ogres_nearside, finale_wizards0 and 1
+    # the tasks by their names in the content: knights_0 and _1, finale_wizards0 and 1
     for i in range(0, 2):
         sq_knights[i].set_objective(obj_knights)
         sq_knights[i].set_task(i)
@@ -136,8 +138,9 @@ script ss_abyss():
     sq_knights_finale.set_objective(obj_finale)
     sq_knights_finale.set_task(5)
     sq_shrieker_finale.set_objective(obj_finale)
+    # Task 0 is the plate's own ground. The one named ogres_nearside (1) lies 155 m past the plate, over the chasm: he stood still for it.
     sq_ogres.set_objective(obj_finale)
-    sq_ogres.set_task(1)
+    sq_ogres.set_task(0)
 
 # Called once as the phase starts, ahead of every wait: the arm must not come
 # after the party's report.
@@ -170,6 +173,14 @@ def thrall(i):
         return sq_thrall[i]
     return sq_thrall_triggered[i - 4]
 
+# How many each group has (the counts above; max_count() gives the content's one of each kind).
+def full(i):
+    if i >= 4:
+        return 6
+    if i == 3:
+        return 9
+    return 8
+
 def there():
     n = 0
     for k in range(0, 10):
@@ -183,15 +194,25 @@ def send(i):
     earlier = before
     before = latest
     latest = i
+    if i < 4:
+        level = i
     thrall(i).place()
 
-# The thrall of the last three places come again, the latest first: whoever stands further back would only take the room.
+# For every one that fell another comes, at once (players of the original: they never stop). The client picks which of a level's
+# 20 to 41 spawn places it takes.
+def keep_up(i):
+    if thrall(i).alive_count() == 0:
+        sleep(gone_seconds)
+    if there() < crowded and thrall(i).alive_count() < full(i):
+        thrall(i).respawn()
+
+# Those of the level the party is on and of the last hole it passed: whoever stands further back would only take the room.
 script sc_refill():
     while not finale_sigil.stood_on():
-        for i in [latest, before, earlier]:
-            if i >= 0 and not finale_sigil.stood_on() and there() < crowded and thrall(i).alive_count() <= 1:
-                thrall(i).respawn()
-                sleep(refill_seconds)
+        if level >= 0:
+            keep_up(level)
+        if latest >= 4 and not finale_sigil.stood_on():
+            keep_up(latest)
         sleep(1)
 
 # While the bridge builds: thrall and cursed thrall without end at the plate, and twice two sword knights.
@@ -201,10 +222,9 @@ script sc_finale_thrall():
     sq_thrall_triggered[3].set_objective(obj_finale)
     sq_thrall_triggered[3].set_task(5)
     while not bridge_stands:
-        for i in [3, 7]:
-            if not bridge_stands and there() < crowded and thrall(i).alive_count() <= 2:
-                thrall(i).respawn()
-                sleep(refill_seconds)
+        keep_up(3)
+        if not bridge_stands:
+            keep_up(7)
         sleep(1)
 
 script sc_finale_knights():
@@ -239,7 +259,6 @@ script sc_triggered_5():
 script sc_abyss():
     of_darkness_snare.add_all_players()
     ho_darkness_snare.set_filter(of_darkness_snare)
-    feed.announce("0xAEC75F6E")  # A Dark Burden weighs upon your Light
     o_darkness_snare_protection.create()
     for obj in o_darkness_snare_protection_bridge:
         obj.create()
@@ -277,27 +296,26 @@ script sc_grid_3():
     sleep_until(pt_grid_level_3.is_triggered())
     send(3)
 
-# The finale's plate. That run opens the door and raises the sigil's controller
-# together, 80 s before its bridge stands. What it waited for is not seen; ours raises
-# the controller for somebody in the finale's area, and opens the door as the plate is
-# stood on (a player's memory: shut at first, it opens while the bridge is built). The ogres come as the plate is stood on, and the bridge's thrall as soon as
-# the bridge has risen.
+# The finale's plate. That run opens the door and raises the sigil's controller together, 20 s before the bridge's first piece and
+# 80 s before it stands: as the plate is stood on (ours; players of the original: the door, shut at first, opens while the bridge
+# is built). The plate takes those 80 s to fill, so it is done as the bridge stands; raised as somebody came near it
+# was done 14 s after (a player's video). The ogre comes as the plate is stood on, and the bridge's thrall as soon as the bridge has risen.
 script sc_sigil():
     finale_sigil.make()
     o_door_device_controller.create()
-    sleep_until(finale_sigil.specops_abyss_bridge.reached() or finale_sigil.stood_on())
-    finale_sigil.raise()
     sleep_until(finale_sigil.stood_on())
+    finale_sigil.raise()
     o_door_device_controller.set_device_position(1)
     sq_ogres.place()
     moon_raid_1_audio.abyss_finale()
     au_hive_wave_announce.start()
     sc_finale_thrall.wake()
     sc_finale_knights.wake()
+    sleep(20)
     finale_sigil.specops_abyss_bridge.build()
     bridge_stands = true
-    ho_darkness_snare.clear_filter()
-    feed.announce("0xB5377FC1")  # The bridge is fully formed
+    ho_darkness_snare.set_filter(of_cleared)
+    feed.announce("0xF3F82210")  # The path forward is clear
     moon_raid_1_audio.abyss_bridge_built()
     carry_mark(sq_thrall_bridge)
     sq_thrall_bridge.place()
@@ -320,7 +338,7 @@ def leave():
         sc.kill()
     for sq in [sq_thrall_bridge, sq_knights_finale, sq_ogres]:
         sq.remove()
-    ho_darkness_snare.clear_filter()
+    ho_darkness_snare.set_filter(of_cleared)
     for i in range(0, 10):
         thrall(i).remove()
 

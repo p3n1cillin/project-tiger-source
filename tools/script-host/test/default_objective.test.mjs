@@ -261,6 +261,7 @@ describe(`${WORLD} on the content export`, { skip: skipExport }, () => {
     assert.ok(!off.logs.some((l) => l.startsWith("default-objective:") || l.startsWith("default-task:")));
     const placed = squads(off.messages).filter((c) => (c.state.bodies ?? 0) > 0);
     assert.ok(placed.length > 50);
-    assert.ok(placed.every((c) => !c.state.objective && !(c.state.task >= 0)), "the script gave these squads neither");
+    const ordered = new Set(placed.filter((c) => c.state.objective || c.state.task >= 0).map((c) => `${(c.item.bundle >>> 0).toString(16)}:${c.item.typeIndex}`));
+    assert.deepEqual([...ordered], ["d420fc29:55"], "the script gave only S.A.B.E.R.-2 his own");
   });
 });
