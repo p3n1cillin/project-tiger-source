@@ -346,6 +346,7 @@ mod tests {
         fn new(config: &Arc<ScriptConfig>, records: &std::path::Path, now: Instant) -> Self {
             let mut b = ScriptBridge::new(config.clone());
             b.set_goes_on(Some(records.to_owned()));
+            b.encoders.set_squad_generation(true); // as the hosted profile has it
             Self { b, now }
         }
 
@@ -468,31 +469,32 @@ mod tests {
         assert_eq!(uncut.run().mission_phase, next.run().mission_phase);
         assert_eq!(uncut.run().lifetime_state, next.run().lifetime_state);
 
-        // It is cut a second time: the same record, written on. By then one squad lost one of its first cell and another all.
+        // It is cut twice more, the same record written on: a squad lost one of its first cell by then, and then all.
         let cells = |r: &Row| -> Vec<i32> { r.a.as_ref().unwrap().1[0x30..0x40].chunks(2).map(|c| i32::from(i16::from_le_bytes([c[0], c[1]]))).collect() };
-        let whole: Vec<(RowKey, Row)> = next.rows().into_iter().filter(|(k, r)| next.b.encoders.stands_whole(k) && cells(r)[0] > 0 && cells(r).iter().sum::<i32>() > 1).take(2).collect();
-        let [(some, some_row), (all, all_row)] = &whole[..] else { panic!("{} squads stand", whole.len()) };
         let generation = |r: &Row| u32::from_le_bytes(r.a.as_ref().unwrap().1[0x44..0x48].try_into().unwrap());
-        next.b.encoders.note_lost(some, generation(some_row), &[1]);
-        next.b.encoders.note_lost(all, generation(all_row), &cells(all_row));
-        let world = next.b.host_side();
-        next.b.journal.as_mut().unwrap().write(&world);
-        drop(next);
-        let mut third = Game::new(&config, &second, uncut.now);
-        let (region, _) = third.b.take_up(90, &[7; 40]).expect("once more");
-        third.b.set_served_start(Some(region));
-        third.b.on_client_message(&join(7), 90, HOST, third.now);
-        third.until(|b| !b.replays());
-        let rows = third.rows();
-        let mut less = cells(some_row);
-        less[0] -= 1;
-        assert_eq!(cells(&rows[some]), less, "one fell");
-        assert_eq!(cells(&rows[all]), [0; 8], "all fell");
-        third.b.rows.set(*some, some_row.clone());
-        third.b.rows.set(*all, all_row.clone());
-        compare(&uncut, &third, PLAYED * 10 + 1);
+        let stands = |(k, r): &(RowKey, Row)| next.b.encoders.stands_whole(k) && cells(r)[0] > 0 && cells(r).iter().sum::<i32>() > 1;
+        let (squad, row) = next.rows().into_iter().find(stands).expect("a squad that stands");
+        let mut one = vec![0; 8];
+        one[0] = 1;
+        for lost in [one, cells(&row)] {
+            next.b.encoders.note_lost(&squad, generation(&next.rows()[&squad]), &lost);
+            let world = next.b.host_side();
+            next.b.journal.as_mut().unwrap().write(&world);
+            drop(next);
+            next = Game::new(&config, &second, uncut.now);
+            let (region, _) = next.b.take_up(90, &[7; 40]).expect("once more");
+            next.b.set_served_start(Some(region));
+            next.b.on_client_message(&join(7), 90, HOST, next.now);
+            next.until(|b| !b.replays());
+            let left: Vec<i32> = cells(&row).iter().zip(&lost).map(|(n, l)| n - l).collect();
+            assert_eq!(cells(&next.rows()[&squad]), left, "without {lost:?}");
+            let whole = next.rows().remove(&squad).unwrap();
+            next.b.rows.set(squad, row.clone());
+            compare(&uncut, &next, PLAYED * 10 + 1);
+            next.b.rows.set(squad, whole);
+        }
         // Everybody leaves and the mission is over: nothing is left to go on with.
-        third.b.forget_run(third.now);
+        next.b.forget_run(next.now);
         assert!(claim(&second, None, &[7; 40]).is_none());
         let _ = std::fs::remove_dir_all(&scratch);
     }

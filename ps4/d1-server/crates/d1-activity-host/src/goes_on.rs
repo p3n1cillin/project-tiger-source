@@ -25,6 +25,9 @@ const VERSION: u32 = 1;
 const KEPT: Duration = Duration::from_secs(30 * 60);
 /// Everybody is gone from a run this long before its host ended: they left, and were not cut off.
 const LEFT: u64 = 20;
+/// The longest run gone on with, in ticks (six hours), and the most players of one.
+const LONGEST: u64 = 6 * 3600 * 10;
+const MOST: usize = 12;
 /// Ticks waiting at most for the next write.
 const TICKS: u64 = 10;
 /// Touched while a host runs, so that the next one knows when it ended.
@@ -271,7 +274,21 @@ impl Record {
                 Line::Msg(m) => steps.push(Step::Msg(m)),
             }
         }
-        let world = serde_json::from_value(written.clone()).map_err(|e| e.to_string())?;
+        let world: World = serde_json::from_value(written.clone()).map_err(|e| e.to_string())?;
+        // On a player's PC the file came from another one.
+        let (mut at, mut ticks) = (0, 0);
+        for step in &steps {
+            if let Step::Ticks(a, b) = *step {
+                ticks += b.saturating_sub(a);
+                if a <= at && at > 0 || b < a || b > u32::MAX.into() || ticks > LONGEST {
+                    return Err(format!("ticks {a} to {b} after {at}"));
+                }
+                at = b;
+            }
+        }
+        if world.seats.len() > MOST {
+            return Err(format!("{} players", world.seats.len()));
+        }
         if whole < text.len() {
             let file = std::fs::OpenOptions::new().write(true).open(path).map_err(|e| e.to_string())?;
             file.set_len(whole as u64).map_err(|e| e.to_string())?;
@@ -348,11 +365,9 @@ pub fn start() {
     sweep(&dir, 0, ended.map_or(0, |d| d.as_secs()));
     tracing::info!("⭐ the mission goes on: {} run(s) to go on with", records(&dir).len());
     std::thread::spawn(move || {
-        for n in 0u64.. {
+        loop {
             let _ = std::fs::write(&alive, b"");
-            if n % 12 == 11 {
-                sweep(&dir, started, unix());
-            }
+            sweep(&dir, started, unix());
             std::thread::sleep(Duration::from_secs(5));
         }
     });
