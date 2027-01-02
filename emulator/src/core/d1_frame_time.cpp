@@ -172,12 +172,6 @@ u64 NowNs() {
                                 .count());
 }
 
-float* SavedXmm(D1DetourRegisters* regs, int i) {
-    // InstallD1Detour's trampoline saves ymm0-15 below the registers, 32-aligned.
-    const uintptr_t area = (reinterpret_cast<uintptr_t>(regs) & ~uintptr_t{31}) - 16 * 32;
-    return reinterpret_cast<float*>(area + i * 32);
-}
-
 void SetXmm0(D1DetourRegisters* regs, float v) {
     float* x = SavedXmm(regs, 0);
     x[0] = v;

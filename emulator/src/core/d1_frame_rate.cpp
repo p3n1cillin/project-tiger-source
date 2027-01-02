@@ -639,13 +639,6 @@ constexpr std::array<TickImmediate, 3> TickImmediates = {{
     {0x4D3D61, 4, 16, {0xC7, 0x43, 0x50, 0x10}, 4}, // mov dword [rbx+0x50], 16
 }};
 
-float* SavedXmm(D1DetourRegisters* regs, int i) {
-    // InstallD1Detour's trampoline saves ymm0-15 below the registers, 32-aligned, and restores
-    // them.
-    const uintptr_t area = (reinterpret_cast<uintptr_t>(regs) & ~uintptr_t{31}) - 16 * 32;
-    return reinterpret_cast<float*>(area + i * 32);
-}
-
 float StepScale() {
     const uintptr_t clock = ClockBlock();
     const u32 n = clock != 0 ? Read<u32>(clock + 0x04) : 0;

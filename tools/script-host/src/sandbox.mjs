@@ -9,6 +9,7 @@
 
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
+import { Assist, ASSIST_KINDS } from "./assist.mjs";
 
 // A squad row's cells hold 16-bit counts (row_encoders.rs).
 export const MAX_COUNT = 0x7fff;
@@ -127,6 +128,14 @@ export function runSandbox(session, args) {
         session.handle({ type: "incident", key: "0", ...(hash ? { name_hash: rest[0] } : { name: rest[0] }), ...(rest[1] ? { source_object: rest[1] } : {}) });
         return say(`event ${rest.join(" from ")} reported`);
       }
+      case "do": {
+        // What the script waits for there counts as done: a trigger crossed, a group fallen, an object used.
+        const thread = r.scheduler.threads.find((t) => t.name === rest[0] && t.state !== "dead" && t.gate);
+        if (rest.length !== 1 || !thread) return say("do wants the name of a script that waits");
+        session.sandboxAssist ??= new Assist(session, { kinds: new Set(ASSIST_KINDS), seconds: 0 });
+        const what = thread.gate.describe();
+        return say(session.sandboxAssist.answer(thread) ? `done for you: ${what}` : `${what} can't be done for you, or was asked for already`);
+      }
       case "list": {
         const phases = session.activity.phases.map((p, i) => `${i}=${p.name}`);
         say(`phases (running: ${r.phaseIndex}): ${phases.join(" ")}`);
@@ -138,7 +147,7 @@ export function runSandbox(session, args) {
         return undefined;
       }
       default:
-        return say(`unknown command ${cmd ?? "(none)"} (want phase, place, clear, kill, trigger, event, scale or list)`);
+        return say(`unknown command ${cmd ?? "(none)"} (want phase, place, clear, kill, trigger, event, do, scale or list)`);
     }
   } catch (error) {
     return say(`${args.join(" ")} failed: ${error?.message ?? error}`);

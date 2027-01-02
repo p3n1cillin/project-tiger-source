@@ -102,6 +102,12 @@ void PatchGuestRdtsc(u64 segment_addr, u64 segment_size,
 struct D1DetourRegisters {
     u64 rflags, r15, r14, r13, r12, r11, r10, r9, r8, rdi, rsi, rbp, rbx, rdx, rcx, rax;
 };
+/// The guest's xmm register `i` at a detour: InstallD1Detour's trampoline saves ymm0-15 below the
+/// registers, 32-aligned, and restores them from there.
+inline float* SavedXmm(D1DetourRegisters* regs, int i) {
+    const uintptr_t area = (reinterpret_cast<uintptr_t>(regs) & ~uintptr_t{31}) - 16 * 32;
+    return reinterpret_cast<float*>(area + i * 32);
+}
 using D1DetourCallback = void(PS4_SYSV_ABI*)(D1DetourRegisters* regs, u64 site_vaddr);
 
 /// Installs a detour at the main executable's virtual address `site_vaddr` (as in the patch files,

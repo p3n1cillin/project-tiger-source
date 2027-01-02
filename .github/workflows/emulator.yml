@@ -11,9 +11,9 @@ name: emulator
 on:
   push:
     branches: [main]
-    paths: ['emulator/**', '.gitmodules', '.github/workflows/emulator.yml']
+    paths: ['emulator/**', 'native/src/d1tester.*', '.gitmodules', '.github/workflows/emulator.yml']
   pull_request:
-    paths: ['emulator/**', '.gitmodules', '.github/workflows/emulator.yml']
+    paths: ['emulator/**', 'native/src/d1tester.*', '.gitmodules', '.github/workflows/emulator.yml']
   workflow_dispatch:
 
 permissions:

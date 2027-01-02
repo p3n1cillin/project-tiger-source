@@ -40,6 +40,7 @@
 #include "core/d1_playtrace.h"
 #include "core/d1_teleport.h"
 #include "core/d1_tester.h"
+#include "core/d1_tester_page.h"
 #include "core/d1_video.h"
 #include "core/d1_video_config.h"
 #include "core/emulator_settings.h"
@@ -412,6 +413,7 @@ float OverrideRadians(float degrees) {
 }
 
 void PS4_SYSV_ABI ScaleFirstPersonFov(D1DetourRegisters* regs, u64) {
+    D1TesterPage::SeenCamera(reinterpret_cast<const u8*>(regs->r13));
     const float custom = fov_degrees;
     if (custom <= 0.0f) {
         return;
@@ -1268,6 +1270,11 @@ void DrawTesterTab() {
         }
     }
 
+    if (D1TesterPage::Available()) {
+        Heading("Tools for testers and builders (This PC)");
+        D1TesterPage::Draw();
+    }
+
     Heading("Items");
     const char* items_url = EnvText("D1_ITEMS_URL");
     const bool items_ok = items_url != nullptr && IsLocalItemsUrl(items_url);
@@ -1563,6 +1570,7 @@ void Draw() {
     std::lock_guard lock{settings_mutex};
     SampleFrame();
     PollReport();
+    D1TesterPage::DrawOverlay();
     if (!mouse_applied) {
         // The saved mouse settings, unless the environment set them for this run.
         auto look = D1NativeMouse::GetLookSettings();

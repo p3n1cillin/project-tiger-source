@@ -18,6 +18,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "d1camera.h"
 #include "d1damage.h"
 #include "d1.h"
 #include "d1bots.h"
@@ -28,6 +29,7 @@
 #include "settings.h"
 #include "d1upscale.h"
 #include "d1mission.h"
+#include "d1travel.h"
 #include "ui.h"
 
 #pragma GCC diagnostic push
@@ -954,30 +956,86 @@ static int buttons(const char* const* names, int n) {
     cy += h + U(12);
     return hit;
 }
-// the mission of this PC's own servers: where its scripts are, and moving them on
-static void mission_section(const D1Mission* m) {
-    char b[200];
-    heading("Mission (This PC)");
-    snprintf(b, sizeof b, "%s, step %d of %d: %s", m->world, m->step + 1, m->steps, m->name[m->step]);
-    label_wrap(b, COL_TXT);
+// ---- the tools for testers and builders (d1tester.c), This PC only ----
+enum { TYPE_PAGE = 1000 };  // g_type_mod while one of its fields is typed into
+static char* g_page_field;
+static int page_fold(const char* title, int* open) {
+    char b[120];
+    snprintf(b, sizeof b, "%s %s", *open ? "-" : "+", title);
     cy += U(4);
-    static const char* const names[] = {"Step back", "Restart step", "Next step", "Clear enemies", "Reload scripts"};
-    int hit = buttons(names, 5), step = m->step + hit - 1, ok = 1;
-    // below the buttons: the list grows and shrinks, and they must not move under the mouse
-    for (int i = 0; i < m->waits; i++) {
-        snprintf(b, sizeof b, "waits for %s", m->wait[i]);
-        label_wrap(b, COL_DIM);
+    if (button_at(cx, cy, cw, g_line + U(6), b, 0)) *open = !*open;
+    cy += g_line + U(12);
+    return *open;
+}
+static void page_text(const char* s, int dim) { label_wrap(s, dim ? COL_DIM : COL_TXT); }
+static int page_row(const char* s, const char* const* names, int n) {
+    int h = g_line + U(4), right = cx + cw, hit = -1;
+    if (cy + h > 0 && cy < CH) {
+        for (int i = n - 1; i >= 0; i--) {
+            int w = text_w(names[i]) + U(20);
+            right -= w;
+            if (button_at(right, cy, w, h, names[i], 0)) hit = i;
+            right -= U(4);
+        }
+        int hov = over(cx, cy, right - cx, h);
+        char cut[200];
+        snprintf(cut, sizeof cut, "%s", s);
+        for (size_t k = strlen(cut); k > 3 && text_w(cut) > right - cx; k--) snprintf(cut + k - 3, 4, "...");
+        text(cx, cy + (h - g_px) / 2 - U(2), cut, hov ? COL_ACC : COL_TXT);
+        if (hov && press0) hit = n;
     }
-    if (hit < 0) return;
-    if (hit < 3 && (step < 0 || step >= m->steps)) {
-        snprintf(g_tester_status, sizeof g_tester_status, "There is no step %s this one.", step < 0 ? "before" : "after");
-        return;
-    }
-    if (hit < 3) {
-        snprintf(b, sizeof b, "phase %d", step);
-        ok = d1_mission_ask(b);
-    } else ok = d1_mission_ask(hit == 3 ? "clear all" : "reload");
-    snprintf(g_tester_status, sizeof g_tester_status, "%s: %s", names[hit], ok ? "asked for. Your Guardian stays where they are." : "the servers couldn't be reached.");
+    cy += h + U(4);
+    return hit;
+}
+static void page_input(const char* hint, char* s, size_t n) {
+    int typing = g_type_mod == TYPE_PAGE && g_page_field == s, h = g_line + U(6);
+    if (typing) snprintf(s, n, "%s", g_typed);
+    char b[300];
+    snprintf(b, sizeof b, "%s%s", *s || typing ? s : hint, typing ? "_" : "");
+    int hov = over(cx, cy, cw, h);
+    fill(cx, cy, cw, h, hov || typing ? COL_HOV : COL_W);
+    text(cx + U(8), cy + (h - g_px) / 2 - U(2), b, *s || typing ? COL_TXT : COL_DIM);
+    if (press0 && hov) {
+        snprintf(g_typed, sizeof g_typed, "%s", s);
+        g_page_field = s;
+        g_type_mod = TYPE_PAGE;
+    } else if (press0 && typing) g_type_mod = -1;
+    cy += h + U(8);
+}
+static void page_copy(const char* s) { snprintf(g_copy_request, sizeof g_copy_request, "%s", s); }
+static const D1Mission* page_mission(void) {
+    static D1Mission m;
+    return d1_mission_now(&m) ? &m : NULL;
+}
+static FILE* page_places(const char* mode) {
+    char path[1200];
+    snprintf(path, sizeof path, "%s/places.txt", g_userdir ? g_userdir : ".");
+    return fopen(path, mode);
+}
+static int page_read(uint64_t at, void* out, size_t n) {
+    if (!d1_mem_valid(at, n)) return 0;
+    memcpy(out, (const void*)(uintptr_t)at, n);
+    return 1;
+}
+static void overlay_label(float x, float y, const char* s) {
+    float size = U(18), w = d1_ui_mod_text_width(size, s);
+    d1_ui_mod_rect(x - w / 2 - 4, y - size - 2, w + 8, size + 4, 0x000000A0, 4);
+    d1_ui_mod_text(x - w / 2, y - size, size, 0xFFFFFFFF, s);
+}
+void d1_ui_tester_overlay(int w, int h) {
+    static D1Mission m;
+    static int have, frame;
+    D1View v;
+    if (!d1_tester_overlay_on() || !d1_camera_view(&v)) return;
+    if (!(frame++ % 30)) have = d1_mission_now(&m);
+    d1_tester_overlay(page_read, D1_EBOOT, have ? &m : NULL, &v, (float)w, (float)h, overlay_label);
+}
+static void page(void) {
+    static const D1Tester t = {
+        page_fold, page_text, page_row, buttons, checkbox, slider, page_input, page_copy, page_mission, d1_mission_list, d1_mission_ask, page_places,
+        page_read, D1_EBOOT, d1_player_pos, d1_tele_place, d1_damage_testing, d1_ammo_fill, d1_camera_place, d1_travel_here, d1_travel_may, d1_travel_go,
+    };
+    d1_tester_page(&t);
 }
 // what a report needs, in one line of text
 static void where_am_i(char* out, size_t n) {
@@ -1015,19 +1073,16 @@ static void issues_url(const char* doing, char* out, size_t n) {
     snprintf(out + k, n - k, "%%22");
 }
 static void tab_tester(void) {
-    static D1Mission m;
-    static float saved[3];
-    static int have_saved;
     float p[3];
     char b[1024], doing[260] = "", line[180];
-    int here = d1_player_pos(p), mission = d1_mission_now(&m);
+    int here = d1_player_pos(p);
     heading("Where you are");
     if (d1_doing(doing, sizeof doing)) label_wrap(doing, COL_TXT);
     if (here) snprintf(b, sizeof b, "x %.2f   y %.2f   z %.2f", p[0], p[1], p[2]);
     else snprintf(b, sizeof b, "No position right now (loading, or not in a world)");
     label(b, COL_TXT);
-    static const char* const names[] = {"Mark problem", "Copy place", "Save place", "Back to it"};
-    int hit = buttons(names, d1_teleport_on() ? 4 : 2);
+    static const char* const names[] = {"Mark problem", "Copy place"};
+    int hit = buttons(names, 2);
     if (hit == 0) {
         d1_ui_mark();
         snprintf(g_tester_status, sizeof g_tester_status, "Marked: the place and the time are in the log, which every report takes along. The screenshot is in your screenshots folder.");
@@ -1040,39 +1095,34 @@ static void tab_tester(void) {
         }
         snprintf(g_copy_request, sizeof g_copy_request, "%s", b);
         snprintf(g_tester_status, sizeof g_tester_status, "Copied, with the last errors.");
-    } else if (hit == 2 && here) {
-        memcpy(saved, p, sizeof saved);
-        have_saved = 1;
-        snprintf(g_tester_status, sizeof g_tester_status, "Saved. It is a place of this world only.");
-    } else if (hit == 3) {
-        if (have_saved) d1_teleport_to(saved);
-        snprintf(g_tester_status, sizeof g_tester_status, have_saved ? "Going back." : "No place saved yet.");
     }
+    static char told[121];
+    if (d1_report_ready()) page_input("What is wrong? (one sentence, goes into the report)", told, sizeof told);
     static const char* const more[] = {"Known issues here", "Send report with a picture"};
     hit = buttons(more, d1_report_ready() ? 2 : 1);
     if (hit == 0) issues_url(doing, g_url_request, sizeof g_url_request);
     else if (hit == 1) {
-        where_am_i(b, sizeof b);
+        int k = snprintf(b, sizeof b, "%s%s", told, told[0] ? " | " : "");
+        where_am_i(b + k, sizeof b - (size_t)k);
         int sent = d1_report_ask(here ? p : NULL, b);
         snprintf(g_tester_status, sizeof g_tester_status, sent ? "Sending the report, with a screenshot ..." : "The launcher couldn't be reached.");
         if (sent) {
+            told[0] = 0;
             d1_ui_mark();
             close_panel();  // the picture is of the game
         }
     }
     d1_report_answer(g_tester_status, sizeof g_tester_status);
     if (g_tester_status[0]) label_wrap(g_tester_status, COL_DIM);
-    if (mission) mission_section(&m);
+    if (getenv("D1_MISSION_STATE")) {
+        heading("Tools for testers and builders (This PC)");
+        page();
+    }
     if (d1_log_error(0, line, sizeof line)) {
         heading("Last errors");
         for (int i = 0; d1_log_error(i, line, sizeof line); i++) label_wrap(line, COL_DIM);
     }
     if (d1_teleport_on()) {
-        static int unhurt, one_hit;
-        heading("Fighting (testing)");
-        int changed = checkbox("Enemies can't hurt me", &unhurt);
-        changed |= checkbox("One hit kills", &one_hit);
-        if (changed) d1_damage_testing(unhurt, one_hit);
         heading("Teleport (testing)");
         slider("Distance forward", &g_set.teleport_distance, 1, 30, "%.0f m");
         if (button_at(cx, cy, U(240), g_line + U(6), "Teleport forward", 0)) d1_teleport(g_set.teleport_distance, g_tele_status, sizeof g_tele_status);

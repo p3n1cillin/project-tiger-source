@@ -2318,6 +2318,7 @@ static int mod_prepare(int f) {
     if (!d1_mods_on() || !W || !H) return 0;
     d1_ui_mod_begin();
     d1_mods_frame((int)W, (int)H);
+    d1_ui_tester_overlay((int)W, (int)H);
     UiRect* box = &g_mod_px.box[f];
     if (!d1_ui_mod_bounds((int)W, (int)H, box) || !mod_px_init()) return 0;
     u64 need = (u64)box->w * box->h * 4;

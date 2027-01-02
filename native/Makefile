@@ -15,7 +15,7 @@ CFLAGS ?= -O3 -g
 CFLAGS += -fPIE -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-format-truncation -Wno-missing-field-initializers -mstackrealign -fno-omit-frame-pointer -Ibuild -Isrc
 LDFLAGS += -pthread -pie -ldl -lm
 NAMES ?=
-SRCS := src/loader.c src/fsr.c src/d1scene.c src/upscale.c src/upscale_xess.c src/upscale_pass.c src/d1upscale.c src/d1rate.c src/detour.c src/d1guard.c src/d1ammo.c src/settings.c src/ui.c src/d1mouse.c src/d1tele.c src/d1mission.c src/d1prompts.c src/shadnet.c src/gcn_tile.c src/hle_kernel.c src/hle_system.c src/hle_av.c src/hle_gpu.c src/drawq.c src/recpool.c src/input.c src/hle_net.c src/gpu_capture.c \
+SRCS := src/loader.c src/fsr.c src/d1scene.c src/upscale.c src/upscale_xess.c src/upscale_pass.c src/d1upscale.c src/d1rate.c src/detour.c src/d1guard.c src/d1ammo.c src/settings.c src/ui.c src/d1mouse.c src/d1tele.c src/d1mission.c src/d1tester.c src/d1prompts.c src/shadnet.c src/gcn_tile.c src/hle_kernel.c src/hle_system.c src/hle_av.c src/hle_gpu.c src/drawq.c src/recpool.c src/input.c src/hle_net.c src/gpu_capture.c \
         src/vk.c src/draw.c src/render.c src/gcn.c src/gcn_translate.c src/spirv.c
 
 SRCS += src/d1interp.c src/d1precomp.c src/d1jobs.c src/d1mods.c src/d1abilities.c src/d1sprint.c src/d1sparrow.c src/d1damage.c src/d1camera.c src/d1play.c src/d1discord.c src/d1travel.c src/d1bots.c src/d1again.c
@@ -312,9 +312,9 @@ check-settings: build/settings_test
 	done
 	bash tools/gamemode_test.sh
 
-build/settings_test: tools/settings_test.c src/settings.c src/d1mission.c src/d1mission.h src/ui.c src/d1bots.h src/settings.h src/ui.h src/d1.h $(MOD_OBJS)
+build/settings_test: tools/settings_test.c src/settings.c src/d1mission.c src/d1mission.h src/d1tester.c src/d1tester.h src/ui.c src/d1bots.h src/settings.h src/ui.h src/d1.h $(MOD_OBJS)
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $< src/settings.c src/d1mission.c $(MOD_OBJS) $(LDFLAGS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $< src/settings.c src/d1mission.c src/d1tester.c $(MOD_OBJS) $(LDFLAGS)
 
 # needs the Vulkan headers/loader (Fedora: vulkan-loader-devel)
 xlate_vktest: tools/xlate_vktest.c $(XLATE) src/gcn_translate.h src/spirv.h src/gcn.h
@@ -456,6 +456,10 @@ build/check/sparrow_test$(CHECK_SUFFIX): src/d1sparrow.c src/d1sparrow.h src/d1c
 build/check/sparrow_test$(CHECK_SUFFIX): CHECK_EXTRA := -UNDEBUG
 build/check/damage_test$(CHECK_SUFFIX): src/d1damage.c src/d1damage.h src/d1.h
 build/check/damage_test$(CHECK_SUFFIX): CHECK_EXTRA := -UNDEBUG
+build/check/tester_test$(CHECK_SUFFIX): src/d1tester.h
+build/check/tester_test$(CHECK_SUFFIX): CHECK_SOURCES := src/d1tester.c
+build/check/tester_test$(CHECK_SUFFIX): CHECK_EXTRA := -UNDEBUG
+build/check/tester_test$(CHECK_SUFFIX): CHECK_LIBS := -lm
 build/check/travel_test$(CHECK_SUFFIX): src/d1travel.c src/d1travel.h src/d1.h
 build/check/travel_test$(CHECK_SUFFIX): CHECK_EXTRA := -UNDEBUG
 # gcc 16 stops here as gcc 15 does on win_compat_test: an internal error (choose_baseaddr), see there

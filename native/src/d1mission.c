@@ -22,25 +22,13 @@ static const char* setting(const char* name) {
     return v && *v ? v : NULL;
 }
 
-int d1_mission_parse(const char* text, D1Mission* m) {
-    memset(m, 0, sizeof *m);
-    if (sscanf(text, "mission\t%63[^\t\n]\t%d\t%d", m->world, &m->activity, &m->step) != 3) return 0;
-    for (const char* p = strchr(text, '\n'); p && *++p; p = strchr(p, '\n')) {
-        int n = (int)strcspn(p, "\r\n");
-        if (n < 2 || p[1] != '\t') continue;
-        if (p[0] == 's' && m->steps < D1_MISSION_STEPS) snprintf(m->name[m->steps++], sizeof m->name[0], "%.*s", n - 2, p + 2);
-        if (p[0] == 'w' && m->waits < D1_MISSION_WAITS) snprintf(m->wait[m->waits++], sizeof m->wait[0], "%.*s", n - 2, p + 2);
-    }
-    return m->step >= 0 && m->step < m->steps;
-}
-
-static int mission_now(D1Mission* m) {
+static const D1Mission* mission_now(void) {
     static D1Mission last;
     static time_t read_at;
     static int have;
     const char* folder = setting("D1_MISSION_STATE");
     time_t now = time(NULL);
-    if (!folder) return 0;
+    if (!folder) return NULL;
     if (now != read_at) {
         read_at = now;
         have = 0;
@@ -60,22 +48,42 @@ static int mission_now(D1Mission* m) {
         if (d) closedir(d);
         FILE* f = *best ? fopen(best, "rb") : NULL;
         if (f) {
-            static char text[16384];
+            static char text[D1_MISSION_TEXT];
             text[fread(text, 1, sizeof text - 1, f)] = 0;
             fclose(f);
             have = d1_mission_parse(text, &last);
         }
     }
-    if (have) *m = last;
-    return have;
+    return have ? &last : NULL;
 }
 
 int d1_mission_now(D1Mission* m) {  // the panel's thread asks, and the one that takes the keys
     static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
     pthread_mutex_lock(&lock);
-    int have = mission_now(m);
+    const D1Mission* now = mission_now();
+    if (now) *m = *now;
     pthread_mutex_unlock(&lock);
-    return have;
+    return now != NULL;
+}
+
+// What the start of the session wrote beside it: the missions there are (tools/ps4_setup/d1-this-pc-scripts.py)
+const char* d1_mission_list(void) {
+    static char* text;
+    static int read;
+    const char* folder = setting("D1_MISSION_STATE");
+    if (read || !folder) return text;
+    read = 1;
+    char path[1200];
+    snprintf(path, sizeof path, "%s/missions.list", folder);
+    FILE* f = fopen(path, "rb");
+    if (!f) return NULL;
+    if ((text = calloc(1, 1 << 20))) {
+        size_t n = fread(text, 1, (1 << 20) - 1, f), k = 0;
+        for (size_t i = 0; i < n; i++) if (text[i] != '\r') text[k++] = text[i];
+        text[k] = 0;
+    }
+    fclose(f);
+    return text;
 }
 
 // The launcher's two files. Their path holds the Windows user's name, so it is read as Windows has it.

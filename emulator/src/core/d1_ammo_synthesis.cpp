@@ -143,6 +143,10 @@ void PS4_SYSV_ABI OnPlayerTick(D1DetourRegisters* regs, u64) {
 
 } // namespace
 
+void Fill() {
+    pending = 7;
+}
+
 void Install() {
     const char* opt = std::getenv("D1_AMMO_SYNTHESIS");
     if ((opt != nullptr && std::strcmp(opt, "0") == 0) || !IsSupportedD1Build()) {
