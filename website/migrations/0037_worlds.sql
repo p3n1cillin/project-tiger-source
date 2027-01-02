@@ -1,5 +1,5 @@
--- Which machine is Our servers (worker/world.mjs). One row per world; today there is one, "main". epoch goes up by one each time
--- another machine takes over, good_until (ms) is renewed by the machine in charge. No addresses here: those are a Worker secret.
+-- Which machine is Our servers (worker/world.mjs). One row per world, today there is one, "main". epoch goes up by one each time
+-- another machine takes over, good_until (ms) is renewed by the machine in charge. No addresses here, those are a Worker secret.
 CREATE TABLE IF NOT EXISTS worlds(
  world TEXT PRIMARY KEY,
  machine TEXT NOT NULL,
