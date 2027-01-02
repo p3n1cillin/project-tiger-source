@@ -3242,7 +3242,7 @@ class Launcher(QMainWindow):
         self.drive_anyway = ""     # D1_DRIVE_ANYWAY: the full drives a Play was refused for; the next one starts anyway for them
         self.last_play = None
         self.link_code, self.friends_code_file = "", None      # playing with friends (d1-link)
-        self.scripts_off = ""      # why this start has no mission scripts (tools/ps4_setup/d1-this-pc-scripts.py)
+        self.scripts_off = ""      # why this start has no mission scripts, or its patrols no beacons yet (tools/ps4_setup/d1-this-pc-scripts.py)
         self.play_relay = ""      # the Test server address of the last Play ("" = not a Test server one)
         self.ask_cache = None
         self.ask_pid = None
@@ -4990,11 +4990,11 @@ class Launcher(QMainWindow):
                     self.set_banner(f"{fm[0]} {fm[1]}", "warn")
             if line.startswith("The code your friends join with") and self.friends_code_file:
                 self.show_friends_code()
-            if line.startswith("Mission scripts: off"):
-                self.scripts_off = "  " + line        # stays beside every later step of this start
+            if line.startswith(("Mission scripts: off", "Patrols: their")):
+                self.scripts_off += "  " + line        # stays beside every later step of this start
             pm = progress_for(line)
             if pm:
-                self.set_banner(pm + self.scripts_off, "warn" if self.scripts_off else "info")
+                self.set_banner(pm + self.scripts_off, "warn" if "scripts: off" in self.scripts_off else "info")
             self.say(line)
 
     def on_finished(self, code, _status):

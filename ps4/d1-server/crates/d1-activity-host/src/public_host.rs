@@ -36,7 +36,7 @@
 //! The hooks in `state.rs` are marked `stream G` and do nothing unless the instance was given a
 //! [`PublicHost`] (`D1_AH_PUBLIC_HOST=1` in `main.rs`).
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{hash_map::Entry, BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -1015,7 +1015,7 @@ pub struct PublicHost {
     /// The ambient runs, by instance host id, shared by every connection to the instance.
     ambient_runs: Arc<Mutex<AmbientRuns>>,
     /// Where chests and material nodes can stand ([`Self::with_world_loot`]), and those of each running instance.
-    loot_sites: Arc<crate::world_loot::Sites>,
+    loot_dir: std::path::PathBuf,
     loot: Arc<Mutex<HashMap<u64, WorldLoot>>>,
     /// The joined client's identity (the registry's key), and its 8-byte key (the open world's).
     identity: crate::rewards::CharacterRef,
@@ -1116,7 +1116,7 @@ impl PublicHost {
             services: None,
             ambient: None,
             ambient_runs: Arc::new(Mutex::new(AmbientRuns::default())),
-            loot_sites: Arc::default(),
+            loot_dir: Default::default(),
             loot: Arc::default(),
             own_clock: None,
             squad_losses: HashMap::new(),
@@ -1477,9 +1477,10 @@ impl PublicHost {
         self
     }
 
-    /// The chests and material nodes of the public areas, beside their ambient scripts (`D1_AH_PUBLIC_AMBIENT`).
-    pub fn with_world_loot(mut self, sites: crate::world_loot::Sites) -> Self {
-        self.loot_sites = Arc::new(sites);
+    /// The chests and material nodes of the public areas, beside their ambient scripts (`D1_AH_PUBLIC_AMBIENT`): `dir` has their
+    /// export. It is read when an instance starts, as a player's first session can begin before it is there.
+    pub fn with_world_loot(mut self, dir: std::path::PathBuf) -> Self {
+        self.loot_dir = dir;
         self
     }
 
@@ -1582,12 +1583,19 @@ impl PublicHost {
                 bundles.push(c.name_hash);
             }
         }
-        if let (Some(sites), Ok(mut loot)) = (self.loot_sites.get(world), self.loot.lock()) {
-            loot.entry(host_id).or_insert_with(|| {
-                let new = WorldLoot::new(sites, |k| list.iter().any(|c| key_of(c) == *k));
-                tracing::info!("⭐ public instance {host_id:#018x} ({destination:?} region {region}): {} chests and material nodes", new.len());
-                new
-            });
+        if let Ok(mut loot) = self.loot.lock() {
+            if let Entry::Vacant(free) = loot.entry(host_id) {
+                match crate::world_loot::load(&self.loot_dir, &[world]) {
+                    Ok(sites) => {
+                        if let Some(sites) = sites.get(world) {
+                            let new = WorldLoot::new(sites, |k| list.iter().any(|c| key_of(c) == *k));
+                            tracing::info!("⭐ public instance {host_id:#018x} ({destination:?} region {region}): {} chests and material nodes", new.len());
+                            free.insert(new);
+                        }
+                    }
+                    Err(e) => tracing::warn!("⚠ no chests or material nodes in {destination:?} region {region}: {e}"),
+                }
+            }
         }
         let Ok(mut runs) = self.ambient_runs.lock() else { return };
         if runs.runs.contains_key(&host_id) || runs.none.contains(&host_id) {
@@ -3223,9 +3231,9 @@ mod tests {
         // The listed row stands in for a chest's; the other one the list does not name.
         let key = |kind, index| RowKey { group: t::AMBIENT_BUNDLE, kind, index };
         let site = |x: f32| Site { kind: crate::gather::Opened::Chest, places: vec![[x, 0.0, 0.0], [x + 100.0, 0.0, 0.0]] };
-        let sites = [("ambient_cosmo".to_string(), BTreeMap::from([(key(1, 9), site(0.0)), (key(4, 700), site(50.0))]))].into();
-        let template = template.with_world_loot(sites);
+        let sites = BTreeMap::from([(key(1, 9), site(0.0)), (key(4, 700), site(50.0))]);
         let host = 0xD1A0_0000_0000_0B91;
+        template.loot.lock().unwrap().insert(host, WorldLoot::new(&sites, |k| *k == key(1, 9)));
         let (mut a, mut b) = (template.clone(), template.clone());
         enter(&mut a, &log, 0xD1A0_0000_0000_0B92, 1, host, 0);
         let now = Instant::now();
@@ -3246,6 +3254,25 @@ mod tests {
         assert!(a.loot.lock().unwrap().contains_key(&host), "somebody is still there");
         b.on_leave(later);
         assert!(!a.loot.lock().unwrap().contains_key(&host), "an empty instance forgets them");
+    }
+
+    #[test]
+    fn an_area_has_its_chests_from_the_first_start_after_their_places_are_there() {
+        let (template, log, _, _) = ambient_template(true);
+        let dir = std::env::temp_dir().join(format!("d1-late-loot-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let template = template.with_world_loot(dir.clone());
+        let host = 0xD1A0_0000_0000_0B91;
+        for there in [false, true] {
+            if there {
+                std::fs::write(dir.join("ambient_cosmo.places.json"), "{}").unwrap();
+            }
+            let mut a = template.clone();
+            enter(&mut a, &log, 0xD1A0_0000_0000_0B92, 1, host, 0);
+            assert_eq!(a.loot.lock().unwrap().contains_key(&host), there);
+            a.on_leave(Instant::now());
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

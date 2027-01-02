@@ -81,10 +81,15 @@ std::string lastLines(std::string_view text, std::size_t count) {
     return out;
 }
 
-std::string scriptsOffNote(std::string_view log) {
-    const std::size_t at = log.find("Mission scripts: off");
-    if (at == std::string_view::npos) return {};
-    return std::string(log.substr(at, log.find_first_of("\r\n", at) - at));
+std::string scriptsNote(std::string_view log) {
+    std::string out;
+    for (const std::string_view start : {"Mission scripts: off", "Patrols: their"}) {
+        const std::size_t at = log.find(start);
+        if (at == std::string_view::npos) continue;
+        if (!out.empty()) out += "  ";
+        out += log.substr(at, log.find_first_of("\r\n", at) - at);
+    }
+    return out;
 }
 
 std::string runFolderFromLog(std::string_view log) {

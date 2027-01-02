@@ -6,13 +6,12 @@ Chain (56578, by inspection): the bundle tag lists 88-byte wrapper tags (objecti
 points. At +0x228 and +0x238 it has two lists (a count, then where the list is, from there), each with a 16-byte head: 24 bytes a
 point with its bundle at +8, type at +0xC and index at +0xE; and in the same order 48 bytes with the index at +4 and the place at +0x20.
 GAME DATA: write OUTSIDE any repository."""
-import json
 import os
 import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bundlexport import Oracle  # noqa: E402
+from bundlexport import each_world  # noqa: E402
 
 NAV_POINT, TABLE = 44, 0x808008BC
 
@@ -33,25 +32,20 @@ def places(d):
     return out
 
 
-def main():
-    exe, pkg, eboot, exd, *worlds = sys.argv[1:]
-    orc = Oracle(exe, pkg, eboot, os.path.join(exd, '_tags'))
-    for world in worlds:
-        out = {}
-        for b in json.load(open(os.path.join(exd, world + '.json'), encoding='utf-8'))['bundles']:
-            own = b['tags'] if any(r['typeId'] == NAV_POINT for r in b['rows']) else []
-            for t in dict.fromkeys(v for d in map(orc.tag, own) if d for v in struct.unpack_from(f'<{len(d) // 4}I', d)):
-                if t >> 24 not in (0x80, 0x81) or t >> 16 == 0x8080 or t == 0x811C9DC5 or t in own:
-                    continue
-                w = orc.tag(t)
-                if w and len(w) == 88 and struct.unpack_from('<I', w, 0x20)[0] == TABLE:
-                    for (bundle, index), place in places(orc.tag(struct.unpack_from('<I', w, 0x0C)[0]) or b'').items():
-                        if bundle == b['bundle']:
-                            out.setdefault(str(bundle), {})[str(index)] = place
-        with open(os.path.join(exd, world + '.navs.json'), 'w', encoding='utf-8') as f:
-            json.dump(out, f, indent=1, sort_keys=True)
-        print(f'{world}: {sum(map(len, out.values()))} nav points', flush=True)
+def export(orc, ex):
+    out = {}
+    for b in ex['bundles']:
+        own = b['tags'] if any(r['typeId'] == NAV_POINT for r in b['rows']) else []
+        for t in dict.fromkeys(v for d in map(orc.tag, own) if d for v in struct.unpack_from(f'<{len(d) // 4}I', d)):
+            if t >> 24 not in (0x80, 0x81) or t >> 16 == 0x8080 or t == 0x811C9DC5 or t in own:
+                continue
+            w = orc.small(t)
+            if w and len(w) == 88 and struct.unpack_from('<I', w, 0x20)[0] == TABLE:
+                for (bundle, index), place in places(orc.tag(struct.unpack_from('<I', w, 0x0C)[0]) or b'').items():
+                    if bundle == b['bundle']:
+                        out.setdefault(str(bundle), {})[str(index)] = place
+    return out, f'{sum(map(len, out.values()))} nav points'
 
 
 if __name__ == '__main__':
-    main()
+    each_world(export, 'navs')

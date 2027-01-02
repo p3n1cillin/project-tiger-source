@@ -2270,7 +2270,7 @@ void tick() {
             // here. A mission started from Missions & strikes has no way to Orbit: holding triangle on the Activity Rewards screen goes
             // nowhere. End session ends this session's processes like Cancel and returns to the menu.
             ShowWindow(app.window, SW_SHOWMINNOACTIVE);
-            const std::string off = app.hosted ? std::string() : d1l::scriptsOffNote(readFile(app.logPath));
+            const std::string off = app.hosted ? std::string() : d1l::scriptsNote(readFile(app.logPath));
             setStatus(widen(d1l::playingTitle(missionRoute())), widen(off + (off.empty() ? "" : "  ") + d1l::playingDetail(missionRoute(), app.hosted)));
             SetForegroundWindow(game);
         }
@@ -2293,8 +2293,9 @@ void tick() {
                 if (graphics.empty()) graphics = d1l::graphicsWaitDetail(readFile(widen(app.runFolderLogged) + sub));
             }
         }
-        if (!app.hosted && app.notice.find(L"Mission scripts: off") == std::wstring::npos) {
-            if (const std::string off = d1l::scriptsOffNote(readFile(app.logPath)); !off.empty()) addNotice(widen(off));
+        if (!app.hosted) {
+            const std::wstring note = widen(d1l::scriptsNote(readFile(app.logPath)));
+            if (!note.empty() && app.notice.find(note) == std::wstring::npos) addNotice(note);
         }
         setStatus(head, !graphics.empty() ? widen(graphics) : !app.notice.empty() ? app.notice : !waiting.empty() ? widen(waiting) : lastLogLine());
     }

@@ -440,6 +440,13 @@ impl Content {
         Ok((e.class_tag, data))
     }
 
+    /// How long a tag's entry is, from the package's table alone.
+    pub fn tag_size(&self, tag: u32) -> Result<u64> {
+        let (id, index) = (d1_pkg::tag_pkg(tag), d1_pkg::tag_index(tag));
+        let entry = u16::try_from(id).ok().and_then(|id| self.estate.newest(id, 0)?.entry(index));
+        entry.map(|e| e.size()).ok_or_else(|| OracleError::Shape(format!("no entry for tag {tag:#010x}")))
+    }
+
     /// ⭐ A content **tag** to its bytes: `tag_pkg`/`tag_index` name the newest generation of a
     /// package id at locale 0 and an entry within it. Returns `(package name, entry index,
     /// class tag, bytes)`.

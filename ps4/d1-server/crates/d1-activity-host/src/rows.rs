@@ -196,6 +196,10 @@ impl RowTable {
         self.split_authority = true;
     }
 
+    pub fn split_authority(&self) -> bool {
+        self.split_authority
+    }
+
     /// The world's authority table, as its list or the join grant gave it.
     pub fn authority(&self) -> Option<&SensorAuthority> {
         self.authority.as_ref()
