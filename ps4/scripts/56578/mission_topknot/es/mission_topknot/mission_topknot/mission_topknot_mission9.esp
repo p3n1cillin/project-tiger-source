@@ -13,6 +13,7 @@
 # encounter and veil quarantine volumes and orb point are not written.
 
 mission_topknot_objective closing_stage
+nav_point orb_point
 encounter_handle bundle_d07a6888
 
 script init(): pass
@@ -21,6 +22,8 @@ script complete(): pass
 
 script main():
     closing_stage.announce()
+    closing_stage._player_objective.nav_point_activate(orb_point)  # waypoint: by analogy (ours)
     bundle_d07a6888.begin_closing()
     sleep_until(bundle_d07a6888.closing_cleared())
+    closing_stage._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     closing_stage.finish()

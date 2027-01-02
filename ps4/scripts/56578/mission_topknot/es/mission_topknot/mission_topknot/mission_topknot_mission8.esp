@@ -12,6 +12,7 @@
 # squad is not waited on here). The phase's quarantine volume and orb point are not written.
 
 mission_topknot_objective opening_stage
+nav_point orb_point
 encounter_handle bundle_d07a6888
 
 script init(): pass
@@ -20,8 +21,10 @@ script complete(): pass
 
 script main():
     opening_stage.announce()
+    opening_stage._player_objective.nav_point_activate(orb_point)  # waypoint: by analogy (ours)
     bundle_d07a6888.begin_opening()
     bundle_d07a6888.open_inner_door()  # again, for a start at this phase
     # One run of the live capture shuts the inner door again as this stage starts; not written, so that nobody is shut out.
     sleep_until(bundle_d07a6888.opening_cleared())
+    opening_stage._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     opening_stage.finish()

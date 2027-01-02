@@ -9,6 +9,7 @@
 
 mars_portal_2_objective_nav pf_obj_tank_commander
 mars_portal_2_objective pf_obj_kill_commander
+nav_point ap_obj_kill_commander
 encounter_handle enc_tank_portal2
 encounter_handle bundle_83f52850  # recorded sequences
 
@@ -23,7 +24,9 @@ script main():
     pf_obj_tank_commander.finish()
     enc_tank_portal2.begin_repair()
     pf_obj_kill_commander.announce()
+    pf_obj_kill_commander._player_objective.nav_point_activate(ap_obj_kill_commander)  # waypoint: by analogy (ours)
     sleep_until(enc_tank_portal2.repair_cleared())
+    pf_obj_kill_commander._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     pf_obj_kill_commander.finish()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)

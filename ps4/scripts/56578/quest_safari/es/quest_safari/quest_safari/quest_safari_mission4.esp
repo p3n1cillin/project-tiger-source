@@ -12,6 +12,7 @@
 # mission.
 
 quest_safari_objective kill_all_generic_objective
+nav_point trough_nav_point
 encounter_handle bundle_f300fb1f
 encounter_handle quest_safari  # recorded sequences
 
@@ -22,9 +23,11 @@ script complete(): pass
 script main():
     sleep(5)
     kill_all_generic_objective.announce()
+    kill_all_generic_objective._player_objective.nav_point_activate(trough_nav_point)  # waypoint: by analogy (ours)
     bundle_f300fb1f.begin_captains()
     sleep_until(bundle_f300fb1f.is_captains_cleared())
     sleep(5)
+    kill_all_generic_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     kill_all_generic_objective.finish()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)

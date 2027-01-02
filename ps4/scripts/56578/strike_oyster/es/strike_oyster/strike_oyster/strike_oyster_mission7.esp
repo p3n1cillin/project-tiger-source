@@ -12,6 +12,7 @@
 # teleports and the damage hop-ons are not written.
 
 strike_oyster_objective kill_bay_generic_objective
+nav_point depot_nav_point
 object depot_entrance_door_object
 encounter_handle bundle_f35bc347
 encounter_handle strike_oyster  # recorded sequences
@@ -24,8 +25,10 @@ script main():
     depot_entrance_door_object.create()
     depot_entrance_door_object.set_device_position(1)
     kill_bay_generic_objective.announce()
+    kill_bay_generic_objective._player_objective.nav_point_activate(depot_nav_point)  # waypoint: by analogy (ours)
     bundle_f35bc347.begin_boss()
     sleep_until(bundle_f35bc347.boss_cleared())
+    kill_bay_generic_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     kill_bay_generic_objective.finish()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)

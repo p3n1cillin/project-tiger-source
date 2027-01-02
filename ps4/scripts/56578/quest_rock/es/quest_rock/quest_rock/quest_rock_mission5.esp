@@ -10,6 +10,7 @@
 # done when they are dead. The phase's volume tv_apex and action point are not written.
 
 quest_rock_objective pf_obj_kill_vex
+nav_point ap_apex
 encounter_handle bundle_ff87b71e
 
 script init(): pass
@@ -18,8 +19,10 @@ script complete(): pass
 
 script main():
     pf_obj_kill_vex.announce()
+    pf_obj_kill_vex._player_objective.nav_point_activate(ap_apex)  # waypoint: by analogy (ours)
     bundle_ff87b71e.begin_pit()
     sleep_until(bundle_ff87b71e.pit_cleared())
     bundle_ff87b71e.place_clouds()
     sleep_until(bundle_ff87b71e.clouds_dead())
+    pf_obj_kill_vex._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     pf_obj_kill_vex.finish()

@@ -11,6 +11,7 @@
 # ends the game after the results (30 follows the #506 scripts' usage, unverified).
 
 arena_champion_objective treasure_room
+nav_point ap_treasureroom
 object o_chest
 object floor_door_object
 object o_chest_1
@@ -41,6 +42,7 @@ script main():
     o_chest_controller.set_device_position(1)
     floor_door_object.create()
     treasure_room.announce()
+    treasure_room._player_objective.nav_point_activate(ap_treasureroom)  # waypoint: by analogy (ours)
     sleep(3.6)
     floor_door_object.set_device_position(1)
     o_chest.create()
@@ -50,6 +52,7 @@ script main():
     arena_champion_sequences.start_music_cue()
     arena_champion_sequences.start_seq_treasure_room()
     sleep_until(pm_treasure_room.test_any_inside() or chest_use.is_active())  # ours: a stand-in for what completes the treasure room
+    treasure_room._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     treasure_room.finish()
     sleep(3)
     set_activity_complete()

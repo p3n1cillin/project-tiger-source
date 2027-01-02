@@ -13,6 +13,7 @@ arena_champion_objective_count round_3_objective
 arena_champion_objective_count round_4_objective
 arena_champion_objective round_5_objective
 arena_champion_objective airlock_objective
+nav_point airlock_nav_point
 trigger_volume airlock_trigger_volume
 player_monitor airlock_player_monitor bind(airlock_trigger_volume)
 object_filter of_center_teleport
@@ -31,6 +32,7 @@ script complete(): pass
 
 def airlock():
     airlock_objective.announce()
+    airlock_objective._player_objective.nav_point_activate(airlock_nav_point)  # waypoint: by analogy (ours)
     arena_champion_sequences.start_seq_airlock()
     sleep_until_timeout(airlock_player_monitor.test_any_inside() and airlock_player_monitor.test_all_inside(), 30)
     if not airlock_player_monitor.test_any_inside() or not airlock_player_monitor.test_all_inside():
@@ -41,6 +43,7 @@ def airlock():
         sleep(2)
         ho_center_teleport.clear_filter()
         sleep_until(airlock_player_monitor.test_any_inside())
+    airlock_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     airlock_objective.finish()
 
 def waves_done(n):

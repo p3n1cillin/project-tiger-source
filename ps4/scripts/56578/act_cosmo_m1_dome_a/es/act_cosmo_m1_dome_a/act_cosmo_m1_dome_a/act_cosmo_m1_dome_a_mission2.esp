@@ -14,6 +14,7 @@
 # script stops the one that belongs to this floor (seq_d_o3_s016).
 
 act_cosmo_m1_dome_a_objective obj_m1_o2
+nav_point ap_o2_fallback
 encounter_handle enc_dome_a_m1
 encounter_handle bundle_8bd80dbe
 
@@ -23,12 +24,14 @@ script complete(): pass
 
 script main():
     obj_m1_o2.announce()
+    obj_m1_o2._player_objective.nav_point_activate(ap_o2_fallback)  # waypoint: by analogy (ours)
     bundle_8bd80dbe.upper_line()
     enc_dome_a_m1.begin_upper()
     sleep_until(enc_dome_a_m1.wizard_seen())
     sleep_until(enc_dome_a_m1.wizard_dead())
     sleep(0.8)  # from the original mission script: 0.8 s after the wizard dies
     bundle_8bd80dbe.stop_upper_line()  # recorded: as the objective ends
+    obj_m1_o2._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     obj_m1_o2.finish()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)

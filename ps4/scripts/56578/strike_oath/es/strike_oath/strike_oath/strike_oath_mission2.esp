@@ -10,6 +10,7 @@
 
 player_objective pobj_hubbunker
 player_objective pobj_gotomidboss
+nav_point ap_fakedoor
 encounter_handle enc_oath_bunker
 encounter_handle enc_oath_silo
 
@@ -37,8 +38,10 @@ script main():
     sleep_until(enc_oath_bunker.inside_cleared() or enc_oath_silo.passed() or enc_oath_bunker.targets_gone_2())
     done(pobj_hubbunker)
     show(pobj_gotomidboss)
+    pobj_gotomidboss.nav_point_activate(ap_fakedoor)  # waypoint: by analogy (ours)
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(enc_oath_bunker.at_inner_door() or enc_oath_silo.entered())
+    pobj_gotomidboss.nav_point_clear()  # waypoint: by analogy (ours)
     done(pobj_gotomidboss)
 
 # recorded sequences (tools/strike-gen/sequences.tsv)

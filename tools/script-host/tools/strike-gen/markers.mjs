@@ -297,12 +297,17 @@ export const ANALOGY = {
     "assassinate_hold_phase/kill_ai": "kill_ai_point",
   },
   mission_topknot: {
+    "phase_topknot_deadking_opening_orb/opening_stage": "orb_point",
+    "phase_topknot_deadking_closing_orb/closing_stage": "orb_point",
     "phase_topknot_henchmen_tower/kill_henchmen": "henchmen_point",
   },
   mission_touchdown: {
     "phase_touchdown_secure_breech/eliminate_cabal": "eliminate_cabal_navpoint",
   },
   mission_word: {
+    "phase_tanker_key/po_key": "ap_skirmish_tanker", // the fight under the dock is around it
+    "phase_tanker_key/po_key_miniboss": "ap_skirmish_tanker",
+    "phase_fortress_discovery/po_surprise": "ap_goto_hideout", // the middle of the room they come into
     "phase_foundry_start/po_start": "ap_goto_tanker",
     "phase_tanker_clues/po_clues_collect": "ap_clues_interact",
     // each lies in the volume the objective (or the first fight of it) waits for
@@ -314,9 +319,12 @@ export const ANALOGY = {
     "phase_fortress_discovery/po_goto_fortress": "ap_goto_fortress",
   },
   quest_rock: {
+    "phase_dig_site_goto/pf_obj_find_sunbreakers": "ap_apex",
+    "phase_dig_site_kill_vex/pf_obj_kill_vex": "ap_apex",
     "phase_engineering_goto/pf_obj_travel_to_st": "ap_travel",
   },
   strike_dolphin_dlc03: {
+    "phase03/obj_r1_s2_strike2_phase03_m1": "ap_array_center01",
     "phase06/obj_r1_s2_strike2_phase05_m2": "ap_kill_boss01",
   },
   strike_kingpin: {
@@ -327,12 +335,15 @@ export const ANALOGY = {
     "dig_site_phase/pad_objective": "ap_pad",
   },
   strike_oath: {
+    "phase_hubbunker/pobj_gotomidboss": "ap_fakedoor", // in the volume of the inner door it waits for
     "phase_gotobunker/pobj_gotobunker": "nav_bunker",
     "phase_midboss/pobj_midboss_fallen": "nav_midboss",
     "phase_gotosilo/pobj_gotosilo_fallen": "nav_silo",
     "phase_gotoboss/pobj_gotoboss": "nav_bossroom",
   },
   strike_oyster: {
+    "phase_moonbay_tank/kill_tank_generic_objective": "bay_nav_point",
+    "phase_moonbay_boss/kill_bay_generic_objective": "depot_nav_point",
     "phase_launchtubes_main/kill_bowl_generic_objective": "ap_intro",
   },
   strike_reliquary: {
@@ -382,6 +393,53 @@ export const ANALOGY = {
   },
   cosmo_portal_1: {
     "phase06/obj_s1_phase06_m1": "ap_kill_boss01",
+  },
+  act_cosmo_m1_dome_a: {
+    "cosmo_m1_phase01_dome_a/obj_m1_o2": "ap_o2_fallback",
+  },
+  act_cosmo_m6_rasputin: {
+    "phase_rasputin_boss/sp_objective_kill": "np_core",
+  },
+  arena_champion: {
+    "phase_prison_main/airlock_objective": "airlock_nav_point",
+    "phase_prison_treasure_room/treasure_room": "ap_treasureroom",
+  },
+  arena_goldfish: {
+    "phase_prison_goldfish_treasure_room/treasure_room": "ap_treasureroom",
+  },
+  cosmo_portal_2: {
+    "phase03/obj_r1_s2_strike2_phase03_m1": "ap_array_center01",
+    "phase06/obj_r1_s2_strike2_phase05_m2": "ap_kill_boss01",
+  },
+  mars_portal_1: {
+    "phase03/pf_killsquads_atrium2": "ap_killsquads",
+    "phase06/pf_killsquads_preboss": "ap_courtyard_objective",
+  },
+  mars_portal_1_com01: {
+    "phase03/pf_killsquads_atrium2": "ap_killsquads",
+    "phase06/pf_killsquads_preboss": "ap_courtyard_objective",
+  },
+  mars_portal_2: {
+    "phase05_tank_commander/pf_obj_kill_commander": "ap_obj_kill_commander",
+  },
+  mars_portal_2_com01: {
+    "phase05_tank_commander_com01/pf_obj_kill_commander": "ap_obj_kill_commander",
+  },
+  mars_portal_3: {
+    "phase_upper_uppergarden/pf_objective_cyclops": "np_upper",
+  },
+  quest_apollo: {
+    "uppergarden_scan_phase/scan_gate_objective": "warp_gate_nav_point",
+  },
+  quest_safari: {
+    "phase_raid_bridge_boss/kill_all_generic_objective": "trough_nav_point",
+  },
+  quest_screw_dlc01: {
+    "screw_boss_phase02/screw_phase02_objective": "urn_nav_point",
+  },
+  strike_vampire: {
+    "phase_moonbay_tank/kill_tank_generic_objective": "bay_nav_point",
+    "phase_moonbay_boss/kill_bay_generic_objective": "depot_nav_point",
   },
 };
 

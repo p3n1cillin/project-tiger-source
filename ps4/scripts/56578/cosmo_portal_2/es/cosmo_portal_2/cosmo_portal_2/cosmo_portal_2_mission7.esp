@@ -6,6 +6,7 @@
 # The phase ends when she is dead, whoever else still stands.
 
 cosmo_portal_2_objective obj_r1_s2_strike2_phase05_m2
+nav_point ap_kill_boss01
 encounter_handle enc_dome_hive_portal2
 
 bool dome_open = false  # the root opens the dome's doors on it
@@ -17,10 +18,12 @@ script complete(): pass
 
 script main():
     obj_r1_s2_strike2_phase05_m2.announce()
+    obj_r1_s2_strike2_phase05_m2._player_objective.nav_point_activate(ap_kill_boss01)  # waypoint: by analogy (ours)
     dome_open = true
     enc_dome_hive_portal2.begin_boss()
     enc_dome_hive_portal2.zones_boss()
     sleep_until(enc_dome_hive_portal2.boss_dead())
+    obj_r1_s2_strike2_phase05_m2._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     obj_r1_s2_strike2_phase05_m2.finish()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
