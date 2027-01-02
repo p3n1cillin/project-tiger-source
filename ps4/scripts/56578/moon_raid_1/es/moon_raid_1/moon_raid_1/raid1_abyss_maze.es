@@ -65,6 +65,7 @@ object o_darkness_snare_protection
 static_array<object, 6> o_darkness_snare_protection_bridge
 hop_on ho_darkness_snare
 object_filter of_darkness_snare
+object_filter of_cleared        # never filled
 sequence au_hive_wave_announce
 encounter_handle moon_raid_1_audio
 int first_knight_seconds = 22    # after the Abyss starts, in one run of the original; no trigger is seen
@@ -313,7 +314,7 @@ script sc_sigil():
     sleep(20)
     finale_sigil.specops_abyss_bridge.build()
     bridge_stands = true
-    ho_darkness_snare.clear_filter()
+    ho_darkness_snare.set_filter(of_cleared)
     feed.announce("0xF3F82210")  # The path forward is clear
     moon_raid_1_audio.abyss_bridge_built()
     carry_mark(sq_thrall_bridge)
@@ -337,7 +338,7 @@ def leave():
         sc.kill()
     for sq in [sq_thrall_bridge, sq_knights_finale, sq_ogres]:
         sq.remove()
-    ho_darkness_snare.clear_filter()
+    ho_darkness_snare.set_filter(of_cleared)
     for i in range(0, 10):
         thrall(i).remove()
 
