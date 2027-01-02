@@ -12,7 +12,9 @@ const MB = "bundle_f35bc347";
 // stand-in (ours, as strike_vampire does): a phase's own door rows are created and opened as the phase starts and never shut
 const doorDecls = (names) => names.map((n) => ["object", n]);
 const openDoors = (names) => names.map((n) => `${n}.create()\n${n}.set_device_position(1)`).join("\n");
-const GATES = ["o_gate_intro", "o_gate_exit", "o_gate_exit_ketch", "o_gate_exit_screen"];
+const GATES = ["o_gate_intro", "o_gate_exit", "o_gate_exit_ketch", "o_gate_exit_screen", "o_gate_blocker"];
+// as in the recording of strike_vampire: these two open with the tube's squads
+const WAYS_OUT = ["o_gate_exit", "o_gate_exit_ketch"];
 const BAY = ["bay_entrance_door_object", "bay_exit_door_object"];
 const DEPOT = ["depot_entrance_door_object"];
 // as in the recording of the earlier version (strike_vampire): a way on stands shut until its fight is over
@@ -33,19 +35,25 @@ const spec = {
       name: "phase_launchtubes_main",
       region: "launchtubes",
       short: "the launch tubes: the gateway, the court and the bowl",
-      comment: `the launch tubes. Once the party is ready the activity goes live. The gateway's Hive set (the drop, the turret, the ranged squad, the thralls, the melee squad) stands at the start volume and the court at its volume; then the player objective "kill the bowl" (kill_bowl_generic_objective) runs the tube squads (Fallen and Hive), the pods (boomers and acolytes, knights, wizard) and the tube objective squads, and is done when they are down; the phase ends at the volume that leaves the launch tubes. The gate doors are created and opened as the phase starts (stand-in, ours: the rows do not say what opens them); o_gate_blocker is left uncreated. The _alt squads, the siva turrets and tendril clouds, the bone traps and the waypoint monitor are not written.`,
+      comment: `the launch tubes. Once the party is ready the activity goes live. The gateway's Hive set (the drop, the turret, the ranged squad, the thralls, the melee squad) stands at the start volume and the court at its volume; then the player objective "kill the bowl" (kill_bowl_generic_objective) runs the tube squads (Fallen and Hive), the pods (boomers and acolytes, knights, wizard) and the tube objective squads, and is done when they are down; the phase ends at the volume that leaves the launch tubes. The gates move as in the one recording of the earlier version (strike_vampire): o_gate_intro and o_gate_blocker at the start, o_gate_exit and o_gate_exit_ketch with the tube's squads. Without o_gate_blocker no player has been seen to get out of the tubes. The _alt squads, the siva turrets and tendril clouds, the bone traps and the waypoint monitor are not written.`,
       objectives: ["kill_bowl_generic_objective"],
       encs: [LT],
       handles: [RUSH],
       decls: doorDecls(GATES),
+      defs: `# As recorded (strike_vampire): the two ways out stand shut until the squads of the tube come.
+script sc_exit_gates():
+    sleep_until(${LT}.tube_reached())
+    o_gate_exit.set_device_position(1)
+    o_gate_exit_ketch.set_device_position(1)`,
       // the gates stand (shut) before the wait for the players, so they are in the world when they open
       body: `${GATES.map((n) => `${n}.create()`).join("\n")}
 ${READY}
 ${RUSH}.open_rush_gate()
-${GATES.map((n) => `${n}.set_device_position(1)`).join("\n")}
+${GATES.filter((n) => !WAYS_OUT.includes(n)).map((n) => `${n}.set_device_position(1)`).join("\n")}
 kill_bowl_generic_objective.announce()
 ${LT}.begin_gateway()
 ${LT}.begin_bowl()
+sc_exit_gates.wake()
 sleep_until(${LT}.bowl_cleared() or ${LT}.exit_reached())  # a party that left the bowl is not held up by what it left alive
 kill_bowl_generic_objective.finish()
 sleep_until(${LT}.exit_reached())`,
@@ -199,6 +207,9 @@ script sc_bowl():
 
 def bowl_cleared():
     return bowl_done
+
+def tube_reached():
+    return pt_tube.is_triggered() or pt_objective.is_triggered() or pt_arena_end.is_triggered()
 
 def exit_reached():
     return pt_exit_launchtubes.is_triggered()`;

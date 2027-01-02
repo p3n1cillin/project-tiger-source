@@ -8,9 +8,10 @@
 # squad) stands at the start volume and the court at its volume; then the player objective "kill
 # the bowl" (kill_bowl_generic_objective) runs the tube squads (Fallen and Hive), the pods
 # (boomers and acolytes, knights, wizard) and the tube objective squads, and is done when they are
-# down; the phase ends at the volume that leaves the launch tubes. The gate doors are created and
-# opened as the phase starts (stand-in, ours: the rows do not say what opens them); o_gate_blocker
-# is left uncreated. The _alt squads, the siva turrets and tendril clouds, the bone traps and the
+# down; the phase ends at the volume that leaves the launch tubes. The gates move as in the one
+# recording of the earlier version (strike_vampire): o_gate_intro and o_gate_blocker at the start,
+# o_gate_exit and o_gate_exit_ketch with the tube's squads. Without o_gate_blocker no player has
+# been seen to get out of the tubes. The _alt squads, the siva turrets and tendril clouds, the bone traps and the
 # waypoint monitor are not written.
 
 strike_oyster_objective kill_bowl_generic_objective
@@ -19,6 +20,7 @@ object o_gate_intro
 object o_gate_exit
 object o_gate_exit_ketch
 object o_gate_exit_screen
+object o_gate_blocker
 encounter_handle bundle_6e792092
 encounter_handle bundle_26f3186d
 encounter_handle bundle_cc212d95
@@ -33,22 +35,29 @@ script main():
     o_gate_exit.create()
     o_gate_exit_ketch.create()
     o_gate_exit_screen.create()
+    o_gate_blocker.create()
     sleep_until(c_player_script_utilities.all_players_are_ready())
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
     bundle_26f3186d.open_rush_gate()
     o_gate_intro.set_device_position(1)
-    o_gate_exit.set_device_position(1)
-    o_gate_exit_ketch.set_device_position(1)
     o_gate_exit_screen.set_device_position(1)
+    o_gate_blocker.set_device_position(1)
     kill_bowl_generic_objective.announce()
     kill_bowl_generic_objective._player_objective.nav_point_activate(ap_intro)  # waypoint: by analogy (ours)
     bundle_6e792092.begin_gateway()
     bundle_6e792092.begin_bowl()
+    sc_exit_gates.wake()
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(bundle_6e792092.bowl_cleared() or bundle_6e792092.exit_reached() or bundle_cc212d95.entered())  # a party that left the bowl is not held up by what it left alive
     kill_bowl_generic_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     kill_bowl_generic_objective.finish()
     sleep_until(bundle_6e792092.exit_reached() or bundle_cc212d95.entered())
+
+# As recorded (strike_vampire): the two ways out stand shut until the squads of the tube come.
+script sc_exit_gates():
+    sleep_until(bundle_6e792092.tube_reached())
+    o_gate_exit.set_device_position(1)
+    o_gate_exit_ketch.set_device_position(1)
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
