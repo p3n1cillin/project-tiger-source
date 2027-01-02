@@ -45,6 +45,7 @@ static void* (*aSDL_OpenAudioDeviceStream)(u32, const SdlSpec*, void*, void*);
 static bool (*aSDL_ResumeAudioStreamDevice)(void*);
 static bool (*aSDL_PutAudioStreamData)(void*, const void*, int);
 static int (*aSDL_GetAudioStreamQueued)(void*);
+static bool (*aSDL_ClearAudioStream)(void*);
 static void (*aSDL_DestroyAudioStream)(void*);
 static const char* (*aSDL_GetError)(void);
 static const char* (*aSDL_GetCurrentAudioDriver)(void);
@@ -65,7 +66,7 @@ static int audio_init(void) {
         if (h) {
 #define A(n) a##n = dlsym(h, #n);
             A(SDL_InitSubSystem) A(SDL_OpenAudioDeviceStream) A(SDL_ResumeAudioStreamDevice) A(SDL_PutAudioStreamData)
-            A(SDL_GetAudioStreamQueued) A(SDL_DestroyAudioStream) A(SDL_GetError)
+            A(SDL_GetAudioStreamQueued) A(SDL_ClearAudioStream) A(SDL_DestroyAudioStream) A(SDL_GetError)
             A(SDL_GetCurrentAudioDriver)
 #undef A
             if (!aSDL_InitSubSystem || !aSDL_OpenAudioDeviceStream || !aSDL_PutAudioStreamData || !aSDL_GetAudioStreamQueued)
@@ -174,7 +175,9 @@ static s64 pace_clock(Port* p) {
 }
 
 // The queue's level goes up and down with the device's pulls; the lowest of 32 buffers is held at 2 to 4 buffers,
-// by 3 % on the clock, which takes up the difference between the device's clock and ours too. Called under io_lock.
+// by 3 % on the clock, which takes up the difference between the device's clock and ours too. What a device left lying while
+// it stood still (its thread had no processor) is thrown away: at 3 % three seconds of it stayed late for a minute and a half.
+// Called under io_lock.
 static void hold_level(Port* p, int bytes) {
     int queued = aSDL_GetAudioStreamQueued(p->stream);
     if (queued < bytes) {  // ran dry, or the first one
@@ -185,6 +188,14 @@ static void hold_level(Port* p, int bytes) {
     }
     if (!p->count || queued < p->low) p->low = queued;
     if (++p->count == 32) {
+        int late_ms = (int)((s64)p->low / (s64)(p->ch * sizeof(float)) * 1000 / p->freq);
+        if (late_ms > 250 && p->low > 8 * bytes && aSDL_ClearAudioStream && aSDL_ClearAudioStream(p->stream)) {
+            d1_log("[audio] the sound was %d ms late: caught up", late_ms);
+            float* silence = calloc(3, bytes);
+            if (silence) aSDL_PutAudioStreamData(p->stream, silence, 3 * bytes);
+            free(silence);
+            p->low = 3 * bytes;
+        }
         s64 step = (s64)p->len * 1000000000ll / p->freq / 32;
         p->adjust = p->low > 4 * bytes ? step : p->low < 2 * bytes ? -step : 0;
         p->count = 0;

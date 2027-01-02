@@ -120,6 +120,18 @@ class Zones(Folder):
         self.assertEqual(goals([-2, -2, -1]), {1: 'salvage.relics[2]', 2: 'salvage.relics[2]'})
         self.assertEqual(goals([-2, -2, 1]), {1: 'salvage.relics[2]'}, "side 1 is bot 2's: it has it")
 
+    def test_in_rift_they_take_the_spark_up_and_run_to_the_rift(self):
+        names = brain.GOALS['rift']
+        with mock.patch.dict(os.environ, CB_MODE='rift'):
+            z = self.zones({n: [[100.0 * k, 0.0, 0.0]] for k, n in enumerate(names)})
+        at = {1: (1.0, 0.0, 0.0), 2: (9.0, 0.0, 0.0)}
+        for t, (said, goes, takes) in enumerate([([-2, -2, -2], None, False), ([-1, -2, -2], names[0], True), ([-2, -2, -1], names[2], False)]):
+            self.host(NEW.replace('lifetime 0 -> 1', f'goals {said}'))
+            z.update(3.0 * t + 1, at, lambda i: i % 2)
+            self.assertEqual({i: a[0] for i, a in z.assign.items()}, dict.fromkeys(at, goes) if goes else {})
+            self.assertEqual((z.at_spark(at[1]), z.at_spark(at[2])), (takes, False))
+        self.assertFalse(self.zones().at_spark((10.0, 0.0, 0.0)), 'Control has none')
+
     def test_every_mode_plays_for_things_the_maps_have(self):
         names = {r['name'] for r in modeplaces.table('scripts', 'crucible-rows.tsv')}
         for mode, things in brain.GOALS.items():

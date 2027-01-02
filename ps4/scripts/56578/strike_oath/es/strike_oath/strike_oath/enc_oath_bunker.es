@@ -440,11 +440,15 @@ script sc_inside():
     # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_inleft_ambush.reset()
     pt_inright_ambush.reset()
-    fight([sq_oath_inside, sq_oath_inside_1, sq_oath_inside_2], [])
+    place_squads([sq_oath_inside, sq_oath_inside_1, sq_oath_inside_2], [])
+    squads_dead([sq_oath_inside, sq_oath_inside_1, sq_oath_inside_2], [])  # the next group does not wait for them (onward.mjs)
     sleep_until(pt_inleft_ambush.is_triggered())
-    fight([sq_oath_inleft, sq_oath_inleft_1, sq_oath_inleft_2, sq_oath_inleft_3, sq_oath_inleft_melee], [])
+    place_squads([sq_oath_inleft, sq_oath_inleft_1, sq_oath_inleft_2, sq_oath_inleft_3, sq_oath_inleft_melee], [])
+    squads_dead([sq_oath_inleft, sq_oath_inleft_1, sq_oath_inleft_2, sq_oath_inleft_3, sq_oath_inleft_melee], [])  # the next group does not wait for them (onward.mjs)
     sleep_until(pt_inright_ambush.is_triggered())
     fight([sq_oath_inright, sq_oath_inright_1, sq_oath_inright_2, sq_oath_inright_sniper, sq_oath_inright_sniper_1], [])
+    sleep_until(squads_dead([sq_oath_inside, sq_oath_inside_1, sq_oath_inside_2], []))
+    sleep_until(squads_dead([sq_oath_inleft, sq_oath_inleft_1, sq_oath_inleft_2, sq_oath_inleft_3, sq_oath_inleft_melee], []))
     inside_done = true
 
 def inside_cleared():

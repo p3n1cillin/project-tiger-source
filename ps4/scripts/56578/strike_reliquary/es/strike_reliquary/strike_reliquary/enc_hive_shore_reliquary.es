@@ -9,8 +9,8 @@
 # (pf_private_countdown_hive_shore) falls, its three waves come once a player reaches it, and it
 # is done when they are dead and its bar is full; the war satellite's three waves (the squads
 # named sq_warsat_wave1 to 3 with their anchors, with two cutters). The door's device stands at
-# 1 while it is shut. Not written: the pod door object (o_pod_door) and the volume
-# pt_door_entry. The unprefixed squads are Hive; the bundle holds a Fallen and a Taken variant
+# 1 while it is shut. Not written: the pod door object (o_pod_door). The
+# unprefixed squads are Hive; the bundle holds a Fallen and a Taken variant
 # of each wave (sq_fallen_warsat_*, sq_taken_warsat_*), and a run plays one of the three, as
 # players of the original describe it. That each is as likely as the others, and which wave the
 # ships come with (the cutters the Hive's, the skiff the Fallen's), is ours. Authored from the
@@ -99,6 +99,8 @@ control_point_set cps_fallen_enter
 control_point_set cps_fallen_exit
 c_command_script __cs
 device device_hive_shore_door
+trigger_volume tv_door_entry
+player_trigger pt_door_entry bind(tv_door_entry)
 device device_door_rumble
 strike_reliquary_warsat pf_private_countdown_hive_shore
 strike_reliquary_squadwait cw_0
@@ -968,6 +970,12 @@ def warsat_cleared():
 
 def shut_shore_door():
     device_hive_shore_door.set_device_position(1)
+
+def watch_shore_door():
+    pt_door_entry.reset()
+
+def at_shore_door():
+    return pt_door_entry.is_triggered()
 
 def lower_shore_door():
     device_hive_shore_door.set_device_position(0.45)

@@ -26,7 +26,7 @@ there) they lead along it; without one they follow you. While such an activity r
 Which activity was launched comes from session.launched(): the run folder's launched-activity.txt, else the activity
 host's own log line - an update that drops one still leaves the other."""
 import struct
-import json, os, re, subprocess, sys, time
+import json, os, re, subprocess, sys, threading, time
 HERE = os.path.dirname(os.path.abspath(__file__)); MOD = os.path.dirname(HERE)
 APP = os.path.normpath(os.path.join(MOD, json.load(open(os.path.join(MOD, 'mod.json')))['d1reimagined_app']))
 SHAD = os.path.join(APP, 'bin', 'shadPS4', 'user', 'log', 'shad_log.txt')   # where a Windows release has it; guest.log_path() knows the others
@@ -71,31 +71,26 @@ def shad_log():
     return guest.log_path(GAME['client'], SHAD)
 
 
-LOG = [None]
+LOG, LOG_LOCK = [None], threading.Lock()                   # (past_team_pick asks from a thread of its own)
+
+
+def game_log():
+    """(state, world, worlds loaded since this was first asked), from what is new in the game's log (gamelog.py)."""
+    import gamelog
+    path = shad_log()
+    with LOG_LOCK:
+        if LOG[0] is None or LOG[0].path != path:
+            LOG[0] = gamelog.GameLog(path)
+        return LOG[0].read()
 
 
 def worlds():
-    """How many worlds the game has loaded, since this was first asked (gamelog.py)."""
-    import gamelog
-    path = shad_log()
-    if LOG[0] is None or LOG[0].path != path:
-        LOG[0] = gamelog.GameLog(path)
-    return LOG[0].read()[2]
+    return game_log()[2]
 
 
 def client():
-    """(last state, last world) from the emulator log's tail."""
-    try:
-        with open(shad_log(), 'rb') as f:
-            f.seek(0, 2); n = f.tell(); f.seek(max(0, n - 12_000_000)); d = f.read().replace(b'\0', b'')
-    except OSError:
-        return None, None
-    i = d.rfind(b"Entering state '")
-    st = d[i + 16:d.index(b"'", i + 16)].decode() if i >= 0 else None
-    j = d.rfind(b'successfully changed world to: ')
-    w = d[j + 31:d.index(b'\n', j)].strip().decode(errors='replace') if j >= 0 else None
-    return st, w
-
+    """(last state, last world)"""
+    return game_log()[:2]
 
 
 def team_pick_refused():
@@ -272,7 +267,6 @@ def bots_play(hash_):
 def past_team_pick(follow, since):
     """Once per search: into the match although the game's team pick refuses one player (see hold_team0)."""
     follow['mm_done'] = True
-    import threading
     stop_ = lambda: client()[0] == 'activity:in_world' and time.time() - follow.get('mm_ok', time.time()) > 5
     def hold_(g):
         th = threading.Thread(target=lambda: say(f'team 0 held: {hold_team0(g, stop_)} write(s)'), daemon=True)
@@ -688,11 +682,9 @@ def one_pve(world, kind, h):
         rc, out = py('bodylab.py', '--attach', '--do', f'bots:{n}', env=env, timeout=900)
         say(f'bots placed: {out.strip().splitlines()[-1][:200] if out.strip() else rc}')
         args = ['10800', 'pveonly', 'follow', f'map={world}', 'withyou', 'unlimited', 'nosynth'] + ([f'route={route}'] if route else [])
-        # in an arena the bots fight within 30 m of you
-        if kind == 'arena':
-            args.append(f"leash={cfg.get('arena_leash_m', 30)}")
-        elif kind == 'raid':
-            args.append(f"leash={cfg.get('raid_leash_m', 40)}")
+        # without a route they fight near you, and one left behind is put beside you (brain.py, LEASH_M)
+        if kind in ('arena', 'raid') or not route:
+            args.append(f"leash={cfg.get(f'{kind}_leash_m', 30 if kind == 'arena' else 40)}")
         rc, out = py('brainsrun.py', *args, *PEOPLE, env=env)
         say(ended(rc, out))
     finally:
@@ -847,4 +839,5 @@ def main():
 
 
 if __name__ == '__main__':
+    guest.behind_the_game()                     # (and so is everything it starts)
     main() if 'once' in sys.argv[1:] else keep_going()

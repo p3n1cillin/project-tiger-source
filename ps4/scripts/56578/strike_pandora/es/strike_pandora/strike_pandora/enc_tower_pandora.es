@@ -679,7 +679,7 @@ script sc_taken():
     place_group([sq_balcony2])
     sleep_until(group_dead([sq_right_shrieker, sq_left_shrieker, sq_initial_fodder, sq_sentinel1, sq_sentinel2]))
     place_group([sq_balcony1])
-    sleep_until(group_dead([sq_balcony1, sq_balcony2, sq_thrall1]))
+    group_dead([sq_balcony1, sq_balcony2, sq_thrall1])  # the next group does not wait for them (onward.mjs)
     sleep_until(pt_players_advanced.is_triggered())
     sc_fly_sq_cutter.wake()
     sc_fly_sq_cutter_1.wake()
@@ -694,6 +694,7 @@ script sc_taken():
     sleep_until(group_dead([sq_cutter, sq_cutter_1, sq_cutter_2, sq_cutter_3, sq_left, sq_right, sq_left_wizard, sq_right_wizard]))
     sleep_until(group_dead([sq_left_surge_wizard01, sq_left_surge_wizard02, sq_right_surge_wizard01, sq_right_surge_wizard02]))
     fight([sq_blight_left, sq_blight_right, sq_blight_left2, sq_blight_right2, sq_terrace_left, sq_terrace_right, sq_terrace_anchor, sq_lurkturret_left, sq_suppressturret_left, sq_lurkturret_right, sq_surpressturret_right, sq_suppress_left, sq_suppress_right])
+    sleep_until(group_dead([sq_balcony1, sq_balcony2, sq_thrall1]))
     taken_done = true
 
 def taken_cleared():
@@ -717,9 +718,11 @@ script sc_cleanup():
     # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from tester runs
     # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_back_platform.reset()
-    fight([sq_stormers_weak, sq_stormers_strong, sq_after_door_fodder, sq_after_door_enforcer, sq_after_door_anchor, sq_after_door_turret])
+    place_group([sq_stormers_weak, sq_stormers_strong, sq_after_door_fodder, sq_after_door_enforcer, sq_after_door_anchor, sq_after_door_turret])
+    group_dead([sq_stormers_weak, sq_stormers_strong, sq_after_door_fodder, sq_after_door_enforcer, sq_after_door_anchor, sq_after_door_turret])  # the next group does not wait for them (onward.mjs)
     sleep_until(pt_back_platform.is_triggered())
     fight([sq_sweeper1])
+    sleep_until(group_dead([sq_stormers_weak, sq_stormers_strong, sq_after_door_fodder, sq_after_door_enforcer, sq_after_door_anchor, sq_after_door_turret]))
     cleanup_done = true
 
 def cleanup_cleared():
