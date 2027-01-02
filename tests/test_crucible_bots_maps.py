@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import re
 import struct
 import subprocess
 import sys
@@ -126,6 +127,16 @@ class AtTheStartOfAMatch(InAFolder):
         ran, said = self.match(mock.Mock(side_effect=subprocess.TimeoutExpired('navmaps.py', 120)))
         self.assertEqual(ran, ['navmaps.py'])
         self.assertIn('goes on without it', said)
+
+    def test_every_script_the_bots_start_finds_the_ones_beside_it(self):
+        """The release's Python (-P) does not look beside the script: no walking map was ever made there, and the bots stood where they came in."""
+        names = sorted(set(re.findall(r"py\('(\w+)\.py'", (BODYLAB / 'matchbots.py').read_text(encoding='utf-8'))))
+        self.assertIn('navmaps', names)
+        code = 'import runpy, sys\ntry: runpy.run_path(sys.argv[1])\nexcept SystemExit: pass\nimport session'
+        for name in names:
+            with self.subTest(name):
+                r = subprocess.run([sys.executable, '-P', '-c', code, str(BODYLAB / f'{name}.py')], capture_output=True, text=True, timeout=60)
+                self.assertEqual(r.returncode, 0, r.stderr)
 
 
 class Alone(InAFolder):

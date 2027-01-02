@@ -131,8 +131,8 @@ script sc_df0c8f3c_patrol_terminal():
 # A public area: patrol_kill_enemy_1, then patrol_loot_fallen_humanoid_bio_dampener, then patrol_vip_hangar_servitor, and again
 @startup()
 script sc_df0c8f3c_patrol_terminal_1():
-    int turn = 0
-    bundle_df0c8f3c.patrol_terminal_1.mission_is(2)
+    int turn = 1
+    bundle_df0c8f3c.patrol_terminal_1.mission_is(4)
     while true:
         sleep_until(bundle_df0c8f3c.patrol_terminal_1.used() or busy)
         if not busy:
@@ -159,8 +159,8 @@ script sc_df0c8f3c_patrol_terminal_1():
 # A public area: patrol_kill_enemy, then patrol_loot_fallen_humanoid_ether_synth, then patrol_vip_bunker_wizard, and again
 @startup()
 script sc_df0c8f3c_patrol_terminal_2():
-    int turn = 0
-    bundle_df0c8f3c.patrol_terminal_2.mission_is(2)
+    int turn = 2
+    bundle_df0c8f3c.patrol_terminal_2.mission_is(1)
     while true:
         sleep_until(bundle_df0c8f3c.patrol_terminal_2.used() or busy)
         if not busy:
@@ -215,8 +215,8 @@ script sc_f7805f65_patrol_terminal():
 # A public area: patrol_kill_enemy, then patrol_loot_fallen_shank_servitor_stabilizer, then patrol_vip_hangar_servitor, and again
 @startup()
 script sc_f7805f65_patrol_terminal_1():
-    int turn = 0
-    bundle_f7805f65.patrol_terminal_1.mission_is(2)
+    int turn = 1
+    bundle_f7805f65.patrol_terminal_1.mission_is(4)
     while true:
         sleep_until(bundle_f7805f65.patrol_terminal_1.used() or busy)
         if not busy:
@@ -243,8 +243,8 @@ script sc_f7805f65_patrol_terminal_1():
 # A public area: patrol_kill_enemy_1, then patrol_loot_fallen_humanoid_bio_dampener, then patrol_vip_grotto_captain, and again
 @startup()
 script sc_f7805f65_patrol_terminal_2():
-    int turn = 0
-    bundle_f7805f65.patrol_terminal_2.mission_is(2)
+    int turn = 2
+    bundle_f7805f65.patrol_terminal_2.mission_is(1)
     while true:
         sleep_until(bundle_f7805f65.patrol_terminal_2.used() or busy)
         if not busy:
@@ -299,8 +299,8 @@ script sc_3d61eef2_patrol_terminal():
 # A public area: patrol_kill_enemy_1, then patrol_loot_fallen_siva_offering, then patrol_vip_breach_vandal, and again
 @startup()
 script sc_3d61eef2_patrol_terminal_1():
-    int turn = 0
-    bundle_3d61eef2.patrol_terminal_1.mission_is(2)
+    int turn = 1
+    bundle_3d61eef2.patrol_terminal_1.mission_is(4)
     while true:
         sleep_until(bundle_3d61eef2.patrol_terminal_1.used() or busy)
         if not busy:
@@ -327,8 +327,8 @@ script sc_3d61eef2_patrol_terminal_1():
 # A public area: patrol_kill_enemy, then patrol_loot_fallen_humanoid_bio_dampener, then patrol_vip_hangar_servitor, and again
 @startup()
 script sc_3d61eef2_patrol_terminal_2():
-    int turn = 0
-    bundle_3d61eef2.patrol_terminal_2.mission_is(2)
+    int turn = 2
+    bundle_3d61eef2.patrol_terminal_2.mission_is(1)
     while true:
         sleep_until(bundle_3d61eef2.patrol_terminal_2.used() or busy)
         if not busy:
@@ -383,8 +383,8 @@ script sc_03a56951_patrol_terminal():
 # A public area: patrol_kill_enemy, then patrol_loot_fallen_siva_offering, then patrol_vip_bunker_wizard, and again
 @startup()
 script sc_03a56951_patrol_terminal_1():
-    int turn = 0
-    bundle_03a56951.patrol_terminal_1.mission_is(2)
+    int turn = 1
+    bundle_03a56951.patrol_terminal_1.mission_is(4)
     while true:
         sleep_until(bundle_03a56951.patrol_terminal_1.used() or busy)
         if not busy:
@@ -411,8 +411,8 @@ script sc_03a56951_patrol_terminal_1():
 # A public area: patrol_kill_enemy_1, then patrol_loot_fallen_humanoid_ether_synth, then patrol_vip_breach_vandal, and again
 @startup()
 script sc_03a56951_patrol_terminal_2():
-    int turn = 0
-    bundle_03a56951.patrol_terminal_2.mission_is(2)
+    int turn = 2
+    bundle_03a56951.patrol_terminal_2.mission_is(1)
     while true:
         sleep_until(bundle_03a56951.patrol_terminal_2.used() or busy)
         if not busy:
@@ -467,8 +467,8 @@ script sc_a519cce9_patrol_terminal():
 # A public area with 2 beacons: patrol_kill_enemy_1, then patrol_loot_fallen_humanoid_ether_synth, then patrol_vip_grotto_captain, and again
 @startup()
 script sc_a519cce9_patrol_terminal_1():
-    int turn = 0
-    bundle_a519cce9.patrol_terminal_1.mission_is(2)
+    int turn = 1
+    bundle_a519cce9.patrol_terminal_1.mission_is(4)
     while true:
         sleep_until(bundle_a519cce9.patrol_terminal_1.used() or busy)
         if not busy:
