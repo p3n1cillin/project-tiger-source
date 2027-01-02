@@ -228,7 +228,7 @@ class MacOsHostedScriptTests(unittest.TestCase):
         self.assertIn('sudo ifconfig lo0 alias "$CONTAINED_HOST"', up)
         self.assertIn('sudo ifconfig lo0 -alias "$CONTAINED_HOST"', down)
         # the other players of the shared set, one address each
-        self.assertIn("PEER_HOSTS=(127.78.0.{1..12})", self.sh)
+        self.assertIn("PEER_HOSTS=(127.78.0.{1..32})", self.sh)
         self.assertIn('sudo ifconfig lo0 alias "$a"', up)
         self.assertIn('sudo ifconfig lo0 -alias "$a"', down)
         hosted = _func(self.sh, "cmd_hosted")
