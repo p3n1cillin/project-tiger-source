@@ -15,6 +15,7 @@
 # later meditation sequences and the nav points are not written.
 
 mission_marathon_warlock_objective pf_obj_cleanse_arc
+static_array<nav_point, 3> _ap_meditate_sites
 trigger_volume _tr_objective_volume_1
 player_monitor pm_meditate_volume_1 bind(_tr_objective_volume_1)
 trigger_volume _tr_objective_volume_2
@@ -32,19 +33,23 @@ script main():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
     pf_obj_cleanse_arc.announce()
+    pf_obj_cleanse_arc._player_objective.nav_point_activate(_ap_meditate_sites[0])  # the place to stand in, one after the other (ours)
     bundle_89f003d7.begin_ambient()
     bundle_89f003d7.begin_site1()
     sleep_until(pm_meditate_volume_1.test_any_inside())
     seq_at_184aa04d = true  # recorded sequences
     sleep_until(bundle_89f003d7.site1_cleared())
     bundle_89f003d7.begin_site2()
+    pf_obj_cleanse_arc._player_objective.nav_point_activate(_ap_meditate_sites[1])
     # or somebody has been there already: who ran through before this wait is not asked to come back (ours)
     sleep_until(pm_meditate_volume_2.was_entered() or pm_meditate_volume_2.test_any_inside())
     sleep_until(bundle_89f003d7.site2_cleared())
     bundle_89f003d7.begin_site3()
+    pf_obj_cleanse_arc._player_objective.nav_point_activate(_ap_meditate_sites[2])
     # or somebody has been there already: who ran through before this wait is not asked to come back (ours)
     sleep_until(pm_meditate_volume_3.was_entered() or pm_meditate_volume_3.test_any_inside())
     sleep_until(bundle_89f003d7.site3_cleared())
+    pf_obj_cleanse_arc._player_objective.nav_point_clear()
     pf_obj_cleanse_arc.finish()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)

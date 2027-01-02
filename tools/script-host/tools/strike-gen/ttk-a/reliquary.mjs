@@ -242,7 +242,7 @@ ${deviceOrders({
   const left = lights("left", ["floor", "stairs", "ceiling", "pillar", "pillar_1"]);
   for (const d of ["device_crypt_transition_door", ...right, ...left, ...middle]) B.one(d);
   encounter(W, "enc_crypt_reliquary", "0xD420FC29", `The crypt: the encounter of fodder_crypt and kill_crypt, in the bundle whose group id is 0xd420fc29 (slice set 40, region crypt; its name was not found, so the file name is ours). The hallway's Fallen (the variable squads: the bundle's own names have a hallway with fodder, a backstop and a captain, and footage of the original shows a Captain there), the two servitors of the intro, and the boss fight: the anchor squad with its ultra, and the Shanks he calls in (the squads named stage1 minigunners, stage2 exploders and stage3 snipers: footage shows three stages with those covers, and turret and exploder Shanks). The row is named test_squad_anchor in the content; that it is the boss is our reading and stays open: it has the only ultra of the bundle. The Taken variable squads (names with taken) are not placed. Authored from the row names; the order of the squads is ours. Not written: the shank spawn machines, the sliding and the blind cover, the shank doors, the slide and freeze hop-ons, the boss arena monitor, the blight prefab and the Taken mines. The transition door and the arena\'s lights are device rows: one run of the live capture creates the door and the right side\'s lights at 1 while the party is still in Mind A, turns the right side off and the left on during the boss fight (that this is as the anchor squad comes is inferred) and all off at its end. The two pillars and the middle light follow the boss\'s health (sc_arena); the other later light changes of that run and the shank doors (object rows) are not ordered.`,
-    B.decls().replace(/^/, "bool fodder_done = false\nbool intro_done = false\nbool boss_done = false\nobject o_crypt_entrance_door\n"), `
+    B.decls().replace(/^/, "bool fodder_done = false\nbool intro_done = false\nbool boss_done = false\nobjective objective_reliquary_crypt\nobject o_crypt_entrance_door\n"), `
 def begin_fodder():
     # the way into the crypt: stand-in, opened as the phase that walks in starts and never shut
     o_crypt_entrance_door.create()
@@ -273,6 +273,10 @@ script sc_boss():
     switch_lights()
     sc_arcs.wake()
     sc_arena.wake()
+    # the content has an order for each of his stages (boss_stage1 to 3, names found by their hashes); with none of the later two he stayed
+    # in his first way to fight. Recorded: the first. At which health the others come is ours, with the arena
+    test_squad_anchor.set_objective(objective_reliquary_crypt)
+    test_squad_anchor.set_task("boss_stage1")
     place_group(${L(anchor)})
     sc_calls.wake()
     sleep_until(group_dead(${L(anchor)}))
@@ -289,12 +293,14 @@ ${[...covers].map((o) => `    ${o}.create()\n    ${o}.set_device_position(0)`).j
     ${covers[0]}.set_device_position(1)
     sleep_until_timeout(${ultra}.is_alive(), 30)  # open value: ours
     sleep_until(boss_done or ${ultra}.get_health_fraction() <= 0.66)
+    test_squad_anchor.set_task("boss_stage2")
     ${covers[0]}.set_device_position(0)
     sleep_until_timeout(boss_done, 6)
     if not boss_done:
         ${covers[1]}.set_device_position(1)
         raise_middle()
     sleep_until(boss_done or ${ultra}.get_health_fraction() <= 0.33)
+    test_squad_anchor.set_task("boss_stage3")
     ${covers[1]}.set_device_position(0)
     lower_middle()
     if not boss_done:

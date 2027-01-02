@@ -167,13 +167,19 @@ obj_ascend_mountain.finish()`,
       decls: sq(
         "sq_intro_stealth", "sq_intro_stealth_1", "sq_intro_stealth_2", "sq_intro_stealth_3", "sq_intro_stealth_4", "sq_intro_stealth_5", "sq_reinforce_intro", "sq_reinforce_intro_2",
         "sq_dropship_top_1", "sq_dropship_top_2", "sq_dropship_top_3", "sq_dropship_top_4", "sq_mountain_top_1", "sq_mountain_top_2", "sq_mountain_mid_1", "sq_mountain_mid_2", "sq_mountain_mid_3", "sq_mountain_mid_4"
-      ).concat(topFlights().decls),
+      ).concat([["objective", "obj_mountain_top"], ["objective", "obj_mountain_mid"]], topFlights().decls),
       trigs: ["pt_mountain", "pt_ambush", "pt_post_ambush", "pt_top_fallen_start", "pt_mountain_sepiks_intro", "pt_sepiks_event", "pt_mountain_top_cleanup", "pt_top_060_20", "pt_top_070_10"],
       encs: [SET],
       ...top(waits("phase_mountain_top", ...CLEAR, ...WORSHIP)),
       handles: [VOICE],
       body: `obj_mountain_clear.announce()
+for sq in ${G("sq_intro_stealth", "sq_intro_stealth_1", "sq_intro_stealth_2", "sq_intro_stealth_3", "sq_intro_stealth_4", "sq_intro_stealth_5")}:  # by the names (ours)
+    sq.set_objective(obj_mountain_top)
+    sq.set_task("stealth")
 place_group(${G("sq_intro_stealth", "sq_intro_stealth_1", "sq_intro_stealth_2", "sq_intro_stealth_3", "sq_intro_stealth_4", "sq_intro_stealth_5")})
+for sq in ${G("sq_mountain_mid_1", "sq_mountain_mid_2", "sq_mountain_mid_3", "sq_mountain_mid_4")}:  # by the names (ours)
+    sq.set_objective(obj_mountain_mid)
+    sq.set_task("task")
 place_group(${G("sq_mountain_mid_1", "sq_mountain_mid_2", "sq_mountain_mid_3", "sq_mountain_mid_4")})
 sleep_until(group_dead(${G(...CLEAR)}))
 obj_mountain_clear.finish()
@@ -182,8 +188,14 @@ obj_sepiks_investigate.announce()
 sleep_until(obj_sepiks_investigate.reached())
 obj_sepiks_investigate.finish()
 obj_kill_worshippers.announce()
+for sq in ${G("sq_reinforce_intro", "sq_reinforce_intro_2")}:  # by the names (ours)
+    sq.set_objective(obj_mountain_top)
+    sq.set_task("intro_reinforce")
 place_group(${G("sq_reinforce_intro", "sq_reinforce_intro_2")})
 ${TOPS.map((n) => `sc_fly_${n}.wake()`).join("\n")}
+for sq in ${G("sq_mountain_top_1", "sq_mountain_top_2")}:  # by the names (ours)
+    sq.set_objective(obj_mountain_mid)
+    sq.set_task("top")
 place_group(${G("sq_mountain_top_1", "sq_mountain_top_2")})
 ${SET}.begin_worshippers()
 ${SET}.begin_sepiks()
@@ -286,6 +298,8 @@ sleep_until(bookend_cine_230_cav.done())`,
         e.bools.push("worshippers_done = false", "sepiks_done = false", "boss_done = false");
         e.member("sq_sepiks__sepiks");
         e.member("sq_sepiks_final__sepiks");
+        e.decl("objective", "obj_observatory");
+        e.decl("objective", "obj_boss_fight");
         e.decl("action_point", "ps_boss_teleport00");
         e.decl("action_point", "ps_final_boss_teleport00");
         e.bools.push("top_clear = false");
@@ -301,6 +315,9 @@ def begin_gondola():
     sc_gondola.wake()
 
 script sc_gondola():
+    for sq in [sq_gondola_1, sq_gondola_2]:  # by the names (ours)
+        sq.set_objective(obj_observatory)
+        sq.set_task("gondola")
     ${e.P("sq_gondola_1", "sq_gondola_2")}
     ${e.P("sq_dropship_gondola_destroy")}
 
@@ -369,6 +386,9 @@ script sc_boss_places():
 # His Fallen come while he stands, as his health falls (the marks are ours); nothing waits on them.
 script sc_boss_calls():
     ${e.P("sq_boss_dropship_1", "sq_boss_dropship_2", "sq_boss_dropship_3", "sq_boss_dropship_4")}
+    for sq in [${calls.flat().join(", ")}]:  # by the names (ours)
+        sq.set_objective(obj_boss_fight)
+        sq.set_task("reinforcements")
     sleep_until(boss_done or sq_sepiks_final.was_reported_alive())
 ${calls.map((list, i) => `    sleep_until(boss_done or sq_sepiks_final__sepiks.get_health_fraction() <= ${(0.8 - i * 0.2).toFixed(1)})
     if not boss_done and sq_sepiks_final__sepiks.get_health_fraction() > 0:

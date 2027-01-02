@@ -25,6 +25,7 @@
 bool fodder_done = false
 bool intro_done = false
 bool boss_done = false
+objective objective_reliquary_crypt
 object o_crypt_entrance_door
 object o_cover_stage1
 object o_cover_stage2
@@ -294,6 +295,10 @@ script sc_boss():
     switch_lights()
     sc_arcs.wake()
     sc_arena.wake()
+    # the content has an order for each of his stages (boss_stage1 to 3, names found by their hashes); with none of the later two he stayed
+    # in his first way to fight. Recorded: the first. At which health the others come is ours, with the arena
+    test_squad_anchor.set_objective(objective_reliquary_crypt)
+    test_squad_anchor.set_task("boss_stage1")
     place_group([test_squad_anchor])
     sc_calls.wake()
     sleep_until(group_dead([test_squad_anchor]))
@@ -327,12 +332,14 @@ script sc_arena():
     o_cover_stage1.set_device_position(1)
     sleep_until_timeout(test_squad_anchor__ultra.is_alive(), 30)  # open value: ours
     sleep_until(boss_done or test_squad_anchor__ultra.get_health_fraction() <= 0.66)
+    test_squad_anchor.set_task("boss_stage2")
     o_cover_stage1.set_device_position(0)
     sleep_until_timeout(boss_done, 6)
     if not boss_done:
         o_cover_stage2.set_device_position(1)
         raise_middle()
     sleep_until(boss_done or test_squad_anchor__ultra.get_health_fraction() <= 0.33)
+    test_squad_anchor.set_task("boss_stage3")
     o_cover_stage2.set_device_position(0)
     lower_middle()
     if not boss_done:
