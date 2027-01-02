@@ -7,7 +7,7 @@
 
 import { getHeapStatistics } from "node:v8";
 
-export const LIMITS = { ms: 1000, bytes: 768 * 1024 * 1024 }; // for one message of the host, a tick; for the whole mission
+export const LIMITS = { ms: 5000, bytes: 768 * 1024 * 1024 }; // for one message of the host, a tick; for the whole mission
 const LOOK = 4096; // instructions between two looks
 
 const used = () => getHeapStatistics().used_heap_size;
