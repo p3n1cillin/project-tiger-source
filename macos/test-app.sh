@@ -16,11 +16,28 @@ expect() { # what was done
     echo "::error::Play-macOS.command did not open: $1"; exit 1
 }
 open "$app"; expect "opened"
+set +e
+security help 2>&1 | grep -i transl
+cat > "$tmp/t.c" <<'C'
+#include <CoreFoundation/CoreFoundation.h>
+#include <stdio.h>
+#include <dlfcn.h>
+int main(int c, char **v) {
+  void *h = dlopen("/System/Library/Frameworks/Security.framework/Security", RTLD_LAZY);
+  CFURLRef (*f)(CFURLRef, CFURLRef, CFErrorRef *) = dlsym(h, "SecTranslocateCreateSecureDirectoryForURL");
+  CFErrorRef e = 0; char b[2048];
+  CFURLRef u = f(CFURLCreateFromFileSystemRepresentation(0, (UInt8 *)v[1], strlen(v[1]), 1), 0, &e);
+  if (!u) { CFShow(e); return 1; }
+  CFURLGetFileSystemRepresentation(u, 1, (UInt8 *)b, sizeof b); puts(b); return 0;
+}
+C
+cc -include string.h -o "$tmp/t" "$tmp/t.c" -framework CoreFoundation
 quarantine
-security translocate-create "$app" || true
-mount | grep -i transloc || true
-copy="$(security translocate-create "$app" 2>&1 | grep -o '/.*AppTranslocation/.*' | tail -n 1)"
-security translocate-original-path "$copy"
-"$copy/Contents/MacOS/ProjectTiger"; expect "from the App Translocation copy $copy"
-! xattr "$tmp/Play-macOS.command" | grep quarantine
-quarantine; open "$app"; expect "opened as a download"
+copy="$("$tmp/t" "$app")"; echo "copy: $copy"; ls "$(dirname "$copy")"
+echo "--mount"; mount | grep -i transloc
+echo "--jxa"; osascript -l JavaScript -e 'function run(a){ObjC.import("Foundation");ObjC.import("Security");ObjC.bindFunction("SecTranslocateCreateOriginalPathForURL",["@",["@","void *"]]);return ObjC.unwrap($.SecTranslocateCreateOriginalPathForURL($.NSURL.fileURLWithPath(a[0]),null).path)}' "$copy"
+echo "--df"; df "$copy"
+echo "--open as download"; xattr -l "$app"; printf '#!/bin/bash\necho "$0" > %q; mount | grep -i transloc >> %q\n' "$tmp/where" "$tmp/where" > "$app/Contents/MacOS/ProjectTiger"
+open "$app"; sleep 15; cat "$tmp/where"; spctl --status
+spctl --assess -vv "$app"
+exit 1
