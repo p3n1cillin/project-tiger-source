@@ -169,6 +169,8 @@ const BLIGHTED_WORLDS: (u32, [u32; 3]) = (0x1b57_d5ce, [0x9471_2b7f, 0x851c_4765
 const TWO_GUARDIANS: u32 = 0x4a05_3b0d;
 /// Attune Memory of Jolder, Silimar, Felwinter, Timur, Skorri, Perun, Radegast and Gheleon: the flags 5969 to 5976 in that order.
 const ARTIFACTS: [u32; 8] = [0xac39_b704, 0xac39_b705, 0xac39_b702, 0xac39_b703, 0xac39_b700, 0xac39_b701, 0xac39_b70e, 0xac39_b707];
+/// Those Memories themselves, in the same order.
+const MEMORIES: [u32; 8] = [0x9f45_2016, 0x9f45_2015, 0x9f45_2014, 0x9f45_2013, 0x9f45_2012, 0x9f45_2011, 0x9f45_2010, 0x9f45_201f];
 /// Old Wolf, New Tricks; Saladin takes its first step with 6784.
 const OLD_WOLF: u32 = 0x5f6f_cfa9;
 /// The character attribute with the Unix second each of them was first seen: `line` -> time.
@@ -581,8 +583,12 @@ fn offered_late(s: &Snapshot, now: u64) -> Vec<Vec<u16>> {
     if s.attribute(&rune_key()).is_some() && !open(COURT_OF_ORYX) {
         out.push(vec![5099]);
     }
-    // One Artifact at a time, another each week.
-    let left: Vec<u16> = (5969..).zip(ARTIFACTS).filter(|(_, line)| !is_done(s, *line)).map(|f| f.0).collect();
+    // One Artifact at a time, another each week: of those the Guardian has, if there is one.
+    let mut left: Vec<u16> = (5969..).zip(ARTIFACTS).filter(|(_, line)| !is_done(s, *line)).map(|f| f.0).collect();
+    let has = |flag: &u16| crate::content::item_index(MEMORIES[usize::from(flag - 5969)]).is_some_and(|c| !s.instances_of(c).is_empty());
+    if left.iter().any(has) {
+        left.retain(has);
+    }
     if iron_tomb && !left.is_empty() && ARTIFACTS.iter().all(|l| held_line(s, *l).is_none()) {
         out.push(vec![left[(now / (7 * 86_400)) as usize % left.len()]]);
     }
@@ -2161,6 +2167,8 @@ mod tests {
             assert_eq!(offered_late(&s, 7 * 86_400)[1], [5970], "another week");
             mark_done(&mut s, ARTIFACTS[0]);
             assert_eq!(offered_late(&s, 0)[1], [5970], "never one that is done");
+            with_instance(&mut s, crate::content::item_index(MEMORIES[6]).unwrap(), 0x500, vec![0; el::BYTES]);
+            assert_eq!(offered_late(&s, 0)[1], [5975], "the one that is owned first");
             with_instance(&mut s, line_step(ARTIFACTS[3], 0).unwrap(), 0x501, vec![0; el::BYTES]);
             assert_eq!(offered_late(&s, 0), [vec![6291]], "one is held");
         });
