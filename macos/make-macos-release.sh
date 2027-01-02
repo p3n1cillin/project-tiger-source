@@ -138,7 +138,7 @@ cat > "$app/Info.plist" <<PLIST
 <dict>
     <key>CFBundleExecutable</key><string>ProjectTiger</string>
     <key>CFBundleIconFile</key><string>icon</string>
-    <key>CFBundleIdentifier</key><string>com.d1reimagined.projecttiger</string>
+    <key>CFBundleIdentifier</key><string>io.github.p3n1cillin.projecttiger</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>CFBundleName</key><string>Project Tiger</string>
     <key>CFBundlePackageType</key><string>APPL</string>
