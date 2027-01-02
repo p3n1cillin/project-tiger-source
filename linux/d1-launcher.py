@@ -3720,7 +3720,7 @@ class Launcher(QMainWindow, d1_identity.Window):
 
     def ui_sign_in(self, act):
         why = self.sign_in()
-        self.say("sign-in with Discord: " + ("not done" if why else "done"))
+        self.say("Project Tiger account, sign-in: " + ("not done" if why else "done"))
         self.ui_get_servers(notice="" if why else "You are signed in.")
 
     def ui_set_servers(self, act):
@@ -4145,7 +4145,7 @@ class Launcher(QMainWindow, d1_identity.Window):
             b = QPushButton("Change name...")
             b.clicked.connect(self.on_rename)
             gl.addWidget(b)
-            b = QPushButton("Sign in with Discord")
+            b = QPushButton("Project Tiger account...")
             b.clicked.connect(lambda: self.sign_in())
             gl.addWidget(b)
             label_row(form, "Guardian", gh)
@@ -4646,7 +4646,8 @@ class Launcher(QMainWindow, d1_identity.Window):
         passed = sum(1 for k in shown if st[k][0] in ("ok", "na"))
         self.setup_btn.setText(f"Setup  {passed} of {len(shown)}")
         self.checks_pill.setText(f"{passed} of {len(shown)} passed")
-        self.foot_servers.setText("Playing on our servers" if hosted else "Playing on This PC")
+        word = bridge.connection_text(self.hosted_run) if busy and self.hosted_run else ""
+        self.foot_servers.setText((f"Playing on our servers. {word}" if word else "Playing on our servers") if hosted else "Playing on This PC")
         self.clock.setText(time.strftime("%H:%M"))
 
     # ---------------------------------------------------------------- running things

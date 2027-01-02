@@ -11,7 +11,7 @@ const stub={type:'ESModule',path:fileURLToPath(new URL('./tester-keys-stub.mjs',
 const mf=new Miniflare(convertV4MiniflareOptions({modules:[stub],scriptPath:stub.path,d1Databases:['DB'],compatibilityDate:'2026-10-05'}));
 const DB=await mf.getD1Database('DB');
 await DB.prepare('CREATE TABLE IF NOT EXISTS rate_limits (bucket TEXT PRIMARY KEY, count INTEGER NOT NULL)').run();
-for(const m of ['0018_tester_keys.sql','0019_tester_key_role_check.sql','0020_tester_key_uses.sql','0022_tester_accounts.sql','0030_tester_links.sql','0037_quiet_identity.sql'])for(const sql of (await readFile(new URL('../migrations/'+m,import.meta.url),'utf8')).split(';').filter(v=>v.replace(/--.*$/gm,'').trim()))await DB.prepare(sql).run();
+for(const m of ['0018_tester_keys.sql','0019_tester_key_role_check.sql','0020_tester_key_uses.sql','0022_tester_accounts.sql','0030_tester_links.sql','0037_quiet_identity.sql','0039_player_logins.sql'])for(const sql of (await readFile(new URL('../migrations/'+m,import.meta.url),'utf8')).split(';').filter(v=>v.replace(/--.*$/gm,'').trim()))await DB.prepare(sql).run();
 const HOME='100000000000000001',env={DB,DISCORD_GUILD_ID:HOME,TESTER_HOSTED_ENABLED:'1',TESTER_NEW_PER_DAY:'500',TESTER_KEYS_TOKEN:'feed'};
 const ALICE='111111111111111111',BOB='222222222222222222',T0=Date.parse('2026-12-07T12:00:00Z');
 const ask=(user,{roles=[SCOUT_ROLE_FALLBACK],name='tester-key',permissions='0',options}={},now=T0)=>testerKeyInteraction({guild_id:HOME,member:{user:{id:user},roles,permissions},data:{name,options}},env,{now});
@@ -20,12 +20,6 @@ let day=0;const nextDay=()=>T0+(++day)*86400000;
 const fresh=(ip,now,e=env,method='POST',host='d1reimagined.com')=>testerNew(new Request(`https://${host}/api/tester/new`,{method,headers:{'CF-Connecting-IP':ip}}),e,{now});
 const logs=[];const realLog=console.log;console.log=(...a)=>{logs.push(a.join(' '));};
 after(()=>{console.log=realLog;});
-
-test('/tester-key says in one sentence that no key is needed and makes none',async()=>{
- const r=await ask(ALICE);
- assert.equal(r.data.content,'You need no key any more: get the newest launcher, choose Our servers and press Play.');assert.equal(r.data.flags,64);
- assert.equal((await keysFeed(env)).keys.length,0);
-});
 
 test('the launcher gets an identity of its own: full tester, no Discord account, only hashes stored',async()=>{
  const r=await fresh('203.0.113.9',nextDay());assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'no-store');
@@ -107,6 +101,15 @@ test('staff /tester-info: tester id <-> member, server-side permission check, on
  assert.equal((await ask(ALICE,{name:'tester-info',options:[{name:'at',value:'2026-12-07 20:00'}]})).data.content,'Only staff can look up testers.');
  await DB.prepare('DELETE FROM tester_key_uses').run();
  await DB.prepare('DELETE FROM tester_keys WHERE discord_user=?').bind(CAROL).run();
+});
+
+test('/tester-key gives a launcher that still asks for a key one of its own, only to who asked, three a day',async()=>{
+ const at=nextDay(),carol='300000000000000003',get=()=>ask(carol,{},at),before=(await keysFeed(env)).keys.length;
+ const r=await get(),key=r.data.content.match(/d1t_[0-9A-HJKMNP-TV-Z]{32}/)?.[0];
+ assert.ok(key&&r.data.content.includes('you need no key'));assert.equal(r.data.flags,64);
+ const keys=(await keysFeed(env)).keys;assert.equal(keys.length,before+1);
+ const hash=await sha256(key);assert.ok(keys.some(k=>k.key_sha256===hash));
+ await get();await get();assert.ok((await get()).data.content.includes('3 keys in the last 24 hours'));
 });
 
 test('revoked keys are deleted 30 days after revocation',async()=>{

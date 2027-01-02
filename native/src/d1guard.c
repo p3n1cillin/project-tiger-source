@@ -84,6 +84,18 @@
 //   no own player  0x65FD84 movzx r12d,ax: the label over a player compares levels with the PC's own player. Without one the number
 //                  is -1, read as entry 0xFFFF of the players (fault at 0x6600F5). The player is compared with itself: no
 //                  difference.
+//   unknown type   0x102C243 (and five more): a value of an update from another console begins with its type, six bits that choose its
+//                  reader from a table of 42. A higher number, from an update read out of step, takes a function of the table behind
+//                  it, which copies to an address made of the value's place (0x102E452 with type 49, 0x102E472 with type 61: two
+//                  players). It is read as type 0, nothing: as the game reads an empty value. What put the reading out of step is
+//                  not known.
+//   unset parent   0x32F5C0: an object follows the one it is attached to by a reference at +0x18. One that was never set (handle
+//                  and place both 0) has no object (fault address 0x18 at 0x325DBC, one player). The object stays where it is. Not
+//                  the game's own answer for "no object", -1: the caller takes it as a place in its table.
+//   no place       0x4147CA mov r14d,[rax+0x80]: in the work done for each player, rax is found once before it, and can be null
+//                  (fault address 0x80, one player; why is not known). Null: on behind that part, where the game goes when there is nothing to do.
+//   no copy        0xB5ED3B or [rax+rbx+0x58],0x80: marks an entry of an object as sent in the object's second list too. An object that
+//                  has none (fault address 0x58, one player in the Tower): only that mark is left out.
 // D1_CRASH_GUARDS=0 leaves them all out. Each logs the first time it catches one, and again at ten times as many.
 #define _GNU_SOURCE
 #include <stdlib.h>
@@ -93,7 +105,7 @@
 #include "d1rules.h"
 
 static u64* g_counts;  // near the eboot (the stubs count with rip-relative increments)
-#define NGUARDS 21
+#define NGUARDS 25
 static u64 g_seen[NGUARDS];
 static const char* k_names[NGUARDS] = {"entity bucket (eboot+0x4cd7ea)", "handle slot loop (eboot+0x336b67)",
                                        "handle slot object (eboot+0xd2348)", "ground-probe result store (eboot+0x20f34f)",
@@ -104,7 +116,9 @@ static const char* k_names[NGUARDS] = {"entity bucket (eboot+0x4cd7ea)", "handle
                                        "copied list count past its room (eboot+0x102e472)", "definition that is not there (eboot+0x274c4a)",
                                        "definition map that is gone (eboot+0x324870)", "missing callback (eboot+0x1cfca0)",
                                        "blank update (eboot+0xb54d3f)", "owner of a stale handle (eboot+0xba7f59)", "view left in a peer's list (eboot+0xb621b0)",
-                                       "label without an own player (eboot+0x6600f5)"};
+                                       "label without an own player (eboot+0x6600f5)",
+                                       "value of an unknown type (eboot+0x102e452)", "parent never set (eboot+0x325dbc)",
+                                       "player's work without its place (eboot+0x4147ca)", "object without its second list (eboot+0xb5ed3b)"};
 
 // 56578: the job dispatched at 0x83943C walks handles at [rbx+0x18C].
 // The -1 branch skips empty entries, but during world cleanup a queued
@@ -197,6 +211,39 @@ static void on_label(u64* r, float* x) {
 static int label(void) {
     static const u8 span[10] = {0x44, 0x0F, 0xB7, 0xE0, 0x8B, 0x8D, 0xE4, 0xFE, 0xFF, 0xFF}, next[3] = {0x83, 0xF9, 0xFF};
     return !memcmp((void*)(D1_EBOOT + 0x65FD8E), next, sizeof next) && d1_detour(0x65FD84, span, sizeof span, on_label);
+}
+
+static void on_value_type(u64* r, float* x) {
+    (void)x;
+    if ((u32)r[15] < 42) return;
+    r[15] = 0;
+    count(21);
+}
+static int value_types(void) {  // right after each read of the six bits; all sites or none
+    static const struct { u32 site; u8 n, code[8]; } s[] = {
+        {0x102C243, 7, {0x48, 0x8B, 0x04, 0xC1, 0x4C, 0x89, 0xEF}},        // mov rax,[rcx+rax*8]; mov rdi,r13
+        {0x102C2B3, 6, {0x89, 0xC0, 0x48, 0x8D, 0x7D, 0xC8}},              // mov eax,eax; lea rdi,[rbp-0x38]
+        {0x102CE73, 8, {0x48, 0x8B, 0x84, 0xC1, 0x50, 0x01, 0, 0}},        // mov rax,[rcx+rax*8+0x150]
+        {0x102CEE3, 6, {0x89, 0xC0, 0x48, 0x8D, 0x7D, 0xC8}},
+        {0x102D88B, 7, {0x41, 0x89, 0xC6, 0x49, 0x8D, 0x7F, 0x04}},        // mov r14d,eax; lea rdi,[r15+4]
+        {0x102DFEB, 7, {0x41, 0x89, 0xC6, 0x49, 0x8D, 0x7F, 0x04}},
+    };
+    for (int i = 0; i < 6; i++)
+        if (memcmp((void*)(u64)(D1_EBOOT + s[i].site), s[i].code, s[i].n)) return 0;
+    for (int i = 0; i < 6; i++)
+        if (!d1_detour(s[i].site, s[i].code, s[i].n, on_value_type)) return 0;
+    return 1;
+}
+
+static int unset_parent(u64* count) {
+    static const u8 span[6] = {0x55, 0x48, 0x89, 0xE5, 0x41, 0x57};
+    static const u8 set[] = {
+        0x48, 0x8B, 0x46, 0x20, 0x8B, 0x4E, 0x18,     // mov rax,[rsi+0x20]; mov ecx,[rsi+0x18]: both free here
+        0x48, 0x09, 0xC8, 0x48, 0x83, 0xF8, 0x01,     // or rax,rcx; cmp rax,1
+        0x19, 0xC0                                    // sbb eax,eax (0 unless both are 0)
+    };
+    return *(u8*)(D1_EBOOT + 0x32F5B5) == 0xC3 &&
+           d1_pointer_guard(0x32F5C0, span, sizeof span, D1_GUARD_RSI, set, sizeof set, span, sizeof span, 0x32F5C6, NULL, 0, 0x32F5B5, count);
 }
 
 static void list_count_check(u64* r, s64 offset) {
@@ -401,6 +448,22 @@ static int session_result(u64* count) {
            d1_pointer_guard(site, span, sizeof span, D1_GUARD_RAX, NULL, 0, span, sizeof span, site + sizeof span, NULL, 0, 0x2B6430, count);
 }
 
+static int no_place(u64* count) {
+    static const u8 load[] = {0x41, 0x89, 0xC5, 0x48, 0x8B, 0x85, 0x28, 0xE3, 0xFF, 0xFF};  // mov r13d,eax; mov rax,[rbp-0x1CD8]
+    static const u8 span[] = {0x44, 0x8B, 0xB0, 0x80, 0, 0, 0}, end[] = {0x44, 0x8B, 0xAD, 0x80, 0xE3, 0xFF, 0xFF};  // r13d comes back at the end
+    const u64 site = 0x4147CA;
+    return !memcmp((void*)(D1_EBOOT + site - sizeof load), load, sizeof load) && !memcmp((void*)(D1_EBOOT + 0x414812), end, sizeof end) &&
+           d1_pointer_guard(site, span, sizeof span, D1_GUARD_RAX, NULL, 0, span, sizeof span, site + sizeof span, NULL, 0, 0x414812, count);
+}
+
+static int no_copy(u64* count) {
+    static const u8 load[] = {0x48, 0x8B, 0x45, 0xC8}, next[] = {0x49, 0x8B, 0x44, 0x24, 0x10};  // mov rax,[rbp-0x38]; mov rax,[r12+0x10]
+    static const u8 span[] = {0x80, 0x4C, 0x18, 0x58, 0x80};
+    const u64 site = 0xB5ED3B;
+    return !memcmp((void*)(D1_EBOOT + site - sizeof load), load, sizeof load) && !memcmp((void*)(D1_EBOOT + site + sizeof span), next, sizeof next) &&
+           d1_pointer_guard(site, span, sizeof span, D1_GUARD_RAX, NULL, 0, span, sizeof span, site + sizeof span, NULL, 0, site + sizeof span, count);
+}
+
 // -1: other bytes there, 1: kept, 0: left out
 static int hitch_halt(void) {
     static const u8 test[12] = {0x48, 0x8B, 0x84, 0x24, 0xF0, 0, 0, 0, 0xF6, 0x40, 0x01, 0x01};  // mov rax,[rsp+0xF0]; test byte [rax+1],1
@@ -533,6 +596,10 @@ void d1_guards_install(void) {
     d1_log("[guard] handle's owner: %s", handle_owner() ? "on" : "NOT FOUND");
     d1_log("[guard] left view: %s", view_leaves() ? "on" : "NOT FOUND");
     d1_log("[guard] no own player: %s", label() ? "on" : "NOT FOUND");
+    d1_log("[guard] unknown type: %s", value_types() ? "on" : "NOT FOUND");
+    d1_log("[guard] unset parent: %s", unset_parent(&g_counts[22]) ? "on" : "NOT FOUND");
+    d1_log("[guard] no place: %s", no_place(&g_counts[23]) ? "on" : "NOT FOUND");
+    d1_log("[guard] no copy: %s", no_copy(&g_counts[24]) ? "on" : "NOT FOUND");
     d1_log("[guard] list count: %s", list_count() ? "on" : "NOT FOUND");
     d1_log("[guard] copied list count: %s", copied_counts() ? "on" : "NOT FOUND");
     int r = render_guards();

@@ -17,7 +17,7 @@ REPO = Path(__file__).resolve().parents[1]
 RUNNER = REPO / 'lab' / 'script-runner'
 FIXTURES = REPO / 'ps4' / 'fixtures' / '56578'
 sys.path.insert(0, str(RUNNER))
-from d1script.natives import Loot, Object, PlayerMonitor, PlayerTrigger, Squad  # noqa: E402
+from d1script.natives import Loot, Object, PlayerMonitor, PlayerTrigger, Sequence, Squad  # noqa: E402
 from d1script.runtime import Runtime, fnv1  # noqa: E402
 
 WORLD, AREA = 'ambient_cosmo', 0xA2F66E1A      # the Cosmodrome; region 48's bundle: 9 groups, 12 squads
@@ -162,6 +162,90 @@ class PatrolVipScripts(unittest.TestCase):
         for p in missions:
             target = p.with_name(p.stem + '_target.esu').read_text(encoding='utf-8')
             self.assertIn('def is_away():' + chr(10) + '    return _squad[0].is_away()', target, p.name)
+
+
+class PatrolSurveys(unittest.TestCase):
+    """The survey's two looping sequences as the host is told of them. The rows are made up from the scripts' own names, so it runs everywhere."""
+    def setUp(self):
+        names, scripts = Runtime(), [str(REPO / 'ps4' / 'scripts' / '56578' / PATROL)]
+        names.load(scripts, PATROL, None)
+        names.start()
+        bundles = {}
+        for (bundle, name), row in names.by_name.items():
+            kind = 5 if isinstance(row, Sequence) else 4 if isinstance(row, Object) else 28 if isinstance(row, PlayerMonitor) else 99
+            rows = bundles.setdefault(bundle, [])
+            rows.append({'name': name, 'typeId': kind, 'typeIndex': len(rows)})
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        content = Path(self.tmp.name) / f'{PATROL}.json'
+        content.write_text(json.dumps({'bundles': [{'bundle': b, 'rows': r} for b, r in bundles.items()]}), encoding='utf-8')
+        self.rt, self.out, self.clock = Runtime(), [], iter(range(1, 10000))
+        self.rt.out = self.out.append
+        self.rt.handle({'type': 'hello', 'proto': 1, 'build': '56578', 'activity': PATROL, 'bundles_path': str(content), 'tick_hz': 10}, scripts)
+        self.rt.handle({'type': 'start'}, [])
+        self.surveys = {n.name.split('.')[0]: n for n in self.rt.natives.values() if n.name.endswith('.pm_bubble')}
+        self.playing, self.said = {}, []      # sequence -> its play; every start and stop, in order
+        self.places = {}                      # sequence -> the row it was last told to play at
+
+    def run_for(self, seconds, *messages):
+        for m in messages:
+            self.rt.handle(m, [])
+        for _ in range(round(seconds * 10)):
+            self.rt.handle({'type': 'tick', 'now': next(self.clock)}, [])
+        names = {(n.bundle, n.row[1]): n.name for n in self.rt.natives.values() if isinstance(n, Sequence) and n.row}
+        for m in self.out:
+            self.assertNotEqual(m['type'], 'error', m)
+            for c in m.get('changes', []):
+                name = names.get((c['item']['bundle'], c['item']['typeIndex'])) if c['kind'] == 'sequence' else None
+                if name and self.playing.get(name) != c['state'].get('playing'):
+                    self.playing[name] = c['state'].get('playing')
+                    self.said.append((name, 'start' if self.playing[name] else 'stop'))
+                    if self.playing[name]:
+                        self.places[name] = c['state'].get('target')
+        self.out.clear()
+        said, self.said = self.said, []
+        return said
+
+    def stand(self, survey, count):
+        n = self.surveys[survey]
+        return {'type': 'player_monitor', 'bundle': n.bundle, 'type_index': n.row[1], 'count': count}
+
+    def take(self, survey):
+        """The mission as the patrol's host gives it, without the missions its beacons give before."""
+        root = self.rt.root.fields
+        number = list(self.surveys).index(survey) + 3
+        root['wanted'], root['busy'] = number, True
+        return self.run_for(5)
+
+    def test_one_plays_away_from_the_place_the_other_at_it_and_none_afterwards(self):
+        self.assertEqual(len(self.surveys), 6)
+        for survey in self.surveys:
+            with self.subTest(survey):
+                attract, ping = f'{survey}._seq_attract', f'{survey}._seq_enter_ping'
+                self.assertEqual(self.take(survey), [(attract, 'start')])
+                nav = next(n for n in self.rt.natives.values() if n.name == f'{survey}._nav_point').ref()
+                self.assertIsNotNone(nav)
+                self.assertEqual(self.places.pop(attract), nav, 'its definition names no place of its own')
+                there = [(attract, 'stop'), (ping, 'start')]
+                self.assertEqual(self.run_for(3, self.stand(survey, 1)), there)
+                self.assertEqual(self.run_for(1, self.stand(survey, 2)), [], 'a second one there changes nothing')
+                self.assertEqual(self.run_for(3, self.stand(survey, 0)), [(ping, 'stop'), (attract, 'start')])
+                self.assertEqual(self.places.pop(attract), nav)
+                self.assertEqual(self.run_for(3, self.stand(survey, 1)), there, 'and again')
+                self.assertEqual(self.run_for(15), [(ping, 'stop')], 'the survey is done')
+                self.assertFalse(any(self.playing.values()))
+                self.run_for(1, self.stand(survey, 0))
+
+    def test_a_survey_that_is_dropped_leaves_nothing_playing(self):
+        survey = next(iter(self.surveys))
+        for here in (0, 1):
+            with self.subTest(here=here):
+                self.take(survey)
+                self.run_for(2, self.stand(survey, here))
+                self.assertTrue(any(self.playing.values()))
+                self.assertEqual([what for _, what in self.run_for(2, {'type': 'mission_dropped'})], ['stop'])
+                self.assertFalse(any(self.playing.values()))
+                self.run_for(2, self.stand(survey, 0))
 
 
 @unittest.skipIf(os.name == 'nt', 'the made-up oracle is a script with a #! line')
@@ -710,12 +794,13 @@ class PatrolEnemies(unittest.TestCase):
         send(type='start')
         ready = until('ready')[-1]
         self.assertEqual((ready['script_tags'], ready['unresolved']), ([f'{AREA:#010x}'], []))
-        self.assertEqual(run(19), [], 'the groups wait for a player or 20 s')
+        first = run(19)
+        self.assertTrue(first, 'who stands there as the area loads')
         last = {c['item']['typeIndex']: c['state'] for c in objects}
         self.assertEqual([(s['present'], 'interactable' in s) for s in last.values()], [(True, False)] * 3, 'the posts of the three patrol beacons stand')
-        first = run(3)
+        first += run(3)  # a transport comes on a player or after 20 s
         self.assertEqual({c['item']['bundle'] for c in first}, {AREA}, "another area's enemies are another instance's")
-        self.assertEqual(len({c['item']['typeIndex'] for c in first}), 12)
+        self.assertEqual(len({c['item']['typeIndex'] for c in first}), 11, 'the last group would make more than 26 enemies: it waits for room')
         for c in first:
             self.assertEqual(c['state']['roster'], [1, 1])
             self.assertEqual(c['state']['objective']['bundle'], AREA)
@@ -728,8 +813,9 @@ class PatrolEnemies(unittest.TestCase):
                 send(type='squad_alive', bundle=AREA, type_index=c['item']['typeIndex'], count=count)
             self.assertEqual(run(1), [])
         self.assertEqual(run(7), [], 'not before they were dead for 10 s')
-        again = run(5)
-        self.assertEqual({(c['item']['typeIndex'], c['state']['wave']) for c in again}, {(c['item']['typeIndex'], 1) for c in first})
+        again = [c for c in run(5) if c['state'].get('bodies') != 0]  # each is taken away first
+        self.assertEqual({c['item']['typeIndex'] for c in again}, {c['item']['typeIndex'] for c in first})
+        self.assertGreater(min(c['state']['placedAt'] for c in again), max(c['state']['placedAt'] for c in first), 'placed anew')
 
     def test_the_order_tables_name_the_task_and_the_content_its_influencer(self):
         saved = {k: os.environ.get(k) for k in ('D1_SCRIPTS_KNOWN_ORDERS', 'D1_SCRIPTS_NEAREST_ORDERS')}
