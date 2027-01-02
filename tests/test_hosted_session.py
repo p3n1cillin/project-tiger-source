@@ -530,6 +530,12 @@ class SessionDryRun(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn('-Session test-together needs hosted servers', r.stdout + r.stderr)
 
+    def test_modded_starts_under_its_own_name(self):
+        self.key()
+        r = self.dry('modded', 'D1_SERVERS=hosted\nD1_RELAY_URL=wss://relay.example/ws\n')
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('-RelaySession modded', r.stdout)
+
     def test_an_unknown_mode_stops_before_launch(self):
         r = self.dry('orbit', 'D1_SERVERS=cloud\n')
         self.assertNotEqual(r.returncode, 0)

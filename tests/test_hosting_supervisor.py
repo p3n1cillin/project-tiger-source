@@ -745,6 +745,16 @@ class SetRunDryRun(unittest.TestCase):
                 err, _ = self.run_set('test-together', tester='test-together', tier=tier, refused=True)
                 self.assertIn('may not start', err)
 
+    def test_modded_is_set_up_as_test_together_is_with_guardians_of_its_own(self):
+        test, _, _ = self.run_set('test-together', tester='test-together', tier='tester')
+        env, log, _ = self.run_set('modded', tester='modded', tier='tester')
+        same = lambda e: {k: v.replace('test-together', 'talice').replace('modded', 'talice') for k, v in e.items() if '/logs/' not in v}
+        self.assertEqual(env['D1_STORE_IMPORT'], '')
+        self.assertEqual({**same(env), 'D1_STORE_IMPORT': ''}, {**same(test), 'D1_STORE_IMPORT': ''})
+        self.assertIn('modded: the shared set', log)
+        err, _ = self.run_set('modded', tester='modded', tier='public', refused=True)
+        self.assertIn('may not start', err)
+
     def test_mission1_with_the_store_flag_gets_the_full_store(self):
         env, log, out = self.run_set('mission1', flags=['store-lab.on'])
         self.assertEqual(env['D1_STORE'], '1')

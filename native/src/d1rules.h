@@ -19,10 +19,11 @@ static inline int d1_language(const char* env) {
 
 // Which servers these are, for mods that don't run on all of them: "our", "test" or "this-pc". D1_MODS_SERVER goes first, then what the
 // launchers say (D1_LAUNCHER_SERVERS). Our servers unless something says otherwise, so a mod that isn't for them never runs there by mistake.
+// The Modded servers take what the Test servers do.
 static inline const char* d1_mods_server(const char* own, const char* launcher) {
     if (own && *own) return own;
-    if (launcher && (!strcmp(launcher, "this-pc") || !strcmp(launcher, "test-this-pc"))) return "this-pc";
-    return launcher && !strcmp(launcher, "test") ? "test" : "our";
+    if (launcher && (!strcmp(launcher, "this-pc") || !strcmp(launcher, "test-this-pc") || !strcmp(launcher, "modded-this-pc"))) return "this-pc";
+    return launcher && (!strcmp(launcher, "test") || !strcmp(launcher, "modded")) ? "test" : "our";
 }
 
 // Frame-rate rules that hold with and without interpolation.

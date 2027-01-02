@@ -55,7 +55,7 @@
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidateSet('orbit', 'mission1', 'tower', 'together', 'test-together')][string]$Session,
+    [Parameter(Mandatory)][ValidateSet('orbit', 'mission1', 'tower', 'together', 'test-together', 'modded')][string]$Session,
     [ValidatePattern('^[A-Za-z0-9_-]{1,64}$')][string]$Name = ('play-' + (Get-Date).ToString('yyyyMMdd-HHmmss')),
     # D1_KEY=VALUE lines written by the Settings window (empty or missing: the profile's own values).
     [string]$Settings = '',
@@ -194,7 +194,7 @@ $knobs['D1_DIRECT'] = if ($own['D1_LAUNCHER_DIRECT'] -eq '0') { '0' } else { '1'
 # Hosted servers: the relay client writes the live status into the emulator's D1_DISCORD_STATUS_FILE; it gets both knobs by
 # inheriting the boot's environment (Start-D1ContainedBoot.ps1), so nothing is passed to it here.
 if (-not $knobs.Contains('D1_DISCORD_STATE')) {
-    $knobs['D1_DISCORD_STATE'] = switch ($Session) { { $_ -in 'orbit', 'together', 'test-together' } { 'In orbit' } 'mission1' { if ($activityName) { $activityName } else { 'A Guardian Rises' } } 'tower' { 'The Tower' } }
+    $knobs['D1_DISCORD_STATE'] = switch ($Session) { { $_ -in 'orbit', 'together', 'test-together', 'modded' } { 'In orbit' } 'mission1' { if ($activityName) { $activityName } else { 'A Guardian Rises' } } 'tower' { 'The Tower' } }
 }
 
 # The profile's [emulator] knobs, resolved the way d1-full-game.ps1 reads them (includes, later wins).
@@ -247,7 +247,7 @@ $ascendToLight = -not $Hosted -and $friends -ne 'serve' -and $own['D1_LAUNCHER_A
 $testStore = if ($env:D1_LAUNCHER_SERVERS -eq 'test-this-pc' -and -not $Hosted) { Join-Path (Get-D1UserFolder $env:LOCALAPPDATA) 'player-store-test' } else { '' }
 if ($Activity -ne 0 -and $Session -ne 'mission1') { throw "-Activity $Activity needs -Session mission1: a story mission, strike or raid plays on the Mission 1 session (this one is $Session)." }
 if ($Activity -ne 0 -and -not $Hosted) { throw "-Activity $Activity needs hosted servers (our servers): This PC cannot start a story mission, strike or raid." }
-$shared = $Session -in 'together', 'test-together'   # a shared server set: Our servers' or the Test servers' own
+$shared = $Session -in 'together', 'test-together', 'modded'   # a shared server set: Our servers' or the Test servers' own
 if ($shared -and -not $Hosted) { throw "-Session $Session needs hosted servers (our servers): Play together is not on This PC." }
 if ($ItemsPort -ne 0 -and (-not $Hosted -or $ItemsPort -lt 1 -or $ItemsPort -gt 65535)) { throw "-ItemsPort $ItemsPort is not valid: the item manager's local port is 1-65535 and needs hosted servers (our servers)." }
 # #660 A tester release's Tower is Mission 1's own start on either servers: the player plays Mission 1, the post-game watch

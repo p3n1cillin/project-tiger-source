@@ -278,6 +278,19 @@ static void test_blank_update(u8* code) {
     assert(g_counts[17] == 2);
 }
 
+// A handle's object whose page is gone has no owner; a good one is left alone.
+static void test_handle_owner(u8* code) {
+    _Alignas(16) u64 slot[2] = {0, 0};
+    u64 r[16] = {[10] = ~0ull, [13] = (u64)slot - 0x40, [15] = 0x40};
+    on_handle_owner(r, NULL);
+    assert(r[13] == (u64)slot - 0x40 && g_counts[18] == 0);
+    r[13] = 0x40;  // below the test's first readable address
+    on_handle_owner(r, NULL);
+    u64 at = r[13] + r[15];
+    assert(g_counts[18] == 1 && *(u64*)(at + 8) == 0 && *(u32*)(at + 0xB8) == 0xFFFFFFFF);
+    assert(code[0xBA7EA0] == 0xE9 && code[0xBA7F59] == 0xE9);
+}
+
 int main(void) {
     test_log_errors();
     test_print_stack();
@@ -379,6 +392,7 @@ int main(void) {
     assert(!out[1] && !out[2] && !out[3] && !out[4]);
     test_missing_callback(code);
     test_blank_update(code);
+    test_handle_owner(code);
     test_stale_map(code);
     test_null_guards(code);
     test_session_result();

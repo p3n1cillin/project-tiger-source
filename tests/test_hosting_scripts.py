@@ -233,6 +233,18 @@ class SlotDryRun(unittest.TestCase):
                 self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
                 self.assertNotIn('would start', r.stdout)
 
+    def test_the_modded_servers_shared_set_is_for_testers_only(self):
+        ask = dict(D1R_SESSION='modded', D1R_TESTER='modded', D1R_STORE_DIR='/nowhere/store/modded',
+                   D1R_LOG_DIR='/nowhere/logs/modded/s1')
+        r = self.start(D1R_TIER='tester', **ask)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('session=modded', r.stdout)
+        for tier in ('public', None, ''):
+            with self.subTest(tier=tier):
+                r = self.start(D1R_TIER=tier, **ask)
+                self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+                self.assertNotIn('would start', r.stdout)
+
     def test_bad_inputs_are_refused(self):
         bad = {
             'slot 0': dict(D1R_SLOT='0'), 'slot above the maximum': dict(D1R_SLOT='33'), 'slot not a number': dict(D1R_SLOT='x'),
