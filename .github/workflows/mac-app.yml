@@ -1,0 +1,19 @@
+# "Project Tiger.app" of the macOS zip, on a Mac: a valid bundle that opens the starter (macos/test-app.sh). The zip here is a skeleton
+# without servers or emulator; macos-release.yml runs the same test on the real one.
+name: mac-app
+on:
+  pull_request:
+    paths: [macos/app-start.sh, macos/test-app.sh, macos/make-macos-release.sh, branding/mark-512.png, .github/workflows/mac-app.yml]
+permissions:
+  contents: read
+jobs:
+  mac-app:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          mkdir base && echo "Project Tiger tester release 9.9.9" > base/RELEASE.txt
+          bash macos/make-macos-release.sh --base base --allow-missing --out out.zip
+          ditto -x -k out.zip out   # what Finder unpacks with
+          bash macos/test-app.sh out/ProjectTiger-macos-9.9.9

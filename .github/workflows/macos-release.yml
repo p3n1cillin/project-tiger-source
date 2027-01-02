@@ -252,7 +252,7 @@ jobs:
           sha256sum -c SHA256SUMS-macos.txt
           unzip -q "ProjectTiger-macos-$VERSION.zip" -d out && d=$(ls -d out/*/)
           bash -n "$d/Play-macOS.command" && bash -n "$d/macos/d1-mac.sh" && bash -n "$d/macos/d1-folders.sh" && bash -n "$d/macos/d1-bootstrap.sh"
-          for f in "$d/Play-macOS.command" "$d/bin/macos/shadps4" "$d/bin/macos/servers/d1-relay"; do test -x "$f" || { echo "::error::$f is missing or not executable"; exit 1; }; done
+          for f in "$d/Play-macOS.command" "$d/Project Tiger.app/Contents/MacOS/ProjectTiger" "$d/bin/macos/shadps4" "$d/bin/macos/servers/d1-relay"; do test -x "$f" || { echo "::error::$f is missing or not executable"; exit 1; }; done
           test ! -e "$d/Destiny.exe" && test ! -e "$d/bin/pwsh" && test ! -e "$d/bin/servers"
           grep -q "^macOS build: .*emulator commit $(sed -n 's/^Emulator commit ([^)]*): *\([0-9a-f]*\).*/\1/p' base-RELEASE.txt)" "$d/RELEASE.txt"
           (cd "$d" && sha256sum -c SHA256SUMS.txt --quiet)
@@ -272,6 +272,7 @@ jobs:
     env:
       VERSION: ${{ needs.macos-zip.outputs.version }}
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with: { name: ProjectTiger-macos }
       - name: Unpack and run what a runner can run
@@ -290,6 +291,7 @@ jobs:
           done
           # the emulator is x86_64 (it runs through Rosetta 2 on Apple Silicon); a runner only checks the file
           file "$d/bin/macos/shadps4" | grep -q 'x86_64' || { echo "::error::shadps4 is not an x86_64 program"; exit 1; }
+          bash macos/test-app.sh "$d"
           # the runner script prints its usage (no game or network needed)
           bash "$d/macos/d1-mac.sh" 2>&1 | head -n 5 || true
 

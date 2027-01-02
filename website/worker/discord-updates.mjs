@@ -338,7 +338,7 @@ export function guideText(rel,ch){
 `Set up and play the tester build here. Newest build: **${plain(ver)||'see releases'}** <${url}>`,'',
 '**Get started**',
 `1. You need a 64-bit Windows 10/11${lin?' or Linux':''} PC, a graphics card that runs Vulkan, and your own dump of Destiny for PS4 at **update 01.33 (build 56578)**. Setup checks your copy. We never provide game files.`,
-`2. Download \`${zipName(rel,ver)}\`${lin?` (Linux: \`${lin}\`)`:''}, unzip it to a new folder with a short path (for example \`C:\\ProjectTiger\`), run \`Destiny.exe\` and follow Setup (**Browse...** if it can't find your dump). For a Mac, take the macOS zip on the release page.`,
+`2. Download \`${zipName(rel,ver)}\`${lin?` (Linux: \`${lin}\`)`:''}, unzip it to a new folder with a short path (for example \`C:\\ProjectTiger\`), run \`Destiny.exe\` and follow Setup (**Browse...** if it can't find your dump). For a Mac, take the macOS zip on the release page and open \`Project Tiger.app\` (the first time, allow it under System Settings > Privacy & Security).`,
 `3. Pick what to play and press **Play**. You play on our servers; if they're full, the launcher waits for a place. To host on your own PC: Settings, Servers, **This PC** (network setup once per folder).`,
 upd?'Updating? The launcher updates itself to each new build when it starts; your Guardian and settings stay.':'Updating? Unzip the new build to a new folder; your Guardian stays.','',
 '**What to expect**',
