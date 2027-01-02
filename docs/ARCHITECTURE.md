@@ -12,7 +12,8 @@ Two places to play, one set of server programs, one set of rules for both.
 | Item manager (gives items), tester tools | no | yes |
 | Needs the internet | yes | no |
 
-There are no keys, codes or server lists. The launcher has these two choices and **Play**. Windows, Linux and Mac work the same, and
+There are no keys, codes or server lists. The launcher has these two choices and **Play**. A Project Tiger account (a name and a password) is there for
+who wants their Guardian on a second PC; nobody is asked for one. Windows, Linux and Mac work the same, and
 where one can't do something yet, the launcher says so.
 
 ```mermaid
@@ -55,8 +56,8 @@ Each step takes over from the one before it. The player sees one line of text at
 | What fails | What happens | What can be lost |
 | --- | --- | --- |
 | The direct path between two players | the same data goes through our relay, which always carries it too | nothing |
-| One server program | it is started again, and the games sign in again | the activity that was running |
-| The machine | the strongest PC of the players hosts until ours is back ([how](players-pcs-take-over.md)) | the activity, and what is earned meanwhile |
+| One server program | it is started again, and the games sign in again | the activity that was running; with `goes-on.on` a mission [goes on](the-mission-goes-on.md) |
+| The machine | the strongest PC of the players hosts until ours is back ([how](players-pcs-take-over.md)) | the activity (with `goes-on.on` a mission goes on), and what is earned meanwhile |
 | The machine, for longer | the standby takes over Our servers with the copied Guardians | the last minute before it failed |
 | The website | who plays goes on playing, and the last known address is used | nothing |
 | The internet | This PC works without it | nothing |
