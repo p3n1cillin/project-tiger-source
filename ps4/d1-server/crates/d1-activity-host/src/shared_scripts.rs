@@ -818,6 +818,12 @@ mod tests {
         assert_eq!(areas.table(A), Some(base.clone()), "the first member's table is the one it was sent alone");
         assert_eq!(areas.table(B), None, "the second is granted nothing");
 
+        // Alone in the game: wherever A walks, everything stays its own.
+        for area in [7, 8, 7] {
+            areas.at.insert(A, area);
+            assert!(areas.settle(&[A]).is_empty() && areas.lost.is_empty() && areas.fresh.is_empty());
+        }
+
         // Both in area 7, then A goes on alone: B runs what it is left in.
         areas.at = BTreeMap::from([(A, 7), (B, 7)]);
         assert!(areas.settle(&[A, B]).is_empty());

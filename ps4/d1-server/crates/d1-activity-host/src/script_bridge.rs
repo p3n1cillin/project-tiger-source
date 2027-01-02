@@ -8075,7 +8075,8 @@ impl ScriptBridge {
             let fresh = || {
                 let member = self.grants_wanted.front().map(|g| g.0).filter(|m| self.fresh_wanted.contains(m))?;
                 self.fresh_wanted.remove(&member);
-                let plan = self.rows.plan_fresh_squads()?;
+                // Who fell stays down: only the squads the scripts hold as placed and whole.
+                let plan = self.rows.plan_fresh_squads(|k| self.encoders.stands_whole(k))?;
                 self.copy_in_flight = Some(member);
                 Some(plan)
             };
@@ -11193,7 +11194,7 @@ pub(crate) mod tests {
     #[test]
     fn who_fell_stays_down_when_the_area_passes_to_the_other_player() {
         use crate::shared_scripts::SharedScripts;
-        let list = format!("{LIST}0x2fe7dbe6 0x1 9 1 0\n0x2fe7dbe6 0x1 11 1 0\n");
+        let list = format!("{LIST}0x2fe7dbe6 0x1 9 1 1\n0x2fe7dbe6 0x1 11 1 1\n0x2fe7dbe6 0x1 13 1 1\n");
         let activity = ScriptedActivity::parse_with(GAMEPLAY_LINE, &base(), &|_| Ok(list.clone()), None).unwrap();
         let shared = Arc::new(Mutex::new(Shared::default()));
         let reg = SharedScripts::new();
@@ -11224,10 +11225,10 @@ pub(crate) mod tests {
         assert!(step(&[(&b, 48)]).iter().any(|p| p.authority.is_some()), "the area is B's");
         let place = |index| change("squad", index, 1, serde_json::json!({"wave": 0, "bodies": 3, "roster": [2, 1], "placedAt": 10}));
         let keys = a.bridge(|x| {
-            x.apply(SidecarMsg::Rows { changes: vec![place(9), place(11)] }, Instant::now());
-            [9, 11].map(|i| *x.rows.rows().find(|(k, _)| k.kind == 1 && k.index == i).unwrap().0)
+            x.apply(SidecarMsg::Rows { changes: vec![place(9), place(11), place(13)] }, Instant::now());
+            [9, 11, 13].map(|i| *x.rows.rows().find(|(k, _)| k.kind == 1 && k.index == i).unwrap().0)
         });
-        let [down, hurt] = keys;
+        let [down, hurt, whole] = keys;
         let placed = step(&[]);
         assert!(keys.iter().all(|k| placed.iter().any(|p| p.entries.iter().any(|(e, _)| e == k))), "both groups go out");
         for (k, lost) in [(down, vec![2, 1]), (hurt, vec![2, 0])] {
@@ -11251,6 +11252,59 @@ pub(crate) mod tests {
         assert_eq!(row_of(&frames[told], &down), Some((2, 0, 0)), "nobody is asked for any more");
         let as_placed = placed.iter().find_map(|p| row_of(p, &hurt));
         assert!(frames.iter().filter_map(|p| row_of(p, &hurt)).all(|r| Some(r) == as_placed), "one still stands: the row stays as it is");
+        let anew = |frames: &[FramePlan]| -> Vec<RowKey> { frames.iter().flat_map(|p| &p.entries).filter(|(_, r)| r.b.is_some()).map(|(k, _)| *k).collect() };
+        assert_eq!(anew(&frames), [whole], "A, who came first, had every area before B took this one");
+        // A's player kills the last one there. B, whose game ran the area once, comes back to it, and A leaves it.
+        a.on_squad_tallies(&[crate::sense::SquadTally { group: hurt.group, index: hurt.index, generation: 1, at_area: 0, engaged: false, lost: vec![2, 1], drop: (0, false) }]);
+        let frames = step(&[(&b, 48), (&a, 56)]);
+        assert!(frames.iter().any(|p| p.authority.is_some()), "the area is B's again");
+        assert_eq!(anew(&frames), [whole; 2], "only the squad nobody fell of starts anew, for each: A is back in an area of its own too");
+        for k in [down, hurt] {
+            assert_eq!(frames.iter().filter_map(|p| row_of(p, &k)).next_back().map(|r| (r.1, r.2)), Some((0, 0)), "{k} stays down");
+        }
+    }
+
+    /// Alone nobody else ever gets an area: a walk back sends no squad anew, and who fell stays down.
+    #[test]
+    fn who_fell_stays_down_for_a_player_alone() {
+        use crate::shared_scripts::SharedScripts;
+        let list = format!("{LIST}0x2fe7dbe6 0x1 9 1 1\n0x2fe7dbe6 0x1 13 1 1\n");
+        let activity = ScriptedActivity::parse_with(GAMEPLAY_LINE, &base(), &|_| Ok(list.clone()), None).unwrap();
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let a = SharedScripts::new().join(HOST, || {
+            let mut b = bridge_delayed(&shared, false, false, activity, Duration::from_secs(3600));
+            b.encoders.set_squad_generation(true);
+            b
+        });
+        let mut t = Instant::now();
+        let mut walk = |set: u32| {
+            a.on_client_message(&slice(set), 165, HOST, t);
+            for _ in 0..8 {
+                t += Duration::from_millis(250);
+                a.sensor_due(t);
+            }
+        };
+        a.on_client_message(&join(7), 165, HOST, Instant::now());
+        walk(48);
+        let place = |index| change("squad", index, 1, serde_json::json!({"wave": 0, "bodies": 3, "roster": [2, 1], "placedAt": 10}));
+        let down = a.bridge(|x| {
+            x.apply(SidecarMsg::Rows { changes: vec![place(9), place(13)] }, Instant::now());
+            *x.rows.rows().find(|(k, _)| k.kind == 1 && k.index == 9).unwrap().0
+        });
+        walk(48);
+        a.on_squad_tallies(&[crate::sense::SquadTally { group: down.group, index: 9, generation: 1, at_area: 0, engaged: false, lost: vec![2, 1], drop: (0, false) }]);
+        let started = |s: &Shared| s.sent.iter().filter(|m| matches!(m, HostMsg::ActiveBundles { .. })).count();
+        let s = shared.lock().unwrap();
+        let (before, starts) = (s.frames.len(), started(&s));
+        drop(s);
+        walk(56);
+        walk(48);
+        let s = shared.lock().unwrap();
+        assert!(s.frames[before..].iter().flat_map(|p| &p.entries).all(|(_, r)| r.b.is_none()), "nothing starts anew");
+        assert_eq!(started(&s), starts, "nor do its scripts");
+        drop(s);
+        let image = a.bridge(|x| x.rows.get(&down).unwrap().a.clone().unwrap().1);
+        assert!((image[0x30], image[0x32]) == (0, 0) || le(&image, 0x44) == 1, "asked for no more, or the same ones its game counted dead");
     }
 
     /// `D1_AH_SCRIPTS_RELIST_PUBLIC_SLICES` (offline): the row counts (lifetime included) and the trigger
