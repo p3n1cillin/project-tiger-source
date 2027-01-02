@@ -19,10 +19,10 @@ const one = () => join(dir, readdirSync(dir).find((f) => f.endsWith(".jsonl")));
 
 describe("recordings", () => {
   it("give back what the scripts were told, without saying who played or where", () => {
-    const record = new Recorder(dir, { env: { D1_AH_SCRIPTS_MEMBER_STATES: "1", D1_SCRIPTS_DIR: "/home/someone/scripts", D1_KEY: "secret" }, now: () => 90_000_000 });
+    const record = new Recorder(dir, { env: { D1_AH_SCRIPTS_MEMBER_STATES: "1", D1_SCRIPTS_DIR: "/srv/someone/scripts", D1_KEY: "secret" }, now: () => 90_000_000 });
     const key = "02000a4e00030000";
     const told = [
-      { type: "hello", activity: "some_world", seed: 7, bundles_path: "/home/someone/x.json" },
+      { type: "hello", activity: "some_world", seed: 7, bundles_path: "/srv/someone/x.json" },
       { type: "players", players: [{ key, slot: 0, ready: true }] },
       { type: "start" },
       ...[1, 2, 3, 7, 8].map((now) => ({ type: "tick", now })),
@@ -30,7 +30,7 @@ describe("recordings", () => {
       { type: "tick", now: 9 },
     ];
     for (const msg of told) record.input(msg);
-    record.output({ type: "error", text: "tick: no such row\n at file:///home/someone/scripts/a.es:3" });
+    record.output({ type: "error", text: "tick: no such row\n at file:///srv/someone/scripts/a.es:3" });
     record.flush(true);
     const text = readFileSync(one(), "utf8");
     assert.doesNotMatch(text, /someone|secret|02000a4e/);
