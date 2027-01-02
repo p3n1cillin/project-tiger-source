@@ -81,6 +81,10 @@
 //                  then lies over the counts behind the list (0xB61F89, 0xB62458, 0xB63A05, 0xB63A18, 0xB5E222: nine crashes in
 //                  two days, the pointer's upper half being the flag at +0x1BC). Both callers hold the view in rbx, and the
 //                  list has its address: it goes by the number it joined with.
+//   view too many  0xB62000 adds one to that list, room or not. (Every bot was told of as a console, and got a view each time the
+//                  list of members came: after nine the count itself was written over, and who joined a match with bots crashed at
+//                  0xB63A18.) One more of the same world, or a fourth: the older goes first, as the game itself takes one out. When
+//                  that one leaves later it is not in the list any more, and nothing is taken out.
 //   no own player  0x65FD84 movzx r12d,ax: the label over a player compares levels with the PC's own player. Without one the number
 //                  is -1, read as entry 0xFFFF of the players (fault at 0x6600F5). The player is compared with itself: no
 //                  difference.
@@ -105,7 +109,7 @@
 #include "d1rules.h"
 
 static u64* g_counts;  // near the eboot (the stubs count with rip-relative increments)
-#define NGUARDS 25
+#define NGUARDS 26
 static u64 g_seen[NGUARDS];
 static const char* k_names[NGUARDS] = {"entity bucket (eboot+0x4cd7ea)", "handle slot loop (eboot+0x336b67)",
                                        "handle slot object (eboot+0xd2348)", "ground-probe result store (eboot+0x20f34f)",
@@ -118,7 +122,8 @@ static const char* k_names[NGUARDS] = {"entity bucket (eboot+0x4cd7ea)", "handle
                                        "blank update (eboot+0xb54d3f)", "owner of a stale handle (eboot+0xba7f59)", "view left in a peer's list (eboot+0xb621b0)",
                                        "label without an own player (eboot+0x6600f5)",
                                        "value of an unknown type (eboot+0x102e452)", "parent never set (eboot+0x325dbc)",
-                                       "player's work without its place (eboot+0x4147ca)", "object without its second list (eboot+0xb5ed3b)"};
+                                       "player's work without its place (eboot+0x4147ca)", "object without its second list (eboot+0xb5ed3b)",
+                                       "view too many in a peer's list (eboot+0xb62000)"};
 
 // 56578: the job dispatched at 0x83943C walks handles at [rbx+0x18C].
 // The -1 branch skips empty entries, but during world cleanup a queued
@@ -190,15 +195,43 @@ static void on_view_leaves(u64* r, float* x) {
     (void)x;
     for (s32 i = 0; i < *(s32*)(r[9] + 0xA0) && i < 3; i++) {
         const u64* e = (u64*)(r[9] + 0xA8 + 0x58 * (u64)i);
-        if (e[1] != r[12] + 0x100 || e[0] == r[10]) continue;
-        r[10] = e[0];
-        count(19);
+        if (e[1] != r[12] + 0x100) continue;
+        if (e[0] != r[10]) {
+            r[10] = e[0];
+            count(19);
+        }
         return;
     }
+    r[10] = ~0ull;  // not in the list (on_view_joins): the number may be another's now
+}
+// What 0xB621B0 does for entry i: its eight sizes out of the two sums, the entries behind it moved up in both lists.
+static void view_out(u8* list, s32 i) {
+    s32 *n = (s32*)(list + 0x10), *views = (s32*)(list + 0xA0), *sum = (s32*)(list + 0x1B0);
+    u8 *number = list + 0x18 + 0x10 * (u64)i, *e = list + 0xA8 + 0x58 * (u64)i;
+    for (int k = 0; k < 4; k++) {
+        sum[0] -= ((s32*)(e + 0x28))[k];
+        sum[1] -= ((s32*)(e + 0x38))[k];
+    }
+    memmove(e, e + 0x58, 0x58 * (u64)(*views - i - 1));
+    memmove(number, number + 0x10, 0x10 * (u64)(*n - i - 1));
+    --*views;
+    --*n;
+    list[0x1BC] = 1;
+}
+static void on_view_joins(u64* r, float* x) {
+    (void)x;
+    u8* list = (u8*)r[9];
+    if (*(s32*)(list + 0xA0) != 3 || *(s32*)(list + 0x10) != 3) return;
+    s32 i = 2;
+    while (i && *(u64*)(list + 0xA8 + 0x58 * (u64)i) != r[10]) i--;  // none of this world: the oldest
+    view_out(list, i);
+    count(25);
 }
 static int view_leaves(void) {
+    static const u8 add[6] = {0x55, 0x48, 0x89, 0xE5, 0x41, 0x56};
     static const u8 span[6] = {0x55, 0x48, 0x89, 0xE5, 0x41, 0x57}, joins[8] = {0x4E, 0x89, 0x8C, 0x33, 0xB0, 0, 0, 0};  // mov [rbx+r14+0xB0],r9
-    return !memcmp((void*)(D1_EBOOT + 0xB62067), joins, sizeof joins) && d1_detour(0xB621B0, span, sizeof span, on_view_leaves);
+    return !memcmp((void*)(D1_EBOOT + 0xB62067), joins, sizeof joins) && !memcmp((void*)(D1_EBOOT + 0xB62000), add, sizeof add) &&
+           d1_detour(0xB621B0, span, sizeof span, on_view_leaves) && d1_detour(0xB62000, add, sizeof add, on_view_joins);
 }
 
 static void on_label(u64* r, float* x) {
