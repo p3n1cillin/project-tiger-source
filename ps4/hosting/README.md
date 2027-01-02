@@ -362,7 +362,7 @@ store (`D1H_STORE_ROOT/test-together`) and logs, for tester keys only (`d1-slot`
 It ignores `together-fresh.on` and `together-new.on`: each player starts from a copy of their own Test server Guardian,
 and makes a new one when they have none. Like `together` it takes one slot and runs no item manager, which edits one
 store per set and could not keep players out of each other's Guardians. `D1R_PAUSE_FILE` holds off starts of it too. While the file `D1R_DIRECT_FILE` names exists,
-its players' own UDP goes straight from PC to PC where that works (`crates/d1-relay/src/direct.rs`).
+its players' own UDP goes straight from PC to PC where that works (`crates/d1-relay/src/direct.rs`). The relay logs one `connection:` line per player and activity (round trip, slowest loop, slowest answer of the activity host, each other player direct or by the server).
 While the file `D1R_TAKEOVER_FILE` names exists, the players of `together` can go on without us when we are gone
 ([docs/players-pcs-take-over.md](../../docs/players-pcs-take-over.md)). Before an update write the time it is over at the latest into it
 (`date -d '+10 minutes' +%s`): until then nobody takes over. Without the file nobody ever does.
