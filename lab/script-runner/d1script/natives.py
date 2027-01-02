@@ -1002,7 +1002,7 @@ class Sequence(Row):
 
     def m_stop(self, *_):
         self.m_skip()
-        if self.rt.ambient and self.id:     # a public area's only: a mission's runs as before
+        if (self.rt.patrol or self.rt.ambient) and self.id:     # patrols and public areas only: a mission's runs as before
             self.emit({})
 
 

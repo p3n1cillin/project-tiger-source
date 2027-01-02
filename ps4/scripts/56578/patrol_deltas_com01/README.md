@@ -17,6 +17,9 @@ Taken and scan missions and surveys.
 | The answer 2 seconds after the use, with an incident for the kind of mission; an objective record for each; a counter | capture (a patrol of the Cosmodrome, build 51539) |
 | The survey of `patrol_sighting_graveyard` from slice set 56 | capture |
 | The survey of `patrol_sighting_rocketyard` from slice set 96 | capture |
+| A survey's two looping sequences: each stops as the other starts | capture (two surveys) |
+| `_seq_attract` while nobody stands at the place, `_seq_enter_ping` while somebody does; both end with the mission | inferred from the names; the end: ours |
+| `_seq_attract` plays at the survey's `_nav_point` | ours: `_seq_enter_ping`'s definition names the survey's `_sighting_trigger`, `_seq_attract`'s names no row |
 | The VIP mission of `patrol_kill_vip_dreg0` from slice set 48 | capture (the objective's record) |
 | The VIP mission of `patrol_kill_vip_vandal0` from slice set 56 | capture (the objective's record) |
 | The VIP mission of `patrol_kill_vip_knight` from slice set 160 | capture (the objective's record) |
