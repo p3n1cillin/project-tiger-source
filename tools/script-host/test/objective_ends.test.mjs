@@ -12,10 +12,10 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578");
 
-// world, phase file number, objective, the event, the seconds after it, what is waited on instead when the event was never reported
+// world, phase file number, objective, the event, the seconds after it
 const ENDS = [
-  ["mars_portal_2", 1, "pf_obj_mesa_garage", "enc_gatehouse_portal2.begin_cave()", 3.2, "enc_gatehouse_portal2.cave_cleared() or enc_gatehouse_outer_portal2.passed()"],
-  ["mars_portal_2_com01", 1, "pf_obj_mesa_garage", "enc_gatehouse_portal2_com01.begin_cave()", 3.2, "enc_gatehouse_portal2_com01.cave_cleared() or enc_gatehouse_outer_portal2_com01.passed()"],
+  ["mars_portal_2", 1, "pf_obj_mesa_garage", "if bundle_77e0c26a.console_used():", 3.2],
+  ["mars_portal_2_com01", 1, "pf_obj_mesa_garage", "if bundle_77e0c26a.console_used():", 3.2],
   ["strike_tracker", 2, "pf_bring_charge", "strike_tracker_southerntides.open_last_gate()", 0],
   ["act_cosmo_m1_dome_a", 1, "obj_m1_o1b", "sleep_until(enc_dome_a_m1.placement_used())", 7],
   ["act_cosmo_m2_dome_c", 2, "obj_m2_o2b", "bundle_96268dc5.disarm_arrays()", 2],
@@ -28,18 +28,13 @@ const statements = (world, n) => readFileSync(resolve(ROOT, world, "es", world, 
   .filter((l) => l && !l.startsWith("#") && !l.includes("nav_point"));
 
 describe("objectives end when the original's do", () => {
-  for (const [world, n, objective, event, delay, otherwise] of ENDS)
+  for (const [world, n, objective, event, delay] of ENDS)
     it(`${world} ${objective}: ${delay} s after ${event}`, () => {
       const lines = statements(world, n);
       const end = lines.indexOf(`${objective}.finish()`);
       assert.ok(end > 0, "the objective is finished");
       const before = lines.slice(0, end);
-      if (otherwise) {
-        assert.equal(before.pop(), `sleep_until(${otherwise})`);
-        assert.equal(before.pop(), "else:");
-      }
       if (delay) assert.equal(before.pop(), `sleep(${delay})`);
-      if (otherwise) assert.equal(before.pop(), "if used:");
       assert.equal(before.pop(), event);
     });
 });
