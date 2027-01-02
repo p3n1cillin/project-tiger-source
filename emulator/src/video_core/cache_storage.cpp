@@ -8,6 +8,7 @@
 #include "core/emulator_settings.h"
 
 #include "video_core/cache_storage.h"
+#include "video_core/d1_in_work.h"
 #include "video_core/renderer_vulkan/vk_instance.h"
 #include "video_core/renderer_vulkan/vk_pipeline_cache.h"
 
@@ -280,8 +281,14 @@ void DataBase::ForEachBlob(BlobType type, const std::function<void(std::vector<u
             }
         }
     } else {
+        InWork in_work{cache_path}; // D1 FORK-LOCAL
+        if (!in_work.removed.empty()) {
+            LOG_WARNING(Render, "The last start ended while it loaded the saved {}: deleted",
+                        in_work.removed);
+        }
         for (const auto& file_name : std::filesystem::directory_iterator{cache_path}) {
             if (file_name.path().extension().string().ends_with(ext)) {
+                in_work.Now(file_name.path());
                 using namespace Common::FS;
                 const auto& file = IOFile{file_name, FileAccessMode::Read};
                 if (file.IsOpen()) {
