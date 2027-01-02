@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <algorithm>
+#include <chrono>
+#include <cstdlib>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
@@ -9,6 +11,7 @@
 #include <iostream>
 #include <set>
 #include <sstream>
+#include <thread>
 #include <fmt/core.h>
 #include <fmt/xchar.h>
 #include <hwinfo/hwinfo.h>
@@ -777,6 +780,16 @@ void Emulator::Run(std::filesystem::path file, std::vector<std::string> args,
         window->WaitEvent();
     }
 
+    // D1: closing waits for other threads. One that never answers left the window frozen after the
+    // player quit, and Windows called it a hang (5 s without an answer).
+    std::thread([] {
+        std::this_thread::sleep_for(std::chrono::seconds{4});
+#ifdef _WIN32
+        TerminateProcess(GetCurrentProcess(), 0);
+#else
+        std::_Exit(0);
+#endif
+    }).detach();
     std::quick_exit(0);
 }
 
