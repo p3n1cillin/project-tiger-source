@@ -167,13 +167,14 @@ class SessionScript(unittest.TestCase):
         def has(out, key, value):
             return any(line.split()[-3:] == [key, "=", value] or line.split()[-2:] == [key, value] for line in out.splitlines())
         for session in ("orbit", "mission1", "tower"):
-            for servers, test in (("ours", False), ("this-pc", False), ("test", True), ("test-this-pc", True)):
+            for servers, test in (("ours", False), ("this-pc", False), ("test", True), ("test-this-pc", True), ("modded-this-pc", False)):
                 where = f"{session} {servers}"
                 out = self._dry(session, "D1_TELEPORT=1\n", servers, {"D1_TELEPORT": "1"})
                 self.assertEqual(has(out, "D1_TELEPORT", "1"), test, where)
                 out = self._dry(session, "", servers, {"D1_TELEPORT": "1"})
                 self.assertEqual(has(out, "D1_TELEPORT", "1"), False, where + " (shell only)")
                 self.assertEqual("player-store-test" in out, servers == "test-this-pc", where)
+                self.assertEqual("player-store-modded" in out, servers == "modded-this-pc", where)
 
     @unittest.skipUnless(os.name == "nt", "the lab scripts' dry runs are Windows paths")
     def test_a_geared_profile_built_by_an_older_script_is_built_again(self):

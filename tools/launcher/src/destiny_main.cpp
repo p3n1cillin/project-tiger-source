@@ -181,6 +181,8 @@ struct App {
     bool testRequested = false;    // the web home chose "Test server": the next start() is a test start
     bool togetherRequested = false;  // and its "Play together": the next start() is the Test servers' shared set
     bool testTogether = false;       // this start is that set (-Session test-together)
+    bool moddedRequested = false;  // the web home chose the Modded servers (or modded on This PC)
+    bool moddedPlay = false;       // this start is that
     bool testPlay = false;         // this start plays on the test server (launcher.env D1_TEST_RELAY_URL), its own session choices, no shared set
     bool localPlay = false;        // ... on the player's own local relay (launcher.env D1_LOCAL_RELAY_URL): reports of it are marked and never uploaded
     int itemsPort = 0;             // the local port chosen for the item manager of this hosted start (d1items::hostedBegin); 0: none
@@ -243,6 +245,7 @@ struct App {
         int activity = 0;
         bool test = false;  // the Play was for the Test server
         bool together = false;  // and for its shared set
+        bool modded = false;
     } playAfterTerms;
     bool withdrawAsked = false;  // the Withdraw confirm is on screen (button 3 withdraws)
     d1ui::TermsAct termsAct = d1ui::TermsAct::None;  // what the last frame's terms screen asked for (run after the frame)
@@ -451,7 +454,7 @@ bool playTogetherNow() {
 d1l::Command commandFor(d1l::Session s, bool dryRun) {
     const std::wstring settings = !app.remoteSettings.empty() && exists(app.remoteSettings) ? app.remoteSettings : settingsFile();
     return d1l::sessionCommand(s, narrow(app.pwsh.empty() ? L"pwsh.exe" : app.pwsh), narrow(app.root + kScriptRel), nowName(),
-                               exists(settings) ? narrow(settings) : std::string(), dryRun, app.activity, termsInForce(), app.itemsPort, playTogetherNow(), app.testTogether);
+                               exists(settings) ? narrow(settings) : std::string(), dryRun, app.activity, termsInForce(), app.itemsPort, playTogetherNow(), !app.hosted ? "" : app.testTogether ? "test-together" : app.moddedPlay ? "modded" : "");
 }
 
 // "Start over on This PC", after the player said yes: the player store of This PC's own Guardian (the responder's default folder; the Test server
@@ -648,6 +651,7 @@ bool fetchNoticeBounded(const std::string& url, std::string& body) {
 struct InfoBoard {
     std::mutex m;
     std::string players, rotation, status;
+    bool modded = false;  // the Modded servers take players
 };
 InfoBoard& infoBoard() {
     static InfoBoard* const board = new InfoBoard;  // never destroyed: the poll thread may outlive main
@@ -666,6 +670,7 @@ void startInfoPoll() {
             for (;;) {
                 try {
                     std::string players, rotation, status;
+                    bool modded = false;
                     if (localView().state != d1l::LocalRelay::State::Off) {  // not Our servers' data while the tester plays on their own relay
                         status.clear();
                     } else {
@@ -673,6 +678,7 @@ void startInfoPoll() {
                         status = "Unreachable";
                         if (fetchNoticeBounded(playersUrl, body)) {
                             players = d1l::playersOnlineText(body);
+                            modded = d1l::moddedOpen(body);
                             if (!players.empty()) status = "Online";
                         }
                         body.clear();
@@ -680,6 +686,7 @@ void startInfoPoll() {
                     }
                     std::lock_guard<std::mutex> g(infoBoard().m);
                     infoBoard().players = std::move(players);
+                    infoBoard().modded = modded;
                     infoBoard().rotation = std::move(rotation);
                     infoBoard().status = std::move(status);
                 } catch (...) {
@@ -841,7 +848,7 @@ std::wstring sessionEnvironment(bool hosted, const std::string& relayUrl, const 
     const std::wstring markFile = folder.empty() ? std::wstring() : folder + L"\\" + widen(d1l::markFileName(t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond));
     const d1_ingame::Paths report = inGameReportPaths();
     const auto add = d1l::sessionEnvAdditions(hosted, noticeOff(), narrow(noticeFilePath()), narrow(markFile), hosted ? d1items::hostedUrl() : d1items::localUrl(), narrow(report.request),
-                                              narrow(report.result), app.testPlay);
+                                              narrow(report.result), app.testPlay ? "test" : app.moddedPlay ? "modded" : "");
     if (hosted) {
         current = d1l::withEnvEntry(current, d1l::kPlayerNameEnv, d1l::accountNameOk(playerName) ? widen(playerName) : std::wstring());
         current = d1l::withEnvEntry(current, d1l::kRelayUrlEnv, widen(relayUrl));
@@ -1501,7 +1508,7 @@ void launch() {
     prepareClientKnobs();  // a few seconds at most; never stops the start
     // Our servers: a free local port for the item manager (the relay client listens on it once the server offers items; the game is told the same
     // address). No port found: no item manager this session, nothing else changes.
-    app.itemsPort = app.hosted && !app.testTogether ? d1items::hostedBegin() : (d1items::hostedEnd(), 0);  // a shared set of testers has none
+    app.itemsPort = app.hosted && !app.testTogether && !app.moddedPlay ? d1items::hostedBegin() : (d1items::hostedEnd(), 0);  // a shared set of testers has none
     // This PC: the item manager comes with the game, unless Settings say no.
     if (!app.hosted) {
         const d1l::ItemsButton items = d1items::button(false, true);
@@ -1608,8 +1615,9 @@ void start(d1l::Session s, int activity = 0) {
         return;
     }
     if (termsUndecided()) {  // no answer to the tester terms yet (also for a --orbit / --mission1 / --tower start): ask first, then this Play goes ahead
-        app.playAfterTerms = {true, s, activity, app.testRequested, app.togetherRequested};
+        app.playAfterTerms = {true, s, activity, app.testRequested, app.togetherRequested, app.moddedRequested};
         app.testRequested = false;
+        app.moddedRequested = false;
         app.togetherRequested = false;
         app.termsGate = true;
         app.termsView = {};
@@ -1627,13 +1635,16 @@ void start(d1l::Session s, int activity = 0) {
     app.localPlay = false;
     app.testPlay = app.testRequested;
     app.testRequested = false;
+    app.moddedPlay = app.moddedRequested;
+    app.moddedRequested = false;
     app.testTogether = app.testPlay && app.togetherRequested;  // without hosted servers a test start is refused below, never played alone
     app.togetherRequested = false;
-    if (app.testPlay && !app.hosted && d1_hosted::servers(true) == d1l::Servers::Hosted) {  // the hosted test server is not available here: never a silent fall back to This PC
+    if ((app.testPlay || app.moddedPlay) && !app.hosted && d1_hosted::servers(true) == d1l::Servers::Hosted) {  // the hosted Test and Modded servers are not available here: never a silent fall back to This PC
         app.testPlay = false;
+        app.moddedPlay = false;
         app.hosted = false;
-        logEvent(L"Play pressed: not started, the test server needs the hosted servers");
-        d1ui::modalShow("The test server is not available", "The test server runs on Our servers: choose Our servers in Settings, then try again.",
+        logEvent(L"Play pressed: not started, these servers need the hosted servers");
+        d1ui::modalShow("These servers are not available", "The Test and Modded servers run where Our servers do: choose Our servers in Settings, then try again.",
                         {{"OK", 1, true}});
         invalidate();
         return;
@@ -1658,7 +1669,7 @@ void start(d1l::Session s, int activity = 0) {
     GetSystemTimeAsFileTime(&playTime);
     facts.startedFileTime = (static_cast<ULONGLONG>(playTime.dwHighDateTime) << 32) | playTime.dwLowDateTime;
     facts.startedUtc = d1_events::nowUtcIso();
-    facts.mode = app.testPlay ? (app.hosted ? "test server" : "test server on This PC") : app.hosted ? "our servers" : "This PC";
+    facts.mode = app.testPlay ? (app.hosted ? "test server" : "test server on This PC") : app.moddedPlay ? (app.hosted ? "modded servers" : "modded on This PC") : app.hosted ? "our servers" : "This PC";
     facts.session = d1l::sessionWithActivity(s, app.activity);
     facts.lastOutcome = "the start was requested";
     app.startOverAsked = false;
@@ -1667,7 +1678,7 @@ void start(d1l::Session s, int activity = 0) {
     app.testerId.clear();  // a new Play: the id of an earlier one does not carry over
     app.autoReportSent = false;
     d1_upload::setTesterId(std::string());  // nor into a report about this Play when it fails before launch (This PC, or a refused hosted start)
-    logEvent(std::wstring(L"Play pressed: session ") + widen(d1l::sessionWithActivity(s, app.activity)) + (app.testPlay ? (app.hosted ? L", the Test server" : L", This PC (test)") : app.hosted ? L", our servers" : L", This PC"));
+    logEvent(std::wstring(L"Play pressed: session ") + widen(d1l::sessionWithActivity(s, app.activity)) + (app.testPlay ? (app.hosted ? L", the Test server" : L", This PC (test)") : app.moddedPlay ? (app.hosted ? L", the Modded servers" : L", This PC (modded)") : app.hosted ? L", our servers" : L", This PC"));
     d1l::LocalRelay local;  // D1_LOCAL_RELAY_URL: Play goes to the tester's own relay, no request to the website for an address
     if (app.hosted) {
         if (!app.testPlay) local = d1_hosted::localRelay();
@@ -2483,12 +2494,6 @@ d1l::NextStep webPendingStep() {
     return pending ? s.next : d1l::NextStep::None;
 }
 
-// "" when Missions & strikes can be opened (a tester release on Our servers, as for the ImGui home's button), else the reason the page shows.
-std::string webActivitiesWhy() {
-    if (d1l_wizard::testerMode() && d1_hosted::servers(true) == d1l::Servers::Hosted) return "";
-    return "Our servers only. Switch to our servers in Settings to pick a story mission, a strike or a raid.";
-}
-
 std::mutex languagesLock;
 d1l::LanguageScan languagesReply;   // the worker thread's answer (languagesLock)
 d1l::LanguageScan languageScan;     // UI thread only, as the next two
@@ -2533,14 +2538,16 @@ d1l::InfoSnapshot webInfo() {
     {
         std::lock_guard<std::mutex> g(infoBoard().m);
         info.players = infoBoard().players;
+        if (!infoBoard().modded) info.moddedWhy = "Not open yet.";
         info.rotation = infoBoard().rotation;
         info.status = infoBoard().status;
     }
-    const d1l::LauncherSettings saved = d1l::settingsFromKnobs(d1l::parseKnobs(readFile(settingsFile())));
+    const auto knobs = d1l::parseKnobs(readFile(settingsFile()));
+    const d1l::LauncherSettings saved = d1l::settingsFromKnobs(knobs);
+    if (const auto last = knobs.find(d1l::kKnobPlay); last != knobs.end()) info.playMode = last->second;
     info.teleport = saved.teleport;
     info.teleportKey = d1l::keyLabel(d1l_settings::loadKeys().at("teleport"));
     info.language = saved.language >= 0 ? saved.language : 1;
-    info.activitiesWhy = webActivitiesWhy();
     info.languages = gameLanguages();
     if (d1l_wizard::testerMode()) {  // the Setup button and the next step, worded as the ImGui home words them
         const d1l_wizard::Summary s = d1l_wizard::summary();
@@ -2820,11 +2827,14 @@ void webUiMessage(const std::string& json) {
         else if (t == "setup") act.kind = d1ui::HomeKind::OpenSetup;
         else if (t == "report-send") act.kind = d1ui::HomeKind::SendReport;
         else if (t == "report-save") act.kind = d1ui::HomeKind::BugReport;
-        else if (t == "activities") {  // test-only, and on Our servers only, as the ImGui home's button is (the page shows why when it is off: info.activitiesWhy)
-            if (!webActivitiesWhy().empty()) {
-                logEvent(L"Web UI refused a test-only action: Missions & strikes needs the Test server on Our servers");
+        else if (t == "activities") {  // the Test servers' list, whatever the last Play was on
+            std::string error;
+            if (!d1_hosted::saveServers(d1l::Servers::Hosted, error)) {
+                d1ui::modalShow("Destiny could not save your choice", error, {{"OK", 1, true}});
+                invalidate();
                 break;
             }
+            d1l_wizard::reloadServers();
             act.kind = d1ui::HomeKind::PickActivity;
         }
         app.pending = act;
@@ -2848,12 +2858,20 @@ void webUiMessage(const std::string& json) {
         // Our servers and This PC are one Play button: Orbit (hosted, that is the shared set; the game's own menus route from there). The test
         // server keeps the three sessions and an activity.
         std::string error;
-        if (!d1_hosted::saveServers(action.target == "this-pc" || action.target == "test-this-pc" ? d1l::Servers::Local : d1l::Servers::Hosted, error)) {
+        const bool local = action.target == "this-pc" || action.target == "test-this-pc" || action.target == "modded-this-pc";
+        if (!d1_hosted::saveServers(local ? d1l::Servers::Local : d1l::Servers::Hosted, error)) {
             d1ui::modalShow("Destiny could not save your choice", error, {{"OK", 1, true}});
             invalidate();
             break;
         }
         d1l_wizard::reloadServers();
+        {
+            const std::wstring file = settingsFile();
+            auto knobs = d1l::parseKnobs(readFile(file));
+            knobs[d1l::kKnobPlay] = action.target;
+            if (file.empty() || !d1l::writeDurable(std::filesystem::path(file), d1l::writeKnobs(knobs))) logEvent(L"home: could not save which servers were chosen");
+        }
+        app.moddedRequested = action.target == "modded" || action.target == "modded-this-pc";
         d1l::Session session = d1l::Session::Orbit;
         const bool testTarget = action.target == "test" || action.target == "test-this-pc";
         if (testTarget) {
@@ -2869,6 +2887,7 @@ void webUiMessage(const std::string& json) {
         start(session, activity);
         app.testRequested = false;
         app.togetherRequested = false;
+        app.moddedRequested = false;
         syncWebHome();
         break;
     }
@@ -3185,6 +3204,7 @@ void runPending() {
                 app.playAfterTerms = {};
                 app.testRequested = go.test;
                 app.togetherRequested = go.together;
+                app.moddedRequested = go.modded;
                 start(go.session, go.activity);
             }
         }

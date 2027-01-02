@@ -1558,7 +1558,7 @@ def fetch_latest_text():
 def fetch_info():
     """The home's public info panels (players online, this week's rotation) from the site of the releases address; "" is not available."""
     base = os.environ.get(UPDATE_ENV) or UPDATE_URL
-    out = {"players": "", "rotation": "", "status": "Unreachable", "notice": None}
+    out = {"players": "", "rotation": "", "status": "Unreachable", "notice": None, "modded": False}
 
     def get(path):
         url = bridge.site_api_url(base, path, url_allowed)
@@ -1567,7 +1567,8 @@ def fetch_info():
                 return r.read(bridge.INFO_MAX + 1).decode("utf-8", "replace")
         except (UpdateError, OSError, ValueError):
             return ""
-    out["players"] = bridge.players_text(get(bridge.PLAYERS_PATH))
+    players = get(bridge.PLAYERS_PATH)
+    out["players"], out["modded"] = bridge.players_text(players), bridge.modded_open(players)
     out["rotation"] = bridge.rotation_text(get(bridge.ROTATION_PATH))
     if os.environ.get("D1_NO_NOTICE") != "1":
         out["notice"] = bridge.parse_notice(get(bridge.NOTICE_PATH))
@@ -3182,7 +3183,7 @@ def read_activities(src):
 def play_session(session, hosted, test=False):
     """The session d1-linux.sh hosted starts. Our servers are multiplayer only, as in the Windows launcher: every start there is the shared
     set's `together` session, whatever was asked for. The Test server (`test`) and This PC keep the session."""
-    return "together" if hosted and not test else session
+    return "together" if hosted and not test and session != "modded" else session
 
 
 def activity_problem(activities, hosted, index):
@@ -3193,8 +3194,6 @@ def activity_problem(activities, hosted, index):
         return f"activity {index} is not in activities.tsv"
     return ""
 
-
-TEST_ONLY_MENU = ("Missions && strikes", "Mission sandbox")     # Launcher menu entries that belong to the Test server only
 
 # ---------------------------------------------------------------- the window
 class Launcher(QMainWindow):
@@ -3567,8 +3566,8 @@ class Launcher(QMainWindow):
         PyQt6-WebEngine or the built UI is missing, and the widget home is used."""
         self.web, self.web_note, self.ui_up, self.ui_update, self.calls, self.test_relay = None, "", False, None, [], ""
         self.languages_scanning = False
-        self.ui_mode, self.test_actions = None, []        # the last Play's mode; the Launcher menu's test-only entries
-        self.ui_info = {"players": "", "rotation": "", "status": "", "notice": None}
+        self.ui_mode = None        # the last Play's mode
+        self.ui_info = {"players": "", "rotation": "", "status": "", "notice": None, "modded": False}
         if QWebEngineView is None:
             self.web_note = WEB_MISSING
             return
@@ -3611,28 +3610,18 @@ class Launcher(QMainWindow):
                          ("Copy report", self.copy_report), ("Check for updates", self.on_check_update), ("Mission sandbox", self.open_sandbox),
                          ("Known issues", lambda: QDesktopServices.openUrl(QUrl(KNOWN_ISSUES_URL)))):
             act = menu.addAction(text)
-            act.triggered.connect(lambda _checked=False, f=fn, t=text: f() if t not in TEST_ONLY_MENU or self.test_allowed() else None)
-            if text in TEST_ONLY_MENU:
-                self.test_actions.append(act)
-
-    def test_allowed(self):
-        """Test-only features (session picker, activities, teleport, item manager, lab toggles): not while a Play mode is the chosen one."""
-        if bridge.test_refused(self.ui_mode):
-            self.say("web UI refused a test-only action: it is for the Test server")
-            return False
-        return True
+            act.triggered.connect(lambda _checked=False, f=fn: f())
 
     def set_ui_mode(self, mode):
         self.ui_mode = mode
         os.environ["D1_NOTICE_FILE"] = str(NOTICE_FILE)
         os.environ["D1_LAUNCHER_INPUT_DIR"] = str(KEYS_DIR)
         self.write_notice()
-        self.ui_push()      # Missions & strikes is on or off with the mode
+        write_env({bridge.PLAY_KEY: mode})
+        self.ui_push()
         os.environ["D1_LAUNCHER_SERVERS"] = mode        # d1-linux.sh / d1-mac.sh keep D1_TELEPORT only for test and test-this-pc
-        for a in self.test_actions:
-            a.setVisible(not bridge.test_refused(mode))
-        if mode == "test-this-pc":          # its own Guardian: the This PC store folder with a suffix (d1-linux.sh reads it)
-            os.environ["D1_STORE_SUFFIX"] = "-test"
+        if mode in ("test-this-pc", "modded-this-pc"):          # a Guardian of its own: the This PC store folder with a suffix (d1-linux.sh reads it)
+            os.environ["D1_STORE_SUFFIX"] = "-" + mode.removesuffix("-this-pc")
         else:
             os.environ.pop("D1_STORE_SUFFIX", None)
 
@@ -3665,13 +3654,12 @@ class Launcher(QMainWindow):
         i = self.ui_info
         env = read_env()
         lang = env.get("D1_LAUNCHER_LANGUAGE", "")
-        why = "Missions & strikes belong to the Test server. Press Play on the Test server first." if bridge.test_refused(self.ui_mode) else ""
         notice = self.current_notice()
         at = time.localtime(notice[0]) if notice else None
         when = time.strftime("%H:%M" if at[:3] == time.localtime()[:3] else "%Y-%m-%d %H:%M", at) if at else ""
         return bridge.info_message(i["rotation"], i["players"], i["status"], bridge.notice_banner(notice, time.time(), when),
                                    env.get("D1_TELEPORT") == "1", int(lang) if lang.isdigit() else 1,
-                                   setup="Setup", activities_why=why, languages=self.ui_languages(env), teleport_key=teleport_key_label())
+                                   setup="Setup", play_mode=env.get(bridge.PLAY_KEY, ""), modded_why="" if i["modded"] else "Not open yet.", languages=self.ui_languages(env), teleport_key=teleport_key_label())
 
     def ui_languages(self, env):
         """The game languages this copy has, from the cache; None (all offered) while the scan runs. The first scan of a folder reads
@@ -3705,11 +3693,11 @@ class Launcher(QMainWindow):
 
     def current_notice(self):
         """The server's maintenance notice; a session on this PC is not held up by it."""
-        return None if self.ui_mode in ("this-pc", "test-this-pc") else self.ui_info["notice"]
+        return None if self.ui_mode in bridge.LOCAL_MODES else self.ui_info["notice"]
 
     def write_notice(self):
         """The file the emulator shows the notice from (D1_NOTICE_FILE), kept current while the game runs."""
-        text = bridge.notice_file_text(self.current_notice(), time.time(), None if self.ui_mode in ("this-pc", "test-this-pc") else data_dir())
+        text = bridge.notice_file_text(self.current_notice(), time.time(), None if self.ui_mode in bridge.LOCAL_MODES else data_dir())
         try:
             if text:
                 NOTICE_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -3736,7 +3724,7 @@ class Launcher(QMainWindow):
         if self.ui_update and self.ui_update["args"]["phase"] == "failed":
             self.ui_update_start(self.ui_update["info"])
 
-    # home/play: ours and this-pc are one Play of Orbit on the two servers; test is the test server with its session
+    # home/play: one Play of Orbit wherever it is; only the test modes have a choice of session
     def ui_home_play(self, act):
         if self.proc is not None or self.ui_update:
             return
@@ -3762,8 +3750,8 @@ class Launcher(QMainWindow):
         for i in range(self.session.count()):
             if self.session.itemData(i) == session:
                 self.session.setCurrentIndex(i)
-        if session == "test-together":                # a button of the Test server's card, never an entry of the session list
-            self.on_play(shared=session)
+        if session == "test-together" or mode == "modded":      # a shared set, never an entry of the session list
+            self.on_play(shared=mode if mode == "modded" else session)
         else:
             self.on_play()
 
@@ -3908,31 +3896,24 @@ class Launcher(QMainWindow):
 
     # tools/teleport: the Settings switch "Test teleport" (D1_TELEPORT)
     def ui_tools_teleport(self, act):
-        if not self.test_allowed():
-            return
         write_env({"D1_TELEPORT": "1" if act["enabled"] else "0"})
         if "D1_TELEPORT" in self.f:
             self.f["D1_TELEPORT"].setChecked(act["enabled"])
         self.ui_push()
 
-    # home/open: the screens the old home's buttons opened (the Launcher menu's entries); Missions & strikes is test-only
+    # home/open: the screens the old home's buttons opened (the Launcher menu's entries)
     def ui_home_open(self, act):
         target = act["target"]
-        if target == "activities" and not self.test_allowed():
-            return
         {"settings": lambda: self.go(2), "setup": lambda: self.go(1), "report-send": self.on_send_report, "report-save": self.copy_report,
          "activities": self.open_activities, "known-issues": lambda: QDesktopServices.openUrl(QUrl(KNOWN_ISSUES_URL))}[target]()
 
     # tools/open-items
     def ui_tools_open_items(self, act):
-        if not self.test_allowed():
-            return
         self.on_items()
 
     # tools/open-sandbox and the menu entry. A second start only opens the page of the running one.
     def ui_tools_open_sandbox(self, act):
-        if self.test_allowed():
-            self.open_sandbox()
+        self.open_sandbox()
 
     def open_sandbox(self):
         env = read_env()
@@ -4506,7 +4487,8 @@ class Launcher(QMainWindow):
     def play_activity(self, index):
         if index is None or self.proc is not None:
             return
-        problem = activity_problem(self.activities, self.rb_hosted.isChecked(), index)
+        self.rb_hosted.setChecked(True)      # the Test servers' list, whatever the last Play was on
+        problem = activity_problem(self.activities, True, index)
         if problem:
             QMessageBox.information(self, "This activity cannot start", problem[0].upper() + problem[1:] + ".")
             return
@@ -5442,7 +5424,7 @@ class Launcher(QMainWindow):
         session = play_session(session, hosted, self.ui_mode in bridge.TEST_MODES)
         activity = self.activity if hosted and session == "mission1" else 0
         # the item manager on our servers (the relay client's --items-port); a shared set of testers has none
-        self.hosted_items_port = free_local_port() if hosted and session != "test-together" else 0
+        self.hosted_items_port = free_local_port() if hosted and session not in ("test-together", "modded") else 0
         self.hosted_run = ""
         items = self.plan(hosted)
         if items:

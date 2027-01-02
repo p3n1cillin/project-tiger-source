@@ -108,7 +108,8 @@ struct InfoSnapshot {
     std::string setupState;     // the Setup status pill's text ("Setup needed", "Ready: our servers"...); ""
     std::string setupNext;      // the Setup step Play runs first (d1l::nextStepLabel); "" when Play can start the game
     std::string setupHint;      // that step's hint
-    std::string activitiesWhy;  // why Missions & strikes is off, in a sentence; "" when it is on
+    std::string playMode;       // the last Play's mode (kKnobPlay); "" before the first
+    std::string moddedWhy;      // why the Modded servers cannot be chosen; "" when they can
     GameLanguages languages;    // left out of the message while unknown
     std::string teleportKey = "F1";  // the test teleport's key, as the Keys page labels it
 };
@@ -141,6 +142,8 @@ constexpr std::size_t kInfoMaxBytes = 16 * 1024;
 std::string siteApiUrl(std::string_view releaseUrl, std::string_view path);
 // {"online":N,"in_activity":null|N} -> "N players online"; "" when the answer is not that shape (a missing/invalid "online").
 std::string playersOnlineText(std::string_view json);
+// The same answer says whether the Modded servers take players ("modded": true).
+bool moddedOpen(std::string_view json);
 // {"week_start":"<iso>","items":[{"kind","name"}]} -> "Kind: Name; Kind: Name"; with no items "Rotation not published yet (week of YYYY-MM-DD)"
 // (the date part is left out when week_start has no leading date). "" when the answer is not that shape.
 std::string rotationText(std::string_view json);

@@ -241,10 +241,10 @@ if ($friends) {
     $Hosted = $friends -eq 'join'
     if ($Hosted) { $Session = 'together' }
 }
-# The Test server on This PC has its own Guardian: its own store folder, beside the one Our servers and This PC share.
+# Test and modded play on This PC have Guardians of their own: its own store folder, beside the one Our servers and This PC share.
 $noIdleKick = -not $Hosted -and $friends -ne 'serve' -and $own['D1_LAUNCHER_NO_IDLE_KICK'] -and $own['D1_LAUNCHER_NO_IDLE_KICK'] -ne '0'
 $ascendToLight = -not $Hosted -and $friends -ne 'serve' -and $own['D1_LAUNCHER_ASCEND_TO_LIGHT'] -and $own['D1_LAUNCHER_ASCEND_TO_LIGHT'] -ne '0'
-$testStore = if ($env:D1_LAUNCHER_SERVERS -eq 'test-this-pc' -and -not $Hosted) { Join-Path (Get-D1UserFolder $env:LOCALAPPDATA) 'player-store-test' } else { '' }
+$testStore = if ($env:D1_LAUNCHER_SERVERS -in 'test-this-pc', 'modded-this-pc' -and -not $Hosted) { Join-Path (Get-D1UserFolder $env:LOCALAPPDATA) "player-store-$($env:D1_LAUNCHER_SERVERS -replace '-this-pc$')" } else { '' }
 if ($Activity -ne 0 -and $Session -ne 'mission1') { throw "-Activity $Activity needs -Session mission1: a story mission, strike or raid plays on the Mission 1 session (this one is $Session)." }
 if ($Activity -ne 0 -and -not $Hosted) { throw "-Activity $Activity needs hosted servers (our servers): This PC cannot start a story mission, strike or raid." }
 $shared = $Session -in 'together', 'test-together'   # a shared server set: Our servers' or the Test servers' own

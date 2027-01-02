@@ -49,9 +49,10 @@ HANDLERS = {
     "window/close": "ui_window_close",
     "open/external": "ui_open_external",
 }
-MODES = ("ours", "this-pc", "test", "test-this-pc")
+MODES = ("ours", "test", "modded", "this-pc", "test-this-pc", "modded-this-pc")
 TEST_MODES = ("test", "test-this-pc")      # every test feature (session picker, activities, teleport, items, lab toggles) is for these only
-LOCAL_MODES = ("this-pc", "test-this-pc")
+LOCAL_MODES = ("this-pc", "test-this-pc", "modded-this-pc")
+PLAY_KEY = "D1_LAUNCHER_PLAY"      # where the last Play of the home was (its mode): the home opens with it, as on Windows (kKnobPlay)
 SESSIONS = ("orbit", "mission1", "tower")
 GUARDIANS = ("this-pc", "ours", "test")      # whose Guardian "Start over" can set aside
 FRIEND_OPS = ("refresh", "request", "accept", "decline", "remove")
@@ -101,7 +102,7 @@ def parse_action(text):
         return None, "unknown home target"
     if kind == "home/play":
         if p.get("mode") not in MODES:
-            return None, "home/play requires payload.mode of ours, this-pc, test or test-this-pc"
+            return None, "home/play requires payload.mode of ours, test, modded, this-pc, test-this-pc or modded-this-pc"
         if p.get("mode") in TEST_MODES and "session" in p:
             # "test-together" (the Test servers' shared set) is the hosted Test server's own button: never This PC, no activity
             if p["session"] not in SESSIONS and (p["session"], p["mode"]) != ("test-together", "test"):
@@ -220,11 +221,6 @@ def controls_to_env(p):
     """The settings file lines for a checked settings/save-controls payload; "" removes the line. The Controls keys only."""
     return {"D1_PC_LAYOUT": "" if p["pcLayout"] else "0", "D1_KBM_PROMPTS": "1" if p["kbmPrompts"] and p["pcLayout"] else "",
             "D1_MOUSE_INVERT_Y": "1" if p["invertY"] else "", "D1_MOUSE_LOOK_SENS": p["lookSens"], "D1_MOUSE_ADS_SENS": p["adsSens"]}
-
-
-def test_refused(mode):
-    """True when `mode` (the last Play's) is one of the two Play modes: the test-only actions are refused there. None (no Play yet): the page decides."""
-    return mode in ("ours", "this-pc")
 
 
 def package_languages(dirs):
@@ -382,11 +378,11 @@ def game_version_check(game, update="", native=False, cache=""):
 
 
 def info_message(rotation="", players="", status="", news="", teleport=False, language=1, setup="", setup_state="", setup_next="", setup_hint="",
-                 activities_why="", languages=None, teleport_key="F1"):
+                 play_mode="", modded_why="", languages=None, teleport_key="F1"):
     payload = {"rotation": sanitize(rotation), "players": sanitize(players), "status": sanitize(status),
                "news": sanitize(news), "teleport": bool(teleport), "teleportKey": sanitize(teleport_key), "language": language if language in LANGUAGES else 1,
                "setup": sanitize(setup), "setupState": sanitize(setup_state), "setupNext": sanitize(setup_next),
-               "setupHint": sanitize(setup_hint), "activitiesWhy": sanitize(activities_why)}
+               "setupHint": sanitize(setup_hint), "playMode": sanitize(play_mode), "moddedWhy": sanitize(modded_why)}
     if languages is not None:       # the languages this copy of the game has data for; left out when that is not known
         payload["languages"] = [i for i in LANGUAGES if i in languages]
     return message("state/info", payload)
@@ -405,8 +401,8 @@ def controls_message(env, saved=False, error=""):
 
 def game_message(env, discord, has_native, saved=False, error=""):
     """The state/game message, as display_message. `discord`: the switch as the start scripts read it (discord_on in d1-launcher.py). The page
-    leaves out what is not there: d1native without its files, and noIdleKick and ascendToLight, which only Start-D1Session.ps1 reads."""
-    gone = ([] if has_native else ["native"]) + ["noIdleKick", "ascendToLight"]
+    greys d1native without its files."""
+    gone = [] if has_native else ["native"]
     return message("state/game", {"discord": bool(discord), "direct": env.get("D1_LAUNCHER_DIRECT") != "0", "native": env.get("D1_LAUNCHER_NATIVE") == "1", "towerNpcs": env.get("D1_LAUNCHER_TOWER_NPCS") != "0",
                                   "noIdleKick": env.get("D1_LAUNCHER_NO_IDLE_KICK") == "1",
                                   "ascendToLight": env.get("D1_LAUNCHER_ASCEND_TO_LIGHT") == "1", "startItems": env.get("D1_LAUNCHER_START_ITEMS") != "0", "unsupported": gone, "saved": bool(saved), "error": sanitize(error)})
@@ -703,6 +699,11 @@ def players_text(body):
     if isinstance(n, bool) or not isinstance(n, int) or not 0 <= n <= 1000000:
         return ""
     return f"{n} player online" if n == 1 else f"{n} players online"
+
+
+def modded_open(body):
+    """Whether the site says the Modded servers take players ("modded": true beside the players online)."""
+    return (_json_object(body) or {}).get("modded") is True
 
 
 def rotation_text(body):
