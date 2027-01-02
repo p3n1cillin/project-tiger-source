@@ -90,7 +90,30 @@ class Sides(unittest.TestCase):
         m = self.the_map()
         for _ in range(50):
             at = {0: (50.0, 2.0, 1.0), 2: (-40.0, 28.0, 1.0)}
-            self.assertGreater(min(math.dist(m.choose(1, at, team_of), p) for p in at.values()), 12)
+            self.assertGreater(min(math.dist(m.choose(1, at, team_of), p) for p in at.values()), 20)
+
+    def test_the_start_puts_each_side_together_and_the_other_far_away(self):
+        for people in ({0: YOU}, {0: YOU, 1: (-45.0, 5.0, 1.0)}):
+            bots = [i for i in range(6) if i not in people]
+            at = {**people, **self.the_map().start(bots, people, team_of)}
+            self.assertGreater(min(math.dist(at[i], at[j]) for i in at for j in at if team_of(i) != team_of(j)), 40, at)
+        self.assertEqual(self.the_map(places={}).start([1, 2], {0: YOU}, team_of), {})
+
+    def test_nobody_stands_up_where_an_enemy_sees_it(self):
+        m = self.the_map()
+        sees = lambda points, enemies: [p[1] < 10 for p in points]                       # all but the two Relics' places
+        for _ in range(50):
+            self.assertEqual(m.choose(1, {0: YOU, 1: (-45, 0, 1)}, team_of, sees), [-40, 30, 1])
+        everywhere = lambda points, enemies: [True] * len(points)
+        self.assertLess(m.choose(1, {0: YOU}, team_of, everywhere)[0], 0, 'seen from everywhere: its own side all the same')
+        self.assertLess(m.choose(1, {0: YOU}, team_of, lambda p, e: ())[0], 0, 'the game did not answer')
+
+    def test_a_side_full_of_enemies_is_left_for_the_other(self):
+        m = self.the_map()
+        m.home = {0: 0, 1: 1}
+        ends = [p for p in m.points() if p in m.zones()[1]]
+        at = {0: tuple(ends[0]), 2: tuple(ends[1])}
+        self.assertGreater(min(math.dist(m.choose(1, at, team_of), e) for e in at.values()), 20)
 
 
 if __name__ == '__main__':

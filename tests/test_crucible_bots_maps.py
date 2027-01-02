@@ -128,6 +128,18 @@ class AtTheStartOfAMatch(InAFolder):
         self.assertIn('goes on without it', said)
 
 
+class Alone(InAFolder):
+    def test_the_programs_that_read_the_packages_find_their_neighbours(self):
+        """The release's Python does not look beside the script (as with -I): no zones and no spawn points were read there, and both sides stood up around
+        the player (0.1.49)."""
+        for name in ('modeplaces.py', 'navmaps.py'):
+            run = 'import runpy, sys; sys.argv = ["x", "no_such_world"]\ntry: runpy.run_path(' + repr(str(self.folder / name)) + ', run_name="__main__")\nexcept SystemExit: pass\nimport session, navmaps'
+            for other in BODYLAB.glob('*.py'):
+                (self.folder / other.name).write_bytes(other.read_bytes())               # (what they write is written beside them)
+            got = subprocess.run([sys.executable, '-I', '-c', run], capture_output=True, text=True, timeout=60)
+            self.assertNotIn('ModuleNotFoundError', got.stderr, name)
+
+
 class Joined(unittest.TestCase):
     def test_parts_that_lie_over_each_other_are_joined_and_neighbours_are_not(self):
         square = lambda x, y, n: navmesh.Tile(n, [(x, y, 0.0), (x + 4.0, y, 0.0), (x + 4.0, y + 4.0, 0.0), (x, y + 4.0, 0.0)], [(0, 1, 2, 3)])
