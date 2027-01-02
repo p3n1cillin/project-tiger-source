@@ -7,7 +7,9 @@ Read from the 56578 program, not seen in a game with two players. For #1169.
 - Each game then puts out Orbs for its own player (`0x5e9ac0`) when that player is on the creator's team (`0x1d9ce0` = 1) and has a body.
   It skips the creator, unless a flag is set. The Super and kill paths (`0x5ea26e`, `0x69d532`) and the receiving side (`0x5ebbde`) leave
   the flag at 0; only the path at `0x5c11fd` sets it.
-- The creator's game reports `player_created_orb` (`0x27224791`), one per Orb.
+- The creator's game reports `player_created_orb` (`0x27224791`), one report per Super blow. How many Orbs it made, 1 to 7, is the 31-bit
+  number behind the player's record (body bit 303). Read from 155 reports on our servers, 1 January 2027: each of the seven values
+  comes with an incident of its own.
 
 So a player alone sees no Orbs from their own Super, and a teammate sees their own set. The activity host has no part in it and nothing to
 send. What it takes is that the players' games are connected and on one team.

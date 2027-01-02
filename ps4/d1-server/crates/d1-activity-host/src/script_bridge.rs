@@ -1643,7 +1643,7 @@ use crate::scoreboard_rows::MissionScore;
 
 /// One udt 18 chain is one event, including when Suicide and Died both match.
 /// The FNV-1 name player_created_orb matches the same incident in the 56578
-/// and 51539 catalogues. Count creation reports, never pickups or HUD lines.
+/// and 51539 catalogues. Count the Orbs of creation reports, never pickups or HUD lines.
 pub(crate) fn pve_counts(incidents: &IncidentCatalog, image: &[u8], n: u32) -> MissionScore {
     use crate::pvp_driver::{classify, Report};
     let names: Vec<u32> = (0..n.min(crate::state::INCIDENT_CAPACITY) as usize)
@@ -1655,7 +1655,7 @@ pub(crate) fn pve_counts(incidents: &IncidentCatalog, image: &[u8], n: u32) -> M
     MissionScore {
         kills: u32::from(reports.contains(&Report::Kill)),
         deaths: u32::from(death),
-        orbs_created: u32::from(names.contains(&crate::incident_catalog::fnv1("player_created_orb"))),
+        orbs_created: if names.contains(&crate::incident_catalog::fnv1("player_created_orb")) { crate::state::incident_orbs(image) } else { 0 },
     }
 }
 
@@ -2971,6 +2971,8 @@ pub struct ScriptBridge {
     trigger_told: HashMap<RowKey, u32>,
     /// And the bodies of the last other deeds ([`HostMsg::Deed`]).
     patrol_deeds: VecDeque<Vec<u8>>,
+    /// The bodies of the last reports of Orbs.
+    orb_reports: VecDeque<Vec<u8>>,
     /// The last pickup reports on a patrol: whether a public area's connection brought it, and its body.
     pickups: VecDeque<(bool, Vec<u8>)>,
     /// The consoles and filters routed to the public instances: every later value of theirs follows.
@@ -3506,6 +3508,7 @@ impl ScriptBridge {
             patrol_kills: VecDeque::new(),
             trigger_told: HashMap::new(),
             patrol_deeds: VecDeque::new(),
+            orb_reports: VecDeque::new(),
             pickups: VecDeque::new(),
             routed_consoles: Default::default(),
             ready_on_sense: on(ready_on_sense_knob()),
@@ -5600,6 +5603,14 @@ impl ScriptBridge {
         if a_bots {
             counts.orbs_created = 0;
         }
+        let body = image.get(0xD8..).unwrap_or(&[]);
+        if counts.orbs_created > 0 && body.iter().any(|b| *b != 0) {
+            if self.orb_reports.iter().any(|b| b == body) {
+                return; // the same report on another of the client's connections
+            }
+            self.orb_reports.truncate(31);
+            self.orb_reports.push_front(body.to_vec());
+        }
         if self.scoreboard {
             self.count_reports(image, counts);
         }
@@ -5955,6 +5966,8 @@ impl ScriptBridge {
         let reporter = self.reporter.or_else(|| crate::state::incident_sender(image));
         let Some(who) = self.players.iter().find(|c| self.players.len() == 1 || reporter.is_some() && crate::scoreboard_rows::native_identity(&c.identity) == reporter) else { return };
         for name in medal_names(&self.config.incidents, image, n) {
+            let orbs = format!("orb:{}", crate::state::incident_orbs(image));
+            let name = if name == "orb" { &orbs } else { name };
             if let Ok(mut rewards) = self.config.rewards.lock() {
                 if let Err(e) = rewards.medal(who, name, 0) {
                     tracing::warn!("medal {name} for {who:?}: {e}");
@@ -9201,6 +9214,7 @@ pub(crate) mod tests {
         lifecycle: Vec<(&'static str, u32, usize)>,
         /// `(character key, kills)` from `enemy_killed`.
         kills: Vec<(u64, u32)>,
+        medals: Vec<String>,
         /// `(character key, reputation, Glimmer, XP)` from `patrol_mission`, and its Strange Coins.
         patrols: Vec<(u64, u32, u32, u32)>,
         coins: u32,
@@ -9337,6 +9351,10 @@ pub(crate) mod tests {
             let mut s = self.0.lock().unwrap();
             let at = s.frames.len();
             s.completions.push((c.key(), hash, at));
+            Ok(())
+        }
+        fn medal(&mut self, _: &CharacterRef, name: &str, _: u32) -> Result<(), String> {
+            self.0.lock().unwrap().medals.push(name.into());
             Ok(())
         }
         fn activity_completed_aside(&mut self, _: &CharacterRef, hash: u32) -> Result<(), String> {
@@ -10499,6 +10517,16 @@ pub(crate) mod tests {
             rig.b.on_client_message(&ClientMessage::Other { user_defined_type: 18, struct_image: image }, 165, HOST, t);
             assert_eq!(orbs(&rig.b), made);
         }
+        // All the Orbs of one blow (two testers, 2 January 2027), once, also where a second connection brings the report again.
+        shared.lock().unwrap().medals.clear();
+        for (serial, made) in [(1, 6), (1, 6), (2, 11)] {
+            let mut body = body_naming([7; 8], 99, 42);
+            (body[0], body[41]) = (serial, 5 << 2);
+            let image = crate::state::incident_image(orb, &body);
+            rig.b.on_client_message(&ClientMessage::Other { user_defined_type: 18, struct_image: image }, 165, HOST, t);
+            assert_eq!(orbs(&rig.b), made);
+        }
+        assert_eq!(shared.lock().unwrap().medals, ["orb:5", "orb:5"]);
         rig.b.on_client_message(&died([7; 8]), 165, HOST, t);
         assert_eq!(deaths(&rig.b), 1);
         assert!(rig.b.wipe.is_some(), "the only person is dead");

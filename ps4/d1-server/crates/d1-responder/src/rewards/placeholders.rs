@@ -75,8 +75,9 @@ pub const KILL_DROP_LEGENDARY: u32 = 2;
 pub const KILL_DROP_UNCOMMON: u32 = 4;
 pub const KILL_DROP_FIND: u32 = 14;
 
-/// `find.glimmer`: what a kill pays while the race's consumable is on, and how often in 1000. ⚠ STAND-INS: recordings of the original
-/// have kills that now and then paid 3 to 30, in some activities only; that it was for these is our guess, one in three too.
+/// `find.glimmer`, `kill.glimmer`: what a kill pays, and how often in 1000 one does while its race's consumable is on. ⚠ STAND-INS: recordings
+/// of the original have kills that now and then paid 3 to 30; which ones is not in them. One in three is our guess, and that a
+/// Major and an Ultra pay the same.
 pub const FIND_GLIMMER: (u32, u32) = (3, 30);
 pub const FIND_GLIMMER_PER_MILLE: u32 = 333;
 

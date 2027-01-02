@@ -9578,7 +9578,7 @@ fn run_kill(m: &Mutex<Store>, kills: &[crate::investment::husk::Kills]) -> anyho
     let place = crate::players::activity_now().and_then(|i| crate::tables::tables().activities.get(&i)).map(|a| (a.level, a.type_name.as_str()));
     let (own, items) = crate::investment::kill_xp::pay(kills, kill_xp()?, place, level, gear_light_now().unwrap_or(0));
     if (own, items) == (0, 0) {
-        // A raid's kills pay no XP, but a race's consumable pays there too.
+        // A raid's kills pay no XP, but Glimmer there too.
         let found = {
             let _ops = crate::vendor::between_ops();
             let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
@@ -9596,7 +9596,7 @@ fn run_kill(m: &Mutex<Store>, kills: &[crate::investment::husk::Kills]) -> anyho
     Ok(pay_xp(m, own, items, kills, &format!("kill XP ({count} kill(s))"))? + &counted)
 }
 
-/// The Glimmer `kills` pay while a race's consumable is on ([`crate::investment::glimmer_finds`]), into the account.
+/// The Glimmer `kills` pay ([`crate::investment::glimmer_finds`]), into the account.
 fn find_glimmer(s: &mut Store, kills: &[crate::investment::husk::Kills]) -> u32 {
     let now = unix_now();
     let mut rng = crate::rewards::Rng::new(crate::rewards::seed_from_env(now) ^ u64::from(s.currency(GLIMMER_CONTENT)));

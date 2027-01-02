@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Resupply Codes, Ether Seeds, Black Wax Idol and Blue Polyphage (#1229, #1185): used, the kills of one race pay Glimmer for ten
-//! minutes (their own text). Variks and Eris Morn take two of them, with Glimmer, for ammo syntheses and the Court's runes.
+//! minutes (their own text). A Major and an Ultra pay without one (Destinypedia, "Glimmer"). Variks and Eris Morn take two of them, with Glimmer, for ammo syntheses and the Court's runes.
 //!
 //! The end is kept in the profile's row of the cooldown list that the item's definition names, where the client reads it
 //! (notes/ps4-56578-cooldowns-2026-12-31.md): it shows the time left and offers no second one before.
@@ -30,16 +30,22 @@ pub(super) fn used(s: &mut Snapshot, content: i16, now: Option<i64>) -> Result<S
     Ok(format!("{} kills pay Glimmer for ten minutes", find.1))
 }
 
-/// The Glimmer `kills` pay a Guardian with this profile at `now`.
+/// The Glimmer `kills` pay a Guardian with this profile at `now`: each Major and Ultra, and now and then an enemy whose race's consumable is on.
 pub fn pay(profile: &[u8], kills: &[Kills], now: i64, rng: &mut Rng) -> u32 {
     let on = |row: usize| {
         let end = profile.get(COOLDOWNS + 8 * row..COOLDOWNS + 8 * row + 8).map_or(0, |b| i64::from_le_bytes(b.try_into().unwrap()));
         (1..=SECONDS).contains(&(end - now))
     };
     let races: Vec<&str> = FINDS.iter().filter(|f| on(f.2)).map(|f| f.1).collect();
-    let of = kills.iter().filter(|k| k.playlist == 0 && counts::words(&k.of).any(|w| races.contains(&w)));
-    let count = of.fold(0u32, |n, k| n.saturating_add(k.count)).min(200);
-    (0..count).map(|_| if rng.chance(ph::FIND_GLIMMER_PER_MILLE) { rng.range(ph::FIND_GLIMMER.0, ph::FIND_GLIMMER.1) } else { 0 }).sum()
+    let mut paid = 0;
+    for k in kills.iter().filter(|k| k.playlist == 0) {
+        let is = |asked: &[&str]| counts::words(&k.of).any(|w| asked.contains(&w));
+        let chance = if is(&["major", "ultra"]) { 1000 } else if is(&races) { ph::FIND_GLIMMER_PER_MILLE } else { continue };
+        for _ in 0..k.count.min(200) {
+            paid += if rng.chance(chance) { rng.range(ph::FIND_GLIMMER.0, ph::FIND_GLIMMER.1) } else { 0 };
+        }
+    }
+    paid
 }
 
 /// What an enemy of these incidents leaves beside gear: now and then its race's.
@@ -70,6 +76,19 @@ mod tests {
         assert_eq!([paid(&s, &kills(VEX, 0), 5_001), paid(&s, &kills(FALLEN, 7), 5_001), paid(&s, &kills(FALLEN, 0), 5_600)], [0; 3], "another race, a match, over");
         assert_eq!(used(&mut s, 737, Some(5_300)).unwrap_err().status, Status::NotAvailable, "one at a time");
         used(&mut s, 743, Some(5_300)).unwrap();
+    }
+
+    /// A tester had none after all the kills of many missions (2 January 2027).
+    #[test]
+    fn a_major_and_an_ultra_pay_without_anything_used() {
+        let s = snapshot();
+        let paid = |of: u32, playlist| pay(&s.profile, &[Kills { count: 2, of: vec![FALLEN, of], playlist }], 5_000, &mut Rng::new(5));
+        for of in [2793, 1744] {
+            assert!(counts::words(&[of]).any(|w| ["major", "ultra"].contains(&w)), "{of}");
+            assert!((6..=60).contains(&paid(of, 0)), "{of}: {}", paid(of, 0));
+            assert_eq!(paid(of, 7), 0, "a match");
+        }
+        assert_eq!(paid(FALLEN, 0), 0);
     }
 
     #[test]

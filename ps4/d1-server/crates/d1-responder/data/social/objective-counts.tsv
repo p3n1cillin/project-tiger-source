@@ -25,7 +25,7 @@
 #   xp       experience from kills and finished activities                 gather, gather:H   planetary materials from nodes and chests
 #   chest    the large chest of the Prison of Elders     event:gold   a public event that ended in gold
 #   medal:NAME   a strike medal, or `orb`: an Orb of Light (names: `MEDALS` in the activity host's script_bridge.rs, `/` or)
-#            `=N` behind it: each counts N
+#            `=N` behind it: each counts N; `orb:7`: seven of them at once, the most there are
 #   also medal: chest, chest_fallen, node (opened in the open world), salvage_KIND (weapon-kinds.tsv), mote, calcified_fragment, strike_hoard, engram (one taken up), arrived (in an activity or a social space),
 #            infused_N (the item with content index N), brutal_efficiency (150 kills in a finished strike), indestructible (finished without a
 #            death); telemetry_KIND in a kill: that telemetry is on
@@ -696,8 +696,8 @@ objective	event	where	text
 1155827255	medal:patrol_race	*	A Lay of the Land: a patrol of each type
 1244725902	medal:patrol_race	*	Prove Yourself Through Energy Bursts: Energy Burst patrols
 3590326267	medal:patrol_race	*	Prove Yourself Through Energy Bursts: Overcharge 3 (a placeholder: any Energy Burst patrol)
-3694392391	kill:fist_of_havoc+major/ultra	Strike	Zavala's Challenge: 7-Orb Fists of Havoc (a placeholder: Majors and Ultras in strikes)
-3043902654	kill:nova_bomb+major/ultra	Strike	Ikora's Challenge: 7-Orb Nova Bombs (a placeholder: Majors and Ultras in strikes)
+3694392391	medal:orb:7	Strike	Zavala's Challenge: 7-Orb Fists of Havoc (which Super is not checked)
+3043902654	medal:orb:7	Strike	Ikora's Challenge: 7-Orb Nova Bombs (which Super is not checked)
 1399551673	medal:patrol_kill	2468353467	Iron Medallion (a placeholder: a kill patrol; the seven places are not known)
 1465261282	medal:patrol_collect	2468353467	Iron Medallion (a placeholder: a collecting patrol)
 1100103760	medal:patrol_survey	2468353467	Iron Medallion (a placeholder: a survey patrol)

@@ -161,6 +161,7 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 | `radiant_light` | After a cleared Nightfall every gain of experience is 25 % more until the weekly reset (Radiant Light) | The perk's text (1578005732) has no number; 25 % is Project Golden Age's, from play and the wiki | placeholder |
 | `records.book_points` | 1,000 book progression per record | Needs evidence | placeholder |
 | `find.drop` | An enemy kill leaves the Resupply Codes, Ether Seeds, Black Wax Idol or Blue Polyphage of its race 14 times in 2,046 | 34 live sessions, 51539: 14 of the kills left a faction item; that it was these: inferred, needs evidence | placeholder |
+| `kill.glimmer` | Each Major and Ultra pays 3 to 30 Glimmer | That these two pay, and other enemies only with a consumable: [Destinypedia](https://www.destinypedia.com/Glimmer). How much needs evidence: recordings have kills that paid 3 to 30, which enemies is not in them | placeholder |
 | `find.glimmer` | While one of them is on, one kill of its race in three pays 3 to 30 Glimmer | The items' texts say that they pay, for ten minutes; how much and how often needs evidence | placeholder |
 | `records.rewards` | Rank rewards from the manifest, each claimed once | Manifest | verified |
 | `quests.advance` | A step completes with its objectives; the next in the questline follows | Manifest (questline order) | community |
@@ -168,7 +169,7 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 Count:
 - 25 verified;
 - 21 community;
-- 29 placeholder.
+- 30 placeholder.
 
 ## Evidence needed, by rule
 
