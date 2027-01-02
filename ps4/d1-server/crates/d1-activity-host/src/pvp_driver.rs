@@ -1333,6 +1333,9 @@ impl MatchDriver {
         for (_, deed) in DEEDS.iter().filter(|(name, _)| heard.has(name)) {
             about.iter().for_each(|p| self.deed(*p, deed));
         }
+        if heard.orbs > 0 {
+            about.iter().for_each(|p| self.deed(*p, &format!("orb:{}", heard.orbs)));
+        }
         if incidents::ZONE_CAPTURED.iter().any(|z| heard.names.contains(z)) {
             let first = !std::mem::replace(&mut self.zone_taken, true) && heard.names.contains(&ZONE_B);
             for p in about {
@@ -1440,7 +1443,9 @@ impl MatchDriver {
                 CountsFor::Victim => heard.victim.into_iter().collect(),
             };
             for p in whose.into_iter().filter(|p| self.members.contains_key(p)) {
-                self.m.count(p, c.stat);
+                for _ in 0..if c.incident == pvp::fnv1("player_created_orb") { heard.orbs.max(1) } else { 1 } {
+                    self.m.count(p, c.stat);
+                }
             }
         }
     }
@@ -2577,9 +2582,11 @@ pub(crate) mod tests {
         for zone in [ZONE_B, ZONE_B, 0x9AB1_702B] {
             m.report(id(3), &[zone], 114_000);
         }
+        m.heard(id(3), &Heard { names: vec![pvp::fnv1("player_created_orb")], players: vec![id(3)], orbs: 4, ..Heard::default() }, 115_000);
         let medals = rewards.lock().unwrap().medals.clone();
         let of = |n: u64, word: &str| medals.iter().filter(|e| e.0 == identity(n, if n == 4 { 22 } else { 11 }) && e.1.starts_with(word)).count();
         assert_eq!([of(3, "zone_captured"), of(3, "zone_b_first"), of(1, "zone_captured")], [3, 1, 0]);
+        assert_eq!([of(3, "orb:4"), of(3, "orb:")], [1, 1]);
         assert_eq!([of(1, "fireteam_kill:"), of(2, "fireteam_kill:"), of(4, "fireteam_kill:"), of(1, "team_kill:")], [8, 8, 0, 0]);
         assert!(medals.iter().all(|e| e.2 == m.playlist.hash) && medals.iter().any(|e| e.1.starts_with("fireteam_kill:3549,")));
     }

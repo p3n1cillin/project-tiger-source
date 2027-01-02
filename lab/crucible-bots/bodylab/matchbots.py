@@ -688,11 +688,9 @@ def one_pve(world, kind, h):
         rc, out = py('bodylab.py', '--attach', '--do', f'bots:{n}', env=env, timeout=900)
         say(f'bots placed: {out.strip().splitlines()[-1][:200] if out.strip() else rc}')
         args = ['10800', 'pveonly', 'follow', f'map={world}', 'withyou', 'unlimited', 'nosynth'] + ([f'route={route}'] if route else [])
-        # in an arena the bots fight within 30 m of you
-        if kind == 'arena':
-            args.append(f"leash={cfg.get('arena_leash_m', 30)}")
-        elif kind == 'raid':
-            args.append(f"leash={cfg.get('raid_leash_m', 40)}")
+        # without a route they fight near you, and one left behind is put beside you (brain.py, LEASH_M)
+        if kind in ('arena', 'raid') or not route:
+            args.append(f"leash={cfg.get(f'{kind}_leash_m', 30 if kind == 'arena' else 40)}")
         rc, out = py('brainsrun.py', *args, *PEOPLE, env=env)
         say(ended(rc, out))
     finally:

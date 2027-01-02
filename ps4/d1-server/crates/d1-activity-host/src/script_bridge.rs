@@ -10595,7 +10595,8 @@ pub(crate) mod tests {
         shared.lock().unwrap().medals.clear();
         for (serial, made) in [(1, 6), (1, 6), (2, 11)] {
             let mut body = body_naming([7; 8], 99, 42);
-            (body[0], body[41]) = (serial, 5 << 2);
+            (body[0], body[41]) = (serial, 5 << 1);
+            body[37] |= 1; // the number's first bit, as in every report seen
             let image = crate::state::incident_image(orb, &body);
             rig.b.on_client_message(&ClientMessage::Other { user_defined_type: 18, struct_image: image }, 165, HOST, t);
             assert_eq!(orbs(&rig.b), made);

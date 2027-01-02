@@ -293,6 +293,7 @@ and they fight within `raid_leash_m` (40) or `arena_leash_m` (30) metres of you 
 its route back). One watcher runs at a time: a newer `matchbots.py` makes an older one quit. In a strike or Nightfall the
 bots play on your team and follow a route from `routes.py`: `routes.json` beside it (`{"<world>": "RUN[:T0:T1][+...]"}`, by hand), else the longest walk in
 that world among your own recordings (`training/runs/*/track.csv`). Recordings and routes stay on your own PC.
+Without a route they play as in a raid (`strike_leash_m`, `story_leash_m`, `patrol_leash_m`: 40).
 With a leash, a bot more than 35 m from you for 8 s is put beside you. The bots also learn which body part a hit lands on
 and keep that in `lab/body-tags.txt` on your PC (`CB_LEARN_BODY_TAGS=0` turns it off). Plates are read from the script
 host's call trace, which stops after 4000 calls: later in a long raid the bots no longer see a plate change.
