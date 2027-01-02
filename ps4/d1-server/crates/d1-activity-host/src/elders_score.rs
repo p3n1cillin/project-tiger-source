@@ -17,7 +17,7 @@ use std::time::Instant;
 
 const KILL: u32 = 50;
 /// A kill's word (`kill-kinds.tsv`), its points, and the flag of the week in which it is the bonus kind. The flags are the
-/// activity's modifiers in the order of their names; that order is ours.
+/// activity's modifiers in the order of their names; reports of its first three weeks (precision, grenade, melee) say the same.
 const KINDS: [(&str, u32, u16); 4] = [("grenade", 90, 5484), ("melee", 90, 5485), ("precision", 90, 5486), ("super", 100, 5487)];
 const ORB: u32 = 40;
 /// Times the round.
