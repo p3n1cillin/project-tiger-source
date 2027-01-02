@@ -41,6 +41,15 @@ class Pieces(unittest.TestCase):
         struct.pack_into('<i4xQ', page, len(page) - 16, 2, 0x7000)
         self.assertEqual(together.answer(bytes(page)), {'why': 0, 'players': 0b1101, 'console': 0, 'me': 0, 'bots': [2, 3], 'renewed': 2, 'list': 0x7000})
 
+    def test_the_bots_of_a_match_have_names_of_their_own(self):
+        crew = together.called('7')
+        self.assertEqual((crew, len(set(crew.values()))), (together.called('7'), together.MOST))
+        self.assertNotEqual(crew, together.called('8'))
+        page, plain = together.order(0x400000, together.ADD, 5, names_=crew), together.order(0x400000, together.ADD, 5)
+        self.assertIn(crew[4].encode('utf-16-le'), page)
+        at = page.index(crew[0].encode('ascii'))
+        self.assertEqual(page[:at], plain[:at], 'still the first five, in the activity\'s session')
+
     def test_an_order_for_the_fireteams_own_session_names_whom_it_is_for(self):
         page = together.order(0x400000, together.ADD, 0, {8: 'Ann', 11: 'A_Sixteen_Letter'})
         after = 32 + 28 * together.MOST
@@ -118,7 +127,7 @@ class Pieces(unittest.TestCase):
             def __init__(self, *a):
                 pass
 
-            def ask(self, what, n=0):
+            def ask(self, what, n=0, names_=None):
                 asked.append(n)
                 return {'why': 0, 'players': players, 'console': 0, 'me': 0, 'bots': listed if what == together.LOOK else []}
         with mock.patch.multiple(together, Together=Fake, let_in=lambda g: None, guards=lambda g, s: None,

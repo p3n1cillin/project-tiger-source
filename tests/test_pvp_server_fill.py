@@ -3,6 +3,7 @@
 """Offline checks for the companion. No client, network or local character required."""
 import importlib.util
 import json
+import tempfile
 from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
@@ -39,11 +40,12 @@ class Assignment(unittest.TestCase):
         with patch.object(fill.time, 'sleep'), patch.object(fill.subprocess, 'Popen') as start, \
                 patch.object(fill, 'current', side_effect=[None, lead, lead, lead, follow, None]):
             start.return_value.poll.return_value = None
-            fill.watch(app)
+            with patch.object(fill, 'stop') as stop:
+                fill.watch(app)
         start.assert_called_once()
         self.assertEqual(start.call_args.kwargs['env']['CB_SIDES'], '1,0,1,0,1')
         app.ensure_places.assert_called_with('pvp_factory', 'default')
-        start.return_value.terminate.assert_called_once()
+        self.assertEqual([c.args[1] for c in stop.call_args_list].count(start.return_value), 1)
         self.assertEqual([call.args for call in app.py.call_args_list], [
             ('together.py', 'join'), ('bodylab.py', '--attach', '--do', 'bots:5'),
             ('together.py', 'release'), ('together.py', 'join')])
@@ -71,6 +73,18 @@ class Assignment(unittest.TestCase):
         self.assertEqual([c.args[0] for c in app.say.call_args_list if 'not as expected' in c.args[0]],
                          ['The game cannot take the bots of match 4 yet: bots: not as expected'])
         self.assertEqual({c.args[1] for c in current.call_args_list}, {fill.BEGAN})
+
+    def test_the_brains_end_themselves_and_only_a_deaf_one_is_ended(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(fill.time, 'sleep'):
+            app, child, asked = Mock(HERE=folder), Mock(), Path(folder) / 'brain-control.txt'
+            child.poll.side_effect = lambda: 0 if asked.exists() else None
+            fill.stop(app, child)
+            self.assertEqual(asked.read_text(), 'stop')
+            child.terminate.assert_not_called()
+            child.poll.side_effect = lambda: None
+            fill.stop(app, child, wait=-1)
+            child.terminate.assert_called_once()
+            fill.stop(app, None)
 
     def test_it_ends_with_the_game(self):
         app = Mock(CRUCIBLE=ROOT / 'ps4/fixtures/56578/activities/crucible.json')
