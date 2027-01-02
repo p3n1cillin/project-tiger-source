@@ -2075,6 +2075,10 @@ void loginDone(unsigned gen, d1l::LoginOp op) {
 
 // "Project Tiger account": who is signed in decides what it shows. A Play whose Guardian the servers don't know goes straight to the name and password.
 void signInNow(bool forPlay) {
+    if (localServersActive()) {  // no account request of any kind while D1_LOCAL_RELAY_URL is in use
+        loginMessage("Not available while you play on your own local servers.");
+        return;
+    }
     app.signInForPlay = forPlay;
     if (forPlay) {
         d1l_account::open(d1l_account::Mode::SignIn);
