@@ -34,6 +34,8 @@ use tower_service::Service;
 
 /// Short on purpose: pre-auth connection limits are otherwise the reverse proxy's job.
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
+const KEYS_PULL_EVERY: Duration = Duration::from_secs(2);
+const KEYS_PULL_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long a new session waits for its install's older sessions to finish ending.
 const SUPERSEDE_WAIT: Duration = Duration::from_secs(10);
 const HEADER_READ_TIMEOUT: Duration = Duration::from_secs(10);
@@ -76,6 +78,8 @@ pub struct ServerState {
     /// The port OPEN_ITEMS streams connect to on each session's own loopback address
     /// (`--items-port`); None leaves the feature off and the Ack silent about it.
     items_port: Option<u16>,
+    /// Fetches the newest keys file (`D1R_KEYS_PULL`), and when it last started.
+    keys_pull: Option<(std::path::PathBuf, tokio::sync::Mutex<Option<std::time::Instant>>)>,
     /// While this file exists, starts on Our servers are held off (`D1R_PAUSE_FILE`): maintenance.
     /// A tester named in it, one a line, still gets in, to check the new version.
     pause_file: Option<std::path::PathBuf>,
@@ -231,6 +235,37 @@ impl ServerState {
         let _ = self.shutdown.send(true);
     }
 
+    pub fn with_keys_pull(mut self, program: std::path::PathBuf) -> Self {
+        self.keys_pull = Some((program, Default::default()));
+        self
+    }
+
+    /// Whose key this is. The launcher makes its key, and the player the Guardian name, seconds before the first start, so when the
+    /// file has no such key, or no name with it, the newest file is fetched before anybody is turned away.
+    async fn who(&self, key: &str) -> Option<KeyHit> {
+        let hit = self.keys.lookup_hit(key);
+        let Some((program, started)) = self.keys_pull.as_ref().filter(|_| key.starts_with("d1t_")) else { return hit };
+        if hit.as_ref().is_some_and(|h| h.account.is_some()) {
+            return hit;
+        }
+        let asked = std::time::Instant::now();
+        let mut last = started.lock().await;
+        // Who waited here while a later fetch ran has its answer already, so a flood of bad keys costs one fetch per KEYS_PULL_EVERY.
+        if last.is_none_or(|t| t < asked) {
+            if let Some(t) = *last {
+                tokio::time::sleep_until((t + KEYS_PULL_EVERY).into()).await;
+            }
+            *last = Some(std::time::Instant::now());
+            let run = tokio::process::Command::new(program).stdin(std::process::Stdio::null()).kill_on_drop(true).status();
+            if !matches!(tokio::time::timeout(KEYS_PULL_TIMEOUT, run).await, Ok(Ok(s)) if s.success()) {
+                tracing::warn!("the keys file could not be fetched");
+            }
+        }
+        drop(last);
+        self.keys.poll();
+        self.keys.lookup_hit(key)
+    }
+
     pub fn with_pause_file(mut self, path: std::path::PathBuf) -> Self {
         self.pause_file = Some(path);
         self
@@ -300,6 +335,7 @@ impl ServerState {
             active: AtomicUsize::new(0),
             session_map: None,
             activities: None,
+            keys_pull: None,
             pause_file: None,
             direct_file: None,
             takeover_file: None,
@@ -1027,7 +1063,11 @@ pub async fn session_on(s: Arc<ServerState>, mut sink: BoxSink, mut stream: BoxS
     if hello.v != 1 {
         return refuse(&mut sink, "unsupported protocol version").await;
     }
-    let Some(hit) = known.or_else(|| s.keys.lookup_hit(&hello.tester_key)) else {
+    let hit = match known {
+        Some(k) => Some(k),
+        None => s.who(&hello.tester_key).await,
+    };
+    let Some(hit) = hit else {
         tracing::info!(%install, "handshake refused: unknown key");
         return refuse(&mut sink, "unknown key").await;
     };

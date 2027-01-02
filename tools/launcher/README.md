@@ -32,42 +32,38 @@ In tester mode the game plays on the project's hosted servers (the VPS) unless `
 (`d1l::serversFor`, `include/d1l/hosted.h`; a developer checkout is local unless `D1_SERVERS=hosted`). A new tester needs
 no network setup, no game-data preparation and no PowerShell install (`bin\pwsh` comes with the release):
 
-1. Unzip, run `Destiny.exe`. **Setup** opens by itself only when something is missing. It shows three steps, **Find your
-   game**, **Your tester key** and **Check everything**. With the game found and a key saved it does not open, and the home
-   screen opens on **Play**.
-2. **Your tester key**: paste the key from `/tester-key` in the Discord (**Paste**, or Ctrl+V into the box; the box hides what
-   is typed). The text is trimmed of blanks and quotes, lower case is accepted and raised (`d1t_` stays), and a text that is
-   not shaped like a key (`d1t_` and 32 characters of 0-9, A-Z without I, L, O, U) is refused at once with a plain sentence and
-   no request (`d1l::parseTesterKey`). A kept key is replaced atomically in `%LOCALAPPDATA%\ProjectTiger\tester-key.txt` (one
-   line, UTF-8, readable by this Windows user only) and shown with all but its last four characters hidden, with **Change key**.
-   **Open Discord** opens `https://d1reimagined.com/discord`. The key is never logged, shown in full after saving, put in a report
-   (it is in the report redaction), on a command line or in the environment.
-   **Sign in with Discord** (the key step, and Settings > Servers beside Change key) gets the key with no copy and paste:
-   `POST https://d1reimagined.com/api/tester/link` (no body, no key) gives a code, a link and a poll token; the launcher opens the
-   link in the browser only when it starts with `https://d1reimagined.com/api/tester/link/open?c=` (at most 300 characters, no
-   blanks, quotes or control characters; `d1l::linkUrlOk`), shows the code to compare with the web page, and polls
-   `GET .../link/poll` (the token as Bearer) on a worker thread every `interval` seconds (at least 2) for at most `expires_in`
-   (at most 900), honouring Retry-After. **Cancel**, closing Setup and every stop answer (no Scout role, "Not me", expired, 3 keys in
-   24 hours, paused) end it with one plain sentence. The key is saved exactly like a pasted one; the token and the key are never
-   logged, shown, put in a report, on a command line or in the environment (`d1l::parseLinkStart`, `parseLinkPoll`, `hosted_win.cpp`).
+1. Unzip, run `Destiny.exe`. **Setup** opens by itself only when something is missing. It shows two steps, **Find your game**
+   and **Check everything**. With the game found it does not open, and the home screen opens on **Play**.
+2. Nobody needs a key. At the first Play this PC gets a secret of its own from `POST https://d1reimagined.com/api/tester/new`
+   (`d1_hosted::ownKey`), saved before it is used in `%LOCALAPPDATA%\ProjectTiger\tester-key.txt` (one line, UTF-8, readable by this
+   Windows user only, replaced atomically). It says who plays, not what they may do. It is never logged, shown, put in a report (it is
+   in the report redaction), on a command line or in the environment. When the servers do not know it, the launcher asks **Who is
+   playing?**: **Sign in with Discord**, or **Start new** (the old file becomes `tester-key-before.txt`).
+   **Sign in with Discord** (there, and Settings > Servers) is for a Guardian on another PC, friends and clans:
+   `POST https://d1reimagined.com/api/tester/link` (the PC's own secret as Bearer, so that its Guardian becomes the account's when the
+   account has none) gives a code, a link and a poll token; the launcher opens the link in the browser only when it starts with
+   `https://d1reimagined.com/api/tester/link/open?c=` (at most 300 characters, no blanks, quotes or control characters;
+   `d1l::linkUrlOk`), shows the code to compare with the web page, and polls `GET .../link/poll` (the token as Bearer) on a worker
+   thread every `interval` seconds (at least 2) for at most `expires_in` (at most 900), honouring Retry-After. **Cancel** and every stop
+   answer end it with one plain sentence (`d1l::parseLinkStart`, `parseLinkPoll`, `hosted_win.cpp`).
 3. The checks are the list `d1-tester-setup.ps1 -Json` returns (first line `{"servers":"hosted"}`; without it the mode is the
    launcher's own rule). Nothing else is listed or offered: **Prepare data** and **Set up network** appear only when the list has
    a `manifest`/`eboot_elf` or `network` check (an older emulator), and an id the launcher does not know is shown as a plain row
-   (`relay` is "Server connection program"). Counts such as "9 of 9 checks" are the number of checks returned plus one for the key.
+   (`relay` is "Server connection program"). Counts such as "9 of 9 checks" are the number of checks returned.
 4. **Play** first runs the checks that need no address (PowerShell, leftovers of an earlier start, the game and emulator folders, the
    setup's own checks), so a broken game folder spends no request; the session's `-DryRun` needs the address (it is given it in its
    environment), so it runs after the request. Then it asks `GET https://d1reimagined.com/api/tester/relay` (`Authorization: Bearer <key>`; `src/hosted_win.cpp`, WinHTTP
    with TLS checks, no redirects, the answer read up to 16 KB, off the UI thread; **Cancel** returns to Home). `relay_url` is taken
    only when it starts with `wss://`, is at most 512 characters and has no blanks, quotes or control characters. It is handed to
    `Start-D1Session.ps1` as `D1_LAUNCHER_RELAY_URL` in that child's environment block alone (and to the preflight's `-DryRun`), kept in
-   memory for the retries, never in this process' environment, a file, a log or a report (`d1_hosted::childEnvironment`). The answer also carries `tester`, the tester id (`t` and 8 lowercase letters or digits, for example `t0abc1234`); it is kept for the report only when it has exactly that shape, and a missing or odd one never stops the start. It is not the tester key. 401 and
-   403 show the server's `message` (untrusted: cleaned and cut at 200 characters) with **Enter key**; 429 and 503 show it, with
+   memory for the retries, never in this process' environment, a file, a log or a report (`d1_hosted::childEnvironment`). The answer also carries `tester`, the tester id (`t` and 8 lowercase letters or digits, for example `t0abc1234`); it is kept for the report only when it has exactly that shape, and a missing or odd one never stops the start. It is not the secret. 401 and
+   403 show the server's `message` (untrusted: cleaned and cut at 200 characters) with **Who is playing?**; 429 and 503 show it, with
    Retry-After in minutes for 429; no connection says "Can't reach d1reimagined.com. Check your internet connection and try again."
 5. Exit code 75 (servers full): the Starting screen counts down from 30 s and starts the script again with the same address, until
-   Cancel. Exit code 76 (a new key the VPS has not learned): every 15 s for at most 3 minutes, then the key dialog. Neither is a
+   Cancel. Exit code 76 (a PC the VPS has not learned yet): "Getting ready…", every 5 s for at most 3 minutes, then **Who is playing?**. Neither is a
    crash: no error dialog and no crash-report offer (`d1l::nextRetry`). Cancel during a countdown returns to Home at once.
 6. **Settings > Servers** (tester release): "Our servers (recommended)" or "This PC", written as `D1_SERVERS` in `launcher.env`;
-   "This PC" needs prepared game data (the steps below) and changes nothing in Windows. The tab also has **Change key**.
+   "This PC" needs prepared game data (the steps below) and changes nothing in Windows. The tab also has **Sign in with Discord**.
    Our servers are multiplayer only, as the original game is: every Play on Our servers (Home tiles, `--orbit` / `--mission1` / `--tower`,
    the Missions & strikes list) starts the session `together`, the shared server set where testers invite each other from the game's own
    roster. The test server (`D1_TEST_RELAY_URL`) keeps its own session choices, and has a **Play together** button for its own shared set
@@ -263,7 +259,7 @@ so keep it inside the checkout (or set `D1_REPO` to it). A shortcut works from a
 | `Destiny.exe --orbit` | at once: the geared Guardian at orbit, the Director open |
 | `Destiny.exe --mission1` | at once: A Guardian Rises, hand-played |
 | `Destiny.exe --tower` | at once: the Tower, by the route lab run ec1 proved |
-| `Destiny.exe --test --tower` (or `--test` with `--orbit`, `--mission1`, `--activity N`) | the same start on the Test server, as its Play button does; needs the tester key and Our servers in Settings. Without `--test`, Our servers start the shared Orbit set |
+| `Destiny.exe --test --tower` (or `--test` with `--orbit`, `--mission1`, `--activity N`) | the same start on the Test server, as its Play button does; needs Our servers in Settings. Without `--test`, Our servers start the shared Orbit set |
 | `Destiny.exe --dry-run [--orbit \| --mission1 \| --tower]` | prints the exact commands each session would run (all three by default), starts nothing |
 | `Destiny.exe --snapshot <folder> [--size WxH[,WxH...]] [--scale 1.0\|1.5]` | draws every screen from fixed sample data into one PNG each (`<screen>_<W>x<H>[@<scale>x].png`) and exits 0; no window is shown, no session starts, and `paths.json`, `launcher.env` and your dump are not read or written. `--size` is the window in pixels at 100% (several, comma separated: `1280x720,960x600,1920x1080`), `--scale` the display scale (the PNG is size x scale pixels). It is how the design is reviewed. |
 
@@ -433,7 +429,7 @@ No `shadnet-server`, `d1-responder`, `d1-activity-host`, script host or `d1-orac
 | `D1_SERVERS` | `local` (also missing or empty) or `hosted`; anything else stops the session before it starts. Not an emulator knob. |
 | `D1_RELAY_URL` | The relay's `wss://` address (the launcher gives it as `D1_LAUNCHER_RELAY_URL` in the child environment, which wins; this line is the older way). No default; hosted with none set stops with "Hosted servers: no relay address set." |
 | `D1_LOCAL_RELAY_URL` | Hosted mode only: a relay on this PC (the local servers kit). `ws://` or `wss://` (any letter case), host exactly `127.0.0.1`, `localhost` or `[::1]`, an optional `:port` (1 to 65535; default 80 / 443), then nothing or a path starting with `/`; printable ASCII, no blanks, quotes or backslash, at most 512 bytes (`d1l::parseLocalRelay`; the same rule for a plain `ws://` in `d1-relay client --url`, `Start-D1Session.ps1` and `Start-D1ContainedBoot.ps1`). When set, Play does not ask the website for an address, and no request that carries the tester key is made at all (Settings > Change name says "Not available while you play on your own local servers."); it uses the address exactly as it uses the website's (`D1_LAUNCHER_RELAY_URL` in the child environment) and reads the tester key from the same file; the maintenance notice is not polled and the emulator is given none; the update check and the public mission-status and client-knob requests (no key) are unchanged. Home says "Servers: your own local servers (host:port)". Reports made after a local session (meta `"servers":"local"`, session mode "local servers") are saved in `%LOCALAPPDATA%/ProjectTiger/pending-reports/` with no attempt counted and are never uploaded, now or later: they stay there for the tester to hand over. A value that is wrong, a key written in another letter case (`d1_local_relay_url`), a `launcher.env` saved as UTF-16 or one that cannot be read is never taken for "not set": Home says "Servers: D1_LOCAL_RELAY_URL in launcher.env is not a local address (<reason>). Play will not start until it is fixed or removed." and Play stops with "D1_LOCAL_RELAY_URL in launcher.env is not a local address: <reason>"; there is no fallback to the hosted relay. No GUI field yet. |
-| `%LOCALAPPDATA%\ProjectTiger\tester-key.txt` | One line, the tester key (from `/tester-key` in the Discord). Missing or empty stops with "Hosted servers: no tester key." The session never prints, logs or copies it: the relay gets the file's path (`--key-file`). |
+| `%LOCALAPPDATA%\ProjectTiger\tester-key.txt` | One line, the secret this PC plays with (made at the first Play). Missing or empty stops with "Hosted servers: no Guardian on this PC yet." The session never prints, logs or copies it: the relay gets the file's path (`--key-file`). |
 | `%LOCALAPPDATA%\ProjectTiger\install-id.txt` | One lowercase UUIDv4 line. Made on the first hosted start and kept; a missing or invalid file is replaced. A `-DryRun` makes none. |
 
 `Start-D1Session.ps1` passes these to `d1-full-game.ps1` (`launch:HOSTED=1`, `RELAY_KEY_FILE`,

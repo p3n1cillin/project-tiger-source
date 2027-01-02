@@ -45,7 +45,7 @@ The game shows one line while it plays on a player's PC, which says so; the laun
 
 ## Who could do what
 
-- The tester key and the install id never go to another player's PC; the connection's own key says who it is. None of our keys are on players' PCs:
+- A PC's own secret and the install id never go to another player's PC; the connection's own key says who it is. None of our keys are on players' PCs:
   a host makes a certificate for the day, as This PC does.
 - A host lets in only the players Our servers named, and only to the ports of the relay's list, on its own loopback. A joiner's Guardian must be
   JSON of 16 MB at most with their own account id, and never replaces one they played on already.

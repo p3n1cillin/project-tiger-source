@@ -4,8 +4,7 @@
 // Project Tiger launcher - typed JSON bridge contract between the Win32 C++ core and the
 // WebView2 React UI (DESIGN-WEBVIEW2-UI.md §3). Portable (std only, no Windows calls), unit tested.
 //
-// Secrets: relay URLs (wss://) and unmasked tester keys (d1t_...) MUST NEVER cross this boundary
-// from C++ into JS. Incoming key submissions move one way (settings/save-key) and are never echoed.
+// Secrets: relay URLs (wss://) and tester keys (d1t_...) MUST NEVER cross this boundary.
 #pragma once
 
 #include <cstdint>
@@ -41,7 +40,7 @@ struct InitSnapshot {
     Servers serversMode = Servers::Hosted;
 };
 
-enum class ActionType { Invalid, UiReady, UpdateRetry, WindowClose, OpenExternal, Play, Friends, Clan, TestTool, SetLanguage, HomeOpen, GetDisplay, SaveDisplay, GetControls, SaveControls, GetGame, SaveGame, GetServers, SetServers, RenameGuardian, StartOver, SaveKey, GetKeys, SaveKeys };
+enum class ActionType { Invalid, UiReady, UpdateRetry, WindowClose, OpenExternal, Play, Friends, Clan, TestTool, SetLanguage, HomeOpen, GetDisplay, SaveDisplay, GetControls, SaveControls, GetGame, SaveGame, GetServers, SetServers, RenameGuardian, StartOver, SignIn, GetKeys, SaveKeys };
 
 struct BridgeAction {
     ActionType type = ActionType::Invalid;
@@ -59,7 +58,6 @@ struct BridgeAction {
     Servers servers = Servers::Hosted;  // SetServers
     std::string name;    // RenameGuardian: a valid Guardian name. Friends (not refresh): a valid Guardian name (accountNameOk). Clan: a clan's or a Guardian's name, for the website to check
     std::string tag;     // Clan "create"
-    std::string key;     // SaveKey: the text as pasted, not checked yet; a secret (wipe it after use, never log it)
     std::string server;  // StartOver: whose Guardian (guardianWhere)
     std::map<std::string, std::string> keys;  // SaveKeys: action id -> key name, one for every action, each a bindableKey
     std::string error;   // non-empty when Invalid; never the payload
@@ -124,11 +122,9 @@ std::string encodeGameMessage(const LauncherSettings& settings, bool hasNative, 
 // The Keys page ("state/keys"): the actions with their keys (a key the page cannot bind shows as the default), every key's label, and whether the
 // keys are in use: `pcLayout`, and `native` (the game without the emulator, which has keys of its own).
 std::string encodeKeysMessage(const std::map<std::string, std::string>& keys, bool pcLayout, bool native, bool saved, std::string_view error);
-// The Servers page ("state/servers"); the fields are ServersState in messages.ts. There is no field for the tester key, on purpose:
-// only whether one is saved.
+// The Servers page ("state/servers"); the fields are ServersState in messages.ts.
 struct ServersSnapshot {
     Servers servers = Servers::Hosted;
-    bool keySaved = false;
     std::string thisPcWhy, guardian, renameWhy, notice, error;
     std::string resetWhy{};  // why a Guardian cannot be started over now; "" when it can
 };

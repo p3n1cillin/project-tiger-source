@@ -135,7 +135,6 @@ bool crockford(char c) {  // 0-9, A-Z without I, L, O, U (upper case)
     return c != 'I' && c != 'L' && c != 'O' && c != 'U';
 }
 
-constexpr const char* kBullet = "\xE2\x80\xA2";
 constexpr const char* kEllipsis = "\xE2\x80\xA6";
 
 // One UTF-8 sequence at `at`: its code point and length, or length 0 when the bytes are not well-formed (overlong, surrogate, too large).
@@ -189,9 +188,9 @@ std::string setServersKnob(std::string_view envText, Servers mode) {
 
 // --- the key ---------------------------------------------------------------------------------------------------------------
 
-KeyParse parseTesterKey(std::string_view pasted) {
+KeyParse parseTesterKey(std::string_view text) {
     KeyParse r;
-    std::string_view s = pasted;
+    std::string_view s = text;
     for (bool changed = true; changed;) {
         changed = false;
         if (const size_t n = wrapperAtFront(s)) {
@@ -203,60 +202,17 @@ KeyParse parseTesterKey(std::string_view pasted) {
             changed = true;
         }
     }
-    if (s.empty()) {
-        r.problem = KeyProblem::Empty;
-        return r;
-    }
-    if (s.size() > 4096) {  // not looked at any further
-        r.problem = KeyProblem::TooLong;
-        return r;
-    }
     const std::string_view prefix = kKeyPrefix;
-    const size_t head = std::min(s.size(), prefix.size());
-    if (lowerAscii(s.substr(0, head)) != prefix.substr(0, head)) {
-        r.problem = KeyProblem::WrongStart;
-        return r;
-    }
-    if (s.size() < kKeyLength) {
-        r.problem = KeyProblem::TooShort;
-        return r;
-    }
-    if (s.size() > kKeyLength) {
-        r.problem = KeyProblem::TooLong;
-        return r;
-    }
+    if (s.size() != kKeyLength || lowerAscii(s.substr(0, prefix.size())) != prefix) return r;
     std::string key = kKeyPrefix;
     for (size_t i = prefix.size(); i < s.size(); ++i) {
         const char c = static_cast<char>(std::toupper(static_cast<unsigned char>(s[i])));
-        if (!crockford(c)) {
-            r.problem = KeyProblem::BadCharacter;
-            return r;
-        }
+        if (!crockford(c)) return r;
         key.push_back(c);
     }
     r.ok = true;
     r.key = std::move(key);
     return r;
-}
-
-std::string keyProblemText(KeyProblem p) {
-    switch (p) {
-    case KeyProblem::Empty: return "Paste your tester key first.";
-    case KeyProblem::WrongStart: return "That is not a tester key. A key starts with d1t_.";
-    case KeyProblem::TooShort: return "That key is too short. Copy all of it from Discord.";
-    case KeyProblem::TooLong: return "That is longer than a key. Copy only the key from Discord.";
-    case KeyProblem::BadCharacter: return "That key has a character a key never has. Copy it again from Discord.";
-    case KeyProblem::None: break;
-    }
-    return {};
-}
-
-std::string maskKey(std::string_view key) {
-    if (key.size() != kKeyLength) return {};
-    std::string out;
-    for (size_t i = 0; i + 4 < key.size(); ++i) out += kBullet;
-    out += key.substr(key.size() - 4);
-    return out;
 }
 
 std::string keyFileText(std::string_view key) { return std::string(key) + "\n"; }
@@ -265,11 +221,6 @@ KeyParse parseKeyFile(std::string_view bytes) {
     if (startsWith(bytes, "\xEF\xBB\xBF")) bytes.remove_prefix(3);
     const size_t end = bytes.find_first_of("\r\n");
     return parseTesterKey(bytes.substr(0, end));
-}
-
-bool shouldTakeClipboardKey(bool keyBoxShowing, bool keySaved, unsigned long sequence, unsigned long lastExamined, std::string_view text) {
-    if (!keyBoxShowing || keySaved || sequence == 0 || sequence == lastExamined) return false;
-    return parseTesterKey(text).ok;
 }
 
 // --- the answer ------------------------------------------------------------------------------------------------------------
@@ -680,23 +631,23 @@ LinkPoll parseLinkPoll(int status, std::string_view body, std::string_view retry
 std::string linkStartText(const LinkStart& s) {
     switch (s.result) {
     case LinkStartResult::Ok: return {};
-    case LinkStartResult::RateLimited: return "Too many sign-in attempts just now. Wait a minute and try again, or paste a key instead.";
-    case LinkStartResult::Paused: return "Signing in with Discord is switched off right now. Paste your key instead: type /tester-key in our Discord.";
-    case LinkStartResult::Unreachable: return "Destiny could not reach the website. Check your internet connection, or paste your key instead.";
-    case LinkStartResult::Unknown: return "The website did not give a sign-in link. Try again, or paste your key instead.";
+    case LinkStartResult::RateLimited: return "Too many sign-in attempts just now. Wait a minute and try again.";
+    case LinkStartResult::Paused: return "Signing in with Discord is switched off right now. You can play without it.";
+    case LinkStartResult::Unreachable: return "Destiny could not reach the website. Check your internet connection and try again.";
+    case LinkStartResult::Unknown: return "The website did not give a sign-in link. Try again.";
     }
     return {};
 }
 
 std::string linkStopText(const LinkPoll& p) {
     switch (p.result) {
-    case LinkPollResult::RoleMissing: return "Your Discord account does not have the tester role yet, so no key was given.";
-    case LinkPollResult::Declined: return "You pressed \"Not me\" on the website, so no key was given.";
+    case LinkPollResult::RoleMissing: return "This Discord account could not be signed in.";
+    case LinkPollResult::Declined: return "You pressed \"Not me\" on the website, so nothing was changed.";
     case LinkPollResult::Expired: return "The sign-in ran out of time. Press Sign in with Discord to start again.";
-    case LinkPollResult::Limited: return "You have already had 3 keys in the last 24 hours. Try again tomorrow, or paste the key you have.";
-    case LinkPollResult::Paused: return "Signing in with Discord is switched off right now. Paste your key instead: type /tester-key in our Discord.";
-    case LinkPollResult::Unknown: return "The website gave an answer Destiny did not understand. Try again, or paste your key instead.";
-    case LinkPollResult::Unreachable: return "Destiny lost the connection to the website. Try again, or paste your key instead.";
+    case LinkPollResult::Limited: return "You have signed in 3 times in the last 24 hours. Try again tomorrow.";
+    case LinkPollResult::Paused: return "Signing in with Discord is switched off right now. You can play without it.";
+    case LinkPollResult::Unknown: return "The website gave an answer Destiny did not understand. Try again.";
+    case LinkPollResult::Unreachable: return "Destiny lost the connection to the website. Try again.";
     default: return {};
     }
 }
@@ -736,7 +687,7 @@ ResetResult guardianResetAnswer(std::string_view server, int status, std::string
         return {true, "Done. At your next sign-in on " + where + " the game opens character creation, and your old Guardian is set aside then. An operator can undo this."};
     }
     if (status == 0) return {false, "Can't reach " + where + ". Check your internet connection and try again."};
-    if (status == 401) return {false, relayDialog({RelayResult::KeyRefused, status}).text};
+    if (status == 401) return {false, kUnknownGuardianText};
     if (status == 409 && result == "session_open") return {false, "A game of yours is still connected to " + where + ". Close it, wait a minute and try again."};
     if (status == 429 && result == "already_reset") {
         const long long hours = retry >= 0 ? std::max(1LL, (retry + 3599) / 3600) : 24;
@@ -747,15 +698,29 @@ ResetResult guardianResetAnswer(std::string_view server, int status, std::string
     return {false, "The servers gave an answer Destiny does not understand (status " + std::to_string(status) + "). Try again in a little while."};
 }
 
+RelayAnswer parseNewKey(int status, std::string_view body, std::string_view retryAfter, std::string& key) {
+    if (status != 200) return parseRelayAnswer(status, body, retryAfter);
+    RelayAnswer a;
+    a.status = status;
+    a.result = RelayResult::Unknown;
+    Json json;
+    if (!linkJson(body, json)) return a;
+    KeyParse p = parseTesterKey(jsonText(json, "key"));
+    if (!p.ok) return a;
+    key = std::move(p.key);
+    a.result = RelayResult::Ok;
+    return a;
+}
+
 RelayDialog relayDialog(const RelayAnswer& a) {
     RelayDialog d;
     switch (a.result) {
     case RelayResult::Ok: break;
     case RelayResult::KeyRefused:
-        d.title = "Your key was not accepted";
-        d.text = !a.message.empty() ? a.message
-                                    : "The servers did not accept your tester key. Check that you pasted all of it, or get a new key: type /tester-key in our Discord.";
-        d.openKeyBox = true;
+        d.title = "Who is playing?";
+        d.text = (!a.message.empty() ? a.message : std::string("Our servers do not know the Guardian on this PC.")) +
+                 "\n\nSign in with Discord brings back the Guardian of your account. Start new makes a new one and deletes nothing.";
+        d.whoAreYou = true;
         break;
     case RelayResult::TooMany:
         d.title = "Please wait a little";
@@ -773,7 +738,8 @@ RelayDialog relayDialog(const RelayAnswer& a) {
         break;
     case RelayResult::Unknown:
         d.title = "Something went wrong";
-        d.text = "The servers gave an answer Destiny does not understand (status " + std::to_string(a.status) + "). Try again in a little while.";
+        d.text = a.status == 0 && !a.message.empty() ? a.message  // this PC's own words (ownKey)
+                                                     : "The servers gave an answer Destiny does not understand (status " + std::to_string(a.status) + "). Try again in a little while.";
         break;
     }
     return d;
@@ -805,11 +771,11 @@ int secondsLeft(int waitSeconds, long long elapsedMs) {
     return leftMs <= 0 ? 0 : static_cast<int>((leftMs + 999) / 1000);
 }
 
-std::string retryTitle(RetryKind) { return "Waiting for the servers"; }
+std::string retryTitle(RetryKind kind) { return kind == RetryKind::KeyNew ? std::string("Getting ready") + kEllipsis : "Waiting for the servers"; }
 
 std::string retryText(RetryKind kind, int left) {
     const std::string tail = " Trying again in " + std::to_string(std::max(0, left)) + " s" + kEllipsis;
-    if (kind == RetryKind::KeyNew) return "Your key is new, and the servers need about a minute to learn it." + tail;
+    if (kind == RetryKind::KeyNew) return std::string("The servers are getting ready for you. The first time this can take a minute.") + tail;
     return "The servers are full or being updated right now." + tail;
 }
 
@@ -821,10 +787,6 @@ std::string hostedWaitDetail(long long secondsSinceStart, bool emulatorStarted) 
 std::string graphicsWaitDetail(std::string_view bootProgress) {
     if (bootProgress.find("still preparing its graphics") == std::string_view::npos) return "";
     return "The game is still preparing its graphics. This can take a few minutes.";
-}
-
-std::string keyNewGaveUpText() {
-    return "The servers still do not know your key. Check that you pasted it correctly, or get a new key: type /tester-key in our Discord.";
 }
 
 // --- environment -----------------------------------------------------------------------------------------------------------
@@ -932,9 +894,9 @@ std::string sessionEndedText(SessionEnd kind) {
         case SessionEnd::StaffEnded:
             return "Your session was ended by the Project Tiger team. You can press Play to start again. If this keeps happening, please ask in the Discord.";
         case SessionEnd::Replaced:
-            return "Your tester key was used to start a newer session from this PC, and that session took over from this one. Press Play to start again.";
+            return "There is a newer session from this PC, and that session took over from this one. Press Play to start again.";
         case SessionEnd::UnknownKey:
-            return "Our servers no longer accept your tester key, so the connection could not be made again. Please ask in the Discord.";
+            return "Our servers no longer know the Guardian on this PC, so the connection could not be made again. Press Play to sign in again, or ask in our Discord.";
         case SessionEnd::ServerFull:
             return "The connection to our servers was lost, and the servers were full or being updated when it tried to come back. Press Play to wait for a place.";
         case SessionEnd::Other:
