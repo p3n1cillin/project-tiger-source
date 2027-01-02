@@ -91,6 +91,7 @@ mod age_of_triumph; // D1_AOT_STUB: logs the record-book progression rows (Age o
 mod bot_cards; // what the other games are told of a bot in the fireteam: its look, gear and name
 mod bot_friends; // D1_BOT_FRIENDS: the bots in the roster of the one player of a server on this PC
 mod chat; // D1_CHAT: the chat mod's server side (needs D1_MP=1)
+mod tim; // D1_TIM_BIND: TIM for a shared set (needs D1_MP=1, D1_STORE=1)
 mod mp; // MP(H): multiplayer services, D1_MP=1
 mod players; // stream O3: which player each connection and op is for (D1_MP=1)
 mod investment; // ⭐ stream P: 402 turn-in, 406, 801/802, 804, 904, 1801-1803 (investment/mod.rs)
@@ -3713,6 +3714,10 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_CHAT_VOUCHED", "0", "with D1_CHAT: 1 = only connections the relay vouches for may chat (set for the hosted shared sets)"),
     ("D1_CHAT_ROLES", "<unset>", "with D1_CHAT: TSV tester<TAB>title<TAB>admin 0|1, read again as it changes; only for connections the relay vouches for"),
     ("D1_CHAT_SEAT_BIND", "<unset>", "with D1_CHAT: a loopback address:port serving the web API for the relay's vouched connections; unset: no fireteam chat"),
+    ("D1_TIM_BIND", "<unset>", "a loopback address:port serving TIM (read, move, equip, lock; nothing is ever given) to the relay's vouched connections; unset: no TIM"),
+    ("D1_TIM_SECRET_FILE", "<unset>", "with D1_TIM_BIND: the file with the set's secret, which the relay sends before each connection"),
+    ("D1_TIM_PAGE", "<unset>", "with D1_TIM_BIND: the folder of the built page (tools/tim/build.py)"),
+    ("D1_TIM_NAMES", "<unset>", "with D1_TIM_BIND: the folder of the public item definitions (tools/item_manager/manifest_fetch.py)"),
     ("D1_CHAT_SECRET_FILE", "<unset>", "with D1_CHAT: the file with the set's secret, which shadnet-server and the relay send; needed with D1_CHAT_VOUCHED"),
     ("D1_CHAT_STATE", "<unset>", "with D1_CHAT: JSON file keeping mutes across restarts"),
     ("D1_CHAT_REPORTS", "<unset>", "with D1_CHAT: folder /report writes to (at most 200 files); unset: no reports"),
@@ -4467,6 +4472,7 @@ async fn main() -> Result<()> {
     mp::init(&args.npid, env_soid_raw("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001)); // MP(H)
     chat::start();
     chat::serve_web_seat(router(cfg.clone()));
+    tim::start();
 
     let mut tasks = Vec::new();
 
@@ -8584,6 +8590,7 @@ mod items_before_profile_tests {
                 PlayerStore::put_item(&mut *s, 0x902, b"rewards and investment");
                 let object = s.chr().profile_object.clone().unwrap_or_else(|| vec![0; 29_560]);
                 let _ = s.commit_vendor(VendorCommit {
+                    other: None,
                     profile_payload: b"p".to_vec(),
                     profile_object: object,
                     account_payload: Vec::new(),

@@ -577,7 +577,7 @@ address are not in the launcher's own logs, and `relay-items.txt` is not part of
 
 `D1_ITEMS_URL` in the game's environment is decided once, when the game starts: the boot script keeps it only when the relay's answer is the chosen
 port by then (within the 2 seconds), and removes it otherwise. So the two buttons can disagree later: if the server stops offering items after a
-reconnect, the launcher's button greys out, but the in-game settings panel's "Open item manager" button still opens an address that does not load until the
+reconnect, the launcher's button greys out, but the in-game settings panel's "Open TIM" button still opens an address that does not load until the
 session is restarted. If the items line arrives only after the game started without the address, the launcher's button enables and works, and the
 in-game button needs a restart of the session.
 

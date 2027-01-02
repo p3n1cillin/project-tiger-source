@@ -1428,7 +1428,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together, $2 = an activity inde
         local i=0 got=""
         while (( i < 20 )); do got="$(relay_items_now "$out")"; [[ -z "$got" ]] || break; sleep 0.1; i=$((i + 1)); done
         if [[ -z "$got" ]]; then printf 'none\n' > "$out/relay-items.txt"; else relay_items_sync "$out"; fi
-        # The game's F10 "Open item manager" gets its address only when the relay is listening on the chosen port by now.
+        # The game's F10 "Open TIM" gets its address only when the relay is listening on the chosen port by now.
         [[ "$got" == "$items_port" ]] && export D1_ITEMS_URL="http://127.0.0.1:$items_port"
         # A reconnect to a server that stopped offering items turns the answer into none.
         ( while kill -0 "$relay" 2>/dev/null; do sleep 5; relay_items_sync "$out"; done ) & pids+=($!)

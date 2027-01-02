@@ -367,8 +367,8 @@ clearing it or giving its only key to another shortcut brings F10 back. Join and
   **F1** by default; for testing, it moves the physics body and both transform positions together; there only
   with `D1_TELEPORT=1`, which the Windows launcher and `linux/d1-linux.sh` pass on This PC alone; `Play-Native.sh`
   has no teleport); **Open
-  item manager** opens this session's item manager in the browser, once something answers there:
-  - Our servers: the server runs the session's item manager and the relay client carries it to
+  TIM** opens your items (`/tim/`) in the browser, and on This PC **Give items** opens the item manager, once something answers there:
+  - Our servers: the server answers TIM for the player (it moves, equips and locks; nothing is given) and the relay client carries it to
     `127.0.0.1:<D1_LAUNCHER_ITEMS_PORT>`. The launcher picks that port; from a terminal
     (`d1-linux.sh hosted orbit`) put `D1_LAUNCHER_ITEMS_PORT=8778` (any free port 1024-65535) in
     `linux.env`. d1native takes the port from `D1_ITEMS_URL` (set by the script when the relay was

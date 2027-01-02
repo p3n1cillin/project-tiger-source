@@ -59,7 +59,6 @@ Each tester gets their own set on their own pair of loopback addresses `127.77.<
 | `d1-render-env` | renders a session's environment from `sessions/` |
 | `d1-activity-env`, `d1-orbit-env`, `d1h_overlay.py` | the script-bridge overlays |
 | `d1-pick-gate` | may a picked activity apply to this store? |
-| `d1-together-players` | the shared set's player list (name, store folder), written by `d1-slot` |
 | `d1-release` | assembles the release copy a set runs from |
 | `d1-tower-areas` | the Tower's all-areas world tables (from the repo's own fixtures) |
 | `d1-geared-profile` | orbit's geared profile (needs your eboot) |
@@ -245,32 +244,25 @@ Files in `D1H_FLAGS_DIR` (the scripts' own folder on the hosted server; `<home>/
 | `store-pick.on` | the store stays on in sets that play a picked activity (otherwise they run on the shared fixture Guardian, armed from sign-in) |
 | `pick-arm.off` | revert a store-off pick to the plain tutorial profile |
 | `mission-gear.off` | a store-off pick's shared Guardian wears the tutorial gear only, not a full set (#966) |
-| `items.on` | every set with a store also runs one hosted item manager (below); the relay is given `--items-port` (`up` passes it when the flag exists, `install-systemd` renders it into the relay unit when the flag exists at render time). Absent: nothing changes anywhere |
+| `items.on` | the shared set has TIM (below); the relay is given `--items-port` (`up` passes it when the flag exists, `install-systemd` renders it into the relay unit when the flag exists at render time). Absent: nothing changes anywhere |
 | `chat.on` | the chat mod's server side in `together` (below). Absent: nothing changes |
 
-### The item manager of a set (`items.on`)
+### TIM in the shared set (`items.on`)
 
-With the flag, `d1-set-run` starts `tools/item_manager/item_manager.py` of the release copy for every set that has a store (not
-for a store-off set, a pick set included), as `env -i` with only `PATH`, `HOME=<run folder>` and: `D1_ITEMS_HOSTED=1`, `D1_STORE_DIR`
-(the set's store folder), `D1_STORE_CONTROL` and `D1_PROFILE_PUSH_FILE` (the two files the set's responder is given),
-`D1_ITEM_MANAGER_DATA` (`<cache root>/item-manager/<store folder name>`, mode 700: one tester's backups are never visible to another),
-`D1_ITEM_MANAGER_BIND` (the set's loopback address, the one the relay's items stream connects to), `D1_ITEM_MANAGER_PORT`
-(`D1H_ITEMS_PORT`, default 8777, the same number as the relay's `--items-port`), `D1_ORACLE`, `D1_EBOOT`, `D1_FIXTURES`,
-`D1_ITEM_MANAGER_NO_FETCH=1`, `D1_DIM_MANIFEST_DIR` (`<D1H_PRIVATE>/item-names`, when both files are there) and `D1_RESPONDER_ALIVE_FILE` (`<run folder>/responder.alive`, which exists while the set runs). Logs: `item-manager.log`
-and `item-manager.err.log` beside `set.log`, which says `started item-manager pid=...`, or `item manager: not started (<reason>)` (no eboot, a bad
-path ...). Like the post-game watcher, it is not part of the set's lifetime: its exit never stops the servers. The set unit's sandbox
-already writes `<cache root>` (the data folder is below it), so it needs no new path.
+The item manager that gives items runs on a player's own PC only; no set ever starts it. The shared set's responder answers TIM
+itself on the set's loopback address and `D1H_ITEMS_PORT` (default 8777, the same number as the relay's `--items-port`;
+`D1_TIM_BIND`, `crates/d1-responder/src/tim.rs`): the `/tim/` page, reading, moving between a Guardian and the vault, equipping and
+locking, by the rules of the game's own requests. It has no call that gives, edits or deletes anything. Whose Guardians a
+connection sees is what the relay says in front of it, with the set's secret (`<slot>.seat`), never what the page asks.
 
 A set never downloads the public item names. Fetch them once (about 3 MB, checksum-checked), readable by the service user:
-`python3 tools/item_manager/manifest_fetch.py <D1H_PRIVATE>/item-names`. Without them `set.log` says `no item names`, every item
-shows as a number and a search by name finds nothing.
+`python3 tools/item_manager/manifest_fetch.py <D1H_PRIVATE>/item-names`. Without them TIM has no items to show.
 
-What the item manager's README lists as the operator's part (`tools/item_manager/README.md`, "Operator must"), and what the kit does:
-`ProtectHome`, `ProtectSystem=strict`, `PrivateTmp`, `NoNewPrivileges`, `MemoryMax` and `TasksMax` are in the set unit; the release copy is
-read-only for the service user only if you make it so (`d1-release` as root does: `root:<group>`, no write). NOT done by the kit:
-a separate uid per set (or a firewall rule on the owner uid) and `IPAddressDeny=any` with `IPAddressAllow=localhost` on the set unit. Until
-those are in place another set's process of the same user can reach this port on a neighbour's loopback address, so turn `items.on` on
-only where you accept that.
+Put the page there once, readable by the service user, and again when `tools/tim/` changes: copy `tools/item_manager/tim` out of a
+release zip to `<D1H_PRIVATE>/tim`, or build it (Node 22 with corepack, internet, 6 GB of memory): `python3 tools/tim/build.py --out
+<D1H_PRIVATE>/tim`. It also needs `<D1H_PRIVATE>/item-names` (above), and shows the pictures in `item-names/icons` when there are any:
+`D1_DIM_MANIFEST_DIR=<D1H_PRIVATE>/item-names D1_ITEM_MANAGER_DATA=<D1H_PRIVATE>/item-names python3 tools/item_manager/fetch_icons.py`.
+`set.log` says which file is missing.
 
 ### Public events (off with `public-events.off`)
 
@@ -349,9 +341,9 @@ Switch it on once: `systemctl daemon-reload && systemctl enable --now d1-guardia
 
 The relay's `together` session is one shared set for everybody who picks it (`sessions/together.env` makes it offered). `d1-set-run`
 runs it as an orbit set with its own store (`D1H_STORE_ROOT/together`), the shared-instance and social knobs, and ShadNet in
-per-client identity mode with invitations pushed to the games. No Guardian comes into that store from anywhere else. It runs no
-item manager, which edits one store per set and could not keep players out of each other's Guardians. `D1R_PAUSE_FILE` holds off
-its starts. While the file `D1R_DIRECT_FILE` names exists, its players' own UDP goes straight from PC to PC where that works (`crates/d1-relay/src/direct.rs`).
+per-client identity mode with invitations pushed to the games. A new player makes a new Guardian: nothing from any other store
+comes into `together`, and there is no switch for it. `D1R_PAUSE_FILE` holds off its starts. While the file `D1R_DIRECT_FILE` names exists,
+its players' own UDP goes straight from PC to PC where that works (`crates/d1-relay/src/direct.rs`).
 While the file `D1R_TAKEOVER_FILE` names exists, the players of `together` can go on without us when we are gone
 ([docs/players-pcs-take-over.md](../../docs/players-pcs-take-over.md)). Before an update write the time it is over at the latest into it
 (`date -d '+10 minutes' +%s`): until then nobody takes over. Without the file nobody ever does.

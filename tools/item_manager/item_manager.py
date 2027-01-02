@@ -2529,6 +2529,8 @@ class Handler(BaseHTTPRequestHandler):
             if page and os.path.isfile(page[0]):
                 with open(page[0], "rb") as f:
                     return self._send(200, f.read(), page[1], page[2])
+            if self.path in ("/tim", "/tim/"):  # not built here: this page does the same
+                return self._send(302, b"", "text/plain", {"Location": "/"})
             if d1_platform.handles(self.path):
                 with LOCK:
                     out = d1_platform.get(sys.modules[__name__], self.path)

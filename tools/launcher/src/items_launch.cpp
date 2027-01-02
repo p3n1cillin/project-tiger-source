@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Destiny.exe - the "Items (This PC)" button (items_launch.h). The paths, address and tooltip rules are pure and live in
-// d1l/items_path.h (unit tested); this file only applies them: start pythonw.exe on tools\item_manager\item_manager.py
-// hidden, put it in a kill-on-close job (so its helper, d1-oracle, ends with it), and end it by its process id on exit.
+// d1l/items_path.h (unit tested); this file only applies them: start bin\item-manager.exe (the Rust port) when the
+// release has one, else pythonw.exe on tools\item_manager\item_manager.py, hidden, put it in a kill-on-close job (so
+// its helper, d1-oracle, ends with it), and end it by its process id on exit.
 #include "items_launch.h"
 
 #include <winsock2.h>
@@ -35,6 +36,14 @@ std::wstring pythonExe() {
 }
 
 std::wstring script() { return d1l::itemManagerScript(d1lw::ownExeDir()); }
+
+// The Rust item manager when the release (or a developer checkout) has one: D1_ITEMS_MANAGER names the exe
+// outright, else <exeDir>\bin\item-manager.exe. "" falls back to the Python script.
+std::wstring managerExe() {
+    if (const std::wstring own = d1lw::envVar(L"D1_ITEMS_MANAGER"); !own.empty() && d1lw::exists(own)) return own;
+    const std::wstring exe = d1l::itemManagerExe(d1lw::ownExeDir());
+    return d1lw::exists(exe) ? exe : std::wstring();
+}
 
 std::wstring port() { return !running.port.empty() ? running.port : d1l::itemManagerPort(d1lw::envVar(L"D1_ITEM_MANAGER_PORT")); }
 
@@ -182,9 +191,10 @@ d1l::ItemsButton button(bool ourServers) {
         return d1l::hostedItemsButton(started, offered, cannot);
     }
     // Looked at once: the files do not appear or vanish while the launcher is open.
+    static const bool haveExe = !managerExe().empty();
     static const bool havePython = d1lw::exists(pythonExe());
     static const bool haveScript = d1lw::exists(script());
-    return d1l::itemsButton(ourServers, havePython, haveScript);
+    return d1l::itemsButton(ourServers, haveExe, havePython, haveScript);
 }
 
 void stop() {
@@ -210,19 +220,26 @@ static bool start(bool quiet) {  // true: running or answering afterwards
     if (answering()) {  // another program has the port: any free one, the game is told which
         if (const int other = probePort()) at = std::to_wstring(other);
     }
-    const std::wstring py = pythonExe(), root = d1lw::ownExeDir();
-    std::wstring line = d1l::itemManagerCommandLine(py, script()) + (quiet ? L" --no-browser" : L"");
+    const std::wstring root = d1lw::ownExeDir();
+    // The Rust exe when there is one (it is self-contained); the Python script otherwise.
+    std::wstring line;
+    if (const std::wstring exe = managerExe(); !exe.empty()) {
+        line = L"\"" + exe + L"\"" + (quiet ? L" --no-browser" : L"");
+    } else {
+        line = d1l::itemManagerCommandLine(pythonExe(), script()) + (quiet ? L" --no-browser" : L"");
+    }
     STARTUPINFOW si{};
     si.cb = sizeof si;
     PROCESS_INFORMATION pi{};
-    // Suspended until it is in the job, so nothing it starts can slip out. No console: pythonw.exe has none.
+    // Suspended until it is in the job, so nothing it starts can slip out. No console: pythonw.exe has none,
+    // and CREATE_NO_WINDOW hides the exe's.
     const std::wstring before = d1lw::envVar(L"D1_ITEM_MANAGER_PORT");
     SetEnvironmentVariableW(L"D1_ITEM_MANAGER_PORT", at.c_str());
     const BOOL created = CreateProcessW(nullptr, line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW | CREATE_SUSPENDED, nullptr,
                         root.empty() ? nullptr : root.c_str(), &si, &pi);
     SetEnvironmentVariableW(L"D1_ITEM_MANAGER_PORT", before.empty() ? nullptr : before.c_str());  // the game's own environment stays as it was
     if (!created) {
-        if (!quiet) problem(L"The item manager could not be started (the bundled Python did not run).");
+        if (!quiet) problem(L"The item manager could not be started.");
         return false;
     }
     HANDLE job = CreateJobObjectW(nullptr, nullptr);
