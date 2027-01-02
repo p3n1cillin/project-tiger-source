@@ -325,6 +325,42 @@ static void test_left_view(u8* code) {
     assert(r[10] == 100 && g_counts[19] == 1);  // the right number: left alone
 }
 
+// A peer's list takes three views. The game's own addition, more often than that, as with a view for each bot of a console.
+static __attribute__((sysv_abi)) int eight(void) { return 8; }
+static void test_view_too_many(u8* code) {
+    static u64 table[16], big[0x135D0 / 8 + 1], view[12][0x40], part[3] = {(u64)table, 0, (u64)big};
+    static _Alignas(16) u8 list[0x200], same[0x200];
+    for (int i = 0; i < 16; i++) table[i] = (u64)eight;
+    typedef __attribute__((sysv_abi)) void Add(void*, u64, void*, void*, void*, void*, void*, void*);
+    static const u32 pages[] = {0x6A000, 0x7CC000, 0xB62000};  // it sorts by number
+    for (int i = 0; i < 3; i++) assert(!mprotect(code + pages[i], 4096, PROT_READ | PROT_EXEC));
+    for (u64 i = 0; i < 12; i++) {
+        view[i][0x20] = (u64)table;  // +0x100
+        ((Add*)(code + 0xB62000))(list, i < 2 ? 50 + i : 77, view[i], view[i], part, &view[i][0x20], part, part);
+        assert(*(u32*)(list + 0x10) == *(u32*)(list + 0xA0) && *(u32*)(list + 0xA0) == (i < 3 ? i + 1 : 3));
+        assert(*(u32*)(list + 0x1B0) == 32 * (i < 3 ? i + 1 : 3));
+    }
+    assert(g_counts[23] == 9);
+    const u64 want[3] = {50, 51, 77};  // the other worlds' views stay
+    for (int i = 0; i < 3; i++) assert(*(u64*)(list + 0xA8 + 0x58 * i) == want[i] && *(u64*)(list + 0xB8 + 0x58 * i) == (u64)part);
+    assert(*(u64*)(list + 0xB0 + 0x58 * 2) == (u64)&view[11][0x20]);
+    // One taken out before leaves: the view of the same number that is in stays.
+    u64 r[16] = {[9] = (u64)list, [10] = 77, [12] = (u64)view[5]};
+    on_view_leaves(r, NULL);
+    assert(r[10] == ~0ull);
+    // Ours takes one out as the game does (0x12AAAB0: its memmove, from the console's library).
+    void* move = memmove;
+    assert(!mprotect(code + 0x12AA000, 4096, PROT_READ | PROT_WRITE));
+    memcpy(code + 0x12AAAB0, "\x48\xB8", 2), memcpy(code + 0x12AAAB2, &move, 8), memcpy(code + 0x12AAABA, "\xFF\xE0", 2);
+    assert(!mprotect(code + 0x12AA000, 4096, PROT_READ | PROT_EXEC));
+    memcpy(same, list, sizeof list);
+    view_out(same, 1);
+    u64 rdi = (u64)list, rsi = 51, rax = (u64)code + 0xB621B0;
+    __asm__ volatile("mov %%rsp,%%r12; and $-16,%%rsp; call *%%rax; mov %%r12,%%rsp"
+                     : "+D"(rdi), "+S"(rsi), "+a"(rax) : "b"(view[1]) : "rcx", "rdx", "r8", "r9", "r10", "r11", "r12", "memory", "cc");
+    assert(!memcmp(same, list, 0x1C0));
+}
+
 static void test_label(void) {
     u8 frame[0x200];
     u64 r[16] = {[11] = (u64)frame + 0x180, [15] = 2};
@@ -358,6 +394,22 @@ static void test_unset_parent(u8* code) {
     __attribute__((sysv_abi)) void (*follow)(int, void*, int) = (void*)(code + 0x32F5C0);
     follow(0, entry, 1);  // without the guard: a fault at 0x325DBC
     assert(g_counts[22] == 1);
+}
+
+static void test_no_death_record(u8* code) {
+    static u8 frame[0x2000], record[0x100];
+    assert(!mprotect(code + 0x414000, 4096, PROT_READ | PROT_WRITE));
+    code[0x4147B8] = code[0x414819] = 0xC3;  // both ways end here
+    assert(!mprotect(code + 0x414000, 4096, PROT_READ | PROT_EXEC));
+    for (int there = 0; there < 2; there++) {
+        u8* rbp = frame + sizeof frame;
+        *(u32*)(rbp - 0x1C80) = 0;
+        *(u64*)(rbp - 0x1CD8) = there ? (u64)record : 0;
+        u64 rax = 1;
+        __asm__ volatile("push %%rbp; mov %1,%%rbp; mov $7,%%r13d; call *%2; pop %%rbp"
+                         : "+a"(rax) : "r"(rbp), "r"(code + 0x4147B1) : "r13", "memory", "cc");
+        assert(*(u32*)(rbp - 0x1C80) == (there ? 7 : 0) && g_counts[24] == 1);
+    }
 }
 
 int main(void) {
@@ -467,9 +519,11 @@ int main(void) {
     test_handle_owner(code);
     test_stale_node();
     test_left_view(code);
+    test_view_too_many(code);
     test_label();
     test_value_type(code);
     test_unset_parent(code);
+    test_no_death_record(code);
     test_stale_map(code);
     test_null_guards(code);
     test_session_result();
