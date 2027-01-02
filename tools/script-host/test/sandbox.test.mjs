@@ -84,6 +84,21 @@ describe("sandbox commands on synthetic scripts", { skip }, () => {
     assert.ok(s.runtime.debugSnapshot().reports.triggersFired.length > 0);
   });
 
+  it("do answers what a script waits for, one wait at a time", async () => {
+    const s = await start();
+    sandbox(s, "phase", "1");
+    let now = 0;
+    const until = (found) => {
+      for (let i = 0; i < 200 && !found(); i++) s.handle({ now: (now += 0.1), type: "tick" });
+      return found();
+    };
+    assert.ok(until(() => s.runtime.debugSnapshot().threads.some((t) => t.waitingOn)), "something waits");
+    const thread = s.runtime.debugSnapshot().threads.find((t) => t.waitingOn && !t.waitingOn.startsWith("until time"));
+    assert.match(logs(sandbox(s, "do", thread.name)).join(), /done for you: /);
+    assert.match(logs(sandbox(s, "do", thread.name)).join(), /asked for already/);
+    assert.ok(until(() => s.runtime.scheduler.threads.find((t) => t.name === thread.name)?.gate?.describe() !== thread.waitingOn), "it goes on");
+  });
+
   it("event is reported as a client's own", async () => {
     const s = await start();
     const got = [];
@@ -97,7 +112,7 @@ describe("sandbox commands on synthetic scripts", { skip }, () => {
     const bad = [
       ["phase", "7"], ["phase", "x"], ["phase"], ["place", "nope"], ["place"], ["place", "sq_guard", "0"],
       ["place", "sq_guard", "-1"], ["place", "sq_guard", "x"], ["place", "sq_guard", "1", "2"], ["clear", "nope"], ["clear"], ["kill"],
-      ["trigger", "nope"], ["trigger"], ["event"], ["event", "no such event"], ["frobnicate"], [],
+      ["trigger", "nope"], ["trigger"], ["do"], ["do", "nope"], ["event"], ["event", "no such event"], ["frobnicate"], [],
     ];
     for (const args of bad) {
       const out = sandbox(s, ...args);

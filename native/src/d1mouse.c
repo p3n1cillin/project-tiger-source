@@ -2125,6 +2125,7 @@ static void on_fov(u64* r, float* x) {
     on_fov_own(r);
     d1_camera_apply(r[3], d1_detour_stack(r), &fov);
     d1_play_tilt(r[3]);
+    d1_camera_seen(r[3], d1_detour_stack(r));
     zoom_fov(r[3], &fov);
     if (!(fov > 0)) return;
     fov_jne(1);
