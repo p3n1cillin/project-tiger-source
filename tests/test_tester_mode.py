@@ -574,8 +574,8 @@ class OrbitProfileParity(unittest.TestCase):
         'D1_DRAW_STATS': 'emulator measurement knob',
         'D1_GPU_WAIT_YIELD': 'emulator experimental knob',
     }
-    # Full-game keys This PC sets to another value: the new-Guardian route and the local Lighthouse test access.
-    SESSION_OVERRIDES = ('D1_AH_MISSION_STEPS', 'D1_AH_SENSOR_AUTHORITY_ACTIVITIES', 'D1_UNLOCK_FLAGS')
+    # Full-game keys This PC sets to another value: the new-Guardian route, the local Lighthouse test access and Our servers' Guardian screen.
+    SESSION_OVERRIDES = ('D1_AH_MISSION_STEPS', 'D1_AH_SENSOR_AUTHORITY_ACTIVITIES', 'D1_UNLOCK_FLAGS', 'D1_CHARACTER_SELECT')
     LAB_ONLY_PREFIXES = ('D1_AH_SCRIPTS',)   # the script bridge needs node, the tiger checkout and the bundle export
 
     def test_trials_on_our_servers_are_those_of_this_pc(self):

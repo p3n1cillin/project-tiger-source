@@ -20,14 +20,13 @@ namespace d1_hosted {
 // %LOCALAPPDATA%\ProjectTiger\tester-key.txt ("" when LOCALAPPDATA is not set).
 std::wstring keyFilePath();
 
-// The saved key as the screens show it: `present` when a file holds a key of the right shape, `masked` its masked text.
-struct KeyState {
-    bool present = false;
-    std::string masked;
-};
-KeyState keyState();
 // The saved key for a request ("" when none). The caller wipes the string after use (wipe()).
 std::string loadKey();
+// The key this PC plays with: the saved one, else a new one from the website, saved before it is used (blocking; use a worker thread).
+// Anything but Ok leaves `key` empty.
+d1l::RelayAnswer ownKey(std::string& key);
+// "Start new": the saved key is set aside (tester-key-before.txt), so the next ownKey() gets another. False when it could not be moved.
+bool setKeyAside();
 // Replaces the key file atomically (a temporary file beside it, then a rename), readable by this Windows user only. `key` must have the
 // shape parseTesterKey gives. False with `error` (plain words, never the key) when it could not be kept.
 // A key that differs from the one before also sets the kept account aside (forgetAccount) and counts in keyChanges().
@@ -55,11 +54,16 @@ bool saveServers(d1l::Servers mode, std::string& error);
 // always checked, redirects are not followed, the answer is read up to d1l::kRelayBodyMax bytes. A failure to connect is status 0.
 d1l::RelayAnswer fetchRelay(const std::string& key);
 
-// Sign in with Discord (blocking; use a worker thread; the same request rules as fetchRelay). startLink is a POST with no body and no key.
-// pollLink sends the poll token as the Bearer token and nothing else. openLink opens `link` in the browser only when d1l::linkUrlOk(link).
-d1l::LinkStart startLink();
-d1l::LinkPoll pollLink(const std::string& poll);
-bool openLink(const std::string& link);
+// Sign in with Discord: a worker thread asks the website for a link (this PC's key goes along, so that its Guardian becomes the account's),
+// opens the browser and polls until a key, a stop answer, cancelSignIn() or the time limit. The key it gets is saved. `message` is posted
+// to `window` at each change; only the code to compare and plain sentences leave the worker.
+struct SignIn {
+    enum class Phase { Idle, Starting, Waiting, Stopped, Done } phase = Phase::Idle;
+    std::string code, text;  // Waiting: the code; Stopped: why
+};
+void startSignIn(HWND window, UINT message);
+SignIn signIn();
+void cancelSignIn();
 
 // "Start over" on Our servers, or the Test server (`test`): blocking; use a worker thread; the same request rules as fetchRelay, on the
 // relay's own address.
@@ -93,7 +97,5 @@ std::vector<std::string> secretsForRedaction();
 // This process' own environment is not changed.
 std::wstring childEnvironment(const std::string& relayUrl, const std::string& playerName = {});
 
-// Opens the project's Discord invite (https://d1reimagined.com/discord) in the browser.
-void openDiscordInvite();
 
 }  // namespace d1_hosted

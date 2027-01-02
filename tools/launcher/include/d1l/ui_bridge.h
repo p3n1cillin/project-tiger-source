@@ -4,8 +4,7 @@
 // Project Tiger launcher - typed JSON bridge contract between the Win32 C++ core and the
 // WebView2 React UI (DESIGN-WEBVIEW2-UI.md §3). Portable (std only, no Windows calls), unit tested.
 //
-// Secrets: relay URLs (wss://) and unmasked tester keys (d1t_...) MUST NEVER cross this boundary
-// from C++ into JS. Incoming key submissions move one way (settings/save-key) and are never echoed.
+// Secrets: relay URLs (wss://) and tester keys (d1t_...) MUST NEVER cross this boundary.
 #pragma once
 
 #include <cstdint>
@@ -41,11 +40,11 @@ struct InitSnapshot {
     Servers serversMode = Servers::Hosted;
 };
 
-enum class ActionType { Invalid, UiReady, UpdateRetry, WindowClose, OpenExternal, Play, Friends, Clan, TestTool, SetLanguage, HomeOpen, GetDisplay, SaveDisplay, GetControls, SaveControls, GetGame, SaveGame, GetServers, SetServers, RenameGuardian, StartOver, SaveKey, GetKeys, SaveKeys };
+enum class ActionType { Invalid, UiReady, UpdateRetry, WindowClose, OpenExternal, Play, Friends, Clan, TestTool, SetLanguage, HomeOpen, GetDisplay, SaveDisplay, GetControls, SaveControls, GetGame, SaveGame, GetServers, SetServers, RenameGuardian, StartOver, SignIn, GetKeys, SaveKeys };
 
 struct BridgeAction {
     ActionType type = ActionType::Invalid;
-    std::string target;  // OpenExternal: "discord" | "logs-folder" | "data-folder"; Play: "ours" | "this-pc" | "test" | "friends-host" | "friends-join" (key: the join code);
+    std::string target;  // OpenExternal: "discord" | "logs-folder" | "data-folder"; Play: "ours" | "this-pc" | "test";
                          // HomeOpen: "settings" | "setup" | "report-send" | "report-save" | "activities" | "known-issues";
                          // TestTool: "teleport" (D1_TELEPORT) | "items" (open the item manager); Friends: "refresh" | "request" | "accept" | "decline" | "remove";
                          // Clan: "refresh" | "create" | "join" | "leave" | "invite" | "kick" | "open" | "close"
@@ -59,7 +58,6 @@ struct BridgeAction {
     Servers servers = Servers::Hosted;  // SetServers
     std::string name;    // RenameGuardian: a valid Guardian name. Friends (not refresh): a valid Guardian name (accountNameOk). Clan: a clan's or a Guardian's name, for the website to check
     std::string tag;     // Clan "create"
-    std::string key;     // SaveKey: the text as pasted, not checked yet; a secret (wipe it after use, never log it)
     std::string server;  // StartOver: "this-pc", "ours" or "test"
     std::map<std::string, std::string> keys;  // SaveKeys: action id -> key name, one for every action, each a bindableKey
     std::string error;   // non-empty when Invalid; never the payload
@@ -108,7 +106,8 @@ struct InfoSnapshot {
     std::string setupState;     // the Setup status pill's text ("Setup needed", "Ready: our servers"...); ""
     std::string setupNext;      // the Setup step Play runs first (d1l::nextStepLabel); "" when Play can start the game
     std::string setupHint;      // that step's hint
-    std::string activitiesWhy;  // why Missions & strikes is off, in a sentence; "" when it is on
+    std::string playMode;       // the last Play's mode (kKnobPlay); "" before the first
+    std::string moddedWhy;      // why the Modded servers cannot be chosen; "" when they can
     GameLanguages languages;    // left out of the message while unknown
     std::string teleportKey = "F1";  // the test teleport's key, as the Keys page labels it
 };
@@ -123,11 +122,9 @@ std::string encodeGameMessage(const LauncherSettings& settings, bool hasNative, 
 // The Keys page ("state/keys"): the actions with their keys (a key the page cannot bind shows as the default), every key's label, and whether the
 // keys are in use: `pcLayout`, and `native` (the game without the emulator, which has keys of its own).
 std::string encodeKeysMessage(const std::map<std::string, std::string>& keys, bool pcLayout, bool native, bool saved, std::string_view error);
-// The Servers page ("state/servers"); the fields are ServersState in messages.ts. There is no field for the tester key, on purpose:
-// only whether one is saved.
+// The Servers page ("state/servers"); the fields are ServersState in messages.ts.
 struct ServersSnapshot {
     Servers servers = Servers::Hosted;
-    bool keySaved = false;
     std::string thisPcWhy, guardian, renameWhy, notice, error;
     std::string resetWhy{};  // why a Guardian cannot be started over now; "" when it can
 };
@@ -141,6 +138,8 @@ constexpr std::size_t kInfoMaxBytes = 16 * 1024;
 std::string siteApiUrl(std::string_view releaseUrl, std::string_view path);
 // {"online":N,"in_activity":null|N} -> "N players online"; "" when the answer is not that shape (a missing/invalid "online").
 std::string playersOnlineText(std::string_view json);
+// The same answer says whether the Modded servers take players ("modded": true).
+bool moddedOpen(std::string_view json);
 // {"week_start":"<iso>","items":[{"kind","name"}]} -> "Kind: Name; Kind: Name"; with no items "Rotation not published yet (week of YYYY-MM-DD)"
 // (the date part is left out when week_start has no leading date). "" when the answer is not that shape.
 std::string rotationText(std::string_view json);

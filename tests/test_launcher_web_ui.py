@@ -96,10 +96,7 @@ class Actions(unittest.TestCase):
         self.assertEqual(self.ok(type="home/play", payload={"mode": "ours"})["mode"], "ours")
         self.assertEqual(self.ok(type="home/play", payload={"mode": "test", "session": "mission1", "activity": 12})["activity"], 12)
         self.bad(type="home/play", payload={"mode": "other"})
-        self.ok(type="home/play", payload={"mode": "friends-host"})
-        self.ok(type="home/play", payload={"mode": "friends-join", "code": "tiger-" + "a" * 96})
-        for code in ("tiger-" + "a" * 95 + ";", "tiger-" + "a" * 97, "", None):
-            self.bad(type="home/play", payload={"mode": "friends-join", "code": code})
+        self.bad(type="home/play", payload={"mode": "friends-host"})
         self.bad(type="home/play", payload={"mode": "test", "session": "orbit", "activity": 3})
         self.bad(type="home/play", payload={"mode": "test", "session": "mission1", "activity": 70000})
         self.bad(type="home/play", payload={"mode": "test", "session": "nope"})
@@ -292,9 +289,11 @@ class Host(unittest.TestCase):
         w.rb_local.setChecked.assert_called_once_with(True)
         w.set_ui_mode.assert_called_once_with("test-this-pc")
         self.assertEqual(B.parse_action(json.dumps({"type": "home/play", "payload": {"mode": "test-this-pc", "session": "tower"}}))[1], "")
-        for mode, suffix in (("test-this-pc", "-test"), ("ours", None), ("this-pc", None), ("test", None)):
+        for mode, suffix in (("test-this-pc", "-test"), ("ours", None), ("this-pc", None), ("test", None), ("modded", None), ("modded-this-pc", "-modded")):
             w = self.fake()
-            L.Launcher.set_ui_mode(w, mode)
+            with patch.object(L, "write_env") as we:
+                L.Launcher.set_ui_mode(w, mode)
+            we.assert_called_once_with({"D1_LAUNCHER_PLAY": mode})      # the home opens with it next time
             self.assertEqual(os.environ.get("D1_STORE_SUFFIX"), suffix)
         os.environ.pop("D1_STORE_SUFFIX", None)
 
@@ -311,23 +310,26 @@ class Host(unittest.TestCase):
                 self.assertEqual(got[0], str(root / "bin/linux/node/node"))
                 self.assertEqual(L.sandbox_command(root, {}, 7, mac=True, machine="arm64")[0], str(root / "bin/macos/node/arm64/node"))
 
-    def test_test_only_actions_are_refused_in_the_play_modes_and_allowed_in_the_test_modes(self):
-        for mode, allowed in (("ours", False), ("this-pc", False), ("test", True), ("test-this-pc", True), (None, True)):
-            w = self.fake(f={})
-            w.ui_mode = mode
-            w.test_allowed = lambda w=w: L.Launcher.test_allowed(w)
+    def test_the_modded_servers_are_one_shared_set_and_this_pc_has_its_own(self):
+        for mode, hosted, want in (("modded", True, {"shared": "modded"}), ("modded-this-pc", False, {})):
+            self.assertEqual(B.parse_action(json.dumps({"type": "home/play", "payload": {"mode": mode}}))[1], "")
+            w = self.fake()
+            w.session.count.return_value = 0
+            L.Launcher.ui_home_play(w, {"type": "home/play", "mode": mode, "session": "tower"})
+            (w.rb_hosted if hosted else w.rb_local).setChecked.assert_called_once_with(True)
+            w.on_play.assert_called_once_with(**want)
+        self.assertEqual(L.play_session("modded", True), "modded")
+        self.assertEqual([B.modded_open(b) for b in ('{"online":1,"modded":true}', '{"online":1}', '{"modded":"yes"}', "nope")], [True, False, False, False])
+
+    def test_the_tools_work_whatever_the_last_play_was_on_and_a_normal_play_has_no_session(self):
+        for mode in B.MODES:
+            w = self.fake(f={}, ui_mode=mode)
             with patch.object(L, "write_env") as we:
                 L.Launcher.ui_tools_teleport(w, {"enabled": True})
                 L.Launcher.ui_tools_open_items(w, {})
                 L.Launcher.ui_tools_open_sandbox(w, {})
-            self.assertEqual((we.called, w.on_items.called, w.open_sandbox.called), (allowed, allowed, allowed), mode)
-        w = self.fake()
-        w.ui_mode, w.test_actions = "ours", [MagicMock()]
-        L.Launcher.set_ui_mode(w, "this-pc")
-        w.test_actions[0].setVisible.assert_called_with(False)
-        L.Launcher.set_ui_mode(w, "test")
-        w.test_actions[0].setVisible.assert_called_with(True)
-        # a session or an activity in a Play mode is dropped: it plays Orbit
+                L.Launcher.ui_home_open(w, {"target": "activities"})
+            self.assertTrue(we.called and w.on_items.called and w.open_sandbox.called and w.open_activities.called, mode)
         w = self.fake()
         w.session.count.return_value = 0
         L.Launcher.ui_home_play(w, {"type": "home/play", "mode": "ours", "session": "mission1", "activity": 9})
@@ -389,20 +391,14 @@ class Host(unittest.TestCase):
     def test_the_bridge_only_runs_on_our_own_loopback_origin(self):
         self.assertIn('location.origin !== "__ORIGIN__"', B.SHIM)
 
-    def test_home_open_takes_exactly_the_six_targets_and_activities_is_test_only(self):
+    def test_home_open_takes_exactly_the_six_targets(self):
         for good in B.HOME_TARGETS:
             self.assertEqual(B.parse_action(json.dumps({"type": "home/open", "payload": {"target": good}}))[1], "", good)
         self.assertEqual(len(B.HOME_TARGETS), 6)
         for bad in ("discord", "updates", "", None, 5, "Settings"):
             self.assertIsNone(B.parse_action(json.dumps({"type": "home/open", "payload": {"target": bad}}))[0], bad)
         self.assertIsNone(B.parse_action('{"type": "home/open"}')[0])
-        for mode, called in (("ours", False), ("this-pc", False), ("test", True), (None, True)):
-            w = self.fake(ui_mode=mode)
-            w.test_allowed = lambda w=w: L.Launcher.test_allowed(w)
-            L.Launcher.ui_home_open(w, {"target": "activities"})
-            self.assertEqual(w.open_activities.called, called, mode)
-        w = self.fake(ui_mode="ours")
-        w.test_allowed = lambda w=w: L.Launcher.test_allowed(w)
+        w = self.fake()
         L.Launcher.ui_home_open(w, {"target": "report-save"})
         L.Launcher.ui_home_open(w, {"target": "setup"})
         self.assertTrue(w.copy_report.called)
@@ -682,18 +678,18 @@ class Host(unittest.TestCase):
             self.assertEqual(conf.read_text(encoding="utf-8").splitlines()[:2], ["D1_LAUNCHER_LANGUAGE=4", "D1_FPS=120"])
             w.refresh_all.assert_called()                   # without the emulator needs the Network step
 
-    def test_macos_leaves_out_the_switches_its_script_does_not_read(self):
+    def test_macos_greys_the_switches_its_script_does_not_read(self):
         mac = (ROOT / "macos" / "d1-mac.sh").read_text(encoding="utf-8")
         gone = json.loads(B.game_message({}, True, L.native_folder({}) is not None))["payload"]["unsupported"]
         for what, name in (("native", "D1_LAUNCHER_NATIVE"), ("towerNpcs", "D1_LAUNCHER_TOWER_NPCS"), ("noIdleKick", "D1_LAUNCHER_NO_IDLE_KICK"),
                            ("ascendToLight", "D1_LAUNCHER_ASCEND_TO_LIGHT")):
             self.assertEqual(what in gone, name not in mac, what)
-        self.assertEqual(json.loads(B.game_message({}, True, True))["payload"]["unsupported"], ["noIdleKick", "ascendToLight"])
+        self.assertEqual(json.loads(B.game_message({}, True, True))["payload"]["unsupported"], [])
 
     def test_the_item_manager_comes_with_a_play_on_this_pc_without_any_setting(self):
         for label, setting, running, want in (("Play: local servers, orbit", None, False, True), ("Play: local servers, orbit", "", False, True),
                                               ("Play: local servers, orbit", "0", False, False), ("Play: local servers, orbit", None, True, False),
-                                              ("Play: project's servers, orbit", None, False, False), ("Play: with friends, hosting", None, False, False)):
+                                              ("Play: project's servers, orbit", None, False, False)):
             w = self.fake(queue=[(label, ["x"])], items_url="http://127.0.0.1:8777/", drive_anyway="", player_name="", items_proc=None)
             state = {"up": running}
             w.items_running.side_effect = lambda: state["up"]

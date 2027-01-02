@@ -83,7 +83,7 @@ std::string newestMarkFile(const std::vector<std::string>& names);
 // D1_LAUNCHER_SERVERS ("ours", "this-pc", or "test" / "test-this-pc" when `testServer`) is always there and last.
 std::vector<std::pair<std::string, std::string>> sessionEnvAdditions(bool hosted, bool noticeOff, std::string_view noticeFile, std::string_view markFile,
                                                                           std::string_view itemsUrl = {}, std::string_view reportRequest = {},
-                                                                          std::string_view reportResult = {}, bool testServer = false);
+                                                                          std::string_view reportResult = {}, std::string_view kind = {});
 
 // The notice fetched last, set from a worker thread and read by the UI thread.
 class NoticeBoard {

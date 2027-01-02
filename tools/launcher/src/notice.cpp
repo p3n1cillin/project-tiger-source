@@ -131,13 +131,13 @@ std::string noticeFileContent(const Notice& n, long long nowUnix) {
 }
 
 std::vector<std::pair<std::string, std::string>> sessionEnvAdditions(bool hosted, bool noticeOff, std::string_view noticeFile, std::string_view markFile,
-                                                                     std::string_view itemsUrl, std::string_view reportRequest, std::string_view reportResult, bool testServer) {
+                                                                     std::string_view itemsUrl, std::string_view reportRequest, std::string_view reportResult, std::string_view kind) {
     std::vector<std::pair<std::string, std::string>> out = {{kNoticeFileEnv, noticeOff ? std::string() : std::string(noticeFile)},
                                                             {kMarkFileEnv, std::string(markFile)},
                                                             {kReportRequestEnv, std::string(reportRequest)},
                                                             {kReportResultEnv, std::string(reportResult)}};
-    out.emplace_back(kItemsUrlEnv, testServer || !hosted ? std::string(itemsUrl) : std::string());  // This PC and the Test server: Our servers pass none
-    out.emplace_back(kLauncherServersEnv, hosted ? (testServer ? "test" : "ours") : (testServer ? "test-this-pc" : "this-pc"));
+    out.emplace_back(kItemsUrlEnv, kind == "test" || !hosted ? std::string(itemsUrl) : std::string());  // This PC and the Test server: Our servers pass none
+    out.emplace_back(kLauncherServersEnv, hosted ? std::string(kind.empty() ? "ours" : kind) : kind.empty() ? std::string("this-pc") : std::string(kind) + "-this-pc");
     return out;
 }
 

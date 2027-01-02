@@ -357,6 +357,9 @@ per-client identity mode with invitations pushed to the games. At each start `d1
 folder (`d1-together-players`, from the relay's `keys.json`; `D1H_KEYS_FILE` if it is not `<D1H_STORE_ROOT>/../keys.json`) and the
 set imports a copy of each Guardian; their own stores are only read. Accounts made while it runs join at its next start.
 
+`modded` (`sessions/modded.env`) is a third set like `test-together` below: the Modded servers, where players bring the mods that change how
+the game plays, with their own Guardians. `sessions/modded.lab-only` keeps it to the dev keys.
+
 `test-together` (`sessions/test-together.env`) is the same thing for the Test servers: a second set with its own players,
 store (`D1H_STORE_ROOT/test-together`) and logs, for tester keys only (`d1-slot` and `d1-set-run` refuse any other tier).
 It ignores `together-fresh.on` and `together-new.on`: each player starts from a copy of their own Test server Guardian,

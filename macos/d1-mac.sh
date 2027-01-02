@@ -5,7 +5,7 @@
 #
 # Two ways to play:
 #   This PC   the servers run on this Mac (run)
-#   hosted    the game plays on our servers through d1-relay and your tester key (hosted)
+#   hosted    the game plays on our servers through d1-relay (hosted)
 #
 #   d1-mac.sh prepare [hosted]  plain ELF + served manifest from your dump (once); "prepare hosted" writes only the client patch
 #   d1-mac.sh net-up     lo0 aliases 10.77.0.2 (the lab address), 127.77.0.2 (the contained network's host side) and 127.78.0.1-32
@@ -15,7 +15,7 @@
 #   d1-mac.sh config     emulator config.json + users.json: local shadNet on (backs both up first)
 #   d1-mac.sh run [orbit|mission1|PROFILE]  servers + activity host + emulator, as the launcher's Orbit
 #                        (default) or Mission 1 (A Guardian Rises) tile; Ctrl-C or closing the game stops all
-#   d1-mac.sh hosted [orbit|mission1 [ACTIVITY]|tower|together|test-together]  the same on our servers: d1-relay + emulator, no local servers
+#   d1-mac.sh hosted [orbit|mission1 [ACTIVITY]|tower|together|test-together|modded]  the same on our servers: d1-relay + emulator, no local servers
 #   d1-mac.sh tune fast [WxH]  speed settings in config.json: asynchronous, quieter logging and a lower
 #                        internal resolution (default 1280x720); tune default puts them back; tune show
 #   d1-mac.sh items-env  KEY=VALUE lines for tools/item_manager/item_manager.py (the launcher's Items button)
@@ -42,7 +42,7 @@
 #               created, instead of the ready-made Titan (the responder's D1_CREATE_IF_NEW; the same opt-in as linux/d1-linux.sh)
 #
 # Hosted play also needs, in ~/.config/ProjectTiger/:
-#   tester-key     your tester key, one line (mode 600; /tester-key in our Discord). It is only ever handed to d1-relay as a file.
+#   tester-key.txt who plays on this PC: a secret our servers know it by, one line (mode 600), made at the first Play (d1_identity.py).
 #   launcher.env   a line D1_RELAY_URL=... (also looked for in $D1_SRC and the folder above this script), or set
 #                  D1_LAUNCHER_RELAY_URL for one run. Without either, the address is asked of the project's API with the key,
 #                  as the Windows launcher does (GET https://d1reimagined.com/api/tester/relay). The address
@@ -594,7 +594,10 @@ EOF
     if [[ -z "${D1_PKGDIR:-}" ]]; then
         D1_PKGDIR="$(package_dirs)"; [[ -z "$D1_PKGDIR" ]] || export D1_PKGDIR
     fi
-    # D1_STORE_SUFFIX (the launcher's "Test server on This PC"): a Guardian of its own, in the store folder with the suffix added (as d1-linux.sh)
+    # Settings "Never kick for inactivity" and "Year 1 gear can reach your Light", as Start-D1Session.ps1 (This PC only)
+    if [[ "${D1_LAUNCHER_NO_IDLE_KICK:-0}" != 0 ]]; then export D1_INACTIVITY_MS=2147483647 D1_SOCIAL_INACTIVITY_MS=2147483647; fi
+    if [[ "${D1_LAUNCHER_ASCEND_TO_LIGHT:-0}" != 0 ]]; then export D1_ASCEND_TO_LIGHT=1; fi
+    # D1_STORE_SUFFIX (the launcher's test and modded play on This PC): a Guardian of its own, in the store folder with the suffix added (as d1-linux.sh)
     [[ -n "${D1_STORE_SUFFIX:-}" ]] && export D1_STORE_DIR="${D1_STORE_DIR:-$(d1_folder "$HOME/.project-tiger" "$HOME/.d1reimagined")/player-store}$D1_STORE_SUFFIX"
     # D1_CREATE_GUARDIAN=1: the game's own character creation at sign-in, until a Guardian has been created, instead of the ready-made
     # Titan (the same opt-in as linux/d1-linux.sh; the responder's D1_CREATE_IF_NEW; after the profile, so its lines cannot turn it off)
@@ -807,7 +810,7 @@ read_relay_url() {
     printf '%s' "$u"
 }
 
-# The address from the project's API with the tester key (the Windows launcher does the same: tools/launcher/src/hosted_win.cpp). The key
+# The address from the project's API with this PC's secret (the Windows launcher does the same: tools/launcher/src/hosted_win.cpp). The key
 # goes in a header file (mode 600), never on a command line. The address is printed nowhere; only d1-relay's command line carries it.
 RELAY_API="${D1_RELAY_API:-https://d1reimagined.com/api/tester/relay}"
 fetch_relay_url() { # $1 = the key file
@@ -876,9 +879,9 @@ take_moved_ports() { # $1 = the run folder
 }
 TOGETHER_UNSUPPORTED="Our servers can't do Play together yet. Try again later."
 # Play together, on Our servers' set or the Test servers' own.
-shared_session() { [[ "$1" == together || "$1" == test-together ]]; }
+shared_session() { [[ "$1" == together || "$1" == test-together || "$1" == modded ]]; }
 
-cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = an activity index (mission1 only)
+cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together | modded, $2 = an activity index (mission1 only)
     set +x
     need D1_GAME; need D1_SRC; need D1_EMU
     check_macos
@@ -887,7 +890,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = 
     local session="${1:-orbit}" activity="${2:-}" bin; bin="$(bin_dir)"
     # tower: on our servers the Tower is Mission 1's own start; the hosted set plays it and goes on to the Tower (relay --session tower).
     # together: what the launcher's Play starts, an Orbit session in the shared server set (the relay's --session together).
-    case "$session" in orbit|mission1|tower|together|test-together) ;; *) die "hosted plays orbit, mission1, tower, together or test-together" ;; esac
+    case "$session" in orbit|mission1|tower|together|test-together|modded) ;; *) die "hosted plays orbit, mission1, tower, together, test-together or modded" ;; esac
     if [[ -n "$activity" ]]; then
         [[ "$session" == mission1 && "$activity" =~ ^[0-9]+$ ]] && (( activity >= 1 && activity <= 65535 )) ||
             die "an activity index (1-65535, tools/launcher/activities.tsv) goes only with: hosted mission1 INDEX"
@@ -896,12 +899,14 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = 
     [[ -x "$bin/d1-relay" ]] || die "missing $bin/d1-relay: cd $D1_SRC/ps4/d1-server && cargo build --release"
     [[ -x "$D1_EMU/shadps4" ]] || die "no emulator at $D1_EMU/shadps4: build the emulator (branch d1)"
 
-    # The tester key is only checked for being there: it is never printed, logged or copied; the relay gets the file's path.
+    # The secret is only checked for being there: it is never printed, logged or copied; the relay gets the file's path.
     local keyfile="" f key1
-    for f in "$CONF_DIR/tester-key" "$CONF_DIR/tester-key.txt"; do [[ -f "$f" ]] && { keyfile="$f"; break; }; done
-    [[ -n "$keyfile" ]] || die "no tester key: put it in $CONF_DIR/tester-key (one line, chmod 600). Get one with /tester-key in our Discord."
+    for f in "$CONF_DIR/tester-key.txt" "$CONF_DIR/tester-key"; do [[ -f "$f" ]] && { keyfile="$f"; break; }; done
+    [[ -n "$keyfile" ]] || keyfile="$CONF_DIR/tester-key.txt"
+    f="$HERE/d1_identity.py"; [[ -f "$f" ]] || f="$HERE/../linux/d1_identity.py"
+    python3 -I "$f" "$keyfile" || die "no Guardian on this PC yet"   # none saved: it gets one of its own
     IFS= read -r key1 < "$keyfile" || true
-    [[ -n "${key1//[[:space:]]/}" ]] || die "the tester key file is empty: $keyfile"
+    [[ -n "${key1//[[:space:]]/}" ]] || die "the sign-in file is empty: $keyfile"
     unset key1
     [[ "$(stat -f %Lp "$keyfile" 2>/dev/null)" =~ ^[0-7]00$ ]] || say "NOTE: $keyfile can be read by other users: chmod 600 it"
     local _d1_relay_url; _d1_relay_url="$(read_relay_url)"
@@ -994,7 +999,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = 
         if [[ -n "$bad" ]]; then
             case "$bad" in
                 *"refused: server full"*) say "Hosted servers: $bad"; say "The servers are full or being updated: wait a while and start again."; exit 75 ;;
-                *"refused: unknown key"*) say "Hosted servers: $bad"; say "Check your tester key with /tester-key in our Discord."; exit 76 ;;
+                *"refused: unknown key"*) say "Hosted servers: $bad"; say "Our servers do not know the Guardian on this PC. Press Play in the launcher: it asks whether to sign in with Discord or to start new."; exit 76 ;;
                 *"refused: unknown session"*) ! shared_session "$session" || die "$TOGETHER_UNSUPPORTED"; die "Hosted servers: $bad" ;;
                 *"cannot bind"*) die "Hosted servers: $bad (is the address on lo0? run d1-mac.sh net-up)" ;;
                 *) die "Hosted servers: $bad (the relay's own lines are in $out/relay.log and relay.err.log; they may name our servers, so do not post them as they are)" ;;
@@ -1080,7 +1085,7 @@ PY
 discord_state() { # $1 = the session, $2 = the activity index (Mission 1 only); prints the state line, or nothing for a session that has none
     local name=""
     case "${1:-}" in
-        orbit|together|test-together) printf '%s\n' "In orbit" ;;
+        orbit|together|test-together|modded) printf '%s\n' "In orbit" ;;
         tower) printf '%s\n' "The Tower" ;;
         mission1)
             if [[ "${2:-}" =~ ^[0-9]+$ && -f "${D1_SRC:-}/tools/launcher/activities.tsv" ]]; then
@@ -1240,9 +1245,9 @@ cmd_status() {
         choose_net 2>/dev/null || true
         say "emulator: $D1_EMU/shadps4; network for hosted: $NET$( (( EMU_OFFSET > 0 )) && echo ", ports 80/443 at +$EMU_OFFSET" )"
     fi
-    local kf="missing"; for f in "$CONF_DIR/tester-key" "$CONF_DIR/tester-key.txt"; do [[ -s "$f" ]] && kf="present"; done
+    local kf="missing"; for f in "$CONF_DIR/tester-key.txt" "$CONF_DIR/tester-key"; do [[ -s "$f" ]] && kf="present"; done
     local ru="asked of the project's API"; [[ -n "$(read_relay_url)" ]] && ru="set in launcher.env"   # only whether it is there, never its value
-    say "hosted play: tester key $kf; relay address $ru; d1-relay $( [[ -n "${D1_SRC:-}" && -x "$(bin_dir)/d1-relay" ]] && echo built || echo "not built" )"
+    say "hosted play: sign-in $kf; relay address $ru; d1-relay $( [[ -n "${D1_SRC:-}" && -x "$(bin_dir)/d1-relay" ]] && echo built || echo "not built" )"
     local a p
     for a in "$LAB_IP" 127.0.0.1; do for p in 80 443 8080 8443 31313 31315 32556; do
         port_up "$a" "$p" && say "listening: $a:$p"

@@ -113,7 +113,8 @@ int main(void) {
 
     // the servers a mod is told: This PC and the Test server only when the launcher says so
     assert(!strcmp(d1_mods_server(NULL, "this-pc"), "this-pc") && !strcmp(d1_mods_server("", "test-this-pc"), "this-pc"));
-    assert(!strcmp(d1_mods_server(NULL, "test"), "test"));
+    assert(!strcmp(d1_mods_server(NULL, "test"), "test") && !strcmp(d1_mods_server(NULL, "modded"), "test"));
+    assert(!strcmp(d1_mods_server(NULL, "modded-this-pc"), "this-pc"));
     static const char* const ours[] = {NULL, "", "ours", "This PC", "test2"};
     for (unsigned i = 0; i < sizeof ours / sizeof *ours; i++) assert(!strcmp(d1_mods_server(NULL, ours[i]), "our"));
     assert(!strcmp(d1_mods_server("our", "this-pc"), "our") && !strcmp(d1_mods_server("test", NULL), "test"));

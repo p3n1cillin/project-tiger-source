@@ -23,7 +23,7 @@ the servers on your PC. Nothing else has to be installed on Windows; Linux needs
 
 `--check` tries everything except the game and says what is missing. For normal play start the release as always.
 
-It uses the Guardian of "Test server on This PC". If there is none it offers to copy the one of "Our servers, hosted on this PC", which is only read.
+It uses the Guardian of "This PC, Test". If there is none it offers to copy the one of "This PC", which is only read.
 Typing `guardian` changes to that one itself, from the next start on.
 
 | Key | Typed | |
