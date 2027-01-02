@@ -12,7 +12,17 @@
 
 **See** [what works](https://d1reimagined.com/progress?ref=github) and [what is next](https://d1reimagined.com/roadmap?ref=github) · **Play** the [tester build](https://github.com/p3n1cillin/project-tiger-source/releases/latest) with your own copy · **Watch** the [videos](https://www.youtube.com/@d1reimagined) · **Talk** on the [Discord](https://d1reimagined.com/discord?ref=github)
 
-Experimental, independent Destiny 1 preservation research and original local service implementation. **The complete game is not playable.** This consolidated repository includes local service stand-ins, protocol experiments, mission rules, diagnostic tools, scoped emulator patches and regression tests.
+**The complete game is not playable yet.** It is an early test, with tester builds for Windows, Linux and Apple Silicon Macs.
+
+## Play
+
+Download the [newest tester build](https://github.com/p3n1cillin/project-tiger-source/releases/latest), point it at your own PS4 copy (update 01.33) and press **Play**. In the launcher you pick where:
+
+- **Our servers:** everybody plays together in one world.
+- **Test servers:** start any mission and give yourself items.
+- **This PC:** the servers run on your own computer.
+
+The guide is [docs/TESTING.md](docs/TESTING.md). We never provide game files. Extras are [mods](mods/README.md), all off until you switch them on.
 
 **Built on other people's work.** Most of the PS4 work comes from **aknumbers'** [Destiny 1 Preservation Project](https://gitlab.com/aknumbers), and the game runs on the [shadPS4](https://github.com/shadps4-emu/shadPS4) emulator. Everyone whose work this project uses is credited in [CREDITS.md](CREDITS.md).
 
@@ -35,7 +45,7 @@ has all of them with their tables, by activity kind, by system and over time.
 - **Pick up a task:** [good first issues](https://github.com/p3n1cillin/project-tiger-source/labels/good%20first%20issue) and [help wanted](https://github.com/p3n1cillin/project-tiger-source/labels/help%20wanted). Many need no game files at all, including research, documentation, tests and CI.
 - **Follow progress:** the [progress page](https://d1reimagined.com/progress?ref=github), and #dev-updates on the [Discord](https://d1reimagined.com/discord). To hear about new builds here, choose **Watch → Custom → Releases**.
 - **Ask first:** the Discord help and ideas forums are the place for questions and early ideas. Issues are for confirmed problems and planned work.
-- **Testing:** want to try a tester release with your own game dump? [docs/TESTING.md](docs/TESTING.md) is the guide and the report template. Another region? [docs/REGIONS.md](docs/REGIONS.md) says how to send us your dump's build id.
+- **Another region's copy?** [docs/REGIONS.md](docs/REGIONS.md) says how to send us its build id.
 - **Emulator:** the project's shadPS4 build is in [emulator/](emulator/).
 
 ## Scope
@@ -54,14 +64,14 @@ stands now, on build 56578 (the figures are filled in from the register every da
 - **Strikes, raids and Prison of Elders:** <!-- count:strike -->11 of 22<!-- /count --> strikes, <!-- count:raid -->2 of 4<!-- /count --> raids and <!-- count:arena -->2 of 9<!-- /count --> arena activities work in game.
 - **Guardians:** all three classes can be created and are saved, with levels, Light, reputation, bounties, quests,
   vendors and loot.
-- **Playing together (beta):** fireteams, the Crucible and shared areas on the project's hosted servers.
+- **Playing together (beta):** fireteams, the Crucible and shared areas on Our servers.
 - **Without the emulator (experimental):** [native/](native/README.md) runs the game directly on Windows, Linux and
   Apple Silicon Macs.
-- **Still open:** King's Fall and Wrath of the Machine from start to finish, the higher Prison of Elders levels, Iron
-  Banner and Trials of Osiris on the hosted servers, and the
+- **Still open:** King's Fall and Wrath of the Machine from start to finish, the higher Prison of Elders levels, Trials of
+  Osiris and the Iron Banner (open on Our servers, not played through yet), and the
   [known issues](https://github.com/p3n1cillin/project-tiger-source/issues?q=is%3Aissue+is%3Aopen+label%3Atester-visible).
 
-This is a research repository, not a ready-to-play installer. The `data/` directory contains material derived from the historical PS3 research snapshot: schemas, logs, update diffs and a checksum manifest. Game packages, executables, firmware, third-party runtimes, account databases, private keys and current runtime captures are not included; supply your own authorised copies and check them against `data/SHA256SUMS.txt`. Use only inputs you are authorised to use. No public service, console, account or third-party system is a testing target.
+The `data/` directory contains material derived from the historical PS3 research snapshot: schemas, logs, update diffs and a checksum manifest. Game packages, executables, firmware, third-party runtimes, account databases, private keys and current runtime captures are not included; supply your own authorised copies and check them against `data/SHA256SUMS.txt`. Use only inputs you are authorised to use. No public service, console, account or third-party system is a testing target.
 
 ## Layout
 
@@ -78,7 +88,7 @@ This is a research repository, not a ready-to-play installer. The `data/` direct
 | `tests/` | Additional regression cases |
 | `ps4/` | Active Rust preservation services, tools, research docs and canonical harness |
 | `native/` | d1native: runs the game natively without the emulator (Linux, Windows and Apple Silicon Macs). Work in progress, see `native/README.md` |
-| `docs/` | Current contributor checkpoint, full-game coverage matrix and publication provenance |
+| `docs/` | Guides, current status and the full-game coverage register; [WORDS.md](docs/WORDS.md) has the names we use everywhere |
 | `notes/` | Imported PS3/PS4 research journals and historical evidence |
 | `website/` | The website (d1reimagined.com) and the Discord bot: a Cloudflare Worker, its pages and tests; see `website/README.md` |
 | `data/` | Derived PS3 schemas, logs, update diffs and checksum manifest (no game files) |
@@ -102,23 +112,6 @@ generated state. Inspect native launch and input tools before running them, and 
 emulator or service processes. Missing inputs, skips and blocked native acceptance must stay explicit:
 passing checks do not mean the game is playable.
 
-## Frame rate and resolution (lab)
-
-Destiny 1 on PS4 ran at 30 frames a second in 1080p. In the lab it can run faster and sharper:
-
-- `tools/ps4_setup/d1-video-patch.py --fps 60 --res 2560x1440 --out <file>` writes one client patch
-  for both (frame rates 10 to 1000, render sizes up to 3840x2160), passed to the lab launchers as
-  `-ClientPatch`. Above 2048 wide or high it needs the project's
-  [shadPS4 build](emulator/).
-- The fork also holds a rate while the game runs (`D1_FPS=N`, or `D1_FPS=0` for uncapped) and keeps
-  the game's per-tick rules (rate of fire, the jump) the same at every rate.
-- The game's own Settings → Display menu chooses them too: 30, 60, 100, 144, 240 or uncapped, live,
-  and 1080p, 1440p or 4K for the next start (the new labels are in English only so far).
-
-Details and measurements: [native settings](notes/ps4-56578-native-video-settings-2026-11-03.md),
-[frame rate](notes/ps4-56578-frame-rate-2026-11-02.md),
-[resolution](notes/ps4-56578-resolution-2026-11-03.md).
-
 ## Contributing
 
 Working on missions? Start with the [mission sandbox](docs/SANDBOX.md): it runs them without the game.
@@ -141,7 +134,3 @@ The project is licensed under the GNU General Public License, not the AGPL; [LIC
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), and [CREDITS.md](CREDITS.md) for whose work is used. Preserve upstream copyright and licence notices when applying patches. Source licensing does not cover Destiny assets, executables, firmware, trademarks or third-party binaries. Imported `data/` payloads retain their original ownership and are not relicensed by the project source licence.
 
 Project Tiger is not affiliated with or endorsed by Bungie, Sony Interactive Entertainment, or RPCS3. Destiny and associated names and assets belong to their respective rights holders. There is no warranty, compatibility promise, legal immunity or announced playable release.
-
-## Repository consolidation — 20 October 2026
-
-`project-tiger-source` is the canonical public repository. It incorporates the former `d1reimagined` source/research history and `d1reimagined-data` snapshot/history. No separate companion repository is required. See [the migration record](docs/REPOSITORY-CONSOLIDATION.md) for preserved refs, layout and verification. Statements about separate private repositories in dated research records describe the original layout.
