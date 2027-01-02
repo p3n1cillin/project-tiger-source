@@ -471,6 +471,7 @@ Host-side scripts of the hosted server, kept here so the host can deploy this fo
   `/etc/d1-autodeploy.mode` is `dry`, `live` or `off`. While `/etc/d1-autodeploy.scripts-sync` exists it also installs
   the commit's slot scripts, `activities.allow` and the friends-sync, guardians-sync and retention units (without it, the deploy feed
   only lists what differs). It replaces `d1-autodeploy`, `d1-deploy` and `d1-rollback` themselves only if that file
-  has a line `self`.
+  has a line `self`. Each run also writes `main`'s `live-weeks.tsv` to `/srv/d1/private/live-weeks.tsv` (`D1_LIVE_WEEKS`), which
+  running sets read every minute: a new week needs no release and no restart.
 - `d1-deploy`: the same build and publish by hand, for one commit (`--dry-run` only resolves it).
 - `d1-rollback`: points `current` at the previous release (or the one named); running sets are untouched.

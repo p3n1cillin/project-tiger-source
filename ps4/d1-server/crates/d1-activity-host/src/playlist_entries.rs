@@ -243,8 +243,8 @@ mod tests {
         assert_eq!((week(337, FIRST - 1), week(337, FIRST + 16 * WEEK - 1), week(337, FIRST + 16 * WEEK)), (Some(15), Some(15), Some(0)));
         let modifiers = d1_bap::modifier_weeks::groups().iter().find(|g| g.activities.contains(&333)).expect("its modifiers");
         for day in 0..2 * 16 * 7 {
-            // From 5 January 2027: the week before is the live game's own (bosses 13, as it had them).
-            let now = FIRST + 560 * WEEK + day * DAY as i64 + 3600;
+            // From 31 March 2026, before the live game's own weeks in the table (from 29 December 2026; bosses 13 in the first).
+            let now = FIRST + 520 * WEEK + day * DAY as i64 + 3600;
             let w = week(338, now).expect("a week");
             assert_eq!(week(337, now), Some(w));
             assert_eq!(modifiers.flags(now), modifiers.flags(FIRST + i64::from(w) * WEEK), "week {w}");

@@ -3584,6 +3584,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_ACTIVITY_FOLLOW_FILE", "<unset>", "write each kind-4 matchmaking request's activity hash here (read by the Activity Host)"),
     ("D1_UNLOCK_CLOCK", "<unset>", "⭐ the unlock schedule clock in 0x80801941 field [1] on BOTH 503 and 205: `now` = the present Unix seconds each time, which the ammo syntheses' cooldown needs too; a decimal integer = that Unix-seconds value; unset/empty/0 = off (bodies as before). Dated flags (435 TTK, 128 VoG) apply only when the clock is sent. Not applied to D1_503_RAW/D1_205_RAW"),
     ("D1_MODIFIER_FLAGS", "0", "1 = the unlock flags of the week's modifiers are served besides, so the Director's cards list them (Nightfall, Heroic strikes, ...; ps4/fixtures/56578/activities/modifier-weeks.tsv); D1_AH_CONTENT_OPTIONS puts them in force"),
+    ("D1_LIVE_WEEKS", "<unset>", "a newer live-weeks.tsv (ps4/fixtures/56578/activities): its weeks go before the built-in ones, in the responder and the activity host; read again every minute, so a running server takes up a new week; a missing or invalid file changes nothing"),
     ("D1_UNLOCK_FLAGS", "<unset>", "⭐ unlock-flag INDICES (<= 50) served on BOTH 503 and 205, decoded back before use"),
     ("D1_504_RAW", "<unset>", "504 login_character body override"),
     ("D1_701_RAW", "<unset>", "701 body override"),

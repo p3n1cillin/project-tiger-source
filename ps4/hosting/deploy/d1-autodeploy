@@ -42,6 +42,9 @@ fi
 
 # ---- 2. is there something to deploy?
 G fetch -q --depth 200 origin main 2>/dev/null || exit 0
+# The live game's weeks, for the sets that run (D1_LIVE_WEEKS): they check the file themselves and need no new release.
+LW=/srv/d1/private/live-weeks.tsv
+G show origin/main:ps4/fixtures/56578/activities/live-weeks.tsv > $LW.new 2>/dev/null && chmod 644 $LW.new && mv $LW.new $LW
 HEAD=$(G rev-parse origin/main); H7=${HEAD:0:7}
 LIVE=$(live_rev); [[ $H7 == "$LIVE" ]] && exit 0
 # deploy the NEWEST commit on main whose check-runs are all done and none failed (walk back up to 20 commits,
