@@ -5,7 +5,6 @@
     "author": "Project Tiger contributors",
     "description": "Puts a colour over the picture: warm, cold, sepia, less blue for the night, an old green screen or rose.",
     "group": "Camera and picture",
-    "untried": true,
     "licence": "GPL-2.0-or-later",
     "game": "56578",
     "api": 1,

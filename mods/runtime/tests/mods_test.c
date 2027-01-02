@@ -680,7 +680,7 @@ static void plays(void) {
     const char* r = folder("plays");
     mod(r, "one", "mod.player.gravity(20); mod.input.block('grenade'); mod.hud.show(false); mod.sound.volume(20);"
                   "const b = mod.player.body(); mod.log(b.x, b.vy, b.speed, b.heading, mod.input.held('jump'), mod.input.held('fire'));");
-    mod(r, "two", "mod.player.gravity(50); mod.input.block('melee'); mod.input.hold('forward', 'sprint'); mod.camera.zoom(4); mod.camera.tilt(-30); mod.world.speed(50); mod.player.push(1, 2, 3);");
+    mod(r, "two", "mod.player.gravity(50); mod.input.block('melee'); mod.input.hold('forward', 'sprint'); mod.camera.zoom(4); mod.camera.tilt(-30); mod.player.push(1, 2, 3);");
     mod(r, "wrong", "mod.player.gravity(900);");
     mod(r, "button", "mod.input.hold('options');");
     CHECK(start(r, NULL, "this-pc", "one") == 1);
@@ -696,7 +696,6 @@ static void plays(void) {
     SAW("play 11 131328.0");
     SAW("play 8 4.0");
     SAW("play 9 -30.0");
-    SAW("play 14 50.0");
     SAW("play 3 1.0 2.0 3.0");
     clear();
     CHECK(d1mod_set_on("one", 0));
@@ -711,11 +710,10 @@ static void plays(void) {
     SAW("play 9 0.0");
     SAW("play 11 0.0");
     SAW("play 12 0.0");
-    SAW("play 14 100.0");
     CHECK(d1mod_set_on("wrong", 1) && !info("wrong").running);
     CHECK(d1mod_set_on("button", 1) && !info("button").running);
     /* on Our servers only what is no help */
-    static const char* const k_not[] = {"player.gravity(20)", "player.push(1, 0, 0)", "player.place(1, 0, 0)", "player.ammo()", "camera.zoom(2)", "input.hold('fire')", "input.block('fire')", "world.speed(50)"};
+    static const char* const k_not[] = {"player.gravity(20)", "player.push(1, 0, 0)", "player.place(1, 0, 0)", "player.ammo()", "camera.zoom(2)", "input.hold('fire')", "input.block('fire')"};
     char script[100];
     for (size_t i = 0; i < sizeof k_not / sizeof *k_not; i++) {
         snprintf(script, sizeof script, "mod.%s;", k_not[i]);

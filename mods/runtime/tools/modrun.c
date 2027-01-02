@@ -171,7 +171,7 @@ static void set_buttons(const char* s) {
         if (strstr(s, k_buttons[i].name)) buttons |= 1u << k_buttons[i].bit;
 }
 static int play(void* u, int ask, float v[8]) {
-    static const char* const k_ask[] = {"", "", "", "push", "place", "ammo", "tone", "gravity", "zoom", "tilt", "hud", "hold", "block", "volume", "speed"};
+    static const char* const k_ask[] = {"", "", "", "push", "place", "ammo", "tone", "gravity", "zoom", "tilt", "hud", "hold", "block", "volume"};
     switch (ask) {
     case D1MOD_BODY: memcpy(v, guardian, sizeof guardian); return there;
     case D1MOD_HELD: v[0] = (float)buttons; return 1;

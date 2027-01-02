@@ -65,10 +65,10 @@ typedef struct {
 /* BODY: where they are (x, y, z in metres, z is up), how fast (the same three, metres a second), which way they face (degrees, against the
  * clock). HELD: the buttons the player holds, one bit for each. CLOCK: hour, minute, second of the PC's clock. PUSH: that much speed more
  * (x, y, z). PLACE: there (x, y, z). AMMO: all three kinds full. TONE: hertz, milliseconds, percent.
- * GRAVITY, VOLUME, SPEED (the world's): percent of the game's own. ZOOM: times as near. TILT: degrees, clockwise. HUD: 0 away, 1 there.
+ * GRAVITY, VOLUME: percent of the game's own. ZOOM: times as near. TILT: degrees, clockwise. HUD: 0 away, 1 there.
  * HOLD, BLOCK: bits, the buttons held for the player and those that do nothing */
 enum { D1MOD_BODY, D1MOD_HELD, D1MOD_CLOCK, D1MOD_PUSH, D1MOD_PLACE, D1MOD_AMMO, D1MOD_TONE,
-       D1MOD_GRAVITY, D1MOD_ZOOM, D1MOD_TILT, D1MOD_HUD, D1MOD_HOLD, D1MOD_BLOCK, D1MOD_VOLUME, D1MOD_SPEED, D1MOD_PLAY_KINDS };
+       D1MOD_GRAVITY, D1MOD_ZOOM, D1MOD_TILT, D1MOD_HUD, D1MOD_HOLD, D1MOD_BLOCK, D1MOD_VOLUME, D1MOD_PLAY_KINDS };
 /* those bits: the first 17 are the game's own order of its buttons */
 enum { D1MOD_AIM = 0, D1MOD_FIRE = 1, D1MOD_SPRINT = 8, D1MOD_JUMP = 10, D1MOD_CROUCH = 11, D1MOD_RELOAD = 12, D1MOD_SWITCH = 13,
        D1MOD_GRENADE = 14, D1MOD_MELEE = 15, D1MOD_FORWARD = 17, D1MOD_BACK, D1MOD_LEFT, D1MOD_RIGHT };

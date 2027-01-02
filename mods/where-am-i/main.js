@@ -18,8 +18,8 @@ mod.on('key', ev => {
 mod.on('draw', () => {
     const body = mod.game.where === 'world' && !mod.game.inMenu ? mod.player.body() : undefined;
     if (!body) return;
-    const { w, scale } = mod.draw.size(), size = 18 * scale, text = mod.now() < note ? 'Written into the log' : line(body);
+    const { w, h, scale } = mod.draw.size(), size = 18 * scale, text = mod.now() < note ? 'Written into the log' : line(body);
     const wide = mod.draw.width(size, text) + 20 * scale;
-    mod.draw.rect(w - wide - 20 * scale, 20 * scale, wide, 30 * scale, 0x00000080, 6 * scale);
-    mod.draw.text(w - wide - 10 * scale, 26 * scale, size, 0xffffffff, text);
+    mod.draw.rect(w - wide - 12 * scale, h - 66 * scale, wide, 30 * scale, 0x00000080, 6 * scale);
+    mod.draw.text(w - wide - 2 * scale, h - 60 * scale, size, 0xffffffff, text);
 });

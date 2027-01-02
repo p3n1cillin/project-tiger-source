@@ -5,7 +5,6 @@
     "author": "Project Tiger contributors",
     "description": "Play as if the Light were gone: no grenade, no melee, no super, and only one jump if you like. From the players' ideas.",
     "group": "Combat",
-    "untried": true,
     "licence": "GPL-2.0-or-later",
     "game": "56578",
     "api": 1,

@@ -483,7 +483,7 @@ static const struct { float min, max, own; int plays; /* changes how the game pl
     [D1MOD_PUSH] = {-60, 60, 0, 1},      [D1MOD_PLACE] = {-100000, 100000, 0, 1}, [D1MOD_AMMO] = {0, 0, 0, 1},
     [D1MOD_TONE] = {0, 10000, 0, 0},     [D1MOD_GRAVITY] = {0, 300, 100, 1},      [D1MOD_ZOOM] = {1, 12, 1, 1},
     [D1MOD_TILT] = {-180, 180, 0, 0},    [D1MOD_HUD] = {0, 1, 1, 0},              [D1MOD_HOLD] = {0, (1 << 21) - 1, 0, 1},
-    [D1MOD_BLOCK] = {0, (1 << 21) - 1, 0, 1}, [D1MOD_VOLUME] = {0, 100, 100, 0},  [D1MOD_SPEED] = {10, 200, 100, 1},
+    [D1MOD_BLOCK] = {0, (1 << 21) - 1, 0, 1}, [D1MOD_VOLUME] = {0, 100, 100, 0},
 };
 
 /* one mod at a time has each thing that lasts: the last one to ask. Held and blocked buttons add up */

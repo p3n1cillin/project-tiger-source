@@ -5,7 +5,6 @@
     "author": "Project Tiger contributors",
     "description": "A compass along the top of the screen. \"Enemies in the west\" means the same to everyone in your fireteam.",
     "group": "HUD and information",
-    "untried": true,
     "licence": "GPL-2.0-or-later",
     "game": "56578",
     "api": 1,

@@ -12,3 +12,12 @@ body 0 0 0 5 0 0 0
 at 2.2
 frame
 absent push
+# sliding along the wall is still climbing
+body 0 0 0 0 3 0 0
+at 2.3
+frame
+at 2.4
+frame
+at 2.5
+frame
+expect push 0.0 0.0 3.0

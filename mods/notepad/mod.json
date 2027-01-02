@@ -5,7 +5,6 @@
     "author": "Project Tiger contributors",
     "description": "Six lines of your own over the game: a shopping list for the Tower, a raid plan, the bounties you are on. They stay for next time.",
     "group": "HUD and information",
-    "untried": true,
     "licence": "GPL-2.0-or-later",
     "game": "56578",
     "api": 1,

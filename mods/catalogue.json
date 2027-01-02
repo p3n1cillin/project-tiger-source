@@ -31,7 +31,7 @@
      "key": false
     }
    ],
-   "note": "New, not tried in the game yet."
+   "note": ""
   },
   {
    "id": "colour-filter",
@@ -59,7 +59,7 @@
      "key": false
     }
    ],
-   "note": "New, not tried in the game yet."
+   "note": ""
   },
   {
    "id": "film-look",
@@ -82,7 +82,7 @@
      "key": false
     }
    ],
-   "note": "New, not tried in the game yet."
+   "note": ""
   },
   {
    "id": "free-camera",
@@ -189,7 +189,7 @@
      "key": false
     }
    ],
-   "note": "New, not tried in the game yet."
+   "note": ""
   },
   {
    "id": "auto-run",
@@ -212,7 +212,7 @@
      "key": false
     }
    ],
-   "note": "New, not tried in the game yet."
+   "note": ""
   },
   {
    "id": "rapid-trigger",
@@ -326,7 +326,7 @@
      "key": false
     }
    ],
-   "note": "New, not tried in the game yet."
+   "note": ""
   },
   {
    "id": "compass",
@@ -344,12 +344,12 @@
      "key": false
     }
    ],
-   "note": "New, not tried in the game yet."
+   "note": ""
   },
   {
    "id": "crosshair",
    "name": "Crosshair",
-   "sentence": "Your own mark in the middle of the screen: a dot or a cross. Made for third person and for eyes that lose the game's.",
+   "sentence": "Your own mark where the game aims: a dot or a cross, for eyes that lose the game's.",
    "group": "HUD and information",
    "author": "Project Tiger contributors",
    "runs": "This PC only",
@@ -372,12 +372,17 @@
      "key": false
     },
     {
+     "label": "How far down (percent)",
+     "default": "57.5",
+     "key": false
+    },
+    {
      "label": "Away while I aim",
      "default": "on",
      "key": false
     }
    ],
-   "note": "New, not tried in the game yet."
+   "note": ""
   },
   {
    "id": "frame-graph",
@@ -395,7 +400,7 @@
      "key": false
     }
    ],
-   "note": "New, not tried in the game yet."
+   "note": ""
   },
   {
    "id": "notepad",
@@ -448,7 +453,7 @@
      "key": false
     }
    ],
-   "note": "New, not tried in the game yet."
+   "note": ""
   },
   {
    "id": "speedometer",
@@ -471,7 +476,7 @@
      "key": false
     }
    ],
-   "note": "New, not tried in the game yet."
+   "note": ""
   },
   {
    "id": "stopwatch",
@@ -494,7 +499,7 @@
      "key": false
     }
    ],
-   "note": "New, not tried in the game yet."
+   "note": ""
   },
   {
    "id": "where-am-i",
@@ -512,7 +517,7 @@
      "key": true
     }
    ],
-   "note": "New, not tried in the game yet."
+   "note": ""
   },
   {
    "id": "quiet-key",
@@ -586,7 +591,7 @@
      "key": false
     }
    ],
-   "note": "New, not tried in the game yet."
+   "note": ""
   },
   {
    "id": "climbing",
@@ -604,7 +609,7 @@
      "key": false
     }
    ],
-   "note": "New, not tried in the game yet."
+   "note": ""
   },
   {
    "id": "dash",
@@ -632,7 +637,7 @@
      "key": false
     }
    ],
-   "note": "New, not tried in the game yet."
+   "note": ""
   },
   {
    "id": "instant-sparrow",
@@ -662,7 +667,7 @@
      "key": false
     }
    ],
-   "note": "New, not tried in the game yet."
+   "note": ""
   },
   {
    "id": "no-sprint-cooldown",
@@ -697,7 +702,7 @@
      "key": false
     }
    ],
-   "note": "New, not tried in the game yet."
+   "note": ""
   },
   {
    "id": "way-back",
@@ -720,12 +725,12 @@
      "key": true
     }
    ],
-   "note": "New, not tried in the game yet."
+   "note": ""
   },
   {
    "id": "easier-enemies",
    "name": "Easier enemies",
-   "sentence": "Your hits do more to enemies and theirs do less to you. The Crucible stays as it is.",
+   "sentence": "For playing alone: your hits do more to enemies and theirs do less to you. The Crucible stays as it is.",
    "group": "Combat",
    "author": "Project Tiger contributors",
    "runs": "This PC only",
@@ -761,7 +766,7 @@
      "key": false
     }
    ],
-   "note": "New, not tried in the game yet."
+   "note": ""
   },
   {
    "id": "harder-enemies",
@@ -802,7 +807,7 @@
      "key": false
     }
    ],
-   "note": "New, not tried in the game yet."
+   "note": ""
   },
   {
    "id": "surprise-me",
@@ -863,7 +868,7 @@
      "key": false
     }
    ],
-   "note": "New, not tried in the game yet."
+   "note": ""
   },
   {
    "id": "tower-travel",
@@ -919,7 +924,7 @@
      "key": false
     }
    ],
-   "note": "New, not tried in the game yet."
+   "note": ""
   },
   {
    "id": "rainbow-abilities",
@@ -937,7 +942,7 @@
      "key": false
     }
    ],
-   "note": "New, not tried in the game yet."
+   "note": ""
   }
  ]
 }

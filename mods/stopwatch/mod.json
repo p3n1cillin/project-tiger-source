@@ -5,7 +5,6 @@
     "author": "Project Tiger contributors",
     "description": "Times your runs: one key starts, stops and clears it. It can also start by itself as soon as you arrive.",
     "group": "HUD and information",
-    "untried": true,
     "licence": "GPL-2.0-or-later",
     "game": "56578",
     "api": 1,

@@ -5,7 +5,6 @@
     "author": "Project Tiger contributors",
     "description": "Keep holding jump and rockets carry you up, until the tank is empty. It fills again while you stand.",
     "group": "Movement",
-    "untried": true,
     "licence": "GPL-2.0-or-later",
     "game": "56578",
     "api": 1,

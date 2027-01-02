@@ -5,7 +5,6 @@
     "author": "Project Tiger contributors",
     "description": "The time of day in the corner, how long you have been playing, and a friendly word when it is time for a break.",
     "group": "HUD and information",
-    "untried": true,
     "licence": "GPL-2.0-or-later",
     "game": "56578",
     "api": 1,

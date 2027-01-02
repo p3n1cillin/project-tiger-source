@@ -12,7 +12,7 @@ spec = importlib.util.spec_from_file_location("catalogue", ROOT / "mods/catalogu
 catalogue = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(catalogue)
 # what could give one player an advantage (the runtime refuses most of these on Our servers by itself: k_play in mods/runtime/d1mod.c)
-PLAYS = re.compile(r"mod\.(player\.(push|place|gravity|ammo|damage|sprintCooldown|sparrowWait)|input\.(hold|block)|world\.speed|camera\.(zoom|free|behind|panorama)|travel\.go)\b")
+PLAYS = re.compile(r"mod\.(player\.(push|place|gravity|ammo|damage|sprintCooldown|sparrowWait)|input\.(hold|block)|camera\.(zoom|free|behind|panorama)|travel\.go)\b")
 
 
 class Catalogue(unittest.TestCase):

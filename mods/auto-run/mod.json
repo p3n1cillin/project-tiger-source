@@ -5,7 +5,6 @@
     "author": "Project Tiger contributors",
     "description": "Press a key once and your Guardian keeps running; press it again, or step back, to stop. Your hands rest on long ways.",
     "group": "Controls and comfort",
-    "untried": true,
     "licence": "GPL-2.0-or-later",
     "game": "56578",
     "api": 1,

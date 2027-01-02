@@ -72,7 +72,7 @@
     }
 
     // the order of D1MOD_BODY and the buttons in d1mod.h
-    const [BODY, HELD, CLOCK, PUSH, PLACE, AMMO, TONE, GRAVITY, ZOOM, TILT, HUD, HOLD, BLOCK, VOLUME, SPEED] = Array(15).keys();
+    const [BODY, HELD, CLOCK, PUSH, PLACE, AMMO, TONE, GRAVITY, ZOOM, TILT, HUD, HOLD, BLOCK, VOLUME] = Array(14).keys();
     const BUTTONS = { aim: 0, fire: 1, sprint: 8, jump: 10, crouch: 11, reload: 12, switch: 13, grenade: 14, melee: 15, forward: 17, back: 18, left: 19, right: 20 };
     const play = (ask, a, b, c) => host.play(ask, a || 0, b || 0, c || 0);
     const bits = names => names.reduce((all, name) => {
@@ -146,7 +146,6 @@
                 return host.camera(3, 1, distance, up || 0);
             },
         },
-        world: { speed: percent => !!play(SPEED, percent === undefined ? 100 : percent) },
         sound: {
             volume: percent => !!play(VOLUME, percent === undefined ? 100 : percent),
             tone: (hertz, ms, percent) => !!play(TONE, hertz, ms, percent === undefined ? 50 : percent),

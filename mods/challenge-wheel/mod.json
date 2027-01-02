@@ -5,7 +5,6 @@
     "author": "Project Tiger contributors",
     "description": "Spin the wheel and live with what comes up for a while: no grenades, upside down, enemies that hit twice as hard, and more.",
     "group": "Fun",
-    "untried": true,
     "licence": "GPL-2.0-or-later",
     "game": "56578",
     "api": 1,

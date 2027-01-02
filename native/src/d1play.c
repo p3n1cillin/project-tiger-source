@@ -13,15 +13,12 @@
 #include "d1play.h"
 #include "settings.h"
 
-#define EB D1_EBOOT
-#define STATE_PTR 0x26BC888   // +4: time scale
-#define GRAVITY 9.81f         // metres a second, every second
 enum { SLOT = 0x14, MOVE_FB = 0x2C0, MOVE_LR = 0x2C4, SLOTS_SIZE = 0x2E0, AHEAD = 0x494, UP = 0x4A0 };
 
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static float g_push[3];       // asked for, not given yet
 static atomic_int g_pushed;
-static _Atomic float g_gravity = 100, g_speed = 100, g_zoom = 1, g_tilt, g_volume = 100;
+static _Atomic float g_gravity = 100, g_zoom = 1, g_tilt, g_volume = 100;
 static atomic_int g_hud_off;
 static atomic_uint g_hold, g_block, g_held;
 static struct { float hz, left, volume, phase; int port; } g_tone;  // left: seconds; port 0: the next one that plays takes it
@@ -74,44 +71,32 @@ int d1_play(int ask, float v[8]) {
     case D1MOD_HOLD: atomic_store(&g_hold, (unsigned)v[0]); return 1;
     case D1MOD_BLOCK: atomic_store(&g_block, (unsigned)v[0]); return 1;
     case D1MOD_VOLUME: atomic_store(&g_volume, v[0]); return 1;
-    case D1MOD_SPEED: atomic_store(&g_speed, v[0]); return 1;
     }
     return 0;
 }
 
-static void world_speed(void) {
-    static int changed;
-    float want = atomic_load(&g_speed) / 100;
-    u64 state;
-    if ((want == 1 && !changed) || !d1_mem_valid(EB + STATE_PTR, 8)) return;
-    memcpy(&state, (void*)(EB + STATE_PTR), 8);
-    if (!state || !d1_mem_valid(state + 4, 4)) return;
-    memcpy((void*)(state + 4), &want, 4);
-    changed = want != 1;
-}
-
+// Gravity: what the game took off the speed upwards since the last tick, a share of it back. That holds at every rate the game ticks at, and a
+// jump, a landing or a hit, which change it the other way or all at once, stay as they are.
 void d1_play_tick(void) {
-    static double last;
-    world_speed();
-    float gravity = atomic_load(&g_gravity);
+    static float after;  // the speed upwards this left behind
+    static int known;
+    float gravity = atomic_load(&g_gravity) / 100, add[3] = {0}, v[3];
     int pushed = atomic_exchange(&g_pushed, 0);
-    if (gravity == 100 && !pushed) { last = 0; return; }
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    double now = (double)t.tv_sec + t.tv_nsec * 1e-9;
-    float dt = last && now - last < 0.1 ? (float)(now - last) : 0;
-    last = now;
-    float add[3] = {0, 0, GRAVITY * (1 - gravity / 100) * dt}, v[3];
+    if (gravity == 1 && !pushed) { known = 0; return; }
     if (pushed) {
         pthread_mutex_lock(&g_lock);
-        for (int i = 0; i < 3; i++) add[i] += g_push[i], g_push[i] = 0;
+        for (int i = 0; i < 3; i++) add[i] = g_push[i], g_push[i] = 0;
         pthread_mutex_unlock(&g_lock);
     }
     u64 unit, tr, rb;
-    if (d1_local_body(&unit, &tr, &rb) || !d1_mem_valid(rb + 0x230, 12)) return;
+    if (d1_local_body(&unit, &tr, &rb) || !d1_mem_valid(rb + 0x230, 12)) { known = 0; return; }
     memcpy(v, (void*)(rb + 0x230), 12);
+    float fell = after - v[2];
+    if (known && fell > 0 && fell < 4) add[2] += fell * (1 - gravity);
     for (int i = 0; i < 3; i++) v[i] = fminf(fmaxf(v[i] + add[i], -60), 60);
     memcpy((void*)(rb + 0x230), v, 12);
+    after = v[2];
+    known = 1;
 }
 
 // A slot: how long it is held (ms, +0), for how many ticks (+2), the same a tick ago (+3), flags (+4), how far (+8).

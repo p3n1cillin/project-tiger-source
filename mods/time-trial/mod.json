@@ -5,7 +5,6 @@
     "author": "Project Tiger contributors",
     "description": "Build your own race: set gates where you stand, then ride through them. It times you, beeps at each gate and keeps your best.",
     "group": "Tower and patrol",
-    "untried": true,
     "licence": "GPL-2.0-or-later",
     "game": "56578",
     "api": 1,
