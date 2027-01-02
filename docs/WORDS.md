@@ -9,7 +9,7 @@ docs use these names and say the same thing. Change it here first, then there.
 |---|---|
 | **Our servers** | Everybody plays together in one world, by the original game's rules. |
 | **Test servers** | Hosted by us for trying things: start any mission and give yourself items. |
-| **Modded servers** | Hosted by us with mods on for everybody. |
+| **Modded servers** | Hosted by us for playing with mods that change the game. |
 | **This PC** | The servers run on your own computer, for you alone. |
 
 - Always these four names: not "hosted servers", "project's test servers", "the VPS" or "local servers".
