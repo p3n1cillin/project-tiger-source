@@ -56,7 +56,8 @@ describe("the state file", { skip }, () => {
       await send({ type: "tick", now: 1 });
       assert.deepEqual(readdirSync(dir).sort(), [`test_cine.${process.pid}.json`, `test_cine.${process.pid}.txt`], "renamed into place: no .tmp left");
       const game = readFileSync(join(dir, `test_cine.${process.pid}.txt`), "utf8");
-      assert.match(game, /^mission\ttest_cine\t-1\t1\ns\ttest_phase_a\ns\ttest_phase_b\nw\t\S/, "for native/src/d1mission.c");
+      assert.match(game, /^mission\ttest_cine\t-1\t1\ns\ttest_phase_a\ns\ttest_phase_b\nw\t[^\t]+\t\S+\n/, "for native/src/d1mission.c");
+      assert.match(game, /\nm\tplaced .*sq_guard with 3\n(.*\n)*q\t\S*sq_guard\t3\t2\t0x[0-9a-f]{8}\t\d+\n/, "and what was asked, and the groups");
       assert.ok(!game.includes("secret-key"));
       const text = readFileSync(join(dir, `test_cine.${process.pid}.json`), "utf8");
       const state = JSON.parse(text);

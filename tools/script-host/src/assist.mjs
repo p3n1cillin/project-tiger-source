@@ -326,6 +326,17 @@ export class Assist {
     }
   }
 
+  // `sandbox do THREAD` (sandbox.mjs): this one wait is answered at the next tick, as scan() would after its seconds.
+  // False when it is a wait for the clock, or was asked for already.
+  answer(thread) {
+    const { gate } = thread;
+    if (!gate || gate.deadline !== undefined || !("phantomOnly" in gate) || this.gates.has(gate)) return false;
+    const { now } = this.session.runtime;
+    this.gates.set(gate, { since: now });
+    this.wrap(thread, gate, now);
+    return true;
+  }
+
   wrap(thread, gate, since) {
     const original = gate.isReady.bind(gate);
     let unreleasable = false;

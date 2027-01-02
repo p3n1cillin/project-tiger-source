@@ -3112,6 +3112,11 @@ impl ActivityInstance {
                 let launched = self.followed_activity_index(crate::group::requested_host(struct_image), mission);
                 let launched = if mission.is_none() { self.same_again(launched, struct_image) } else { launched };
                 self.lab_start = lab_start().filter(|l| launched.is_some_and(|(_, i)| i == l.from));
+                if let Some((_, from)) = launched.filter(|_| mission.is_none()) {
+                    if let Some(next) = self.next_start(from) {
+                        self.lab_start = Some(next);
+                    }
+                }
                 // By when the Tower was launched, so that everybody in it is in the same one.
                 let unix = crate::group::requested_host(struct_image).zip(self.group.as_ref()).and_then(|(h, g)| g.launched_at(h));
                 let unix = unix.unwrap_or_else(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()));
@@ -3606,6 +3611,29 @@ impl ActivityInstance {
             .find(|h| fw.lib.by_hash(*h).is_some())
     }
 
+    /// The `sandbox start` that waits, when `from` is a mission too: what loads for a mission isn't there for the Tower or a patrol.
+    fn next_start(&self, from: u16) -> Option<LabStart> {
+        if let Some(path) = self.control_file.as_deref() {
+            take_waiting_start(path);
+        }
+        let activities = &self.script_config.as_ref()?.activities;
+        let mut waiting = NEXT_START.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(activity) = waiting.as_ref().filter(|_| activities.contains_key(&from)).map(|n| activities.get(&n.index)) else { return None };
+        let next = waiting.take()?;
+        let Some(activity) = activity else {
+            tracing::warn!("sandbox: no mission has the index {}", next.index);
+            return None;
+        };
+        let at = next.at.and_then(|(phase, area)| {
+            let region = activity.region_named(&area);
+            if region.is_none() {
+                tracing::warn!("sandbox: {} has no area {area}: it begins at its start", next.index);
+            }
+            Some((phase, region?))
+        });
+        Some(LabStart { from, index: next.index, at })
+    }
+
     /// `D1_AH_LAB_START` first, else `D1_AH_RAID_CHECKPOINTS=1`: a weekly activity (a raid) begins at the checkpoint of whoever comes first, and somebody who
     /// comes later is put where the party is.
     fn begin_at_checkpoint(&mut self, struct_image: &[u8]) {
@@ -4097,7 +4125,7 @@ impl ActivityInstance {
         }
         // Every instance polls this file: fresh `sandbox` lines wait for the one running the mission.
         let scripted = self.script_bridge.as_ref().is_some_and(|b| b.scripted());
-        if crate::script_bridge::sandbox_knob() && !scripted && only_fresh_sandbox_lines(path) {
+        if crate::script_bridge::sandbox_knob() && !scripted && only_fresh_sandbox_lines(path) && !asks_public_event(path) {
             return;
         }
         // A `clients@<n>` line for another connection stays for that one (for as long as it is fresh).
@@ -4178,6 +4206,15 @@ impl ActivityInstance {
                     if !crate::script_bridge::sandbox_knob() {
                         if !std::mem::replace(&mut self.sandbox_warned, true) {
                             tracing::warn!("control: ignored {line:?}: `sandbox` lines need D1_SANDBOX=1 (this warning comes once)");
+                        }
+                    } else if let ["start", start @ ..] = rest {
+                        note_next_start(start);
+                    } else if let ["public-event", word @ ..] = rest {
+                        let word = word.first().copied().unwrap_or("");
+                        if crate::event_times::ask(word, Instant::now()) {
+                            tracing::info!("⭐ sandbox: a public event {word:?} begins in the player's area, if it has one");
+                        } else {
+                            tracing::warn!("sandbox: no area has a public event {word:?}");
                         }
                     } else if let Some(b) = self.script_bridge.as_ref().filter(|b| b.scripted()) {
                         tracing::info!("⭐ control: {line:?}");
@@ -5270,6 +5307,54 @@ struct LabStart {
     at: Option<(u32, u32)>,
 }
 
+/// `sandbox start INDEX [PHASE AREA]` (F10 > Tester): the mission launched next is this one. Nothing runs while it is asked for, so
+/// it is kept for the whole process, and used once.
+#[derive(Clone, Debug, PartialEq)]
+struct NextStart {
+    index: u16,
+    at: Option<(u32, String)>,
+}
+
+static NEXT_START: std::sync::Mutex<Option<NextStart>> = std::sync::Mutex::new(None);
+
+fn parse_next_start(args: &[&str]) -> Option<NextStart> {
+    let (index, at) = match args {
+        [index] => (index, None),
+        [index, phase, area] => (index, Some((phase.parse().ok()?, area.to_string()))),
+        _ => return None,
+    };
+    Some(NextStart { index: index.parse().ok()?, at })
+}
+
+fn note_next_start(args: &[&str]) {
+    let next = parse_next_start(args);
+    match &next {
+        Some(next) => tracing::info!("sandbox: the next mission is {next:?}"),
+        None => tracing::warn!("sandbox: start wants an activity's index, and maybe a phase and its area: no other mission is waiting now"),
+    }
+    *NEXT_START.lock().unwrap_or_else(|e| e.into_inner()) = next;
+}
+
+/// A `sandbox start` that no instance has taken yet, because none polls its file in orbit. The other lines were for a mission that
+/// has gone.
+fn take_waiting_start(path: &std::path::Path) {
+    let asks = |t: &str| t.lines().any(|l| l.trim_start().starts_with("sandbox start"));
+    if !crate::script_bridge::sandbox_knob() || !only_sandbox_lines(path) || !std::fs::read_to_string(path).is_ok_and(|t| asks(&t)) {
+        return;
+    }
+    let mut taken = path.to_path_buf().into_os_string();
+    taken.push(".taken");
+    if std::fs::rename(path, &taken).is_err() {
+        return;
+    }
+    for line in std::fs::read_to_string(&taken).unwrap_or_default().lines() {
+        if let ["sandbox", "start", rest @ ..] = line.split_whitespace().collect::<Vec<_>>().as_slice() {
+            note_next_start(rest);
+        }
+    }
+    let _ = std::fs::remove_file(&taken);
+}
+
 fn lab_start() -> Option<LabStart> {
     let path = std::env::var("D1_AH_LAB_START").ok().filter(|p| !p.trim().is_empty())?;
     let text = std::fs::read_to_string(path).ok()?;
@@ -5295,8 +5380,17 @@ fn only_fresh_sandbox_lines(path: &std::path::Path) -> bool {
     let fresh = std::fs::metadata(path)
         .and_then(|m| m.modified())
         .is_ok_and(|at| at.elapsed().map_or(true, |age| age < SANDBOX_LINE_WAIT));
+    fresh && only_sandbox_lines(path)
+}
+
+fn only_sandbox_lines(path: &std::path::Path) -> bool {
     let sandbox = |l: &str| l.split_whitespace().next() == Some("sandbox");
-    fresh && std::fs::read_to_string(path).is_ok_and(|t| !t.trim().is_empty() && t.lines().all(|l| l.trim().is_empty() || sandbox(l)))
+    std::fs::read_to_string(path).is_ok_and(|t| !t.trim().is_empty() && t.lines().all(|l| l.trim().is_empty() || sandbox(l)))
+}
+
+/// A patrol runs no mission's script, so whichever instance reads this line first hands it on.
+fn asks_public_event(path: &std::path::Path) -> bool {
+    std::fs::read_to_string(path).is_ok_and(|t| t.lines().any(|l| l.trim_start().starts_with("sandbox public-event")))
 }
 
 #[cfg(test)]
@@ -8323,6 +8417,16 @@ mod tests {
     }
 
     #[test]
+    fn a_public_event_line_is_no_missions() {
+        let file = std::env::temp_dir().join(format!("d1ah-sandbox-event-{}.txt", std::process::id()));
+        for (text, hands_on) in [("sandbox public-event tank_drop\n", true), ("sandbox list\n", false)] {
+            std::fs::write(&file, text).unwrap();
+            assert_eq!(asks_public_event(&file), hands_on);
+        }
+        let _ = std::fs::remove_file(&file);
+    }
+
+    #[test]
     fn only_fresh_sandbox_lines_wait_for_the_missions_instance() {
         let file = std::env::temp_dir().join(format!("d1ah-sandbox-wait-{}.txt", std::process::id()));
         for (text, waits) in [("sandbox list\n", true), ("sandbox list\nincident 1 aa\n", false), ("", false)] {
@@ -8383,6 +8487,16 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_start_names_a_mission_and_maybe_its_step_and_area() {
+        let next = |index, at: Option<(u32, &str)>| Some(NextStart { index, at: at.map(|(p, a)| (p, a.to_string())) });
+        assert_eq!(parse_next_start(&["180"]), next(180, None));
+        assert_eq!(parse_next_start(&["180", "3", "0x8E80D8BE"]), next(180, Some((3, "0x8E80D8BE"))));
+        for bad in [&[][..], &["x"], &["70000"], &["180", "3"], &["180", "x", "wormway"], &["180", "3", "a", "b"]] {
+            assert_eq!(parse_next_start(bad), None, "{bad:?}");
+        }
+    }
+
     /// `D1_SANDBOX` off (the default): a `sandbox` line is consumed and ignored with one warning; the lines
     /// after it still run, and nothing reaches a script bridge.
     #[test]
@@ -8393,11 +8507,15 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let control = dir.join("ah-control.txt");
         i.set_control_file(control.clone());
-        std::fs::write(&control, "sandbox phase 2\nsandbox place sq_a 3\nincident 3 cc\nsandbox\n").unwrap();
+        std::fs::write(&control, "sandbox phase 2\nsandbox place sq_a 3\nincident 3 cc\nsandbox\nsandbox start 180\nsandbox do main\nsandbox public-event vex_block\n").unwrap();
         i.poll_control();
         assert!(!control.exists());
         assert!(i.sandbox_warned, "said once");
+        assert!(!crate::event_times::is_asked(), "no public event either");
         assert_eq!(i.pending_incidents, vec![(3, vec![0xCC])], "the other lines still run");
+        std::fs::write(&control, "sandbox start 180\n").unwrap();
+        take_waiting_start(&control);
+        assert!(control.exists() && NEXT_START.lock().unwrap().is_none(), "and Our servers start no mission for anybody");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
