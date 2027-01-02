@@ -4742,7 +4742,7 @@ impl ActivityInstance {
             let (area, n) = (usize::from(*image.first()?), slots.count());
             if udt == 25 && !self.restarting() {
                 let heir = link.abandon_slots(area, &slots);
-                tracing::info!("⭐ shared instance {:#018x}: peer slot {:?} left {n} entities behind in area {area}: peer slot {heir:?} carries on with them: {slots}", self.ah_id, link.slot());
+                tracing::info!("⭐ shared instance {:#018x}: peer slot {:?} left {n} entities behind in area {area}: peer slot {heir:?} carries on with them, or nobody in a social space: {slots}", self.ah_id, link.slot());
             } else {
                 link.purge_slots(&slots);
                 tracing::info!("⭐ shared instance {:#018x}: nothing is left in {n} entity slots, says peer slot {:?}: {slots}", self.ah_id, link.slot());

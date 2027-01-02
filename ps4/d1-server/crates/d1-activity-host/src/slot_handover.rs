@@ -115,6 +115,8 @@ pub struct SlotLedger {
     last: BTreeMap<(usize, usize), Instant>,
     /// By area.
     waits: BTreeMap<usize, Wait>,
+    /// A social space: the next one's game makes an area's whole cast itself ([`Self::hand_on`]).
+    pub cast: bool,
 }
 
 impl SlotLedger {
@@ -199,9 +201,14 @@ impl SlotLedger {
 
     /// `heir`'s game is told to carry on in `area` with `slots`, which `from`'s let go of. Until it lets go of the area itself, it is
     /// known what it has there.
+    ///
+    /// Not with a social space's cast: the next one's game makes all of it as it is granted the area, whatever it was told to carry
+    /// on with, and every vendor stood there twice. So the old one goes first, for everybody.
     fn hand_on(&mut self, area: usize, from: usize, heir: usize, slots: &EntitySlotMask) {
         self.abandon(from, heir, slots);
-        self.kept.entry((area, heir)).or_default().union_with(slots);
+        if from == heir || !self.cast {
+            self.kept.entry((area, heir)).or_default().union_with(slots);
+        }
     }
 
     /// `area` passes from `from`, who is out of it, to `heir`.
@@ -290,6 +297,9 @@ impl SlotLedger {
     /// udt 25: `from` left `slots` behind and `heir` carries on with them; the leaver itself where nobody else is.
     pub fn abandon(&mut self, from: usize, heir: usize, slots: &EntitySlotMask) {
         if from != heir {
+            if self.cast {
+                return self.purge(slots);
+            }
             self.give_back(from, slots);
         }
         self.claim(heir, slots);
@@ -336,6 +346,28 @@ mod tests {
             m.set(i);
         }
         m
+    }
+
+    #[test]
+    fn a_cast_is_made_anew_by_the_next_one_and_the_old_one_goes_first() {
+        let now = Instant::now();
+        let mut l = SlotLedger { cast: true, ..Default::default() };
+        let (_, a) = l.join(0, 0..50);
+        l.join(1, 50..100);
+        l.join(2, 100..150);
+        // The one who ran the area walks out of it, and the other one is in it.
+        l.let_go(0, 3, &a, LetsGo::Leaving, now);
+        l.pass(3, 0, 1, now);
+        for member in 0..3 {
+            assert!(matches!(&l.take(member)[..], [SlotOrder::Purge { slots, .. }] if *slots == a), "for everybody: {member}");
+        }
+        // What he left behind beyond that (udt 25) too.
+        l.abandon(0, 1, &set([101]));
+        assert!(matches!(&l.take(1)[..], [SlotOrder::Purge { .. }]) && l.kept.is_empty());
+        // Nobody else there: it is his own.
+        let (_, a) = l.join(0, 0..50);
+        l.let_go(0, 3, &a, LetsGo::Away, now);
+        assert!(matches!(&l.take(0)[..], [SlotOrder::Claim { slots, .. }] if *slots == a));
     }
 
     #[test]

@@ -882,7 +882,7 @@ impl GroupLink {
 
     /// Whether the instance is a social space: nothing of a player who leaves it stays.
     pub fn set_social(&self, on: bool) {
-        self.with_group(|g, _| g.social = on);
+        self.with_group(|g, _| (g.social, g.slots.cast) = (on, on));
     }
 
     pub fn hands_over(&self) -> bool {
