@@ -607,9 +607,10 @@ impl TakeOver {
             self.file(&me, &copy);
         }
         let (program, args) = self.cfg.serve.split_first().context("this PC can't host")?;
+        let mut log = std::fs::File::create(self.cfg.dir.join("servers.log"))?; // why they did not start
         let mut cmd = tokio::process::Command::new(program);
         cmd.args(args).env("D1_TAKEOVER_STORE", &store).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped())
-            .stderr(std::fs::File::create(self.cfg.dir.join("servers.log"))?);   // why they did not start
+            .stderr(log.try_clone()?);
         for k in ["D1_RELAY_KEY", "D1_RELAY_URL"] {
             cmd.env_remove(k);
         }
@@ -634,6 +635,7 @@ impl TakeOver {
                 ensure!(t.lab.is_loopback() && t.loopback.is_loopback(), "not this PC's own addresses");
                 break t;
             }
+            let _ = std::io::Write::write_all(&mut log, format!("{text}\n").as_bytes());
         };
         let keys = self.cfg.dir.join("keys.json");
         write_private(&keys, br#"{"keys":[]}"#)?;

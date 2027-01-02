@@ -98,9 +98,9 @@ def windows_install():
     csc = Path(os.environ["SystemRoot"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
     subprocess.run([csc, "/nologo", f"/out:{DIR / 's.exe'}", DIR / "s.cs"], check=True)
     for name in ("shadnet-server", "d1-responder", "d1-activity-host"):
-        (pc.bin / f"{name}.exe").write_bytes((DIR / "s.exe").read_bytes() + knob_names())
+        (pc.bin / f"{name}.exe").write_bytes((DIR / "s.exe").read_bytes() + knob_names() + b" D1_STORE_IMPORT ")
     with open(pc.emu / "shadPS4.exe", "ab") as f:
-        f.write(b" D1_NET_CONTAINED D1_NET_HOSTS D1_NET_MOVED_PORTS ")
+        f.write(b" D1_NET_CONTAINED D1_NET_HOSTS D1_NET_MOVED_PORTS D1_NET_SELF ")
     words = [shutil.which("pwsh"), "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(REPO / "tools/launcher/Start-D1Session.ps1"), "-Session", "orbit", "-Name", "take-over"]
     return words, pc.env(LOCALAPPDATA=str(DIR / "pc/local"), TAKE_OVER_DOING=str(DIR / "doing"))
 
@@ -188,7 +188,7 @@ def until(what, ok, most=240 if WINDOWS else 90):
             for p in players:
                 print(f"--- {p.name}: on {p.on}\n" + "\n".join(p.log.read_text(errors="replace").splitlines()[-25:]))
             for f in sorted(DIR.glob("*/take/servers.log")) + sorted((DIR / "pc").glob("**/full-game/*/**/*.log")) + sorted((DIR / "pc").glob("**/receipt.json")):
-                print(f"--- {f.name}\n" + f.read_text(errors="replace")[-3000:])
+                print(f"--- {f.name}\n" + f.read_text(errors="replace")[-6000:])
             sys.exit(f"FAILED: {what}")
         time.sleep(0.1)
     say("OK " + what)
