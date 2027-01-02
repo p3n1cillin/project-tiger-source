@@ -515,7 +515,7 @@ class LauncherTerms(unittest.TestCase):
         start = self.main[self.main.index("void start(d1l::Session s, int activity = 0) {"):]
         ask = start[:start.index("beginChecks(s)")]
         self.assertIn("if (termsUndecided()) {", ask)
-        self.assertIn("app.playAfterTerms = {true, s, activity, app.testRequested, app.togetherRequested};", ask)
+        self.assertIn("app.playAfterTerms = {true, s, activity, app.testRequested, app.togetherRequested, app.moddedRequested};", ask)
         self.assertIn("app.termsGate = true;", ask)
         self.assertIn("start(go.session, go.activity);", self.main)                            # either answer lets that Play go ahead
         self.assertIn("termsDeclined(", header)

@@ -51,7 +51,7 @@ class Contract(unittest.TestCase):
         got = {
             "InitState": json.loads(B.init_message("1.2.3", "Tester release 1.2.3", True, "hosted"))["payload"],
             "UpdateState": json.loads(B.update_message("updating", "download", 5, 10, "1.2.4"))["payload"],
-            "InfoState": json.loads(B.info_message("a", "b", "c", "d", True, 1, "Setup", "Setup needed", "Find the game", "hint", "why", [1]))["payload"],
+            "InfoState": json.loads(B.info_message("a", "b", "c", "d", True, 1, "Setup", "Setup needed", "Find the game", "hint", "test", "why", [1]))["payload"],
         }
         for name, payload in got.items():
             self.assertEqual(set(payload), ts_fields(name), name)
@@ -76,7 +76,8 @@ class Contract(unittest.TestCase):
         self.assertEqual(set(friends), ts_fields("FriendsUpdate"))
 
     def test_the_ts_enums_are_the_ones_the_host_accepts(self):
-        for ts, py in (("PlayMode", B.MODES), ("TestSession", B.SESSIONS), ("FriendsOp", B.FRIEND_OPS), ("ClanOp", B.CLAN_OPS)):
+        self.assertEqual(tuple(re.findall(r'"([^"]+)"', re.search(r"PLAY_MODES = \[(.*?)\]", TS).group(1))), B.MODES)
+        for ts, py in (("TestSession", B.SESSIONS), ("FriendsOp", B.FRIEND_OPS), ("ClanOp", B.CLAN_OPS)):
             self.assertEqual(set(re.findall(r'"([^"]+)"', re.search(rf"export type {ts} = (.*);", TS).group(1))), set(py), ts)
         self.assertEqual(set(re.findall(r'"([^"]+)"', re.search(r'target: ("discord".*?)\}', TS).group(1))), set(B.EXTERNAL))
 
