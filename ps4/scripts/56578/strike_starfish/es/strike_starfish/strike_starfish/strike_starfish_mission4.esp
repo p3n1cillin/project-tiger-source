@@ -7,12 +7,14 @@
 
 strike_starfish_goto_nav obj_s1_phase03_m1
 encounter_handle enc_ship_starfish
+encounter_handle enc_refinery_starfish
 
 script init(): pass
 
 script complete(): pass
 
 script main():
+    enc_refinery_starfish.place_exit_trash()
     obj_s1_phase03_m1.announce()
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(obj_s1_phase03_m1.reached() or enc_ship_starfish.entered())

@@ -4,7 +4,7 @@
 // Objects a step is about, or that stand in an encounter as a hazard, in the Rise of Iron worlds that have no recording of the
 // original (recorded.mjs does the worlds that have one). The rows and their bundle are from the content export; which step they
 // are placed in is ours. Every generator calls applyObjects() after applyRecorded(); running it again changes nothing.
-// Never placed: blockers and doors (nothing would remove them), turrets (they need their own power logic), what belongs to an
+// Never placed: blockers and doors nothing would remove, turrets (they need their own power logic), what belongs to an
 // enemy variant that is not written, and what the rows name for an enemy side (the Hive's bone traps and pheromone clouds)
 // without tying it to the enemies a step places. FAMILY and LEFT_OUT are walked by test/area_objects.test.mjs.
 
@@ -23,14 +23,18 @@ const num = (prefix, list, leaf) => list.map((n) => `${prefix}${n}${leaf}`);
 const CLOUD = ".o_siva_tendril_cloud";
 
 // world, phase number, encounter file, rows. after: the line of the phase's main() the objects are made behind (else first).
+// one: of each of these families a single index is made, picked by chance (the int beside it holds it); [index, index] narrows the pick.
 // end: rows whose destruction also ends the step, and the step's waits that take it. The step's own fights still end it.
 export const SITES = [
   {
     world: "strike_oath", phase: 2, enc: "enc_oath_bunker",
-    rows: [...["a", "b", "c"].map((c) => `nanite_colony_${c}[]${CLOUD}`), "oath_bunker_tripwire[]"],
+    rows: ["a", "b", "c"].map((c) => `nanite_colony_${c}[]${CLOUD}`), one: { a: [0, 1, 2], b: [0, 1, 2], c: [0, 1, 2] },
     end: { rows: ["a", "b", "c"].map((c) => `nanite_colony_${c}[]${CLOUD}`), waits: ["outside_cleared()", "inside_cleared()"] },
   },
-  { world: "strike_oath", phase: 5, enc: "enc_oath_silo", rows: ["d", "e", "f"].map((c) => `nanite_colony_${c}[]${CLOUD}`) },
+  {
+    world: "strike_oath", phase: 5, enc: "enc_oath_silo", rows: ["d", "e", "f"].map((c) => `nanite_colony_${c}[]${CLOUD}`),
+    one: { d: [0, 1, 2], e: [0, 1, 2], f: [0, 2] }, // no place was found in the map for f's second row
+  },
   {
     world: "strike_starfish", phase: 2, enc: "enc_refinery_starfish",
     rows: ["o_fallen_tripwire[]", "o_fallen_tripwire_behavior[]", `o_siva_cloud_train[]${CLOUD}`],
@@ -72,10 +76,10 @@ const PHEROMONE = [/pheromone_cloud/, "pheromone clouds: the Hive's (the rows of
 export const LEFT_OUT = {
   ambient_cosmo_plaguelands: [[/^pf_infestation_public_vip_manager\..*o_siva_(tendril_)?cloud$/, "the infestation event's clouds on its stalks: nothing says when one comes or goes"]],
   arena_angelfish: [[/^bm_(left|right)_\d+\.o_mine$/, "blight mines of the Hive's bosses: nothing says when they come or what takes them away"]],
-  strike_oath: [BONE, PHEROMONE],
+  strike_oath: [BONE, PHEROMONE, [/^oath_bunker_tripwire/, "tripwires across the door from the mid-boss to the silo: a tester says that door is not mined"]],
   strike_starfish: [
     BONE,
-    [/laserweb/, "laser webs: no row switches one off, and whether a web can be passed is not known"],
+    [/^o_laserweb_(pusher01|(nutblock|behavior)02)/, "the middle laser web's blocks and the pusher: this version has no web there"],
     [/tripwire_nutblock/, "blockers beside the tripwires: nothing would remove them"],
   ],
   strike_turtle_dlc03: [BONE],
@@ -99,7 +103,7 @@ export const LEFT_OUT = {
 // what else stays out, for the READMEs of the worlds written here
 const OTHER = {
   strike_oath: "The punisher, the blocker and the doors, the three seraph turrets, the ammo drops.",
-  strike_starfish: "The nut blockers and pushers, the Hive objects, the turrets, the doors, the ammo drops.",
+  strike_starfish: "The Hive objects, the turrets, the doors, the ammo drops.",
   mission_beagle: "The rocketyard's Hive attack object.",
   mission_hound: "The shield barriers, the anti-air turrets and their guns, the ammo drops.",
   mission_word: "The seraph turrets, the container doors.",
@@ -143,14 +147,22 @@ function declareRow(text, top, world, pattern, rows) {
 
 const goneName = (phase) => `targets_gone_${phase}`;
 
+// the rows a site makes, as its script names them: a family of `one` by its picked index
+export const placed = (rows, site, p) => {
+  const key = Object.keys(site.one ?? {}).find((k) => p.startsWith(`nanite_colony_${k}[`));
+  return key ? [p.replace("[]", `[at_${key}]`)] : expand(rows, p);
+};
+const pick = (key, [first, ...more]) => `    at_${key} = mathlib.random_int_inclusive(${first}, ${more.length})${more[0] - first > 1 ? ` * ${more[0]}` : ""}`;
+
 function applySite(top, site, rows) {
-  const { world, phase, enc, after, end } = site;
-  const names = site.rows.flatMap((p) => expand(rows, p));
+  const { world, phase, enc, after, end, one } = site;
+  const names = site.rows.flatMap((p) => placed(rows, site, p));
   edit(path.join(top, world, `${enc}.es`), (text) => {
     for (const pattern of site.rows) text = declareRow(text, top, world, pattern, rows);
-    text = method(text, `place_area_${phase}`, names.map((n) => `    ${n}.create()`), COMMENT);
+    text = method(text, `place_area_${phase}`, [...Object.entries(one ?? {}).map(([k, list]) => pick(k, list)), ...names.map((n) => `    ${n}.create()`)], COMMENT);
+    for (const k of Object.keys(one ?? {})) text = declare(text, `int at_${k} = 0`, `at_${k}`);
     if (!end) return text;
-    const gone = end.rows.flatMap((p) => expand(rows, p)).flatMap((n) => [`    if ${n}.is_alive():`, "        return false"]);
+    const gone = end.rows.flatMap((p) => placed(rows, site, p)).flatMap((n) => [`    if ${n}.is_alive():`, "        return false"]);
     return method(text, goneName(phase), [...gone, "    return true"], "# objects of the area: all reported destroyed by the client");
   });
   const root = readFileSync(path.join(top, `${world}.es`), "utf8").replace(/\r\n/g, "\n");
@@ -175,7 +187,7 @@ function note(out, world, sites, rows, own) {
   const file = path.join(out, world, "README.md");
   if (!existsSync(file)) return;
   edit(file, (text) => {
-    const lines = sites.map((s) => `- phase ${s.phase}: ${s.rows.map((p) => `\`${p}\` (${expand(rows(s), p).length})`).join(", ")}${s.end ? `; the step also ends when the client reports all of \`${s.end.rows.join("`, `")}\` destroyed (where the client's object reports are read, today only in the raids, so not here)` : ""}`);
+    const lines = sites.map((s) => `- phase ${s.phase}: ${s.rows.map((p) => `\`${p}\` (${s.one ? "one of " : ""}${expand(rows(s), p).length})`).join(", ")}${s.end ? `; the step also ends when the client reports all of \`${s.end.rows.join("`, `")}\` destroyed (where the client's object reports are read, today only in the raids, so not here)` : ""}`);
     const out_ = (LEFT_OUT[world] ?? []).map(([re, why]) => `- ${why} (${own.filter((n) => re.test(n)).length} rows)`);
     const left = [...out_, ...(OTHER[world] ? [`- ${OTHER[world]}`] : [])];
     const block = `${README_HEAD}\n\nWritten by \`tools/script-host/tools/strike-gen/objects.mjs\`. This replaces anything above that calls these rows not written. The\nrows are the content's; that they are made and in which step is ours. Offline only: whether they appear, and whether the client\nreports a destroyed one, has not been seen in the game.\n\n${lines.join("\n")}${left.length ? `\n\nLeft out:\n\n${left.join("\n")}` : ""}\n`;

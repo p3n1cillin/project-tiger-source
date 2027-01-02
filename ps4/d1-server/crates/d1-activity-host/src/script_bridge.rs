@@ -13377,6 +13377,27 @@ pub(crate) mod tests {
     }
 
 
+    /// A tester, 2 Jan: for those who joined after the lasers of a room had been switched off they stood. Whoever joins is told what is so
+    /// now: gone objects as gone, under the number that took them away.
+    #[test]
+    fn a_joiner_is_told_which_objects_are_gone() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut rig = WipeRig::new(&shared, true);
+        let object = |index, state| SidecarMsg::Rows { changes: vec![change("object", index, 4, state)] };
+        rig.b.apply(object(20, serde_json::json!({"incarnation": 1, "present": true})), rig.t);
+        rig.b.apply(object(21, serde_json::json!({"incarnation": 1, "present": true})), rig.t);
+        rig.step(1.0, &shared);
+        rig.b.apply(object(20, serde_json::json!({"incarnation": 2, "present": false})), rig.t);
+        rig.step(1.0, &shared);
+        let before = shared.lock().unwrap().frames.len();
+        rig.b.on_client_message(&join(7), 165, HOST, rig.t);
+        rig.step(1.0, &shared);
+        let s = shared.lock().unwrap();
+        let full = s.frames[before..].iter().find(|f| f.full && f.init).expect("a full list for the joiner");
+        let told = |index| full.entries.iter().find(|(k, _)| k.kind == 4 && k.index == index).and_then(|(_, r)| r.a.clone()).map(|(_, i)| (le(&i, 0), i[8]));
+        assert_eq!([20, 21].map(told), [Some((2, 0)), Some((1, 1))]);
+    }
+
     // ── D1_SANDBOX (#1150) ──
 
     #[test]

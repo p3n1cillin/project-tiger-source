@@ -48,7 +48,8 @@ export class DoorOpens {
   // After the scripts' tick, so the step's objects are placed; from the step's second tick on, so the host knows the step.
   tick() {
     this.waiting = this.waiting.filter(({ row, from, seen }) => {
-      const done = row.keys.filter((k) => this.done(k, seen)).length === row.keys.length;
+      // of a family only some may be made (one of three places, say): the ones never there are not waited for
+      const done = row.keys.filter((k) => !this.done(k, seen) && seen.has(k)).length === 0 && seen.size > 0;
       if (this.runtime.now === from || (this.runtime.now < from + row.within && !(row.keys.length && done))) return true;
       for (const door of row.doors) {
         const target = { bundle: row.bundle, typeId: DOOR_TYPE, typeIndex: door.typeIndex };

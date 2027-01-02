@@ -118,11 +118,12 @@ describe("Sepiks Perfected: the door from the blast furnace to the ship", { skip
     const s = await open("strike_starfish", 4, 0xe7a4c0c5);
     const at = () => s.door.at(-1);
     assert.equal(at().device?.position, 0, "shut");
-    for (let i = 0; i < 6 && !s.here().includes("sq_tank"); i++) for (const n of s.here()) s.kill(n);
-    assert.ok(s.here().includes("sq_tank"), "the tank comes last");
+    assert.ok(s.here().includes("sq_tank") && s.here().includes("sq_fallen_left01"), "the walker is out with the first Fallen");
+    s.stand("sq_tank");
+    const others = () => s.here().filter((x) => x !== "sq_tank");
+    for (let i = 0; i < 6 && others().length; i++) for (const n of others()) s.kill(n);
     assert.equal(at().device.position, 0, "still shut");
-    for (const n of s.here().filter((x) => x !== "sq_tank")) s.kill(n);
-    s.fall("sq_tank__tank", "sq_tank");
+    s.kill("sq_tank");
     s.wait(10);
     assert.equal(at().device.position, 1, "open");
     assert.ok(s.door.every((d) => d.present), "never taken away");

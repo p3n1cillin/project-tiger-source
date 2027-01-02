@@ -3,7 +3,7 @@
 #
 # Doors no script orders, and when src/door_opens.mjs opens them. The rows are the content's; the step and the condition are ours,
 # read from the names and the places of the rows. A door here has no order in a script.
-# phase: opens as this phase starts. after: not before all these objects are destroyed or used ([] = every index), or, as either
+# phase: opens as this phase starts. after: not before all these objects are destroyed or used ([] = every index that was made), or, as either
 # may go unreported, `within` seconds after the phase's start.
 # world	bundle	doors (typeIndex:name)	phase	after	within
 strike_oath	f71dac2a	69:d_bunker_door_outer	phase_hubbunker	nanite_colony_a[].o_siva_tendril_cloud	240
@@ -13,7 +13,6 @@ strike_oath	fa12681a	101:d_door_bravo_1,102:d_door_bravo_2,103:d_door_bravo_3,10
 strike_oath	fa12681a	107:d_door_omega_1,108:d_door_omega_2,109:d_door_omega_3,110:d_door_omega_4,111:d_final_panel	phase_hubsilo	nanite_colony_f[].o_siva_tendril_cloud	720
 strike_starfish	b7d71df3	234:d_refinery_door	phase01	-	-
 strike_starfish	b7d71df3	235:d_refinery_backdoor	phase03	-	-
-strike_starfish	af096108	26:phase05.dm_cosmo_strike01_hangar_door01	phase06	-	-
 strike_lobster	f9e63eee	42:d_vex_door_digsite	ruins_phase	-	-
 mission_mutt	de5cc722	0:thunderdome_door_device	mission_mutt_fortress_goto_phase	-	-
 mission_mutt	eff29b22	89:elevator_control_doors_device	mission_mutt_tomb_enter_elevator_phase	-	-

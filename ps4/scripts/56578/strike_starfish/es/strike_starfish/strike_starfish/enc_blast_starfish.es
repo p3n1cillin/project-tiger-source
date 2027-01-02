@@ -354,6 +354,12 @@ def begin_blast():
     sc_blast.wake()
 
 script sc_blast():
+    # the walker is out at once (a tester; The Devils' Lair's is, in its recording)
+    sc_fly_sq_dropship_tank.wake()
+    sq_tank.set_objective(obj_tank)
+    sq_tank.set_task("tank")
+    carry_mark(sq_tank)
+    sq_tank.place()
     sq_fallen_left01.set_objective(obj_ground)
     sq_fallen_left01.set_task("left01")
     carry_mark(sq_fallen_left01)
@@ -413,12 +419,6 @@ script sc_blast():
     carry_mark(sq_fallen_anticheese01)
     sq_fallen_anticheese01.place()
     sleep_until(squads_dead([sq_fallen_shanks01, sq_fallen_shanks02, sq_fallen_anticheese01, sq_dropship_turret], []) or squads_low([sq_fallen_shanks01, sq_fallen_shanks02, sq_fallen_anticheese01, sq_dropship_turret], [], 2))
-    sc_fly_sq_dropship_tank.wake()
-    sq_tank.set_objective(obj_tank)
-    sq_tank.set_task("tank")
-    carry_mark(sq_tank)
-    sq_tank.place()
-    wait_fall(sq_tank__tank)
     sleep_until(squads_dead([sq_dropship_tank, sq_tank], []))
     blast_done = true
 

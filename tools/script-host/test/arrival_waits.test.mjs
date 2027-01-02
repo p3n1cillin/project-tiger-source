@@ -123,7 +123,7 @@ const LEFT = [
     quest_screw_dlc01: "1 pf_goto_temple",
     raid_promise: "9 pt_boss_start",
     strike_kingpin: "5 pf_obj_goto_reactor, 6 pf_obj_goto_boss",
-    strike_oath: "4 pm_silo, 5 pt_oath_locked_boss",
+    strike_oath: "5 pt_oath_locked_boss",
     strike_pandora: "5 pf_goto_cell, 6 pt_enter_bosspit",
     strike_reliquary: "4 goto_mind_a",
     venus_raid_1: "7 enc_raid_blocks.at_the_edge(), 8 pm_chasm_end",
@@ -395,7 +395,7 @@ describe("The Wretched Eye's bridge", { skip: skip || (!findBullshcript() && "no
 });
 
 // The spot is the way into the room the phase plays in, so being in the room is having passed it.
-const OWN_AREA = new Set(["strike_oyster 2 pt_to_moonthrone+bundle_cc212d95.ketch_reached()", "strike_vampire 2 pt_to_moonthrone+bundle_b4046ff3.ketch_reached()"]);
+const OWN_AREA = new Set(["strike_oath 4 pm_silo", "strike_oyster 2 pt_to_moonthrone+bundle_cc212d95.ketch_reached()", "strike_vampire 2 pt_to_moonthrone+bundle_b4046ff3.ketch_reached()"]);
 
 describe("a party already past a spot is not held by it", { skip }, () => {
   it("every spot wait also takes a later area's arrival, or is listed with why not", () => {
@@ -462,6 +462,28 @@ describe("a party already past a spot is not held by it", { skip }, () => {
     send({ type: "hard_wipe" });
     assert.equal(session.areas.size, 0);
     assert.equal(session.passed.size, 0);
+  });
+
+  // A server log of 1 Jan: a party walked into the silo, its monitor never reported, and the silo stayed empty.
+  it("fills The Wretched Eye's silo for a party that is in it, without its monitor", { skip: !findBullshcript() && "no built BullShcript checkout" }, async () => {
+    const bs = await loadBullshcript();
+    const file = bundlesPathFor("strike_oath");
+    const bundles = readBundlesFile(file);
+    const { slices } = JSON.parse(readFileSync(file, "utf8"));
+    const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, "strike_oath")), bundles);
+    const session = await ActivitySession.create({ activity: "strike_oath", bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex: 3, scripts });
+    const phases = [];
+    const send = (msg) => phases.push(...session.handle(msg).filter((m) => m.type === "phase").map((m) => m.name));
+    const at = (set) => send({ type: "active_bundles", bundles: slices.find((s) => s.slice_set === set).bundles });
+    const run = (seconds) => { for (let i = 0; i < seconds * 10; i++) send({ type: "tick", now: session.ticks + 1 }); };
+    at(32);
+    send({ type: "start" });
+    send({ type: "player_spawned", key: "0" });
+    run(60);
+    assert.ok(!phases.includes("phase_hubsilo"), `still in the bunker: ${phases}`);
+    at(128);
+    run(5);
+    assert.ok(phases.includes("phase_hubsilo"), `${phases}`);
   });
 
   it("moves A Rising Tide on for a party already past the spot, and not in the area the spot lies in", { skip: !findBullshcript() && "no built BullShcript checkout" }, async () => {

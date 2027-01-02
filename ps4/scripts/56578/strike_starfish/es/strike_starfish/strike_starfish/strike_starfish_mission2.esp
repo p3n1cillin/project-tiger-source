@@ -27,6 +27,7 @@ script complete(): pass
 
 script main():
     enc_refinery_starfish.place_area_2()
+    enc_refinery_starfish.raise_webs()
     obj_s1_phase01_m1.announce()
     pt_wake_trash01.reset()
     sleep_until(pt_wake_trash01.is_triggered())

@@ -7,8 +7,8 @@
 # (slice set 32). The Fallen outside the bunker, inside it and in its left and right halls (with a
 # melee squad and two snipers), the captain mid-boss with his adds, and the Hive set of all of
 # these (the _b squads, a wizard mid-boss and boomers), which is not written. Authored from the
-# row names; the order, and which halls come after which, are ours. The nanite colonies and
-# tripwires are made by objects.mjs. Not written: the bone traps, the three seraph turrets, the
+# row names; the order, and which halls come after which, are ours. The nanite colonies
+# are made by objects.mjs. Not written: the bone traps, the three seraph turrets, the
 # doors (devices) and their monitors except the inner door's, the punisher and the blocker, the
 # ammo drops, the AI objectives and squad groups (the rows list no children).
 
@@ -16,6 +16,9 @@
 bool outside_done = false
 bool inside_done = false
 bool midboss_done = false
+int at_a = 0
+int at_b = 0
+int at_c = 0
 trigger_volume tv_inleft_ambush
 player_trigger pt_inleft_ambush bind(tv_inleft_ambush)
 trigger_volume tv_inright_ambush
@@ -70,7 +73,6 @@ strike_oath_squadwait cw_21
 static_array<strike_oath_area_o_siva_tendril_cloud, 3> nanite_colony_a
 static_array<strike_oath_area_o_siva_tendril_cloud, 3> nanite_colony_b
 static_array<strike_oath_area_o_siva_tendril_cloud, 3> nanite_colony_c
-static_array<object, 10> oath_bunker_tripwire
 
 def arm_squad(sq):
     pass
@@ -474,45 +476,21 @@ def passed():
     return sq_oath_outside.area_passed()
 
 # objects of the area: the rows are the content's, the step they are placed in is ours
+# one place of each colony's three, picked by chance (ours): a tester knows one colony a side, and two of b's places are the same spot
 def place_area_2():
-    nanite_colony_a[0].o_siva_tendril_cloud.create()
-    nanite_colony_a[1].o_siva_tendril_cloud.create()
-    nanite_colony_a[2].o_siva_tendril_cloud.create()
-    nanite_colony_b[0].o_siva_tendril_cloud.create()
-    nanite_colony_b[1].o_siva_tendril_cloud.create()
-    nanite_colony_b[2].o_siva_tendril_cloud.create()
-    nanite_colony_c[0].o_siva_tendril_cloud.create()
-    nanite_colony_c[1].o_siva_tendril_cloud.create()
-    nanite_colony_c[2].o_siva_tendril_cloud.create()
-    oath_bunker_tripwire[0].create()
-    oath_bunker_tripwire[1].create()
-    oath_bunker_tripwire[2].create()
-    oath_bunker_tripwire[3].create()
-    oath_bunker_tripwire[4].create()
-    oath_bunker_tripwire[5].create()
-    oath_bunker_tripwire[6].create()
-    oath_bunker_tripwire[7].create()
-    oath_bunker_tripwire[8].create()
-    oath_bunker_tripwire[9].create()
+    at_a = mathlib.random_int_inclusive(0, 2)
+    nanite_colony_a[at_a].o_siva_tendril_cloud.create()
+    at_b = mathlib.random_int_inclusive(0, 2)
+    nanite_colony_b[at_b].o_siva_tendril_cloud.create()
+    at_c = mathlib.random_int_inclusive(0, 2)
+    nanite_colony_c[at_c].o_siva_tendril_cloud.create()
 
 # objects of the area: all reported destroyed by the client
 def targets_gone_2():
-    if nanite_colony_a[0].o_siva_tendril_cloud.is_alive():
+    if nanite_colony_a[at_a].o_siva_tendril_cloud.is_alive():
         return false
-    if nanite_colony_a[1].o_siva_tendril_cloud.is_alive():
+    if nanite_colony_b[at_b].o_siva_tendril_cloud.is_alive():
         return false
-    if nanite_colony_a[2].o_siva_tendril_cloud.is_alive():
-        return false
-    if nanite_colony_b[0].o_siva_tendril_cloud.is_alive():
-        return false
-    if nanite_colony_b[1].o_siva_tendril_cloud.is_alive():
-        return false
-    if nanite_colony_b[2].o_siva_tendril_cloud.is_alive():
-        return false
-    if nanite_colony_c[0].o_siva_tendril_cloud.is_alive():
-        return false
-    if nanite_colony_c[1].o_siva_tendril_cloud.is_alive():
-        return false
-    if nanite_colony_c[2].o_siva_tendril_cloud.is_alive():
+    if nanite_colony_c[at_c].o_siva_tendril_cloud.is_alive():
         return false
     return true

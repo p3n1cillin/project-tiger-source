@@ -4,12 +4,13 @@
 # es\strike_starfish\strike_starfish\strike_starfish_mission6.esp
 #
 # Phase 6, phase05: the ship. Two objectives: go to the ship's volume (m1) and then kill the
-# guards at the hangar door (m2: the ship's Fallen, the sweeper and the anti-cheese squads). The
-# hangar door itself (a device) and the dialogue trigger (pt_play_s01_x120) are not written.
+# guards behind the hangar door (m2: the ship's Fallen). The door opens as the party reaches the
+# volume in front of it. The dialogue trigger (pt_play_s01_x120) is not used.
 
 strike_starfish_goto_nav obj_s1_phase05_m1
 strike_starfish_objective obj_s1_phase05_m2
 nav_point ap_kill_guards01
+device dm_cosmo_strike01_hangar_door01
 encounter_handle enc_ship_starfish
 
 script init(): pass
@@ -20,6 +21,7 @@ script main():
     enc_ship_starfish.place_area_6()
     obj_s1_phase05_m1.announce()
     sleep_until(obj_s1_phase05_m1.reached())
+    dm_cosmo_strike01_hangar_door01.set_device_position(1)  # as the party comes to it: The Devils' Lair's recording
     obj_s1_phase05_m1.finish()
     obj_s1_phase05_m2.announce()
     obj_s1_phase05_m2._player_objective.nav_point_activate(ap_kill_guards01)  # waypoint: by analogy (ours)

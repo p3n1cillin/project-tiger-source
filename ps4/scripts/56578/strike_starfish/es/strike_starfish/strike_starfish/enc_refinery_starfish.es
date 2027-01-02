@@ -12,7 +12,8 @@
 # which squads belong to which phase, are ours (the number in a name is the round). Written: the
 # Ghost scan console (sp_placement_array) and its cage objects, and a task of the bundle's AI
 # objectives for each squad (lair_orders.mjs: which squad takes which is ours). The tripwires and
-# tendril clouds are made by objects.mjs. Not written: the laser webs, the bone traps, the Hive
+# tendril clouds are made by objects.mjs. Two laser webs close the way out until the rounds are
+# over. Not written: the middle web's blocks (this version has no web there), the bone traps, the Hive
 # objects, the six seraph turrets, the doors (devices), the ammo drops and the squad groups (the
 # rows list no children).
 
@@ -21,6 +22,16 @@ bool trash_done = false
 bool playfight_done = false
 bool objective_done = false
 squad_member sq_objective_fallen03c__captain_major
+static_array<object, 4> o_fallen_laserweb1
+static_array<object, 4> o_fallen_laserweb2
+object o_laserweb_nutblock0101
+object o_laserweb_nutblock0102
+object o_laserweb_behavior0101
+object o_laserweb_behavior0102
+object o_laserweb_nutblock0301
+object o_laserweb_nutblock0302
+object o_laserweb_behavior0301
+object o_laserweb_behavior0302
 squad sq_trash01_hive01
 squad sq_trash01_hive02
 squad sq_trash01_hive03
@@ -577,6 +588,14 @@ script sc_trash():
     carry_mark(sq_trash01_fallen01)
     sq_trash01_fallen01.place()
     sleep_until(squads_dead([sq_trash01_hive01, sq_trash01_hive02, sq_trash01_hive03, sq_trash01_fallen01], []))
+    trash_done = true
+
+def trash_cleared():
+    return trash_done
+
+# They stand in the corridor behind the laser webs: placed once the webs are gone and waited for by nothing, as in the recording of
+# The Devils' Lair (the same room).
+def place_exit_trash():
     sq_trash02_fallen01.set_objective(obj_refinery_trash)
     sq_trash02_fallen01.set_task("0x86F5772D")
     carry_mark(sq_trash02_fallen01)
@@ -589,11 +608,6 @@ script sc_trash():
     sq_trash02_fallen03.set_task("0xC8966C10")
     carry_mark(sq_trash02_fallen03)
     sq_trash02_fallen03.place()
-    sleep_until(squads_dead([sq_trash02_fallen01, sq_trash02_fallen02, sq_trash02_fallen03], []))
-    trash_done = true
-
-def trash_cleared():
-    return trash_done
 
 def begin_playfight():
     sc_playfight.wake()
@@ -647,6 +661,14 @@ script sc_objective():
     carry_mark(sq_objective_fallen01e)
     sq_objective_fallen01e.place()
     sleep_until(squads_dead([sq_objective_fallen01a, sq_objective_fallen01b, sq_objective_fallen01c, sq_objective_fallen01d, sq_objective_fallen01e], []))
+    o_fallen_laserweb1[0].delete_object()
+    o_fallen_laserweb1[1].delete_object()
+    o_fallen_laserweb1[2].delete_object()
+    o_fallen_laserweb1[3].delete_object()
+    o_laserweb_nutblock0101.delete_object()
+    o_laserweb_nutblock0102.delete_object()
+    o_laserweb_behavior0101.delete_object()
+    o_laserweb_behavior0102.delete_object()
     sq_objective_fallen02a.set_objective(obj_refinery_objective)
     sq_objective_fallen02a.set_task("wave02a")
     carry_mark(sq_objective_fallen02a)
@@ -719,6 +741,14 @@ script sc_objective():
     carry_mark(sq_objective_suppressors05)
     sq_objective_suppressors05.place()
     sleep_until(squads_dead([sq_objective_hive01, sq_objective_hive02, sq_objective_hive03, sq_objective_hive04, sq_objective_suppressors01, sq_objective_suppressors02, sq_objective_suppressors03, sq_objective_suppressors04, sq_objective_suppressors05], []))
+    o_fallen_laserweb2[0].delete_object()
+    o_fallen_laserweb2[1].delete_object()
+    o_fallen_laserweb2[2].delete_object()
+    o_fallen_laserweb2[3].delete_object()
+    o_laserweb_nutblock0301.delete_object()
+    o_laserweb_nutblock0302.delete_object()
+    o_laserweb_behavior0301.delete_object()
+    o_laserweb_behavior0302.delete_object()
     objective_done = true
 
 def objective_cleared():
@@ -761,3 +791,23 @@ def place_area_2():
     o_siva_cloud_train[18].o_siva_tendril_cloud.create()
     o_siva_cloud_train[19].o_siva_tendril_cloud.create()
     o_siva_cloud_train[20].o_siva_tendril_cloud.create()
+
+# The laser webs across the way out of the refinery (ours, by analogy with the recording of The Devils' Lair, the same room): up from the
+# start, the first falls after the first round, the second with the last. Which blocks are whose is read from their places.
+def raise_webs():
+    o_fallen_laserweb1[0].create()
+    o_fallen_laserweb1[1].create()
+    o_fallen_laserweb1[2].create()
+    o_fallen_laserweb1[3].create()
+    o_laserweb_nutblock0101.create()
+    o_laserweb_nutblock0102.create()
+    o_laserweb_behavior0101.create()
+    o_laserweb_behavior0102.create()
+    o_fallen_laserweb2[0].create()
+    o_fallen_laserweb2[1].create()
+    o_fallen_laserweb2[2].create()
+    o_fallen_laserweb2[3].create()
+    o_laserweb_nutblock0301.create()
+    o_laserweb_nutblock0302.create()
+    o_laserweb_behavior0301.create()
+    o_laserweb_behavior0302.create()
