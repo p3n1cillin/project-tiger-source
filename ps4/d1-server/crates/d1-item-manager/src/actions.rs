@@ -450,9 +450,11 @@ impl State {
         }
         let prev = PathBuf::from(format!("{}.prev", path.display()));
         if std::fs::copy(&path, &prev).is_err() {
+            let _ = std::fs::remove_file(&tmp);
             return Ok((false, "the previous store could not be backed up".into()));
         }
         if std::fs::rename(&tmp, &path).is_err() {
+            let _ = std::fs::remove_file(&tmp);
             return Ok((false, "the player store could not be written".into()));
         }
         Ok((true, "written into the stored Guardian".into()))
