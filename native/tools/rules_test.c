@@ -115,6 +115,8 @@ int main(void) {
     assert(!strcmp(d1_mods_server(NULL, "this-pc"), "this-pc") && !strcmp(d1_mods_server("", "test-this-pc"), "this-pc"));
     assert(!strcmp(d1_mods_server(NULL, "test"), "test") && !strcmp(d1_mods_server(NULL, "modded"), "test"));
     assert(!strcmp(d1_mods_server(NULL, "modded-this-pc"), "this-pc"));
+    assert(d1_gives_items("test") && d1_gives_items("this-pc") && d1_gives_items("test-this-pc") && d1_gives_items("modded-this-pc"));
+    assert(!d1_gives_items(NULL) && !d1_gives_items("") && !d1_gives_items("ours") && !d1_gives_items("modded"));
     static const char* const ours[] = {NULL, "", "ours", "This PC", "test2"};
     for (unsigned i = 0; i < sizeof ours / sizeof *ours; i++) assert(!strcmp(d1_mods_server(NULL, ours[i]), "our"));
     assert(!strcmp(d1_mods_server("our", "this-pc"), "our") && !strcmp(d1_mods_server("test", NULL), "test"));
