@@ -9,8 +9,8 @@
 #   --servers   macOS builds (universal arm64 + x86_64 in the release) of d1-activity-host, d1-link, d1-oracle, d1-pkg, d1-relay, d1-responder, shadnet-server
 #   --emulator  folder holding the unpacked emulator zip (shadps4-d1-macos.zip): the x86_64 `shadps4` program and
 #               its Vulkan files (libvulkan*.dylib, *.json). It may sit in a sub-folder; it is found by name.
-#   --macos-src folder with d1-mac.sh, d1-profile.py, d1-self-to-elf.py, mission1.env, README.md, MACOS-RELEASE.md and
-#               Play-macOS.command (default: the folder this script is in). They replace the base's own macos/ files,
+#   --macos-src folder with d1-mac.sh, d1-profile.py, d1-self-to-elf.py, mission1.env, README.md, MACOS-RELEASE.md,
+#               app-start.sh and Play-macOS.command (default: the folder this script is in). They replace the base's own macos/ files,
 #               so an older base still gets the current runner.
 #   --ui-dist   the built launcher screen (tools/launcher/ui: npm ci && npm run build, its dist folder): the same React UI the Windows
 #               launcher shows. Required unless --allow-missing; it goes to macos/ui/.
@@ -24,7 +24,7 @@
 #   --node-x64, --node-arm64
 #               the official Node archives for both architectures, needed when the base carries the mission sandbox
 # Dropped from the base: Destiny.exe, bin/pwsh, bin/shadPS4, bin/servers/*.exe.
-# Added: bin/macos/ (shadps4 and its Vulkan files), bin/macos/servers/, Play-macOS.command, MACOS-RELEASE.md,
+# Added: bin/macos/ (shadps4 and its Vulkan files), bin/macos/servers/, Project Tiger.app, Play-macOS.command, MACOS-RELEASE.md,
 #        and the current macos/ runner files. RELEASE.txt gains a "macOS build" line (line 1 stays as it was).
 #        SHA256SUMS.txt is regenerated.
 # No game files, keys or credentials are ever copied: the script refuses if it finds any.
@@ -46,7 +46,7 @@ while [[ $# -gt 0 ]]; do
 done
 die() { echo "make-macos-release: $*" >&2; exit 1; }
 [[ -n "$base" ]] || die "--base is required"
-for f in d1-mac.sh d1-profile.py d1-self-to-elf.py mission1.env Play-macOS.command; do [[ -f "$msrc/$f" ]] || die "missing $msrc/$f"; done
+for f in d1-mac.sh d1-profile.py d1-self-to-elf.py mission1.env Play-macOS.command app-start.sh; do [[ -f "$msrc/$f" ]] || die "missing $msrc/$f"; done
 for f in d1-launcher.py d1_identity.py d1_ui_bridge.py d1-folders.sh; do [[ -f "$lsrc/$f" ]] || die "missing $lsrc/$f"; done
 [[ $allow -eq 1 || -f "$ui/index.html" ]] || die "--ui-dist <the built tools/launcher/ui dist folder> is required"
 need_bins=(d1-activity-host d1-link d1-oracle d1-pkg d1-relay d1-responder shadnet-server)
@@ -123,6 +123,31 @@ elif [[ $allow -eq 0 && -d "$dst/third-party/Blam-Network_tiger" ]]; then
 fi
 # the double-clickable starter sits at the top, beside RELEASE.txt
 install -m 755 "$msrc/Play-macOS.command" "$dst/Play-macOS.command"
+# and the app that opens it. It sits beside the package, not around it: the updater of every older install writes the paths of this zip.
+app="$dst/Project Tiger.app/Contents"
+mkdir -p "$app/MacOS" "$app/Resources"
+install -m 755 "$msrc/app-start.sh" "$app/MacOS/ProjectTiger"
+# an .icns file is a list of PNGs; ic09 is the 512 x 512 one
+python3 -I -c 'import struct, sys; png = open(sys.argv[1], "rb").read(); open(sys.argv[2], "wb").write(b"icns" + struct.pack(">I4sI", len(png) + 16, b"ic09", len(png) + 8) + png)' \
+    "$HERE/../branding/mark-512.png" "$app/Resources/icon.icns"
+# LSArchitecturePriority: without it macOS takes an app whose program is a script for an Intel one and asks for Rosetta
+cat > "$app/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleExecutable</key><string>ProjectTiger</string>
+    <key>CFBundleIconFile</key><string>icon</string>
+    <key>CFBundleIdentifier</key><string>com.d1reimagined.projecttiger</string>
+    <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+    <key>CFBundleName</key><string>Project Tiger</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>$ver</string>
+    <key>CFBundleVersion</key><string>$ver</string>
+    <key>LSArchitecturePriority</key><array><string>arm64</string><string>x86_64</string></array>
+</dict>
+</plist>
+PLIST
 # what this script adds must hold no tester key (the base's own test fixtures use obviously fake ones)
 if grep -rIlE 'd1t_[0-9A-HJKMNP-TV-Z]{32}' "$dst/macos" "$dst/Play-macOS.command" "$msrc/MACOS-RELEASE.md" 2>/dev/null; then die "a tester key is in the macOS files"; fi
 [[ -f "$msrc/MACOS-RELEASE.md" ]] && install -m 644 "$msrc/MACOS-RELEASE.md" "$dst/MACOS-RELEASE.md"

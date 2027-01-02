@@ -4,11 +4,13 @@
 
 The script needs bash, zip and unzip: the build test skips without them (the static checks always run)."""
 import os
+import plistlib
 import re
 import shutil
 import subprocess
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -36,7 +38,7 @@ def find_bash():
 class StaticTests(unittest.TestCase):
     def test_scripts_exist_and_parse(self):
         bash = find_bash()
-        for p in (MAKE, PLAY, MAC_SH):
+        for p in (MAKE, PLAY, MAC_SH, REPO / "macos" / "app-start.sh"):
             self.assertTrue(p.is_file(), p)
             self.assertNotIn(b"\r\n", p.read_bytes(), f"{p.name} must use LF")
             if bash:
@@ -153,7 +155,14 @@ class BuildTests(unittest.TestCase):
                 self.assertIn(top + n, names)
             for n in ("Destiny.exe", "bin/pwsh", "bin/servers/d1-relay.exe"):
                 self.assertNotIn(top + n, names)
-            self.assertTrue(all(n.startswith(top) for n in names))
+            with zipfile.ZipFile(out) as z:
+                self.assertTrue(all(n.startswith(top) for n in z.namelist()))
+                app = top + "Project Tiger.app/Contents/"
+                info = plistlib.loads(z.read(app + "Info.plist"))
+                self.assertEqual(info["CFBundleShortVersionString"], "9.9.9")
+                self.assertEqual(z.getinfo(app + "MacOS/" + info["CFBundleExecutable"]).external_attr >> 16 & 0o777, 0o755)
+                icon = z.read(app + "Resources/icon.icns")
+                self.assertEqual((icon[:4], int.from_bytes(icon[4:8], "big")), (b"icns", len(icon)))
 
     def test_full_build_checks_the_emulator_commit(self):
         with tempfile.TemporaryDirectory() as tmp:

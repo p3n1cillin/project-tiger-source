@@ -15,7 +15,7 @@ The original Destiny on PC, from your own copy. **This is an early test, not the
 
 1. Download the zip for your system from the [newest release](https://github.com/p3n1cillin/project-tiger-source/releases/latest)
    and unzip it to a new folder with a short path.
-2. Start it: `Destiny.exe` on Windows, `Play-Linux.sh` on Linux, and on a Mac as [macos/README.md](../macos/README.md) says.
+2. Start it: `Destiny.exe` on Windows, `Play-Linux.sh` on Linux, `Project Tiger.app` on a Mac ([macos/README.md](../macos/README.md) has the first start).
    It looks for your dump and checks it; if it finds none, choose the folder yourself.
 3. Press **Play**. At **PRESS X TO PLAY**, press Enter, or Cross or A on a controller.
 

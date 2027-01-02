@@ -9,7 +9,7 @@ release by `make-macos-release.sh`; nobody edits the zip by hand. It mirrors the
 
 | Windows release | macOS zip |
 |---|---|
-| `Destiny.exe` (launcher) | `Play-macOS.command` (a Terminal menu around `macos/d1-mac.sh`) |
+| `Destiny.exe` (launcher) | `Project Tiger.app`, which opens `Play-macOS.command` in Terminal: the launcher of the Linux zip (`macos/d1-launcher.py`), or a text menu around `macos/d1-mac.sh` when its window cannot start |
 | `bin/pwsh/` | removed |
 | `bin/shadPS4/shadPS4.exe` | `bin/macos/shadps4` plus its Vulkan files (`libvulkan*.dylib`, `*.json`), built from [`emulator/`](../emulator/) |
 | `bin/servers/*.exe` | `bin/macos/servers/*` (the same six servers, universal arm64 + x86_64) |
@@ -20,8 +20,10 @@ release by `make-macos-release.sh`; nobody edits the zip by hand. It mirrors the
 and then needs no `mac.env` for the source or the emulator: servers and emulator come from `bin/macos/`. A developer who wants
 their own build sets `D1_USE_OWN=1`. The macOS emulator is an x86_64 program that runs through Rosetta 2 (the `macos-sdl` job of `emulator.yml`
 builds it with `-DCMAKE_OSX_ARCHITECTURES=x86_64`); the servers are universal binaries (arm64 + x86_64, joined with `lipo`).
-The Qt launcher of the Linux zip is not shipped: it wraps
-`d1-linux.sh`, so the Mac gets a Terminal menu around `d1-mac.sh` instead.
+
+`Project Tiger.app` holds only `app-start.sh`, an `Info.plist` and the icon (from `branding/mark-512.png`), and is not signed. It sits beside the
+package, not around it: the updater in installs that are already out writes the zip's paths into the folder that holds `RELEASE.txt`, so they get the app
+with a normal update. `macos/test-app.sh` checks it on a Mac (`mac-app.yml` for pull requests, `macos-smoke` for a release).
 
 ## Which Macs
 
@@ -44,7 +46,7 @@ checks them on an Intel runner too.
 Jobs: `macos-servers-build` (macos-26 for arm64 and macos-15-intel for x86_64, cargo, the six server crates), `macos-servers` (macos-26,
 `lipo -create` into one universal binary per server; the artifact `macos-servers`), `macos-zip` (Linux,
 assembles with `make-macos-release.sh` from the commit the run started on, so an older base still gets the current `macos/` files),
-`macos-smoke` (macos-26 and macos-15-intel, unpacks the zip, checks checksums, architectures and `--help` of the servers), `attach`.
+`macos-smoke` (macos-26 and macos-15-intel, unpacks the zip, checks checksums, architectures, `--help` of the servers and the app), `attach`.
 
 By hand: `macos/make-macos-release.sh --base ProjectTiger-tester-X.zip --servers <dir with the 6 universal servers> --emulator <unpacked emulator zip> --emulator-commit <emulator commit> --out ProjectTiger-macos-X.zip`
 (needs GNU `sort -z`, `zip` and `unzip`; `--allow-missing` builds a layout-only skeleton, never publish it).
@@ -52,4 +54,5 @@ By hand: `macos/make-macos-release.sh --base ProjectTiger-tester-X.zip --servers
 ## Known limits
 
 Not proven on a Mac by CI: the game itself (CI cannot run the x86_64 emulator or Vulkan). Test by hand on one Apple Silicon Mac with a
-legitimate dump before publishing: setup, then hosted Orbit. The unsigned program needs `xattr -dr com.apple.quarantine <folder>`.
+legitimate dump before publishing: setup, then hosted Orbit. Open the app from a zip downloaded in a browser too: CI does not show
+Gatekeeper's messages for an unsigned app ([README.md](README.md) has the steps).

@@ -11,11 +11,15 @@
   With an arm64 build of the emulator ([how to build it](../emulator/documents/building-macos-arm64.md)) in `bin/macos/`, Rosetta is not needed and not installed.
 - Your own decrypted PS4 dump of Destiny build **56578** (package `01.33`). No game files ship in the zip.
 
-1. Unzip it, open Terminal and clear macOS's download mark once: `xattr -dr com.apple.quarantine <the unzipped folder>`.
-   The programs are not signed, so without this Gatekeeper refuses to open them. (Or right-click `Play-macOS.command` > Open, then confirm.)
-2. Double-click `Play-macOS.command`. Choose **2) First-time setup** once: it asks for the game folder, writes the client
-   patch and sets the emulator up. It uses `sudo` for the network aliases (once per boot of the Mac).
-3. Choose **1) Play on our servers** (hosted play on the VPS; `hosted together`, the shared server set, so you have one Guardian there). Nobody needs a key: the first Play gets this Mac an identity of its own.
+1. Unzip it and double-click **Project Tiger.app**. It is not signed, so macOS refuses it the first time: close that message, open
+   **System Settings > Privacy & Security**, choose **Open Anyway** beside Project Tiger and confirm. That is needed once. (Or in
+   Terminal, before the first start: `xattr -dr com.apple.quarantine <the unzipped folder>`.)
+2. A Terminal window opens, installs what the launcher needs (the first time only) and opens the launcher. Leave that window open while you
+   play. Set your game folder on the **Setup** page, then press Play. The network step asks for your password, once per boot of the Mac. Nobody needs a key:
+   the first Play gets this Mac an identity of its own.
+
+Keep the app in the unzipped folder: it opens `Play-macOS.command` beside it. Drag it to the Dock, or make an alias, to start it from
+elsewhere. If the launcher window cannot start, the Terminal window shows a text menu: **2) First-time setup** once, then **1) Play on our servers**.
 
 Local play (the servers run on your Mac, no VPS) is `macos/d1-mac.sh prepare`, `net-up`, `config`, then `run`, as described below; the
 release already points `d1-mac.sh` at `bin/macos/` (set `D1_USE_OWN=1` to use your own build instead). Maintainers: [MACOS-RELEASE.md](MACOS-RELEASE.md).
@@ -99,7 +103,7 @@ Not yet proven on a Mac: all of the above was written from the Linux runner and 
 
 ## The launcher window
 
-`Play-macOS.command` opens the same launcher as Windows and Linux: `d1-launcher.py` (the one file in `linux/`, copied to `macos/` in the zip) shows the
+`Project Tiger.app` runs `Play-macOS.command` in Terminal, which opens the same launcher as Windows and Linux: `d1-launcher.py` (the one file in `linux/`, copied to `macos/` in the zip) shows the
 React screen of the Windows launcher from `macos/ui/` and drives `d1-mac.sh`. The first start installs what it needs by itself
 (`macos/d1-bootstrap.sh`: a Python 3.10 or newer, else a pinned python-build-standalone build checked against a SHA-256; a venv in
 `~/Library/Application Support/ProjectTiger` with pinned `PyQt6` and `PyQt6-WebEngine`; Rosetta 2 on Apple Silicon); if that fails the starter says why and shows its text menu instead. The launcher reads and writes `~/.config/ProjectTiger/mac.env`, the file `d1-mac.sh` reads (set the game folder on the launcher's Setup page, or keep using the menu).
