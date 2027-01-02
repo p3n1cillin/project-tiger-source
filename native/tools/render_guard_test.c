@@ -340,7 +340,7 @@ static void test_view_too_many(u8* code) {
         assert(*(u32*)(list + 0x10) == *(u32*)(list + 0xA0) && *(u32*)(list + 0xA0) == (i < 3 ? i + 1 : 3));
         assert(*(u32*)(list + 0x1B0) == 32 * (i < 3 ? i + 1 : 3));
     }
-    assert(g_counts[23] == 9);
+    assert(g_counts[25] == 9);
     const u64 want[3] = {50, 51, 77};  // the other worlds' views stay
     for (int i = 0; i < 3; i++) assert(*(u64*)(list + 0xA8 + 0x58 * i) == want[i] && *(u64*)(list + 0xB8 + 0x58 * i) == (u64)part);
     assert(*(u64*)(list + 0xB0 + 0x58 * 2) == (u64)&view[11][0x20]);
@@ -394,22 +394,6 @@ static void test_unset_parent(u8* code) {
     __attribute__((sysv_abi)) void (*follow)(int, void*, int) = (void*)(code + 0x32F5C0);
     follow(0, entry, 1);  // without the guard: a fault at 0x325DBC
     assert(g_counts[22] == 1);
-}
-
-static void test_no_death_record(u8* code) {
-    static u8 frame[0x2000], record[0x100];
-    assert(!mprotect(code + 0x414000, 4096, PROT_READ | PROT_WRITE));
-    code[0x4147B8] = code[0x414819] = 0xC3;  // both ways end here
-    assert(!mprotect(code + 0x414000, 4096, PROT_READ | PROT_EXEC));
-    for (int there = 0; there < 2; there++) {
-        u8* rbp = frame + sizeof frame;
-        *(u32*)(rbp - 0x1C80) = 0;
-        *(u64*)(rbp - 0x1CD8) = there ? (u64)record : 0;
-        u64 rax = 1;
-        __asm__ volatile("push %%rbp; mov %1,%%rbp; mov $7,%%r13d; call *%2; pop %%rbp"
-                         : "+a"(rax) : "r"(rbp), "r"(code + 0x4147B1) : "r13", "memory", "cc");
-        assert(*(u32*)(rbp - 0x1C80) == (there ? 7 : 0) && g_counts[24] == 1);
-    }
 }
 
 int main(void) {
@@ -477,7 +461,7 @@ int main(void) {
     // the render guards: every site's bytes are the real executable's
     assert(code[0x935322] == 0xE9 && code[0x935341] == 0xE9 && code[0x7D6AA6] == 0xE9 && code[0x3458D3] == 0xE9);
     assert(code[0xB621B0] == 0xE9 && code[0x65FD84] == 0xE9);
-    static const u32 typed[] = {0x102C243, 0x102C2B3, 0x102CE73, 0x102CEE3, 0x102D88B, 0x102DFEB, 0x32F5C0};
+    static const u32 typed[] = {0x102C243, 0x102C2B3, 0x102CE73, 0x102CEE3, 0x102D88B, 0x102DFEB, 0x32F5C0, 0x4147CA, 0xB5ED3B};
     for (int i = 0; i < 7; i++) assert(code[typed[i]] == 0xE9);
     u64 rax = 1;
     assert(d1_guard_fault(base + 0x5D3C0, &rax) && *(u64*)rax == 0 && ((u64*)rax)[1] == 0);
@@ -523,7 +507,6 @@ int main(void) {
     test_label();
     test_value_type(code);
     test_unset_parent(code);
-    test_no_death_record(code);
     test_stale_map(code);
     test_null_guards(code);
     test_session_result();

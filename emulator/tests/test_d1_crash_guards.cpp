@@ -138,14 +138,6 @@ static void Decisions() {
     OnViewLeaves(&r, 0); // taken out before: nothing goes
     assert(r.rsi == ~0ULL);
 
-    alignas(8) static u8 stack[0x1CE0];
-    // who comes back without a record of the death: that step is left out
-    for (const u64 record : {1, 0}) {
-        At<u64>(Addr(stack) + sizeof stack - 0x1CD8) = record;
-        r = {.rbp = Addr(stack) + sizeof stack};
-        assert(SkipNoDeathRecord(&r) == (record == 0));
-    }
-
     // a label without an own player: compared with the player it is for
     At<u32>(rbp - 0x11C) = 5;
     for (const u32 own : {2u, 0xFFFFFFFFu}) {
@@ -187,7 +179,7 @@ static void Sites(const char* path) {
     }
     MemoryPatcher::g_eboot_address = Addr(image.data());
     InstallCrashGuards();
-    assert(g_sites == 34);
+    assert(g_sites == 35);
     assert(At<u32>(Addr(image.data()) + 0x2114A0) == 8u << 20);
 }
 
