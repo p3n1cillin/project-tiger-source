@@ -1,0 +1,34 @@
+[package]
+name = "d1-item-manager"
+description = "The D1 item manager as a native binary: the same local web page and /D1/Platform API the Python tool in tools/item_manager serves, reading the same player store and pushing through the same files — but decoding and encoding elements in-process through d1-oracle instead of spawning it per item."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "d1_item_manager"
+path = "src/lib.rs"
+
+[[bin]]
+name = "item-manager"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+axum.workspace = true
+base64 = "0.22"
+bincode = "1.3"
+bytes.workspace = true
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+clap.workspace = true
+d1-oracle = { path = "../d1-oracle" }
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+regex = "1"
+serde.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }
+sha2 = "0.10"
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+ureq = { version = "3.3.0", default-features = false, features = ["rustls"] }
