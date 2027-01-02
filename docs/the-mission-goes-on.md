@@ -24,6 +24,8 @@ change again. The record needs nothing of the scripts. Its price is time: the re
 
 ## Going on
 
+0. A new host starts the scripts of every fresh record at once (`script_bridge/warm.rs`, eight at most) and tells them everything, before anybody is
+   back. So the players wait for nothing but their own game.
 1. A player joins an activity. If the newest record of it names them, and its host is gone, the run is theirs (`take_up`). A strike playlist gives the
    strike they were cut off from, not another.
 2. A new script process gets the record. What it says goes into the row table; nothing of it reaches a game, and nobody is paid twice.
@@ -36,6 +38,16 @@ at the phase it was in, as the activity host can start any.
 
 Not gone on with: a run everybody had left before (20 s), one older than 30 minutes, raids (they have their own checkpoints), patrols and
 the Crucible.
+
+## Back into it after a lost sign-in
+
+When only the activity host went away, the games come back by themselves. When the sign-in was lost too, the game goes to the title and to orbit, and no
+server can send it on from there. The native client does (`back_again` in `native/src/d1travel.c`): while there is a record of the mission the player was
+in, it puts what was launched before into the game's own record of the activity to come, which orbit launches without the countdown. Once, only after the
+servers changed, and only if the game lets the Guardian in.
+
+Then everybody of a fireteam launches alone. The activity host answers the second one's startup request with the instance the first is in
+(`goes_on::together`), so they are in one mission again; the fireteam itself is for them to form.
 
 ## On a player's PC
 
@@ -61,9 +73,7 @@ the PC says it was. So it stays as it is.
 
 - Record: 41 bytes a second for a synthetic player who clears a strike; with the real game 130 bytes a second in the first minute of one and 36 over
   eleven. That is also what goes to each player's PC. A large fight with six players was not measured.
-- Replay: about 1.3 ms a tick on a desktop processor and 3.5 ms on the lab's PC beside the game, so half an hour of a strike takes 25 to 60 s, and 6 s
-  more for the scripts to load. Most of it is the script runtime's own work on objectives and influence. Starting it with the host, before anybody
-  is back, would hide it.
+- Replay: REPLAYNUMBERS
 
 ## Proven
 
@@ -86,6 +96,5 @@ a fireteam, the relay's copy on a player's PC with the real servers, or Windows.
 ## Limits
 
 - An enemy's or boss's health is the games', not the server's: who was wounded comes back whole. Destroyed scenery does, too.
-- A fireteam that is launched into two instances by its games has one of them go on, the other begins anew.
-- Whoever is in the mission gets back there when their game launches it again: by itself when only the activity host went away, by the player's
-  hand when the whole sign-in was lost.
+- Who launches the mission a second time after coming back to it begins anew.
+- On the emulator and the PS4 the player has to launch the mission again after a lost sign-in: only the native client can (below).

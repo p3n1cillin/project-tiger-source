@@ -386,11 +386,17 @@ impl AhConnection {
                     match d1_bap::activity_host::ActivityHostManagerRequest::decode(body)
                         .map_err(|e| e.to_string())
                         .and_then(|req| {
+                            let startup = self.instance.group().map(|_| crate::native::startup_request(&req.bitstream));
+                            let with = startup.as_ref().and_then(|s| s.as_ref().ok()).and_then(|s| self.instance.goes_on_at(s.activity, &s.peers));
+                            if let Some(host) = with {
+                                tracing::info!("⭐ the mission goes on: this launch joins those who are back, on host {host:#018x}");
+                                self.registry.present(host);
+                            }
                             let answer = self.registry
                                 .answer_manager_request(&req)
                                 .map_err(|e| e.to_string())?;
-                            if let Some(link) = self.instance.group() {
-                                match crate::native::startup_request(&req.bitstream) {
+                            if let Some((link, startup)) = self.instance.group().zip(startup) {
+                                match startup {
                                     Ok(s) => {
                                         tracing::info!("startup request: activity {} map {}, places held for {} peer(s) on host {:#018x}", s.activity, s.map, s.peers.len(), answer.1.ah_id);
                                         link.reserve_startup(answer.1.ah_id, &s.peers);

@@ -77,8 +77,8 @@ and signed in to Our servers once they were back.
 
 ## Open
 
-**Back into a mission by itself.** Where it goes on is known ([the mission goes on](the-mission-goes-on.md)), but the server can't send a
-Guardian from orbit into a mission: `handoff` only writes down the next one, and the game goes there by itself only when the one before is complete.
+**Back into a mission by itself** works with the native client ([the mission goes on](the-mission-goes-on.md)). On the emulator the player launches it
+again: the server can't send a Guardian from orbit into a mission, `handoff` only writes down the next one.
 
 Not seen with the real game: a second player who joins, the emulator, a raid checkpoint that went along, the line in the game, hosting on Windows
 with the real servers. Only real homes can show: how often two routers let a direct path through (else iroh's relays carry it, slower), what security

@@ -693,6 +693,10 @@ impl GroupLink {
         n.max(1)
     }
 
+    pub fn anybody_in(&self, host: u64) -> bool {
+        self.lock().get(host).is_some_and(|g| g.members().next().is_some())
+    }
+
     /// The startup request for `host` announced these peers ([`InstanceGroups::reserve`]).
     pub fn reserve_startup(&self, host: u64, peers: &[Identity]) {
         self.lock().reserve(host, peers, true);

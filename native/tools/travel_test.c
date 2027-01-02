@@ -18,7 +18,11 @@ static int test_time(struct timespec* t) { t->tv_sec = clock_now / 1000; t->tv_n
 #define clock_gettime(id, t) test_time(t)
 #include "../src/d1travel.c"
 
-static u8 image[0x1019000];
+static int again_on, cut_off;
+int d1_again_on(void) { return again_on; }
+int d1_again_cut_off(void) { int was = cut_off; cut_off = 0; return was; }
+
+static u8 image[0x11C4000];
 int d1_mem_valid(u64 at, u64 n) { return at >= (u64)(uintptr_t)image && at + n <= (u64)(uintptr_t)image + sizeof image; }
 static char said[1024];
 void d1_log(const char* fmt, ...) {
@@ -70,6 +74,8 @@ static u8 PS4_SYSV_ABI g_set_goal(u32 f, u32 state, u32 reason) {
     return 1;
 }
 
+static u8 session[0xC00];
+static const u8* PS4_SYSV_ABI g_session(u32 f) { assert(!f); return session; }
 static void* PS4_SYSV_ABI g_content(void) { return &ui; }
 static const u32* PS4_SYSV_ABI g_type(void* content, u32 type) { assert(content == &ui && type == 21); return &activity_type; }
 static void PS4_SYSV_ABI g_director_data(u32 on) { ui.data = (int)on; }
@@ -465,10 +471,40 @@ static void eboot_sites(const char* path) {
     assert((u64)(uintptr_t)g_game.close_screens == g_image + 0x980A20 && (u64)(uintptr_t)g_packages == g_image + 0x279D158);
 }
 
+// The servers changed in the middle of a mission: from orbit into it again, once, as it was launched
+static void after_an_outage(void) {
+    tower();
+    again_on = 1;
+    Launch l = {.type = 2, .activity = 90, .tier = 2, .variant = 7, .pairs = 1, .pair = {{3, 4}}};
+    memcpy(session + LAUNCHED, &l, sizeof l);
+    session[IS_LAUNCHED] = 1;
+    for (int lost = 0; lost < 2; lost++) {
+        w.state = w.goal = STATE_IN_WORLD;
+        clock_now += 1000;
+        d1_travel_frame();
+        cut_off = lost;
+        w.state = w.goal = STATE_ORBIT;
+        no_guardian = 1;
+        clock_now += 1000;
+        d1_travel_frame();
+        assert(w.record.activity == NO_ACTIVITY);  // not before the Guardian is there
+        no_guardian = 0;
+        clock_now += 1000;
+        d1_travel_frame();
+        l.type = LAUNCH_AT_ONCE;
+        assert(lost ? !memcmp(&w.record, &l, sizeof l) : w.record.activity == NO_ACTIVITY);
+    }
+    g_clear(&w.record);
+    clock_now += 1000;
+    d1_travel_frame();
+    assert(w.record.activity == NO_ACTIVITY);
+    again_on = 0;
+}
+
 int main(void) {
     g_game = (Game){g_mode_is, g_state, g_goal, g_stage, g_leads, g_playing, g_player, g_activity, g_needs_addon,
                     g_let_in, g_size_fits, g_has_tiers, g_tier, g_record, g_clear, g_note, g_set_goal,
-                    g_content, g_type, g_director_data, g_chosen, g_choose_nothing, g_menu_is_up, g_screens, g_open, g_close};
+                    g_content, g_type, g_director_data, g_chosen, g_choose_nothing, g_menu_is_up, g_screens, g_open, g_close, g_session};
     g_bound = 1;
     nobody_asks();
     only_from_the_tower();
@@ -480,6 +516,7 @@ int main(void) {
     left_behind();
     orbits_own_load();
     answers();
+    after_an_outage();
     other_build();
     const char* eboot = getenv("D1_EBOOT");
     if (eboot && *eboot) eboot_sites(eboot);

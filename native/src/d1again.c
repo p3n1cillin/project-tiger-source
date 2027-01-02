@@ -14,17 +14,19 @@ enum { AGAIN_CROSS = 0x4000, AGAIN_CIRCLE = 0x2000, EVERY_MS = 1500, HELD_MS = 1
 enum { NOTHING, THE_BOX, THE_TITLE };
 static atomic_int g_at, g_lost;
 static atomic_uint g_entered;  // counts the states, so that a new one starts a new count of presses
+static atomic_int g_cut_off;   // ... in a mission the relay client has a record of (docs/the-mission-goes-on.md)
 
-static int moved(void) {
+// A file of the relay client's
+static int there(const char* name) {
     FILE* f = NULL;
 #ifdef _WIN32
     const wchar_t* dir = _wgetenv(L"D1_TAKEOVER_DIR");  // the path holds the Windows user's name
     wchar_t path[1024];
-    if (dir && dir[0] && swprintf(path, 1024, L"%ls/moved", dir) > 0) f = _wfopen(path, L"rb");
+    if (dir && dir[0] && swprintf(path, 1024, L"%ls/%hs", dir, name) > 0) f = _wfopen(path, L"rb");
 #else
     const char* dir = getenv("D1_TAKEOVER_DIR");
     char path[1024];
-    if (dir && dir[0] && snprintf(path, sizeof path, "%s/moved", dir) < (int)sizeof path) f = fopen(path, "rb");
+    if (dir && dir[0] && snprintf(path, sizeof path, "%s/%s", dir, name) < (int)sizeof path) f = fopen(path, "rb");
 #endif
     if (f) fclose(f);
     return f != NULL;
@@ -45,12 +47,17 @@ void d1_again_log(const char* s, size_t n) {
         snprintf(line, sizeof line, "%.*s", (int)(left < 150 ? left : 150), p + sizeof k_mark - 1);
         line[strcspn(line, "\n")] = 0;
         int box = !strncmp(line, "cleanup' for reason 'error.", 27), title = !strncmp(line, "bootflow:start'", 15);
-        if (box) atomic_store(&g_lost, 1);
+        if (box) {
+            atomic_store(&g_lost, 1);
+            atomic_store(&g_cut_off, there("run.jsonl"));
+        }
         else if (!title && strncmp(line, "bootflow:", 9) && strncmp(line, "cleanup'", 8)) atomic_store(&g_lost, 0);  // it is in, or never left
         atomic_store(&g_at, !atomic_load(&g_lost) ? NOTHING : box ? THE_BOX : title ? THE_TITLE : NOTHING);
         atomic_fetch_add(&g_entered, 1);
     }
 }
+
+int d1_again_cut_off(void) { return atomic_exchange(&g_cut_off, 0) && there("moved"); }
 
 u32 d1_again_buttons(u64 now_ms) {
     static atomic_uint seen;
@@ -71,7 +78,7 @@ u32 d1_again_buttons(u64 now_ms) {
         return 0;
     }
     if (!atomic_load(&go)) {
-        if (!moved()) {
+        if (!there("moved")) {
             atomic_store(&since, now_ms);
             return 0;
         }

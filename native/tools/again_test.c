@@ -40,6 +40,7 @@ int main(void) {
     assert(!presses(10, &b));
     enter("'cleanup' for reason 'normal_flow'");
     assert(!presses(10, &b));
+    assert(!d1_again_cut_off());
     remove(file);
     enter("'cleanup' for reason 'error.lost_bap_connection'");
     assert(!presses(10, &b));  // nowhere to go yet
@@ -53,7 +54,13 @@ int main(void) {
     assert(presses(300, &b) == MOST);  // it doesn't take it: the player's turn
     enter("'setup:orbit' for reason 'normal_flow'");
     enter("'bootflow:start' for reason 'normal_flow'");
-    assert(!presses(10, &b));
+    assert(!presses(10, &b) && !d1_again_cut_off());  // it was in no mission
+    char run[64];
+    snprintf(run, sizeof run, "%s/run.jsonl", dir);
+    fclose(fopen(run, "w"));
+    enter("'cleanup' for reason 'error.lost_bap_connection'");
+    remove(run);  // the new server says that there is none yet
+    assert(d1_again_cut_off() && !d1_again_cut_off());
     remove(file);
     rmdir(dir);
     puts("again_test: ok");

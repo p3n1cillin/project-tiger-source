@@ -5,4 +5,5 @@
 
 int d1_again_on(void);                       // the relay client can move this game to another PC
 void d1_again_log(const char* s, size_t n);  // what the game prints
+int d1_again_cut_off(void);                  // once: the servers changed while the player was in a mission that goes on
 u32 d1_again_buttons(u64 now_ms);            // pad buttons to add to the player's

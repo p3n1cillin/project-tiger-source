@@ -2375,6 +2375,15 @@ impl ActivityInstance {
         Some((hash, same().unwrap_or(index)))
     }
 
+    /// The instance in which the run goes on that these players were cut off from, for their launch of `activity` ([`crate::goes_on::together`]).
+    pub fn goes_on_at(&self, activity: u16, peers: &[crate::group::Identity]) -> Option<u64> {
+        let dir = crate::goes_on::folder()?;
+        let playlist = self.launched_hashes.get(&activity).and_then(|h| self.strike_playlists.get(h));
+        let activities: Vec<u16> = playlist.into_iter().flatten().copied().chain([activity]).collect();
+        let group = self.group.as_ref()?;
+        crate::goes_on::together(&dir, &activities, peers, self.ah_id, |host| group.anybody_in(host))
+    }
+
     /// The index of the strike or story playlist this instance was launched from.
     fn launched_playlist(&self) -> Option<u16> {
         let (hash, _) = self.followed.filter(|(h, _)| self.strike_playlists.contains_key(h))?;

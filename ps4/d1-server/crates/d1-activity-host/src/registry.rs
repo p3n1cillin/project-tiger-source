@@ -156,6 +156,11 @@ impl HostRegistry {
         Self { next: if first == 0 { FIRST_ACTIVITY_HOST_ID } else { first }, ..Self::new(endpoint) }
     }
 
+    /// The next launch is answered with this host.
+    pub fn present(&mut self, ah_id: u64) {
+        self.next = ah_id;
+    }
+
     /// Allocate an Activity Host for a launch command line.
     pub fn allocate(&mut self, launch_args: &str) -> &HostEntry {
         let ah_id = self.next;

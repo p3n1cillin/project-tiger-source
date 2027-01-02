@@ -21,11 +21,15 @@
 // Destiny's Director has no button for the launch, orbit's own screen has it. A click on an activity makes it the fireteam's
 // choice (0x9DF020 to 0x78B4F0), and that works everywhere. The choice, with its difficulty, is what gets launched here.
 //
+// AFTER AN OUTAGE (d1again.c) the game signs in anew and stands in orbit. Orbit's step looks at the record all the time, so what was
+// launched before is noted there once more. What was launched is in the fireteam's session.
+//
 // Nothing of the game's code is changed. The functions called are its own, and called only when all of them are the expected ones.
 #include <stdatomic.h>
 #include <string.h>
 #include <time.h>
 
+#include "d1again.h"
 #include "d1travel.h"
 
 enum {
@@ -41,6 +45,7 @@ enum {
     LIST_ON_TOP = 0x108, OPEN_CLASSES = 0x118, CLOSING_CLASSES = 0x120,  // in the interface's screens (0x982110)
     VA_PACKAGES = 0x279D158, VA_TAG_HEAP = 0x254EDC0, HEAP_SIZE = 0x50, HEAP_USED = 0x58,
     ROOM = 5 << 19,                                          // the package takes 1.7 MB (on patrol on Venus 3.7 MB were free)
+    LAUNCHED = 0x9B8 + 0xE8, IS_LAUNCHED = 0x9B8 + 0xE0,     // in the fireteam's session: 0x11C3F80
     LOAD_MS = 10000, SHOW_MS = 3000, GONE_MS = 300,
 };
 
@@ -95,6 +100,7 @@ typedef struct {
     u8* (PS4_SYSV_ABI *screens)(void);
     void* (PS4_SYSV_ABI *open_screen)(const u32* screen, u8* screens, u32 on_top, u32 player, void* before, s32 stage, u32 needs_pad);
     void (PS4_SYSV_ABI *close_screens)(u8* screens, u32 class);
+    const u8* (PS4_SYSV_ABI *session)(u32 fireteam);
 } Game;
 
 // The functions in Game's order, then the places this relies on without calling them. sum: FNV-1a over the 48 bytes there
@@ -106,13 +112,14 @@ static const struct { u32 va, sum; } k_code[] = {
     {0x547460, 0x7A06F8F7}, {0x26B6D0, 0x1961CF51}, {0x26B7F0, 0xE28DDDCE}, {0x574EF0, 0x8039044B}, {0x1018280, 0x45EB2D12},
     {0x574DC0, 0x9430CA9D}, {0x783E90, 0x8EC6B4DC}, {0x25A550, 0x08A9BB1F}, {0x25A860, 0x583EEFD9}, {0x58EBB0, 0x942E88A4},
     {0x78B450, 0x84F739E9}, {0x78B720, 0xA94AA890}, {0x8DE9D0, 0x0D516B68}, {0x982110, 0x6E76222F}, {0x94AAA0, 0x08617A00},
-    {0x980A20, 0xEEE33CB5},
+    {0x980A20, 0xEEE33CB5}, {0x775770, 0x233CA3D1},
     {0x7A5506, 0x1E0D06CF},  // the way out: which reasons empty the record
     {0x7ACA89, 0x0896773C},  // orbit's step: a leader with a record of type 1 or 2 launches it
     {0xAC4A9B, 0x0646F772},  // the packages of each stage
+    {0x11C3F80, 0x5B1CC1D1},  // what the session launched
     {0xAC4CA0, 0x4BE2FC8E}, {0xAC4EF0, 0x8AD58346}, {0xAC5130, 0x02A5F63B}, {0xAC5470, 0x9D78F6AC},  // the loader and its steps
 };
-enum { RELIED_ON = 7 };
+enum { RELIED_ON = 8 };
 _Static_assert(sizeof(Game) / sizeof(void*) == sizeof k_code / sizeof *k_code - RELIED_ON, "one address for each function");
 
 static u64 g_image = D1_EBOOT;  // the tests have their own
@@ -357,11 +364,36 @@ static void director(int here, u64 now) {
     }
 }
 
+// Cut off from a mission whose record there is: back into it, as soon as the game is in orbit
+static void back_again(u64 now) {
+    static _Alignas(16) Launch last = {.activity = NO_ACTIVITY};
+    static u64 looked;
+    if (!d1_again_on() || g_bound < 0 || now - looked < 1000) return;
+    looked = now;
+    if (!g_bound) take_code();
+    if (g_bound < 0 || !D1_GAME(u8, g_game.mode_is, MODE_ONLINE)) return;
+    u32 state = D1_GAME(u32, g_game.state);
+    if (state == STATE_IN_WORLD) {
+        const u8* s = D1_GAME(const u8*, g_game.session, FIRETEAM);
+        last.activity = NO_ACTIVITY;
+        if (s && s[IS_LAUNCHED] & 1) memcpy(&last, s + LAUNCHED, sizeof last);
+    } else if (state == STATE_ORBIT && D1_GAME(u32, g_game.goal, FIRETEAM) == STATE_ORBIT && D1_GAME(u8, g_game.leads, FIRETEAM) && D1_GAME(void*, g_game.player, PLAYER_FULL)) {
+        int cut_off = d1_again_cut_off();
+        if (!cut_off || last.activity == NO_ACTIVITY) return;
+        const char* why = refusal(last.activity);
+        d1_log("[travel] back to activity %d after the outage%s%s", last.activity, why ? ": no, " : "", why ? why : "");
+        last.type = LAUNCH_AT_ONCE;
+        if (!why) D1_GAMEV(g_game.note, D1_GAME(Launch*, g_game.record), &last);
+        last.activity = NO_ACTIVITY;
+    }
+}
+
 void d1_travel_frame(void) {
     static int was;
     static u64 looked;
     u64 asked = atomic_load_explicit(&g_asked_ms, memory_order_relaxed), now = clock_ms();
     int here = 0;
+    back_again(now);
     if (asked && now - asked < 2000 && g_bound >= 0) {
         if (!g_bound) take_code();
         here = g_bound > 0 && can_leave();

@@ -351,6 +351,34 @@ pub fn claim(dir: &Path, activity: Option<u16>, identity: &[u8]) -> Option<Recor
     without_host(dir).find(|r| activity.is_none_or(|a| a == r.head.activity) && mine(r))
 }
 
+/// A run that goes on: its instance, its activity, which of its players are still to come, and since when.
+struct Going {
+    host: u64,
+    activity: u16,
+    away: HashSet<[u8; 8]>,
+    since: std::time::Instant,
+}
+static GOING: Mutex<Vec<Going>> = Mutex::new(Vec::new());
+/// From a launch to the join, at most.
+const LOADING: Duration = Duration::from_secs(180);
+
+/// After an outage everybody of a fireteam launches alone. The instance `own` is about to be made for a launch of one of
+/// `activities` by these players: the one in which their run goes on already, if there is one (`lives`: somebody is in it).
+pub fn together(dir: &Path, activities: &[u16], peers: &[crate::group::Identity], own: u64, lives: impl Fn(u64) -> bool) -> Option<u64> {
+    let key = |i: &[u8]| crate::row_encoders::player_key_of_identity(i);
+    let here: HashSet<[u8; 8]> = peers.iter().filter_map(|i| key(i)).collect();
+    let mut going = GOING.lock().unwrap_or_else(|e| e.into_inner());
+    going.retain(|g| g.since.elapsed() < LOADING || (g.since.elapsed() < KEPT && lives(g.host)));
+    if let Some(g) = going.iter_mut().find(|g| activities.contains(&g.activity) && !g.away.is_disjoint(&here)) {
+        g.away.retain(|k| !here.contains(k)); // once: who leaves it and launches it again begins anew
+        return Some(g.host);
+    }
+    let r = peers.iter().find_map(|i| activities.iter().find_map(|a| claim(dir, Some(*a), i)))?;
+    let away = r.seats().filter_map(|s| key(&unhex(&s.identity)?)).filter(|k| !here.contains(k)).collect();
+    going.push(Going { host: own, activity: r.head.activity, away, since: std::time::Instant::now() });
+    None
+}
+
 /// Takes away what nobody goes on with: runs everybody had left since `since` and well before their host ended at `ended`, and old ones.
 fn sweep(dir: &Path, since: u64, ended: u64) {
     for path in records(dir) {
@@ -460,6 +488,25 @@ mod tests {
         drop(j);
         assert!(claim(&d, None, &[2; 40]).is_some(), "a moment before the others");
         assert!(claim(&d, None, &[3; 40]).is_none(), "left the mission long before");
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_fireteam_that_launches_one_by_one_is_together_again() {
+        let d = dir("together");
+        let mut j = Journal::create(&d, &Head::new(90, 7, None, None)).unwrap();
+        j.sent(&HostMsg::Tick { now: 1 });
+        j.write(&World { seats: vec![seat(1), seat(2)], ..Default::default() });
+        drop(j);
+        let launch = |who: u8, activity, own| together(&d, &[activity], &[[who; 40]], own, |_| true);
+        assert_eq!(launch(3, 90, 10), None, "a stranger");
+        assert_eq!(launch(1, 91, 11), None, "another activity");
+        assert_eq!(launch(1, 90, 12), None, "the first");
+        assert_eq!(launch(3, 90, 13), None);
+        assert_eq!(launch(2, 90, 14), Some(12));
+        let open = claim(&d, Some(90), &[1; 40]).unwrap().go_on().unwrap();
+        assert_eq!(launch(2, 90, 15), None, "the second time anew");
+        drop(open);
         std::fs::remove_dir_all(d).unwrap();
     }
 
