@@ -4125,7 +4125,7 @@ impl ActivityInstance {
         }
         // Every instance polls this file: fresh `sandbox` lines wait for the one running the mission.
         let scripted = self.script_bridge.as_ref().is_some_and(|b| b.scripted());
-        if crate::script_bridge::sandbox_knob() && !scripted && only_fresh_sandbox_lines(path) {
+        if crate::script_bridge::sandbox_knob() && !scripted && only_fresh_sandbox_lines(path) && !asks_public_event(path) {
             return;
         }
         // A `clients@<n>` line for another connection stays for that one (for as long as it is fresh).
@@ -4209,6 +4209,13 @@ impl ActivityInstance {
                         }
                     } else if let ["start", start @ ..] = rest {
                         note_next_start(start);
+                    } else if let ["public-event", word @ ..] = rest {
+                        let word = word.first().copied().unwrap_or("");
+                        if crate::event_times::ask(word, Instant::now()) {
+                            tracing::info!("⭐ sandbox: a public event {word:?} begins in the player's area, if it has one");
+                        } else {
+                            tracing::warn!("sandbox: no area has a public event {word:?}");
+                        }
                     } else if let Some(b) = self.script_bridge.as_ref().filter(|b| b.scripted()) {
                         tracing::info!("⭐ control: {line:?}");
                         b.sandbox(rest);
@@ -5379,6 +5386,11 @@ fn only_fresh_sandbox_lines(path: &std::path::Path) -> bool {
 fn only_sandbox_lines(path: &std::path::Path) -> bool {
     let sandbox = |l: &str| l.split_whitespace().next() == Some("sandbox");
     std::fs::read_to_string(path).is_ok_and(|t| !t.trim().is_empty() && t.lines().all(|l| l.trim().is_empty() || sandbox(l)))
+}
+
+/// A patrol runs no mission's script, so whichever instance reads this line first hands it on.
+fn asks_public_event(path: &std::path::Path) -> bool {
+    std::fs::read_to_string(path).is_ok_and(|t| t.lines().any(|l| l.trim_start().starts_with("sandbox public-event")))
 }
 
 #[cfg(test)]
@@ -8405,6 +8417,16 @@ mod tests {
     }
 
     #[test]
+    fn a_public_event_line_is_no_missions() {
+        let file = std::env::temp_dir().join(format!("d1ah-sandbox-event-{}.txt", std::process::id()));
+        for (text, hands_on) in [("sandbox public-event tank_drop\n", true), ("sandbox list\n", false)] {
+            std::fs::write(&file, text).unwrap();
+            assert_eq!(asks_public_event(&file), hands_on);
+        }
+        let _ = std::fs::remove_file(&file);
+    }
+
+    #[test]
     fn only_fresh_sandbox_lines_wait_for_the_missions_instance() {
         let file = std::env::temp_dir().join(format!("d1ah-sandbox-wait-{}.txt", std::process::id()));
         for (text, waits) in [("sandbox list\n", true), ("sandbox list\nincident 1 aa\n", false), ("", false)] {
@@ -8485,10 +8507,11 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let control = dir.join("ah-control.txt");
         i.set_control_file(control.clone());
-        std::fs::write(&control, "sandbox phase 2\nsandbox place sq_a 3\nincident 3 cc\nsandbox\nsandbox start 180\nsandbox do main\n").unwrap();
+        std::fs::write(&control, "sandbox phase 2\nsandbox place sq_a 3\nincident 3 cc\nsandbox\nsandbox start 180\nsandbox do main\nsandbox public-event vex_block\n").unwrap();
         i.poll_control();
         assert!(!control.exists());
         assert!(i.sandbox_warned, "said once");
+        assert!(!crate::event_times::is_asked(), "no public event either");
         assert_eq!(i.pending_incidents, vec![(3, vec![0xCC])], "the other lines still run");
         std::fs::write(&control, "sandbox start 180\n").unwrap();
         take_waiting_start(&control);

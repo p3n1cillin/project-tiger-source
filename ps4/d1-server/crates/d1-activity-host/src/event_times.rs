@@ -316,6 +316,31 @@ impl Lab {
 /// When each area last had an event, whichever instance of it that was.
 static LAST: Mutex<Option<HashMap<u32, u64>>> = Mutex::new(None);
 
+/// What a tester asks for on This PC (`sandbox public-event [WORD]`): a word of the event's rows' name ("" for any), and until when.
+type Asked = Option<(String, Instant)>;
+static ASKED: Mutex<Asked> = Mutex::new(None);
+/// How long it waits for the area the player is in: its start ([`SETTLED`]) and some seconds.
+const ASKED_WAITS: Duration = Duration::from_secs(45);
+
+/// `None` when no area has such an event.
+fn wanted(word: &str, now: Instant) -> Asked {
+    let known = TAKEN_ROWS.contains(word) || AREAS.iter().flat_map(|a| a.kinds).flat_map(|k| k.1).any(|r| r.0.contains(word));
+    known.then(|| (word.to_string(), now + ASKED_WAITS))
+}
+
+/// Takes what was asked for; false when no area has such an event.
+pub fn ask(word: &str, now: Instant) -> bool {
+    let wanted = wanted(word, now);
+    let known = wanted.is_some();
+    *ASKED.lock().unwrap_or_else(|e| e.into_inner()) = wanted;
+    known
+}
+
+#[cfg(test)]
+pub(crate) fn is_asked() -> bool {
+    ASKED.lock().unwrap().is_some()
+}
+
 /// One instance's events: says when its scripts are to begin one, and which.
 #[derive(Debug, Clone)]
 pub struct EventCalls {
@@ -350,6 +375,11 @@ impl EventCalls {
             return None;
         }
         let (since, came) = *self.since.get_or_insert((now, unix));
+        if now.saturating_duration_since(since) >= SETTLED {
+            if let Some(event) = self.take_asked(&mut ASKED.lock().unwrap_or_else(|e| e.into_inner()), now) {
+                return Some(Slot { at: unix, kind: "asked for (sandbox public-event)", event });
+            }
+        }
         if let Some(lab) = &self.lab {
             if now < *self.next.get_or_insert(since + lab.wait) {
                 return None;
@@ -379,6 +409,21 @@ impl EventCalls {
             }
         }
         None
+    }
+
+    /// What a tester asked for, if this area has it; else it stays for another area's instance. Each time the next of them.
+    fn take_asked(&mut self, asked: &mut Asked, now: Instant) -> Option<String> {
+        let (word, until) = asked.as_ref()?;
+        if now > *until {
+            tracing::info!("sandbox: no area with a player had the public event {word:?}");
+            *asked = None;
+            return None;
+        }
+        let turns = Lab { wait: Duration::ZERO, only: word.clone() }.turns(self.area, self.taken.is_some());
+        let event = turns.get(self.turn % turns.len().max(1))?.clone();
+        self.turn += 1;
+        *asked = None;
+        Some(event)
     }
 
     /// The event is over.
@@ -564,6 +609,21 @@ mod tests {
         assert_eq!(ask(&mut calls(), zero, next.at + STAYS, next.at + 900), [], "too late");
         assert_eq!(ask(&mut calls(), zero, next.at + 60, next.at + 900), [(next.at + 90, next.event)], "as soon as the area stands");
         assert_eq!(ask(&mut EventCalls::new(&[7], None), zero, s.at - 100, s.at + 600), [], "an area without events");
+    }
+
+    #[test]
+    fn an_event_asked_for_begins_in_an_area_that_has_it() {
+        let now = Instant::now();
+        let mut steppes = EventCalls::new(&[0xED3C_5B0A], None); // the crews alone
+        assert!(wanted("no_such", now).is_none());
+        let mut asked = wanted("tank_drop", now);
+        assert!(steppes.take_asked(&mut asked, now).is_none() && asked.is_some(), "no Walker here: it waits for another area's instance");
+        assert!(steppes.take_asked(&mut asked, now + ASKED_WAITS * 2).is_none() && asked.is_none(), "not for long");
+        for nth in 0..2 {
+            asked = wanted(["multipoint", ""][nth], now);
+            assert_eq!(steppes.take_asked(&mut asked, now), Some(format!("pf_event_dropship_multipoint_fallen[{nth}]")));
+            assert!(asked.is_none(), "once");
+        }
     }
 
     #[test]

@@ -88,6 +88,7 @@ second; write each command on its own line. With the knob off a `sandbox` line i
 | `sandbox trigger NAME` | Fires a player trigger as if the player had crossed it. |
 | `sandbox do THREAD` | What that script waits for now counts as done: the trigger crossed, the group fallen, the object used. Once for each wait. |
 | `sandbox start INDEX [PHASE AREA]` | The next mission anybody launches is this activity, from phase PHASE on, in AREA (the phase's own, as its `@phase` line names it). Works while no mission runs. Used once; the Tower and patrols are left alone. |
+| `sandbox public-event [WORD]` | On a patrol, the public event of the player's area begins now: any of it, or one whose rows' name has WORD in it (`countdown` Warsat, `multipoint` extraction crews, `tank_drop` Walker, `event_patrol` target, `vex_block`, `skirmish`, `pike_gang`, `taken`). Waits 45 s for an area that has one. |
 | `sandbox scale X` | Squads placed from now on get their member counts times X (0.25 to 4, rounded, at least 1 where they had members); 1 = off. |
 
 `SQUAD` and `NAME` are the names `list` shows (`PHASE.NAME`); the bare name works when only one row has it.
