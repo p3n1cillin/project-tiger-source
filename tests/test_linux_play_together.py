@@ -115,9 +115,9 @@ class HostedTogether(unittest.TestCase):
         cls.hosted = cls.sh[cls.sh.index("\ncmd_hosted() {"):]
 
     def test_together_is_a_hosted_session_with_the_relays_own_session_name(self):
-        self.assertIn("orbit|mission1|tower|together|test-together) ;;", self.hosted)
+        self.assertIn("orbit|mission1|tower|together|test-together|modded) ;;", self.hosted)
         self.assertIn('--session "$session"', self.hosted)
-        self.assertIn("d1-linux.sh hosted [orbit|mission1 [ACTIVITY]|tower|together|test-together]", self.sh)
+        self.assertIn("d1-linux.sh hosted [orbit|mission1 [ACTIVITY]|tower|together|test-together|modded]", self.sh)
 
     def test_an_ambient_address_never_reaches_the_emulator(self):
         self.assertIn("D1_RELAY_KEY D1_SERVERS D1_NET_SELF", self.hosted)
@@ -135,9 +135,9 @@ class HostedTogether(unittest.TestCase):
     def test_one_check_names_both_shared_sets_on_linux_and_macos(self):
         for path in (LINUX_SH, MAC_SH):
             fn = next(l for l in path.read_text(encoding="utf-8").splitlines() if l.startswith("shared_session() {"))
-            script = fn + '\nfor s in together test-together orbit tower test; do ! shared_session "$s" || printf "%s " "$s"; done'
+            script = fn + '\nfor s in together test-together modded orbit tower test; do ! shared_session "$s" || printf "%s " "$s"; done'
             r = subprocess.run([BASH, "-c", script], capture_output=True, text=True, timeout=30)
-            self.assertEqual(r.stdout.split(), ["together", "test-together"], path.name + r.stderr)
+            self.assertEqual(r.stdout.split(), ["together", "test-together", "modded"], path.name + r.stderr)
 
     def test_the_address_is_not_printed(self):
         for line in self.hosted.splitlines():
@@ -218,7 +218,7 @@ class MacTogether(unittest.TestCase):
         mac, linux = MAC_SH.read_text(encoding="utf-8"), LINUX_SH.read_text(encoding="utf-8")
         self.assertEqual(_func(mac, "relay_peer_now"), _func(linux, "relay_peer_now"))
         hosted = _func(mac, "cmd_hosted")
-        self.assertIn("orbit|mission1|tower|together|test-together) ;;", hosted)
+        self.assertIn("orbit|mission1|tower|together|test-together|modded) ;;", hosted)
         self.assertIn('export D1_NET_SELF="${peer%% *}" D1_PLAYER_NAME="${peer#* }"', hosted)
         self.assertIn("D1_RELAY_KEY D1_SERVERS D1_NET_SELF", hosted)
         self.assertIn('die "$TOGETHER_UNSUPPORTED"', hosted)

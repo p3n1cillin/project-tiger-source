@@ -80,9 +80,9 @@ if [[ -e $SESSIONS_DIR/$D1R_SESSION.lab-only ]] && ! d1h_is_dev "$D1R_TESTER"; t
   exit 3
 fi
 # A tier=public key (a keyless Our servers player) may start orbit or together only, and no chosen activity. Missing = tester.
-# test-together is for tester keys only: nothing but D1R_TIER=tester starts it, a missing tier included.
-if [[ $D1R_SESSION == test-together && ${D1R_TIER:-} != tester ]]; then
-  echo "d1-slot: test-together is for testers only; refused ${D1R_TESTER}" >&2
+# test-together and modded are for tester keys only: nothing but D1R_TIER=tester starts it, a missing tier included.
+if [[ $D1R_SESSION == @(test-together|modded) && ${D1R_TIER:-} != tester ]]; then
+  echo "d1-slot: $D1R_SESSION is for testers only; refused ${D1R_TESTER}" >&2
   exit 3
 fi
 D1R_TIER=${D1R_TIER:-tester}
@@ -159,7 +159,7 @@ mv "$ENV_DIR/$slot.env.tmp" "$ENV_DIR/$slot.env"
 
 # Playing together: who each player is and where their own Guardian is kept (names are the relay's: account name, else tester id).
 # Read only by this set; their own stores are only read. Accounts made while it runs get theirs at its next start.
-if [[ $D1R_SESSION == together || $D1R_SESSION == test-together ]]; then
+if [[ $D1R_SESSION == @(together|test-together|modded) ]]; then
   python3 -I "$D1H_SLOTS_DIR/d1-together-players" "$STORE_ROOT" "${D1H_KEYS_FILE:-$STORE_ROOT/../keys.json}" > "$ENV_DIR/$slot.players.tmp"
   [[ $EUID -eq 0 ]] && chgrp "$D1H_SRV_GROUP" "$ENV_DIR/$slot.players.tmp"
   chmod 640 "$ENV_DIR/$slot.players.tmp"
@@ -169,7 +169,7 @@ if [[ $D1R_SESSION == together || $D1R_SESSION == test-together ]]; then
   # in the env folder, which only root writes: the relay owns it (D1H_RELAY_USER), the set's group reads it. Without
   # it the set still runs; only its chat stays off.
   rm -f "$ENV_DIR/$slot.seat"
-  testset=0; [[ $D1R_SESSION == test-together ]] && testset=1
+  testset=0; [[ $D1R_SESSION == @(test-together|modded) ]] && testset=1
   if d1h_chat_on "$testset"; then
     seat=
     { seat=$(mktemp "$ENV_DIR/.seat.XXXXXX") &&
@@ -182,7 +182,7 @@ fi
 if [[ $sup == systemd ]]; then
   # Activity sets (strikes, raids: a script sidecar beside the activity host) get 6G; the rest keep the unit's 4G/5G.
   # --runtime: set on every start, gone at reboot, so a slot never keeps the last set's limit.
-  if [[ $D1R_SESSION == together || $D1R_SESSION == test-together ]]; then   # every player of the shared set is in this one
+  if [[ $D1R_SESSION == @(together|test-together|modded) ]]; then   # every player of the shared set is in this one
     systemctl set-property --runtime "d1set@$slot.service" MemoryHigh=6G MemoryMax=7G
   elif [[ -n $D1R_ACTIVITY ]]; then
     systemctl set-property --runtime "d1set@$slot.service" MemoryHigh=5G MemoryMax=6G
