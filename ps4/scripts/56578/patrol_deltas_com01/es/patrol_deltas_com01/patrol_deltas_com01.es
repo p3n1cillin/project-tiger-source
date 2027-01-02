@@ -465,8 +465,8 @@ script sc_56_patrol_terminal():
 # Slice set 56: patrol_loot_fallen_all_weapon, then patrol_kill_vip_dreg0, then patrol_scan_nm_1, then patrol_kill_enemy, then patrol_sighting_delta_s, then com_patrol_taken_hunt_riksis, and again
 @startup()
 script sc_56_patrol_terminal_1():
-    int turn = 4
-    bundle_639c0b08.patrol_terminal_1.mission_is(6)
+    int turn = 0
+    bundle_639c0b08.patrol_terminal_1.mission_is(4)
     while true:
         sleep_until(bundle_639c0b08.patrol_terminal_1.used() or busy)
         if not busy:
