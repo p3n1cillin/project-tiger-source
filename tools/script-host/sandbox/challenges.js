@@ -5,7 +5,7 @@
 // instead. The enemies are the groups the phase's own scripts place, the points its own triggers. Used by the page and the tests.
 import { addItem, addStep, allSteps, clone } from "./draft_ops.js";
 
-const NO_FOE = /dropship|skiff|harvester|tombship|thresher|transport|(^|_)(?:arc|solar|void)?_?cannon(_\d+)?$/i; // nobody shoots these down
+const NO_FOE = /dropship|skiff|harvester|tombship|thresher|(^|_)cloud|(^|_)(?:arc|solar|void)?_?cannon(_\d+)?$/i; // nobody shoots these down
 const BOSS = /(^|_)(mini|m)?(boss|ultra)(_|\d|$)/i;
 const TOUGH = /boss|ultra|major|capt|knight|sentinel|servitor|minotaur|hydra|centurion|colossus|ogre|wizard|champion|tank/i;
 const ESCORT = /trash|add|minion|fodder|wave|guard|support/i;
@@ -74,7 +74,7 @@ export function areaOf(draft, phase, uses, rows, at = () => undefined) {
     for (const item of step.items) for (const kind of Object.keys(names)) for (const n of uses[item.id]?.[kind] ?? []) names[kind].add(n);
   }
   const pick = (kind, set) => [...set].map((name) => rows.find((r) => r.kind === kind && r.declare?.name === name && (!r.declare.phase || r.declare.phase === phase)))
-    .filter(Boolean).map((r) => ({ name: r.declare.name, at: at(r.key) }));
+    .filter((r) => r && !r.transport).map((r) => ({ name: r.declare.name, at: at(r.key) }));
   const squads = pick("squad", names.squads).filter((s) => !NO_FOE.test(s.name));
   const own = (s) => s.name.replace(/boss_?(battle|fight|room|pit|arena)/gi, ""); // the place, not who stands in it
   const tough = squads.filter((s) => TOUGH.test(own(s)) && !ESCORT.test(s.name)).sort((a, b) => BOSS.test(own(b)) - BOSS.test(own(a)));
