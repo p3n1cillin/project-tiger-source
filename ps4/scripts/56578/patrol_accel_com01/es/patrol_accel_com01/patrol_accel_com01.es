@@ -331,8 +331,8 @@ script sc_8_patrol_terminal_2():
 # Slice set 16: com_patrol_taken_hunt_sardok, then com_patrol_race_hellmouth, then patrol_loot_hive_all_armor_b, then patrol_kill_vip_ogre_upper, then patrol_scan_fwc, then patrol_kill_enemy, then patrol_sighting_hellmouth, and again
 @startup()
 script sc_16_patrol_terminal():
-    int turn = 0
-    bundle_98116e7a.patrol_terminal.mission_is(10)
+    int turn = 1
+    bundle_98116e7a.patrol_terminal.mission_is(8)
     while true:
         sleep_until(bundle_98116e7a.patrol_terminal.used() or busy)
         if not busy:
@@ -375,8 +375,8 @@ script sc_16_patrol_terminal():
 # Slice set 16: com_patrol_race_hellmouth, then patrol_loot_fallen_all_weapon, then patrol_kill_vip_wizard_upper, then patrol_scan_shader, then patrol_kill_enemy, then patrol_sighting_hellmouth, then com_patrol_taken_hunt_sardok, and again
 @startup()
 script sc_16_patrol_terminal_1():
-    int turn = 0
-    bundle_98116e7a.patrol_terminal_1.mission_is(8)
+    int turn = 3
+    bundle_98116e7a.patrol_terminal_1.mission_is(5)
     while true:
         sleep_until(bundle_98116e7a.patrol_terminal_1.used() or busy)
         if not busy:
@@ -419,8 +419,8 @@ script sc_16_patrol_terminal_1():
 # Slice set 16: patrol_loot_hive_all_armor_b, then patrol_kill_vip_ogre_upper, then patrol_scan_weap_1, then patrol_kill_enemy_1, then patrol_sighting_hellmouth, then com_patrol_taken_hunt_sardok, then com_patrol_race_hellmouth, and again
 @startup()
 script sc_16_patrol_terminal_2():
-    int turn = 0
-    bundle_98116e7a.patrol_terminal_2.mission_is(4)
+    int turn = 3
+    bundle_98116e7a.patrol_terminal_2.mission_is(2)
     while true:
         sleep_until(bundle_98116e7a.patrol_terminal_2.used() or busy)
         if not busy:
@@ -463,8 +463,8 @@ script sc_16_patrol_terminal_2():
 # Slice set 48: com_patrol_race_moonbase, then patrol_loot_fallen_all_armor_b, then patrol_kill_vip_wizard_launch, then patrol_scan_crypt, then patrol_kill_enemy, then patrol_sighting_moonbase, and again
 @startup()
 script sc_48_patrol_terminal():
-    int turn = 0
-    bundle_6d28e30a.patrol_terminal.mission_is(8)
+    int turn = 5
+    bundle_6d28e30a.patrol_terminal.mission_is(6)
     while true:
         sleep_until(bundle_6d28e30a.patrol_terminal.used() or busy)
         if not busy:

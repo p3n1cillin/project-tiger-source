@@ -20,6 +20,7 @@
 //   blank update   0xB54D3F: an update with no field marked is called off, or the game halts.
 //   left view      0xB621B0: a view leaves a peer's list by the number it joined with, or the list
 //                  (room for three, never checked) fills up with views that are gone.
+//   view too many  0xB62000: a fourth view for that list: an older one goes first.
 //   no own player  0x65FD84: a label over a player while there is no own player to compare with:
 //                  the player is compared with itself.
 //   unknown type   0x102C243 and five more: a value in another console's update whose type (six
@@ -74,13 +75,14 @@ enum Guard {
     UnsetParent,
     NoPlace,
     NoCopy,
+    ViewTooMany,
     GuardCount,
 };
 constexpr std::array<const char*, GuardCount> Names = {
     "render object", "absent entity", "physics pair", "session result", "list count",
     "copied count",  "no definition", "stale map",    "blank update",   "left view",
     "no own player", "unknown type",   "unset parent", "no place",
-    "no copy"};
+    "no copy",       "view too many"};
 std::array<std::atomic<u64>, GuardCount> g_caught{};
 
 /// Counts a catch and logs the first and every 100th. Returns true, for the skips.
@@ -197,12 +199,43 @@ void PS4_SYSV_ABI OnUpdate(Regs* r, u64) {
 void PS4_SYSV_ABI OnViewLeaves(Regs* r, u64) {
     for (s32 i = 0; i < At<s32>(r->rdi + 0xA0) && i < 3; ++i) {
         const u64 entry = r->rdi + 0xA8 + 0x58 * static_cast<u64>(i);
-        if (At<u64>(entry + 8) == r->rbx + 0x100 && At<u64>(entry) != r->rsi) {
+        if (At<u64>(entry + 8) != r->rbx + 0x100) {
+            continue;
+        }
+        if (At<u64>(entry) != r->rsi) {
             r->rsi = At<u64>(entry);
             Caught(LeftView);
-            return;
         }
+        return;
     }
+    r->rsi = ~0ULL; // not in the list (OnViewJoins): the number may be another's now
+}
+
+/// The list has room for three. Another: an older one of the same world goes first, else the
+/// oldest, as 0xB621B0 takes one out.
+void PS4_SYSV_ABI OnViewJoins(Regs* r, u64) {
+    const u64 list = r->rdi;
+    if (At<s32>(list + 0xA0) != 3 || At<s32>(list + 0x10) != 3) {
+        return;
+    }
+    u64 i = 2;
+    while (i != 0 && At<u64>(list + 0xA8 + 0x58 * i) != r->rsi) {
+        --i;
+    }
+    const u64 entry = list + 0xA8 + 0x58 * i;
+    const u64 number = list + 0x18 + 0x10 * i;
+    for (u64 k = 0; k < 4; ++k) {
+        At<s32>(list + 0x1B0) -= At<s32>(entry + 0x28 + 4 * k);
+        At<s32>(list + 0x1B4) -= At<s32>(entry + 0x38 + 4 * k);
+    }
+    std::memmove(reinterpret_cast<void*>(entry), reinterpret_cast<void*>(entry + 0x58),
+                 0x58 * (2 - i));
+    std::memmove(reinterpret_cast<void*>(number), reinterpret_cast<void*>(number + 0x10),
+                 0x10 * (2 - i));
+    At<s32>(list + 0xA0) = 2;
+    At<s32>(list + 0x10) = 2;
+    At<u8>(list + 0x1BC) = 1;
+    Caught(ViewTooMany);
 }
 
 // ax: the own player's number; [rbp-0x11C]: that of the player the label is for.
@@ -359,7 +392,8 @@ void InstallCrashGuards() {
                  {{{0xB54D3F, {0x48, 0x8B, 0x44, 0x24, 0x70}, 5}, OnUpdate}});
     // around: where an entry gets the address of its view
     InstallGuard(Names[LeftView], {{0xB62067, {0x4E, 0x89, 0x8C, 0x33, 0xB0, 0x00, 0x00, 0x00}, 8}},
-                 {}, {{{0xB621B0, {0x55, 0x48, 0x89, 0xE5, 0x41, 0x57}, 6}, OnViewLeaves}});
+                 {}, {{{0xB621B0, {0x55, 0x48, 0x89, 0xE5, 0x41, 0x57}, 6}, OnViewLeaves},
+                      {{0xB62000, {0x55, 0x48, 0x89, 0xE5, 0x41, 0x56}, 6}, OnViewJoins}});
     InstallGuard(
         Names[NoOwnPlayer], {{0x65FD8E, {0x83, 0xF9, 0xFF}, 3}}, {},
         {{{0x65FD84, {0x44, 0x0F, 0xB7, 0xE0, 0x8B, 0x8D, 0xE4, 0xFE, 0xFF, 0xFF}, 10}, OnLabel}});

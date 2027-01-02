@@ -97,12 +97,23 @@ test_guardian() {
 mission_scripts() {
     local rc=0
     D1_SANDBOX_DATA="$D1_DATA/sandbox" python3 -I "$D1_SRC/tools/ps4_setup/d1-this-pc-scripts.py" --node "${D1_NODE:-$3}" --run "$2" \
-        --game "$D1_GAME" "--update=${D1_UPDATE:-}" --out "$2/mission-scripts.env" "${@:4}" || rc=$?
+        --game "$D1_GAME" "--update=${D1_UPDATE:-}" --key "$CONF_DIR/tester-key.txt" --out "$2/mission-scripts.env" "${@:4}" || rc=$?
     if [[ $rc != 0 ]]; then
         [[ $rc == 3 ]] || echo "Mission scripts: off for this session. Their setup stopped (exit $rc)."   # 3: it said why itself
         return 1
     fi
     { printf '@include %s\n' "$1"; cat "$2/mission-scripts.env"; } > "$2/this-pc.env"
+}
+
+# geared_profile BIN: the ready-made Guardian's profile with its weapon slots open, as our servers' release and the Windows start make it. Made once
+# for each version of its tool, with the player's own ELF; without it the profile stays the stock one.
+geared_profile() {
+    local tool="$D1_SRC/ps4/hosting/d1-geared-profile" out="$D1_DATA/staging/profile/profile-geared-unlocked.bin"
+    if [[ ! -s "$out" || "$tool" -nt "$out" ]]; then
+        mkdir -p "${out%/*}"
+        D1_EBOOT="$ELF" python3 -I "$tool" "$1" "$D1_SRC/ps4/fixtures/56578" "$out" >/dev/null 2>&1 || return 0
+    fi
+    export D1_PROFILE_FILE="$out"
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then

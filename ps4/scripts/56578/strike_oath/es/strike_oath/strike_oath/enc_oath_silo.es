@@ -590,13 +590,19 @@ script sc_silo():
     pt_silo2.reset()
     pt_silo3.reset()
     pt_silo4.reset()
-    fight([sq_oath_silo1, sq_oath_silo1_1, sq_oath_silo1_2, sq_oath_room1, sq_oath_room1_1, sq_oath_room1_2, sq_oath_room1_3, sq_oath_room1_4], [])
+    place_squads([sq_oath_silo1, sq_oath_silo1_1, sq_oath_silo1_2, sq_oath_room1, sq_oath_room1_1, sq_oath_room1_2, sq_oath_room1_3, sq_oath_room1_4], [])
+    squads_dead([sq_oath_silo1, sq_oath_silo1_1, sq_oath_silo1_2, sq_oath_room1, sq_oath_room1_1, sq_oath_room1_2, sq_oath_room1_3, sq_oath_room1_4], [])  # the next group does not wait for them (onward.mjs)
     sleep_until(pt_silo2.is_triggered() or pt_silo3.is_triggered() or pt_silo4.is_triggered())
-    fight([sq_oath_silo2, sq_oath_silo2_1, sq_oath_silo2_2, sq_oath_silo2_3, sq_oath_room2, sq_oath_room2_1], [])
+    place_squads([sq_oath_silo2, sq_oath_silo2_1, sq_oath_silo2_2, sq_oath_silo2_3, sq_oath_room2, sq_oath_room2_1], [])
+    squads_dead([sq_oath_silo2, sq_oath_silo2_1, sq_oath_silo2_2, sq_oath_silo2_3, sq_oath_room2, sq_oath_room2_1], [])  # the next group does not wait for them (onward.mjs)
     sleep_until(pt_silo3.is_triggered() or pt_silo4.is_triggered())
-    fight([sq_oath_silo3, sq_oath_silo3_1, sq_oath_silo3_2, sq_oath_room3, sq_oath_room3_1, sq_oath_room3_2, sq_oath_room3_3, sq_oath_room3_4, sq_oath_room3_5, sq_oath_room3_6], [])
+    place_squads([sq_oath_silo3, sq_oath_silo3_1, sq_oath_silo3_2, sq_oath_room3, sq_oath_room3_1, sq_oath_room3_2, sq_oath_room3_3, sq_oath_room3_4, sq_oath_room3_5, sq_oath_room3_6], [])
+    squads_dead([sq_oath_silo3, sq_oath_silo3_1, sq_oath_silo3_2, sq_oath_room3, sq_oath_room3_1, sq_oath_room3_2, sq_oath_room3_3, sq_oath_room3_4, sq_oath_room3_5, sq_oath_room3_6], [])  # the next group does not wait for them (onward.mjs)
     sleep_until(pt_silo4.is_triggered())
     fight([sq_oath_silo4, sq_oath_silo4_1, sq_oath_room4, sq_oath_room4_1, sq_oath_room5, sq_oath_room5_1, sq_oath_room5_2], [])
+    sleep_until(squads_dead([sq_oath_silo1, sq_oath_silo1_1, sq_oath_silo1_2, sq_oath_room1, sq_oath_room1_1, sq_oath_room1_2, sq_oath_room1_3, sq_oath_room1_4], []))
+    sleep_until(squads_dead([sq_oath_silo2, sq_oath_silo2_1, sq_oath_silo2_2, sq_oath_silo2_3, sq_oath_room2, sq_oath_room2_1], []))
+    sleep_until(squads_dead([sq_oath_silo3, sq_oath_silo3_1, sq_oath_silo3_2, sq_oath_room3, sq_oath_room3_1, sq_oath_room3_2, sq_oath_room3_3, sq_oath_room3_4, sq_oath_room3_5, sq_oath_room3_6], []))
     silo_done = true
 
 def silo_cleared():

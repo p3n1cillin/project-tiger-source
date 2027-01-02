@@ -708,8 +708,8 @@ start_emulator() {
       apply_emu_env "$envfile"
       # d1native-emu.sh looks for the update itself (<game>-UPDATE) unless it is told: this script may have found <game>-patch.
       if is_native_emu; then export D1_UPDATE; fi
-      # The native game offers bots on This PC (cmd_run); on hosted servers it only plays those the server puts in a
-      # Crucible match. It starts them itself (native/src/d1bots.c).
+      # The native game plays the bots the servers put in a Crucible match, and offers them for the rest on This PC (cmd_run).
+      # It starts them itself (native/src/d1bots.c).
       unset D1_BOTS_PYTHON D1_BOTS_SCRIPT D1_BOTS_SERVER_FILL
       if is_native_emu; then
           [[ "${THIS_PC:-}" == 1 ]] || export D1_BOTS_SERVER_FILL=1
@@ -1067,6 +1067,7 @@ EOF
     if [[ -z "${D1_PKGDIR:-}" ]]; then
         D1_PKGDIR="$(package_dirs)"; [[ -z "$D1_PKGDIR" ]] || export D1_PKGDIR
     fi
+    [[ "$want" != orbit ]] || geared_profile "$bin"
     # The game's own character creation at sign-in (see the header), always: after the profile, so the profile's lines cannot turn it off
     export D1_CREATE_IF_NEW=1
     # Settings "Never kick for inactivity" and "Year 1 gear can reach your Light", as Start-D1Session.ps1 (This PC only)

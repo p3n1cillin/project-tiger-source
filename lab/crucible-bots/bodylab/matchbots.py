@@ -26,13 +26,14 @@ there) they lead along it; without one they follow you. While such an activity r
 Which activity was launched comes from session.launched(): the run folder's launched-activity.txt, else the activity
 host's own log line - an update that drops one still leaves the other."""
 import struct
-import json, os, re, subprocess, sys, time
+import json, os, re, subprocess, sys, threading, time
 HERE = os.path.dirname(os.path.abspath(__file__)); MOD = os.path.dirname(HERE)
 APP = os.path.normpath(os.path.join(MOD, json.load(open(os.path.join(MOD, 'mod.json')))['d1reimagined_app']))
 SHAD = os.path.join(APP, 'bin', 'shadPS4', 'user', 'log', 'shad_log.txt')   # where a Windows release has it; guest.log_path() knows the others
 CRUCIBLE = os.path.join(APP, 'ps4', 'fixtures', '56578', 'activities', 'crucible.json')
 OUT = os.path.join(HERE, 'matchbots.txt')
-# The native game starts this with its settings.ini: the bits of "bots" there (native/src/d1bots.h) say which activities get bots
+# The native game starts this with its settings.ini: the bits of "bots" there (native/src/d1bots.h) say which activities get bots. Not the Crucible: This PC's
+# servers say which match gets them, as ours do (server_fill.py, which then runs beside the rest)
 SETTINGS = next((a[9:] for a in sys.argv[1:] if a.startswith('settings=')), None)
 BOT_BITS = ('crucible', 'strike', 'raid', 'arena', 'story', 'patrol')
 # Every bot is somebody (people.py), with a key of its own. Always when the game starts them: a bot with your key dies your death to the
@@ -71,31 +72,26 @@ def shad_log():
     return guest.log_path(GAME['client'], SHAD)
 
 
-LOG = [None]
+LOG, LOG_LOCK = [None], threading.Lock()                   # (past_team_pick asks from a thread of its own)
+
+
+def game_log():
+    """(state, world, worlds loaded since this was first asked), from what is new in the game's log (gamelog.py)."""
+    import gamelog
+    path = shad_log()
+    with LOG_LOCK:
+        if LOG[0] is None or LOG[0].path != path:
+            LOG[0] = gamelog.GameLog(path)
+        return LOG[0].read()
 
 
 def worlds():
-    """How many worlds the game has loaded, since this was first asked (gamelog.py)."""
-    import gamelog
-    path = shad_log()
-    if LOG[0] is None or LOG[0].path != path:
-        LOG[0] = gamelog.GameLog(path)
-    return LOG[0].read()[2]
+    return game_log()[2]
 
 
 def client():
-    """(last state, last world) from the emulator log's tail."""
-    try:
-        with open(shad_log(), 'rb') as f:
-            f.seek(0, 2); n = f.tell(); f.seek(max(0, n - 12_000_000)); d = f.read().replace(b'\0', b'')
-    except OSError:
-        return None, None
-    i = d.rfind(b"Entering state '")
-    st = d[i + 16:d.index(b"'", i + 16)].decode() if i >= 0 else None
-    j = d.rfind(b'successfully changed world to: ')
-    w = d[j + 31:d.index(b'\n', j)].strip().decode(errors='replace') if j >= 0 else None
-    return st, w
-
+    """(last state, last world)"""
+    return game_log()[:2]
 
 
 def team_pick_refused():
@@ -190,7 +186,7 @@ def chosen_kinds(path):
             m = re.search(r'^bots = (\d+)$', f.read(), re.M)
     except OSError:
         return set()
-    return {k for i, k in enumerate(BOT_BITS) if m and int(m[1]) >> i & 1}
+    return {k for i, k in enumerate(BOT_BITS) if i and m and int(m[1]) >> i & 1}
 
 
 def lobby_watch(state):
@@ -272,7 +268,6 @@ def bots_play(hash_):
 def past_team_pick(follow, since):
     """Once per search: into the match although the game's team pick refuses one player (see hold_team0)."""
     follow['mm_done'] = True
-    import threading
     stop_ = lambda: client()[0] == 'activity:in_world' and time.time() - follow.get('mm_ok', time.time()) > 5
     def hold_(g):
         th = threading.Thread(target=lambda: say(f'team 0 held: {hold_team0(g, stop_)} write(s)'), daemon=True)
@@ -688,11 +683,9 @@ def one_pve(world, kind, h):
         rc, out = py('bodylab.py', '--attach', '--do', f'bots:{n}', env=env, timeout=900)
         say(f'bots placed: {out.strip().splitlines()[-1][:200] if out.strip() else rc}')
         args = ['10800', 'pveonly', 'follow', f'map={world}', 'withyou', 'unlimited', 'nosynth'] + ([f'route={route}'] if route else [])
-        # in an arena the bots fight within 30 m of you
-        if kind == 'arena':
-            args.append(f"leash={cfg.get('arena_leash_m', 30)}")
-        elif kind == 'raid':
-            args.append(f"leash={cfg.get('raid_leash_m', 40)}")
+        # without a route they fight near you, and one left behind is put beside you (brain.py, LEASH_M)
+        if kind in ('arena', 'raid') or not route:
+            args.append(f"leash={cfg.get(f'{kind}_leash_m', 30 if kind == 'arena' else 40)}")
         rc, out = py('brainsrun.py', *args, *PEOPLE, env=env)
         say(ended(rc, out))
     finally:
@@ -729,13 +722,13 @@ def newest_watcher(claim=False):
         return True
 
 
-def keep_going(wait_s=5.0):
+def keep_going(run=None, wait_s=5.0):
     """Whatever goes wrong in a round is written to matchbots.txt, and it starts over: a watcher that ends without a word leaves the next game without
     bots. Unless a newer watcher runs by then: main() would claim the bots back from it."""
     import traceback
     while True:
         try:
-            return main()
+            return (run or main)()
         except KeyboardInterrupt:
             say('matchbots: stopped (Ctrl+C)')
             raise
@@ -789,7 +782,7 @@ def main():
         seen = time.time()
         if SETTINGS:
             pve_kinds = chosen_kinds(SETTINGS)
-            pve_on, team_gap = True, 'crucible' in pve_kinds
+            pve_on = True
         st, world = client()
         came = worlds()
         # a matchmade search with nobody to find. With "solo_matchmaking" (prepare.py) the game starts it by itself
@@ -818,7 +811,7 @@ def main():
             if st and st.startswith('setup:') and st != 'setup:matchmaking':
                 lobby_watch(follow)
         if st == 'activity:in_world' and last != 'activity:in_world' and world and world.startswith('pvp_'):
-            if not SETTINGS or 'crucible' in pve_kinds:
+            if not SETTINGS:
                 time.sleep(5)           # the spawn settles; bodylab waits for your body too
                 with_friends(one_match, world)
             if once:
@@ -847,4 +840,9 @@ def main():
 
 
 if __name__ == '__main__':
+    guest.behind_the_game()                     # (and so is everything it starts)
+    if SETTINGS:
+        import server_fill
+        newest_watcher(claim=True)
+        threading.Thread(target=keep_going, args=(lambda: server_fill.watch(sys.modules['__main__']),)).start()     # (no daemon: it takes its bots out at the end)
     main() if 'once' in sys.argv[1:] else keep_going()

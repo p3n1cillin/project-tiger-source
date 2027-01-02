@@ -629,14 +629,19 @@ def main():
                     try:
                         got_ = together.Together(game, say).ask(together.LOOK)
                         people_ = [i2_ for i2_ in range(together.MOST) if got_['players'] >> i2_ & 1 and i2_ not in got_['bots']] if not got_['why'] else [0]
-                        ids_ = [i2_ for i2_ in range(together.MOST) if i2_ not in people_][:n_]
+                        ids_ = (got_['bots'] + [i2_ for i2_ in range(together.MOST) if i2_ not in people_ + got_['bots']])[:n_]
                         _br.seat_sides(ids_, people_)
                     except OSError as exc_:
                         say(f'bots: who is there is not known ({exc_})')
                 try:
                     import spawnmap as _sm, brain as _br
                     sm_ = _sm.SpawnMap()
-                    if len(sm_.points()) >= 4:
+                    if len(sm_.points()) >= 4 and os.environ.get('CB_TEAM_MODE'):
+                        people_at = {r['i']: r['position'] for r in phantom.players(game)['players']
+                                     if r['i'] not in ids_ and isinstance(r.get('position'), list)}
+                        spots_ = sm_.start(ids_, people_at, _br.team_of)
+                        say(f'bots: each side at its own of {len(sm_.points())} spawn points')
+                    elif len(sm_.points()) >= 4:
                         me_ = phantom.players(game)['players'][0].get('position')
                         pts_ = sorted(sm_.points(), key=lambda q: math.dist(q[:2], me_[:2]) if isinstance(me_, list) else 0)
                         half_ = len(pts_) // 2

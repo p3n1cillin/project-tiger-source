@@ -178,6 +178,9 @@ pub struct PublicInstance {
     /// Slots a matchmaker holds for players on their way ([`PublicRegistry::reserve_slots`]), one
     /// per requester; the requester's arrival consumes it, and it expires ([`RESERVATION_TTL`]).
     held: Vec<Hold>,
+    /// The missions whose players have been in it, as (mission host, world): what a mission made and used here stays while the
+    /// instance runs, so another run of the same mission is never placed in it.
+    missions: Vec<(u64, String)>,
 }
 
 /// One requester's reservation: its account (0 = unknown), the slots, and when it was made.
@@ -393,6 +396,8 @@ pub struct PublicRegistry {
     /// the responder places a bubble search on the searcher's own destination: the bubble id is
     /// only a region.
     missions: BTreeMap<u64, Destination>,
+    /// Each account's mission host and its world; a patrol has none (players share its areas).
+    runs: BTreeMap<u64, (u64, String)>,
     next_id: u64,
     /// The clock origin for [`InstanceView::started_ms`].
     epoch: Instant,
@@ -401,7 +406,7 @@ pub struct PublicRegistry {
 impl PublicRegistry {
     /// Instance host ids are handed out from `first_id` (non-zero; 0 means "no activity host").
     pub fn new(first_id: u64) -> Self {
-        Self { instances: BTreeMap::new(), missions: BTreeMap::new(), next_id: first_id.max(1), epoch: Instant::now() }
+        Self { instances: BTreeMap::new(), missions: BTreeMap::new(), runs: BTreeMap::new(), next_id: first_id.max(1), epoch: Instant::now() }
     }
 
     pub fn get(&self, host_id: u64) -> Option<&PublicInstance> {
@@ -462,7 +467,7 @@ impl PublicRegistry {
                 self.next_id = self.next_id.wrapping_add(1).max(1);
                 self.instances.insert(
                     host,
-                    PublicInstance { host_id: host, key, started: now, members: vec![who], emptied: None, advertised: false, held: Vec::new() },
+                    PublicInstance { host_id: host, key, started: now, members: vec![who], emptied: None, advertised: false, held: Vec::new(), missions: Vec::new() },
                 );
                 Placement { host_id: host, kind: JoinKind::Starts }
             }
@@ -510,6 +515,17 @@ impl PublicRegistry {
     /// ([`Self::leave_from`]) he is in both.
     pub fn attach_beside(&mut self, host_id: u64, key: InstanceKey, character: impl Into<CharacterRef>, now: Instant) -> JoinKind {
         let character = character.into();
+        let run = account_of(&character).and_then(|a| self.runs.get(&a)).cloned();
+        let kind = self.enter(host_id, key, character, now);
+        if let (Some(i), Some(run)) = (self.instances.get_mut(&host_id), run) {
+            if !i.missions.contains(&run) {
+                i.missions.push(run);
+            }
+        }
+        kind
+    }
+
+    fn enter(&mut self, host_id: u64, key: InstanceKey, character: CharacterRef, now: Instant) -> JoinKind {
         if let Some(i) = self.instances.get_mut(&host_id) {
             // The instance's first member is the one who started it.
             let starter = i.members.first().map(|m| &m.character) == Some(&character);
@@ -521,7 +537,7 @@ impl PublicRegistry {
         }
         self.instances.insert(
             host_id,
-            PublicInstance { host_id, key, started: now, members: vec![Arrival::solo(character.clone())], emptied: None, advertised: false, held: Vec::new() },
+            PublicInstance { host_id, key, started: now, members: vec![Arrival::solo(character.clone())], emptied: None, advertised: false, held: Vec::new(), missions: Vec::new() },
         );
         if host_id >= self.next_id {
             self.next_id = host_id.wrapping_add(1).max(1);
@@ -607,10 +623,15 @@ impl PublicRegistry {
     /// The instances as the responder's matchmaker reads them: `{"instances": [{"host", "region",
     /// "destination", "social", "players", "reserved", "capacity", "started_ms"}]}` (`region` is the
     /// slice-set id the client's slot-1 search names in its low bits; a social space has none).
-    /// Stream O3: `character` joined a mission host on `destination` (a mission-type join).
-    pub fn note_mission(&mut self, character: &CharacterRef, destination: Destination) {
+    /// Stream O3: `character` joined the mission host `host_id` of `world` on `destination` (a mission-type join).
+    pub fn note_mission(&mut self, character: &CharacterRef, destination: Destination, host_id: u64, world: &str) {
         if let Some(a) = account_of(character) {
             self.missions.insert(a, destination);
+            if world.contains("patrol") {
+                self.runs.remove(&a);
+            } else {
+                self.runs.insert(a, (host_id, world.to_string()));
+            }
         }
     }
 
@@ -642,6 +663,7 @@ impl PublicRegistry {
                     "started_ms": i.started.saturating_duration_since(self.epoch).as_millis() as u64,
                     // Stream O3: who is in it, by account, so the responder answers a placed search
                     // with an advertisement from one of them.
+                    "missions": i.missions.iter().map(|(h, w)| serde_json::json!({ "host": format!("{h:#018x}"), "world": w })).collect::<Vec<_>>(),
                     "accounts": i.members.iter().filter_map(|m| account_of(&m.character)).map(|a| format!("{a:#018x}")).collect::<Vec<_>>(),
                 })
             })
@@ -649,7 +671,13 @@ impl PublicRegistry {
         let missions: Vec<serde_json::Value> = self
             .missions
             .iter()
-            .map(|(a, d)| serde_json::json!({ "account": format!("{a:#018x}"), "destination": format!("{d:?}") }))
+            .map(|(a, d)| {
+                let run = self.runs.get(a);
+                serde_json::json!({
+                    "account": format!("{a:#018x}"), "destination": format!("{d:?}"),
+                    "host": run.map(|(h, _)| format!("{h:#018x}")), "world": run.map(|(_, w)| w),
+                })
+            })
             .collect();
         serde_json::json!({ "instances": rows, "missions": missions })
     }
@@ -974,6 +1002,21 @@ mod tests {
         let mut id = vec![0u8; 40];
         id[0x10] = a;
         CharacterRef { identity: id }
+    }
+
+    #[test]
+    fn an_area_remembers_the_missions_that_were_in_it_but_no_patrol() {
+        let now = Instant::now();
+        let mut r = PublicRegistry::new(FIRST);
+        r.note_mission(&acct(1), Destination::Earth, 0xA1, "act_cosmo_m2_dome_c");
+        r.note_mission(&acct(2), Destination::Earth, 0xA2, "patrol_deltas_com01");
+        r.attach_beside(FIRST, MOTHYARDS, acct(1), now);
+        r.attach_beside(FIRST, MOTHYARDS, acct(2), now);
+        r.leave_from(FIRST, acct(1), now);
+        let v = r.snapshot_json();
+        assert_eq!(v["instances"][0]["missions"], serde_json::json!([{ "host": "0x00000000000000a1", "world": "act_cosmo_m2_dome_c" }]));
+        let of = |i: usize| v["missions"][i]["world"].clone();
+        assert!([of(0), of(1)].contains(&serde_json::json!("act_cosmo_m2_dome_c")) && [of(0), of(1)].contains(&serde_json::Value::Null));
     }
 
     #[test]

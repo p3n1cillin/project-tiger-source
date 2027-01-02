@@ -65,6 +65,8 @@ pub struct HostInstance {
     pub accounts: Vec<u64>,
     /// Slots held per requester account (`holds`); `instance.reserved` includes them all.
     pub holds: Vec<(u64, usize)>,
+    /// The missions whose players have been in it (`missions`), as (mission host, world).
+    pub missions: Vec<(u64, String)>,
     pub instance: PublicInstance,
 }
 
@@ -76,6 +78,8 @@ pub struct FilePublicInstances {
     pub missions: Vec<(u64, String)>,
     /// Place only among this destination's instances (the searcher's), when set.
     pub destination: Option<String>,
+    /// Each player's own mission host and world, from the snapshot's `missions` (a patrol has none).
+    runs: Vec<(u64, (u64, String))>,
     reserve: PathBuf,
     /// The searcher's account (0 = unknown): its reservation replaces its earlier one at the host.
     requester: u64,
@@ -85,7 +89,7 @@ impl FilePublicInstances {
     /// Read the snapshot at `path` (an unreadable or missing file is no instances).
     pub fn read(path: &Path) -> Self {
         let text = std::fs::read_to_string(path).unwrap_or_default();
-        Self { instances: parse_snapshot(&text), missions: parse_missions(&text), destination: None, reserve: reservations_file_for(path), requester: 0 }
+        Self { instances: parse_snapshot(&text), missions: parse_missions(&text), runs: parse_runs(&text), destination: None, reserve: reservations_file_for(path), requester: 0 }
     }
 
     /// The destination the host last saw `account` on a mission host in.
@@ -124,6 +128,15 @@ pub fn parse_missions(text: &str) -> Vec<(u64, String)> {
         .collect()
 }
 
+fn parse_run(r: &serde_json::Value) -> Option<(u64, String)> {
+    Some((hex_u64(r.get("host")?)?, r.get("world")?.as_str()?.to_string()))
+}
+
+fn parse_runs(text: &str) -> Vec<(u64, (u64, String))> {
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(text) else { return Vec::new() };
+    v.get("missions").and_then(serde_json::Value::as_array).into_iter().flatten().filter_map(|r| Some((hex_u64(r.get("account")?)?, parse_run(r)?))).collect()
+}
+
 /// The instances in the host's `snapshot_json` text.
 pub fn parse_snapshot(text: &str) -> Vec<HostInstance> {
     let Ok(v) = serde_json::from_str::<serde_json::Value>(text) else { return Vec::new() };
@@ -144,6 +157,7 @@ pub fn parse_snapshot(text: &str) -> Vec<HostInstance> {
                     .flatten()
                     .filter_map(|h| Some((hex_u64(h.get("who")?)?, h.get("slots")?.as_u64()? as usize)))
                     .collect(),
+                missions: r.get("missions").and_then(serde_json::Value::as_array).into_iter().flatten().filter_map(parse_run).collect(),
                 accounts: r.get("accounts").and_then(serde_json::Value::as_array).into_iter().flatten().filter_map(hex_u64).collect(),
                 instance: PublicInstance {
                     host,
@@ -160,13 +174,19 @@ pub fn parse_snapshot(text: &str) -> Vec<HostInstance> {
 impl PublicInstances for FilePublicInstances {
     /// The instances of the region the bubble id names (its low 10 bits: Restoration's region 56
     /// was searched as `0x8001_0038`), on the searcher's destination when it is known
-    /// ([`Self::destination`]): the bubble id itself carries none.
+    /// ([`Self::destination`]): the bubble id itself carries none. Not those another run of the searcher's mission has been in:
+    /// its used objects (The Warmind's scanned amplifiers) still stand there, and this run could not use them.
     fn instances(&self, bubble: u32) -> Vec<PublicInstance> {
         let region = bubble & 0x3FF;
+        let own = self.runs.iter().find(|(a, _)| *a == self.requester).map(|(_, run)| run);
         self.instances
             .iter()
             .filter(|i| i.region == Some(region))
             .filter(|i| self.destination.as_ref().is_none_or(|d| i.destination.as_ref() == Some(d)))
+            .filter(|i| {
+                let coming = i.holds.iter().filter_map(|(who, _)| self.runs.iter().find(|(a, _)| a == who).map(|(_, run)| run));
+                own.is_none_or(|(host, world)| !i.missions.iter().chain(coming).any(|(h, w)| w == world && h != host))
+            })
             .map(|i| self.without_own_hold(i))
             .collect()
     }
@@ -273,6 +293,33 @@ mod tests {
         // No room on the Moon for 5: a new instance, so no advertisement answers.
         let (p, owners) = place_feed(&mut feed, 0x8001_0038, 5, Some(0xD101_0000_0000_4001));
         assert_eq!((p, owners), (PublicPlacement::StartNew, Vec::new()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn two_runs_of_one_mission_do_not_share_an_area() {
+        let dir = std::env::temp_dir().join(format!("d1-resp-feed-runs-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("public-instances.json");
+        std::fs::write(&path, r#"{"instances": [
+            {"host": "0x10", "region": 88, "destination": "Earth", "accounts": ["0x1"], "players": 1, "capacity": 6,
+             "missions": [{"host": "0xa1", "world": "act_cosmo_m2_dome_c"}]}
+        ], "missions": [
+            {"account": "0x1", "destination": "Earth", "host": "0xa1", "world": "act_cosmo_m2_dome_c"},
+            {"account": "0x2", "destination": "Earth", "host": "0xa1", "world": "act_cosmo_m2_dome_c"},
+            {"account": "0x3", "destination": "Earth", "host": "0xa3", "world": "act_cosmo_m2_dome_c"},
+            {"account": "0x4", "destination": "Earth", "host": "0xa4", "world": "act_cosmo_m6_rasputin"},
+            {"account": "0x5", "destination": "Earth", "host": null, "world": null}
+        ]}"#).unwrap();
+        for (who, joins, why) in [
+            (2, true, "the same run's other player"),
+            (3, false, "another run of the same mission"),
+            (4, true, "another mission"),
+            (5, true, "a patrol"),
+        ] {
+            let p = place_feed(&mut FilePublicInstances::read(&path), 0x8001_0058, 1, Some(who)).0;
+            assert_eq!(p == PublicPlacement::Join { host: 0x10 }, joins, "{why}");
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 

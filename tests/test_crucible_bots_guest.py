@@ -272,10 +272,10 @@ class MacWithoutTheEmulator(unittest.TestCase):
             clock[0] += 0.0031
             self.assertEqual(p.u(16, 'B'), 9, 'and those of the game 3 ms later')
 
-    def test_windows_starts_them_for_shadps4_on_hosted_servers(self):
+    def test_windows_starts_them_for_shadps4(self):
         boot = (ROOT / 'tools/ps4_setup/Start-D1ContainedBoot.ps1').read_text(encoding='utf-8-sig')
         self.assertLess(boot.index('$receipt.emulatorPid = $emu.Id'), boot.index("'server-fill') -WindowStyle Hidden"))
-        self.assertIn('if (($nativeRun -or $Hosted) -and $python)', (ROOT / 'tools/launcher/Start-D1Session.ps1').read_text(encoding='utf-8-sig'))
+        self.assertIn('if ($python) {\n            $env:D1_BOTS_PYTHON', (ROOT / 'tools/launcher/Start-D1Session.ps1').read_text(encoding='utf-8-sig'))
 
     def test_the_mac_script_offers_them_on_this_pc_and_plays_the_servers_elsewhere(self):
         text = (ROOT / 'macos' / 'd1-mac.sh').read_text(encoding='utf-8')

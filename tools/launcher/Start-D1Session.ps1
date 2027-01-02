@@ -604,7 +604,8 @@ if (($Session -in 'orbit', 'tower' -or $shared) -and -not $missionTower) {
                 }
             }
         }
-        if (Test-Path -LiteralPath $geared) { $set += 'server:D1_PROFILE_FILE=${STAGING}/profile/profile-geared-unlocked.bin' }
+        # not for a picked mission: d1-this-pc-scripts.py gives it a Guardian the game sends into it
+        if (-not $Activity -and (Test-Path -LiteralPath $geared)) { $set += 'server:D1_PROFILE_FILE=${STAGING}/profile/profile-geared-unlocked.bin' }
     }
     else {
         # Lab run ec1 (build 56578, emulator fork d1 b5088541): mission 1 started at phase 6, the real completion,
@@ -639,7 +640,7 @@ if (($Session -in 'orbit', 'tower' -or $shared) -and -not $missionTower) {
             "server:D1_PROFILE_FILE=$C/profile-tutorial-t.bin",
             "server:D1_INVENTORY=$C/inventory-tutorial",
             "server:D1_ROSTER_DIR=$C/rosters-f0-tutorial",
-            'server:D1_UNLOCK_FLAGS=98,419,433,440,830,832,833,834,1761,2480,2539,2549,2667,2668,2669,2670,3520,3527,3531,3533,3534,3535,3536,3544,3558,3568,3587,3594,3595,3912,5015,5021,5436,5987,5998,6029,2566,3914,2161'
+            'server:D1_UNLOCK_FLAGS=98,419,433,440,830,832,833,834,1761,2539,2549,2667,2668,2669,2670,3520,3527,3531,3533,3534,3535,3536,3544,3558,3568,3587,3594,3595,3912,5015,5021,5436,5987,5998,6029,435,128,2566'
         )
         if (-not $DryRun) {
             New-Item -ItemType Directory -Force $stage | Out-Null
@@ -670,6 +671,7 @@ if (($Session -in 'orbit', 'tower' -or $shared) -and -not $missionTower) {
                 $oracle = Get-D1ServerBin
                 if ($oracle) { $oracle = Join-Path $oracle 'd1-oracle.exe' }
                 & $python -I (Join-Path $Setup 'd1-this-pc-scripts.py') --node $node --run $stage --activity $Activity --out $out `
+                    --key (Join-Path (Get-D1UserFolder $env:LOCALAPPDATA) 'tester-key.txt') `
                     "--oracle=$oracle" "--eboot=$(if ($oracle) { Get-D1Path Elf })" `
                     --game $(if ($dump.Base) { $dump.Base } else { $game }) "--update=$($dump.Update)" | Out-Host
                 if ($LASTEXITCODE -eq 0) { $scriptsProfile = [IO.File]::ReadAllText($out) }
@@ -708,13 +710,13 @@ if (($Session -in 'orbit', 'tower' -or $shared) -and -not $missionTower) {
             & $pwsh @fullArgs -DryRun
             exit $LASTEXITCODE
         }
-        # The native game offers bots on This PC; on hosted servers it only plays those the server puts in a Crucible match.
-        # It starts them itself (native/src/d1bots.c); for shadPS4 the boot does, on hosted servers.
+        # The servers put bots in a Crucible match, This PC's as ours; for the rest the native game offers them on This PC.
+        # It starts them itself (native/src/d1bots.c); for shadPS4 the boot does, the Crucible's only.
         $env:D1_BOTS_PYTHON = $env:D1_BOTS_SCRIPT = $null
         $env:D1_BOTS_SERVER_FILL = $(if ($Hosted) { '1' })
         $python = Join-Path $Repo 'bin\python\python.exe'
         if (-not (Test-Path -LiteralPath $python)) { $python = (Get-Command python -ErrorAction SilentlyContinue).Source }
-        if (($nativeRun -or $Hosted) -and $python) {
+        if ($python) {
             $env:D1_BOTS_PYTHON = $python
             $env:D1_BOTS_SCRIPT = Join-Path $Repo 'lab\crucible-bots\bodylab\matchbots.py'
         }

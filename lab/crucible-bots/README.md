@@ -92,6 +92,8 @@ re-deriving and review before anything here is trusted or wired into the launche
    there yet, so Rumble plays as two teams and the bots walk without routes. A later pull request brings them.
 
 `py -3 lab/crucible-bots/bodylab/matchbots.py` keeps watching; `matchbots.py once` handles one match.
+Started by the native game it leaves the Crucible to the servers, This PC's as well as ours: they say which match gets bots after a minute
+(`D1_PVP_BOT_FILL`, `bodylab/server_fill.py`), and the Director's choice is for strikes, raids and the rest.
 `D1_RUN_STAGING` (run folders) and `D1_SHAD_LOG` (the game's log) override the default locations. On Linux and macOS the run folder
 is found through the file the running game writes to, else in `D1_DATA`.
 
@@ -293,6 +295,7 @@ and they fight within `raid_leash_m` (40) or `arena_leash_m` (30) metres of you 
 its route back). One watcher runs at a time: a newer `matchbots.py` makes an older one quit. In a strike or Nightfall the
 bots play on your team and follow a route from `routes.py`: `routes.json` beside it (`{"<world>": "RUN[:T0:T1][+...]"}`, by hand), else the longest walk in
 that world among your own recordings (`training/runs/*/track.csv`). Recordings and routes stay on your own PC.
+Without a route they play as in a raid (`strike_leash_m`, `story_leash_m`, `patrol_leash_m`: 40).
 With a leash, a bot more than 35 m from you for 8 s is put beside you. The bots also learn which body part a hit lands on
 and keep that in `lab/body-tags.txt` on your PC (`CB_LEARN_BODY_TAGS=0` turns it off). Plates are read from the script
 host's call trace, which stops after 4000 calls: later in a long raid the bots no longer see a plate change.

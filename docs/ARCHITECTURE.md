@@ -40,6 +40,8 @@ flowchart LR
 
 1. **One build.** Our servers, This PC and a PC that hosts in an outage run the same programs with the same scripts. What differs is settings,
    never a second version of the code. A mission fixed once is fixed in all three.
+   What is on is decided in one file for all of them, `ps4/profiles/full-game.env`; a test starts Our servers and This PC and compares
+   (`tests/test_same_everywhere.py`). A file on the server machine can only turn something off in an emergency.
 2. **The game only talks to its own PC.** The relay client decides where that goes. Servers can move, fail or change without the game being
    started again and without a new launcher.
 3. **The address is looked up, never built in.** The launcher asks the website at each start.

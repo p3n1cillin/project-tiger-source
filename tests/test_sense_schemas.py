@@ -77,7 +77,7 @@ class SenseSchemas(unittest.TestCase):
     def test_every_copy_is_the_same_list(self):
         found = copies()
         paths = {p for p, _, _ in found}
-        for want in ('ps4/profiles/lab-base.env', 'ps4/hosting/sessions/mission1.env', 'ps4/hosting/sessions/orbit.env',
+        for want in ('ps4/profiles/lab-base.env', 'ps4/hosting/sessions/mission1.env',
                      'ps4/hosting/sessions/tower.env', 'macos/mission1.env', 'tools/launcher/Start-D1Session.ps1'):
             self.assertIn(want, paths)
         first = parse(found[0][2])

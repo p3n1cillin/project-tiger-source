@@ -28,12 +28,18 @@ def user_import():
     il_door_r.bind_scan("0xCB4A0B0C", "goto_hiveshore_phase_reliquary.gl_hive_door_r")
     il_door_l.bind_scan("0xCB4A0B0C", "goto_hiveshore_phase_reliquary.gl_hive_door_l")
 
+def scanned():
+    return il_door_r.is_scanned() or il_door_l.is_scanned()
+
 script main():
     interactable_objective_hive_shore.announce()
     enc_hive_shore_reliquary.shut_shore_door()
     il_door_r.start_scan()
     il_door_l.start_scan()
-    sleep_until(il_door_r.is_scanned() or il_door_l.is_scanned() or enc_mind_a_reliquary.entered())
+    enc_hive_shore_reliquary.watch_shore_door()
+    sleep_until(scanned() or enc_hive_shore_reliquary.at_shore_door() or enc_mind_a_reliquary.entered())
+    # ours: after a wipe at the Warsat no Ghost has scanned it in five of five recorded games, so for somebody who stands there it opens by itself
+    sleep_until_timeout(scanned() or enc_mind_a_reliquary.entered(), 45)
     il_door_r.stop_scan()
     il_door_l.stop_scan()
     enc_hive_shore_reliquary.lower_shore_door()

@@ -31,6 +31,14 @@ class WhoseLog(unittest.TestCase):
                 self.assertEqual(brain._game_log(), ('activity:in_world', 'city', 1))
 
 
+class Rest(unittest.TestCase):
+    def test_they_think_less_often_on_a_pc_with_nothing_to_spare(self):
+        period = 1 / 30
+        self.assertAlmostEqual(brain.rest(0.005, period), period - 0.005)
+        self.assertAlmostEqual(brain.rest(0.03, period), 0.03, msg='never more than half of a core')
+        self.assertAlmostEqual(brain.rest(2.0, period), 0.1, msg='one long round does not stop them')
+
+
 class TheLog(unittest.TestCase):
     def test_where_you_are_whatever_else_is_written(self):
         with tempfile.TemporaryDirectory() as tmp:

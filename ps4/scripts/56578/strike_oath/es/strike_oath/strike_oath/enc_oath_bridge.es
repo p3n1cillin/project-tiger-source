@@ -286,12 +286,14 @@ script sc_bridge():
     # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from tester runs
     # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_reinforce.reset()
-    fight([sq_oath_bridge_land], [sq_oath_bridgedef, sq_oath_bridgeatk])
+    place_squads([sq_oath_bridge_land], [sq_oath_bridgedef, sq_oath_bridgeatk])
+    squads_dead([sq_oath_bridge_land], [sq_oath_bridgedef, sq_oath_bridgeatk])  # the next group does not wait for them (onward.mjs)
     sleep_until(pt_reinforce.is_triggered())
     sc_fly_sq_oath_bridge_drop.wake()
     place_squads([], [sq_oath_bridgereinf])
     sleep_until(squads_dead([sq_oath_bridge_drop], [sq_oath_bridgereinf]))
     seq_at_6c9b6eb2 = true  # recorded sequences
+    sleep_until(squads_dead([sq_oath_bridge_land], [sq_oath_bridgedef, sq_oath_bridgeatk]))
     bridge_done = true
 
 def bridge_cleared():

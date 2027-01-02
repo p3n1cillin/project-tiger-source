@@ -12,8 +12,8 @@ set -euo pipefail
 out=
 [[ ${1:-} == --out ]] && { out=${2:?--out DIR}; }
 state=$(dirname "$D1H_STORE_ROOT")
-# The relay unit carries --items-port only when the rollout flag items.on exists in D1H_FLAGS_DIR at render time.
-items_args=; d1h_flag items.on && items_args=" --items-port $D1H_ITEMS_PORT"
+# The relay unit carries --items-port unless the brake items.off is in D1H_FLAGS_DIR at render time.
+items_args=; d1h_on items && items_args=" --items-port $D1H_ITEMS_PORT"
 render() {   # render SRC DST
   sed -e "s|@SLOTS_DIR@|$D1H_SLOTS_DIR|g" -e "s|@ENV_DIR@|$D1H_ENV_DIR|g" -e "s|@RUN_ROOT@|$D1H_RUN_ROOT|g" \
       -e "s|@CACHE_ROOT@|$D1H_CACHE_ROOT|g" -e "s|@STORE_ROOT@|$D1H_STORE_ROOT|g" -e "s|@LOG_ROOT@|$D1H_LOG_ROOT|g" \

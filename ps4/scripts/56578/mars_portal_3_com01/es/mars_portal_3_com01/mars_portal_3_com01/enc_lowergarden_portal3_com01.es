@@ -616,9 +616,11 @@ script sc_taken_kill():
     pt_lower_entrance_1.reset()
     pt_lower_entrance_2.reset()
     sleep_until(pt_lower_entrance_1.is_triggered() or pt_lower_entrance_2.is_triggered())
-    fight([sq_initial_taken_base, sq_initial_taken_sniper, sq_initial_taken_center, sq_taken_turret_center])
+    place_group([sq_initial_taken_base, sq_initial_taken_sniper, sq_initial_taken_center, sq_taken_turret_center])
+    group_dead([sq_initial_taken_base, sq_initial_taken_sniper, sq_initial_taken_center, sq_taken_turret_center])  # the next group does not wait for them (onward.mjs)
     sleep_until(pt_lower_entrance_2.is_triggered())
     fight([sq_initial_taken_left, sq_taken_turret_left, sq_initial_taken_right, sq_taken_turret_right])
+    sleep_until(group_dead([sq_initial_taken_base, sq_initial_taken_sniper, sq_initial_taken_center, sq_taken_turret_center]))
     taken_kill_done = true
 
 def taken_kill_cleared():

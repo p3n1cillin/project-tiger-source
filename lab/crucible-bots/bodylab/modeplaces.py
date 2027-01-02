@@ -10,9 +10,10 @@ import json
 import os
 import sys
 
-import navmaps
-
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)                    # (the release's Python does not look beside the script by itself)
+import navmaps  # noqa: E402
+
 FIXTURES = os.path.join(navmaps.REPO, 'ps4', 'fixtures', '56578')
 OBJECT = 4                                                    # an object's row (d1-crucible-rows.py)
 

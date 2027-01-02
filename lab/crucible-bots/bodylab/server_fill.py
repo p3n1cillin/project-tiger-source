@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Opt-in local companion for assignments from a shared activity host."""
+"""Plays the bots that an activity host, ours or This PC's own, puts in a Crucible match."""
 import json
 import os
 from pathlib import Path
@@ -41,6 +41,12 @@ def current(modes, since):
         return None
 
 
+def stay(before, row):
+    """The same match, still played from here: bodylab's `bots:N` takes out or puts in only who is too many or missing. (All of them left and came
+    back each time a person joined or left: whoever was dead then got no body, and a game still loading fell over the changes.)"""
+    return bool(before and row and before[:2] == row[:2] and before[2] and row[2])
+
+
 def stop(app, child, wait=12):
     """The brains end themselves and take their code out of the game. Ended from outside they leave it there: it goes on writing where the bots'
     bodies were, and after the match the game hung on the way to orbit."""
@@ -62,7 +68,7 @@ def watch(app):
     after 30 s, the original's own wait, so people who search together find each other first."""
     modes = json.loads(Path(app.CRUCIBLE).read_text(encoding='utf-8'))['modes']
     since, seen = BEGAN, time.time()
-    previous = child = refused = None
+    previous = placed = child = refused = let_in = None       # placed: for which row there are bots in the game
     search = {}
     app.say('Watching for server fill assignments. Start this watcher before matchmaking.')
     try:
@@ -78,13 +84,20 @@ def watch(app):
                 search = {}
             elif time.time() - search.setdefault('since', time.time()) >= 30 and not search.get('mm_done') and app.team_pick_refused():
                 app.past_team_pick(search, search['since'])
+            # Before the first list of players: a game that joins a match with bots turned them down, and had them as strangers.
+            if not there:
+                let_in = None
+            elif not let_in and (state == 'setup:matchmaking' or (world or '').startswith('pvp_')):
+                let_in = app.py('together.py', 'join', timeout=30)[0] == 0
             row = current(modes, since) if state == 'activity:in_world' and (world or '').startswith('pvp_') else None
             if row == previous and (not child or child.poll() is None):
                 continue
             stop(app, child)
             child = None
-            if previous and previous[2] and previous != row and state == 'activity:in_world' and (world or '').startswith('pvp_'):
-                app.py('together.py', 'release', timeout=30)
+            if placed and not stay(placed, row):
+                if state == 'activity:in_world' and (world or '').startswith('pvp_'):
+                    app.py('together.py', 'release', timeout=30)
+                placed = None
             previous = None
             if not row:
                 continue
@@ -107,6 +120,7 @@ def watch(app):
                        CB_SIDES=','.join(map(str, sides)), **app.mode_env(mode))
             if current(modes, since) != row:
                 continue
+            placed = row
             rc, out = app.py('bodylab.py', '--attach', '--do', f'bots:{count}', env=env, timeout=120)
             if rc or 'bots: could not' in out:
                 app.say(f'Bot placement failed for match {serial}: ' + ' '.join(out.split())[-300:])

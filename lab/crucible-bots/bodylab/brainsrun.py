@@ -142,7 +142,7 @@ def say(m):
     line = time.strftime('%H:%M:%S ') + m
     print(line); log.write(line + '\n'); log.flush()
 r0 = phantom.player0(g); me = g.p.read(r0 + 0x620, 8)
-BOTS = [i for i in range(1, 12) if g.p.u(r0 + i * phantom.STRIDE + 0x1660, 'I') != 0xFFFFFFFF]   # every added bot | 56578, unverified
+BOTS = [i for i in range(1, 12) if os.environ.get('CB_SHARED_BOTS') == '1' or not phantom.undressed(g, i)]   # every added bot | 56578, unverified
 # 01:35: only players the game really added: the salt (u16 at the record's +0, the handle's high half, as
 # phantom.build_body forms it) is set. Stale records of slots 6-11 passed the definition test and got bodies
 # rebuilt every 10 s ('handle 0x6', biped FAILED) until the game crashed (00:49:30, 01:00:17)
@@ -188,6 +188,8 @@ if os.environ.get('CB_SHARED_BOTS') == '1':
     if _shared:
         brain.seat_sides(_shared, [i for i in BOTS if i not in _shared])
         BOTS = [i for i in _shared if i in BOTS]
+    else:                                     # (who is a bot is not known: nobody without a definition, it may be a person)
+        BOTS = [i for i in BOTS if not phantom.undressed(g, i)]
 # brains started again mid-raid: the bots named here are the team, one that is dead at that moment too
 for a_ in sys.argv[2:]:
     if a_.startswith('bots='):

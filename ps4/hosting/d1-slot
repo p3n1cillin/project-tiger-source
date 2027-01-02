@@ -154,12 +154,12 @@ mv "$ENV_DIR/$slot.env.tmp" "$ENV_DIR/$slot.env"
 
 rm -f "$ENV_DIR/$slot.players.tsv"   # from before: no set takes a Guardian from another store
 if [[ $D1R_SESSION == together ]]; then
-  # chat.on, items.on (TIM): the secret this set and the relay share (a loopback port alone says nothing about who is
+  # Chat and TIM: the secret this set and the relay share (a loopback port alone says nothing about who is
   # on it). One file
   # in the env folder, which only root writes: the relay owns it (D1H_RELAY_USER), the set's group reads it. Without
   # it the set still runs; only its chat and TIM stay off.
   rm -f "$ENV_DIR/$slot.seat"
-  if d1h_flag chat.on || d1h_flag items.on; then
+  if d1h_on chat || d1h_on items; then
     seat=
     { seat=$(mktemp "$ENV_DIR/.seat.XXXXXX") &&
       head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$seat" &&

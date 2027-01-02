@@ -408,8 +408,8 @@ script sc_d4f4a38a_terminal():
 # bundle_d4f4a38a: patrol_kill_any_2, then patrol_scan_wall, then patrol_loot_cabal_all_armor_a, then patrol_kill_any_1, then patrol_vip_hold_psion, then patrol_loot_hive_acolyte_armor, and again
 @startup()
 script sc_d4f4a38a_terminal_1():
-    int turn = 0
-    bundle_d4f4a38a.patrol_terminal_1.mission_is(2)
+    int turn = 4
+    bundle_d4f4a38a.patrol_terminal_1.mission_is(1)
     while true:
         sleep_until(bundle_d4f4a38a.patrol_terminal_1.used() or busy)
         if not busy:

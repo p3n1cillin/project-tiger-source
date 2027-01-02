@@ -4,10 +4,13 @@ emulator, and only processes of its own are started and ended."""
 import ast
 import contextlib
 import io
+import itertools
 import os
+import runpy
 import subprocess
 import sys
 import tempfile
+import threading
 import types
 import unittest
 from pathlib import Path
@@ -60,6 +63,21 @@ class Watcher(unittest.TestCase):
                 mock.patch.object(matchbots, 'main', side_effect=goes_wrong) as main:
             self.assertIsNone(matchbots.keep_going())
             self.assertEqual(main.call_count, 1)
+
+    def test_on_this_pc_the_servers_fill_the_crucible_beside_the_directors_choices(self):
+        import server_fill
+        clock = itertools.count()
+        with contextlib.redirect_stdout(io.StringIO()) as said, mock.patch.object(sys, 'argv', ['matchbots.py', f'settings={self.folder}/settings.ini']), \
+                mock.patch.object(matchbots.time, 'sleep'), mock.patch.object(matchbots.time, 'time', lambda: float(next(clock))), \
+                mock.patch.object(matchbots.guest, 'behind_the_game'), mock.patch.object(matchbots.guest, 'find', return_value=None), \
+                mock.patch.object(server_fill, 'watch') as watch:
+            runpy.run_path(str(LAB / 'matchbots.py'), run_name='__main__')     # it ends by itself: there is no game
+            for _ in range(100):
+                if watch.called:
+                    break
+                threading.Event().wait(0.05)
+        watch.assert_called_once()
+        self.assertIn('watching for', said.getvalue())
 
     def test_only_this_folders_own_brain_runs_count_as_leftovers(self):
         other = Path(tempfile.mkdtemp(dir=self.folder))
