@@ -21,13 +21,13 @@
 //   left view      0xB621B0: a view leaves a peer's list by the number it joined with, or the list
 //                  (room for three, never checked) fills up with views that are gone.
 //   view too many  0xB62000: a fourth view for that list: an older one goes first.
-//   no death record 0x4147B1: who comes back and leaves at that moment has none: 0x414819, the
-//                  game's own way past this step.
 //   no own player  0x65FD84: a label over a player while there is no own player to compare with:
 //                  the player is compared with itself.
 //   unknown type   0x102C243 and five more: a value in another console's update whose type (six
 //                  bits) is past the table of 42 readers is read as type 0, nothing.
 //   unset parent   0x32F5C0: an object attached by a reference that was never set stays where it is.
+//   no place       0x4147CA: a part of the work for each player whose pointer is null is passed over.
+//   no copy        0xB5ED3B: an object without its second list: the mark in it is left out.
 //   physics memory 0x2114A0, 0x2114BD: 8 MB, not 3, or the game halts when an area is built again.
 // D1_CRASH_GUARDS=0 leaves them all out.
 
@@ -73,14 +73,16 @@ enum Guard {
     NoOwnPlayer,
     UnknownType,
     UnsetParent,
+    NoPlace,
+    NoCopy,
     ViewTooMany,
-    NoDeathRecord,
     GuardCount,
 };
 constexpr std::array<const char*, GuardCount> Names = {
     "render object", "absent entity", "physics pair", "session result", "list count",
     "copied count",  "no definition", "stale map",    "blank update",   "left view",
-    "no own player", "unknown type",   "unset parent", "view too many", "no death record"};
+    "no own player", "unknown type",   "unset parent", "no place",
+    "no copy",       "view too many"};
 std::array<std::atomic<u64>, GuardCount> g_caught{};
 
 /// Counts a catch and logs the first and every 100th. Returns true, for the skips.
@@ -254,10 +256,6 @@ void PS4_SYSV_ABI OnValueType(Regs* r, u64) {
 }
 
 // rsi: the attachment, its reference at +0x18: a handle and, at +0x20, the place in that object.
-bool PS4_SYSV_ABI SkipNoDeathRecord(Regs* r) {
-    return At<u64>(r->rbp - 0x1CD8) == 0 && Caught(NoDeathRecord);
-}
-
 bool PS4_SYSV_ABI SkipUnsetParent(Regs* r) {
     return At<u32>(r->rsi + 0x18) == 0 && At<u64>(r->rsi + 0x20) == 0 && Caught(UnsetParent);
 }
@@ -410,12 +408,20 @@ void InstallCrashGuards() {
     InstallGuard(
         Names[UnsetParent], {{0x32F5B5, {0xC3}, 1}},
         {{{0x32F5C0, {0x55, 0x48, 0x89, 0xE5, 0x41, 0x57}, 6}, 0x32F5B5, SkipUnsetParent}}, {});
-    InstallGuard(
-        Names[NoDeathRecord],
-        {{0x4147C3, {0x48, 0x8B, 0x85, 0x28, 0xE3, 0xFF, 0xFF}, 7},
-         {0x414819, {0x8B, 0xBD, 0x98, 0xE3, 0xFF, 0xFF}, 6}},
-        {{{0x4147B1, {0x44, 0x89, 0xAD, 0x80, 0xE3, 0xFF, 0xFF}, 7}, 0x414819, SkipNoDeathRecord}},
-        {});
+    InstallGuard(Names[NoPlace],
+                 {{0x4147C0, {0x41, 0x89, 0xC5, 0x48, 0x8B, 0x85, 0x28, 0xE3, 0xFF, 0xFF}, 10},
+                  {0x414812, {0x44, 0x8B, 0xAD, 0x80, 0xE3, 0xFF, 0xFF}, 7}},
+                 {{{0x4147CA, {0x44, 0x8B, 0xB0, 0x80, 0x00, 0x00, 0x00}, 7},
+                   0x414812,
+                   SkipNull<&Regs::rax, NoPlace>}},
+                 {});
+    InstallGuard(Names[NoCopy],
+                 {{0xB5ED37, {0x48, 0x8B, 0x45, 0xC8}, 4},
+                  {0xB5ED40, {0x49, 0x8B, 0x44, 0x24, 0x10}, 5}},
+                 {{{0xB5ED3B, {0x80, 0x4C, 0x18, 0x58, 0x80}, 5},
+                   0xB5ED40,
+                   SkipNull<&Regs::rax, NoCopy>}},
+                 {});
     InstallGuard(
         Names[ListCount],
         {{0x10231A6, {0x49, 0x63, 0x04, 0x03}, 4}, {0x102332E, {0x49, 0x63, 0x04, 0x03}, 4}}, {},
