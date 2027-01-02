@@ -257,6 +257,7 @@ mod tests {
 
     #[test]
     fn round_trips() {
+        rt(Frame::Run { first: true, data: Vec::new() });
         rt(Frame::OpenTcp { id: 1, role: 1, port: 31313 });
         rt(Frame::OpenResult { id: 0xdead_beef, status: ST_NOT_ALLOWED });
         rt(Frame::Data { id: 7, data: vec![1, 2, 3] });

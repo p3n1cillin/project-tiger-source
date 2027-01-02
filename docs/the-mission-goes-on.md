@@ -59,7 +59,29 @@ the PC says it was. So it stays as it is.
 
 ## Measured
 
-MEASURED
+- Record: 41 bytes a second for a synthetic player who clears a strike; with the real game 130 bytes a second in the first minute of one and 36 over
+  eleven. That is also what goes to each player's PC. A large fight with six players was not measured.
+- Replay: about 1.3 ms a tick on a desktop processor and 3.5 ms on the lab's PC beside the game, so half an hour of a strike takes 25 to 60 s, and 6 s
+  more for the scripts to load. Most of it is the script runtime's own work on objectives and influence. Starting it with the host, before anybody
+  is back, would hide it.
+
+## Proven
+
+`a_strike_goes_on_after_its_host_is_killed` (`going_on.rs`; needs the script runtime and the worlds' exports, else it is skipped and says so): a strike's real scripts
+with a synthetic player, five minutes in the host is gone and its record cut off in the middle of a line. Another host goes on, and every row of its
+world is compared with the uninterrupted run's, tick by tick for five more minutes. Then twice more, with one fallen of a squad and with all of it, and with a
+record that ends elsewhere than it says. `take-over-test.py`: who is in a mission has its record, the PC that takes over gets it, and so does the next one.
+
+With the real game (d1native on Linux, one player, 2 January 2027; `strike_oath`):
+
+- The activity host alone killed (kill -9) eight minutes in, in the second phase, and another build of it started a second later. The game came back by
+  itself, 48 s after the kill (24 s of it the replay, 32 s without a record), to the place it stood, in the same phase; the two snipers who had
+  fallen stayed down, the others stood.
+- Responder and activity host killed in the third phase. The game signed in again and was in orbit; the strike launched again from there went on in the
+  third phase, replayed while the ship flew. That took the player's hand, as Our servers' going always does.
+
+The phases were reached with the sandbox, not played, and the player stood at the start of the strike: another area's spawn point was not seen with the game, nor
+a fireteam, the relay's copy on a player's PC with the real servers, or Windows.
 
 ## Limits
 

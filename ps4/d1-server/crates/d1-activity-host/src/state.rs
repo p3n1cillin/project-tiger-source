@@ -3600,6 +3600,14 @@ impl ActivityInstance {
     /// comes later is put where the party is.
     fn begin_at_checkpoint(&mut self, struct_image: &[u8]) {
         use d1_oracle::activity_host::replicate_membership::{IDENTITY_SIZE, JOIN_REQUEST_IDENTITY};
+        // D1_AH_GOES_ON: the run this player was in when its host ended goes on.
+        let taken_up = struct_image.get(JOIN_REQUEST_IDENTITY..JOIN_REQUEST_IDENTITY + IDENTITY_SIZE)
+            .and_then(|id| self.script_bridge.as_ref()?.take_up(self.activity_index, id));
+        if let Some((region, spawn)) = taken_up {
+            self.set_start_region(region);
+            self.start_region = Some((region, spawn));
+            return;
+        }
         if let (Some(lab), Some(bridge)) = (self.lab_start.as_ref(), self.script_bridge.as_ref()) {
             tracing::info!("⭐ D1_AH_LAB_START: {lab:?}");
             let (index, at) = (lab.index, lab.at);
@@ -3607,14 +3615,6 @@ impl ActivityInstance {
             if let Some((_, region)) = at {
                 self.set_start_region(region);
             }
-            return;
-        }
-        // D1_AH_GOES_ON: the run this player was in when its host ended goes on.
-        let taken_up = struct_image.get(JOIN_REQUEST_IDENTITY..JOIN_REQUEST_IDENTITY + IDENTITY_SIZE)
-            .and_then(|id| self.script_bridge.as_ref()?.take_up(self.activity_index, id));
-        if let Some((region, spawn)) = taken_up {
-            self.set_start_region(region);
-            self.start_region = Some((region, spawn));
             return;
         }
         if !std::env::var("D1_AH_RAID_CHECKPOINTS").is_ok_and(|v| v.trim() == "1") {
