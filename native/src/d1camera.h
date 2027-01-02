@@ -10,6 +10,7 @@ void d1_camera_turn(float dx, float dy);              // the mouse's way, in pix
 void d1_camera_behind(int on, float distance, float up);  // metres behind and above the Guardian, as it looks; 0: back to the game's
 int d1_camera_away(void); // free, taking its pictures, or third person
 int d1_camera_is_free(void);
+int d1_camera_place(float place[3]);                  // where the free one is; 0: it isn't free
 int d1_camera_panorama(void);                         // six square pictures from where the camera is. 0: not now
 
 // Game:Main

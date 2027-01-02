@@ -361,9 +361,11 @@ clearing it or giving its only key to another shortcut brings F10 back. Join and
   log and takes a screenshot: press it when something is wrong. **Copy place** copies all of that as text. **Known issues here** opens the
   open issues that name this mission in your browser. **Send report with a picture** (started from the Windows launcher) sends a bug report with a
   screenshot of the moment, as the launcher's own button does without one. On This PC
-  also the mission's step, what it waits for, **Step back**, **Restart step**, **Next step**, **Clear enemies** and **Reload scripts** (your changed script files, without
-  leaving the mission; `D1_MISSION_STATE` and `D1_MISSION_CONTROL`, which the launcher sets). With teleport also **Save place**,
-  **Back to it**, **Enemies can't hurt me** and **One hit kills** (until the game closes). **Teleport forward** (1 to 30 m along the facing, also on
+  also the **tools for testers and builders** (src/d1tester.c, the same page as the emulator's), in groups that fold, with one search field: **Start a mission** (any
+  one, at any step: from the Tower or a patrol the game goes there by itself, from orbit it comes in place of the next one you start), **This mission** (its steps, and what it waits for with
+  **Do it for me**), **Enemies** (each group: go there, kill, place, clear) and **Guardian** (can't be hurt, one hit kills, ammo, and places you save by
+  name, in `places.txt` beside `settings.ini`). The launcher sets `D1_MISSION_STATE` and `D1_MISSION_CONTROL` for it. With teleport also
+  **Teleport forward** (1 to 30 m along the facing, also on
   **F1** by default; for testing, it moves the physics body and both transform positions together; there only
   with `D1_TELEPORT=1`, which the Windows launcher and `linux/d1-linux.sh` pass on This PC alone; `Play-Native.sh`
   has no teleport); **Open

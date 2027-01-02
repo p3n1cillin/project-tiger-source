@@ -48,6 +48,14 @@ void d1_camera_free(int on) {
 
 int d1_camera_is_free(void) { return atomic_load_explicit(&g_free, memory_order_relaxed); }
 
+int d1_camera_place(float place[3]) {
+    pthread_mutex_lock(&g_lock);
+    int have = d1_camera_is_free() && g_taken;
+    if (have) memcpy(place, g_place, sizeof g_place);
+    pthread_mutex_unlock(&g_lock);
+    return have;
+}
+
 void d1_camera_fly(float ahead, float right, float up) {
     pthread_mutex_lock(&g_lock);
     g_fly[0] += ahead, g_fly[1] += right, g_fly[2] += up;
