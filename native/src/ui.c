@@ -1017,6 +1017,19 @@ static int page_read(uint64_t at, void* out, size_t n) {
     memcpy(out, (const void*)(uintptr_t)at, n);
     return 1;
 }
+static void overlay_label(float x, float y, const char* s) {
+    float size = U(18), w = d1_ui_mod_text_width(size, s);
+    d1_ui_mod_rect(x - w / 2 - 4, y - size - 2, w + 8, size + 4, 0x000000A0, 4);
+    d1_ui_mod_text(x - w / 2, y - size, size, 0xFFFFFFFF, s);
+}
+void d1_ui_tester_overlay(int w, int h) {
+    static D1Mission m;
+    static int have, frame;
+    D1View v;
+    if (!d1_tester_overlay_on() || !d1_camera_view(&v)) return;
+    if (!(frame++ % 30)) have = d1_mission_now(&m);
+    d1_tester_overlay(page_read, D1_EBOOT, have ? &m : NULL, &v, (float)w, (float)h, overlay_label);
+}
 static void page(void) {
     static const D1Tester t = {
         page_fold, page_text, page_row, buttons, checkbox, slider, page_input, page_copy, page_mission, d1_mission_list, d1_mission_ask, page_places,
@@ -1083,14 +1096,18 @@ static void tab_tester(void) {
         snprintf(g_copy_request, sizeof g_copy_request, "%s", b);
         snprintf(g_tester_status, sizeof g_tester_status, "Copied, with the last errors.");
     }
+    static char told[121];
+    if (d1_report_ready()) page_input("What is wrong? (one sentence, goes into the report)", told, sizeof told);
     static const char* const more[] = {"Known issues here", "Send report with a picture"};
     hit = buttons(more, d1_report_ready() ? 2 : 1);
     if (hit == 0) issues_url(doing, g_url_request, sizeof g_url_request);
     else if (hit == 1) {
-        where_am_i(b, sizeof b);
+        int k = snprintf(b, sizeof b, "%s%s", told, told[0] ? " | " : "");
+        where_am_i(b + k, sizeof b - (size_t)k);
         int sent = d1_report_ask(here ? p : NULL, b);
         snprintf(g_tester_status, sizeof g_tester_status, sent ? "Sending the report, with a screenshot ..." : "The launcher couldn't be reached.");
         if (sent) {
+            told[0] = 0;
             d1_ui_mark();
             close_panel();  // the picture is of the game
         }

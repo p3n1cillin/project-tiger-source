@@ -363,7 +363,7 @@ clearing it or giving its only key to another shortcut brings F10 back. Join and
   screenshot of the moment, as the launcher's own button does without one. On This PC
   also the **tools for testers and builders** (src/d1tester.c, the same page as the emulator's), in groups that fold, with one search field: **Start a mission** (any
   one, at any step: from the Tower or a patrol the game goes there by itself, from orbit it comes in place of the next one you start), **This mission** (its steps, and what it waits for with
-  **Do it for me**), **Enemies** (each group: go there, kill, place, clear) and **Guardian** (can't be hurt, one hit kills, ammo, and places you save by
+  **Do it for me**), **Enemies** (each group: go there, kill, place, clear), **Public events** (one begins now in the area you are in), **On the screen** (names over enemies) and **Guardian** (can't be hurt, one hit kills, ammo, and places you save by
   name, in `places.txt` beside `settings.ini`). The launcher sets `D1_MISSION_STATE` and `D1_MISSION_CONTROL` for it. With teleport also
   **Teleport forward** (1 to 30 m along the facing, also on
   **F1** by default; for testing, it moves the physics body and both transform positions together; there only

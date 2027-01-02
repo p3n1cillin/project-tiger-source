@@ -15,7 +15,7 @@
 #include "d1camera.h"
 #include "d1play.h"
 
-enum { PLACE = 0x768, STACK_PLACE = 0xB30, STACK_BACK = 0x50, AHEAD = 0x494, UP = 0x4A0, CAMERA_SIZE = 0x7A0 };
+enum { PLACE = 0x768, STACK_PLACE = 0xB30, STACK_BACK = 0x50, AHEAD = 0x494, UP = 0x4A0, FOV = 0x794, CAMERA_SIZE = 0x7A0 };
 #define DEGREE 0.017453292f
 #define TURN (0.1f * DEGREE)  // for a pixel
 #define SETTLE 45             // frames before a picture: the game loads what comes into view, and the light adapts
@@ -105,6 +105,29 @@ static int near_place(const u8* a, const u8* b) {
     for (int i = 0; i < 3; i++)
         if (!(fabsf(p[i] - q[i]) < 10)) return 0;  // metres; not a number: no
     return 1;
+}
+
+static D1View g_seen;
+void d1_camera_seen(u64 camera, const u8* stack) {
+    if (!d1_mem_valid(camera, CAMERA_SIZE)) return;
+    const u8* c = (const u8*)(uintptr_t)camera;
+    D1View v;
+    float back;
+    memcpy(v.place, stack + STACK_PLACE, sizeof v.place);
+    memcpy(v.ahead, c + AHEAD, sizeof v.ahead);
+    memcpy(v.up, c + UP, sizeof v.up);
+    memcpy(&v.fov, c + FOV, sizeof v.fov);  // the picture before's: the game works this one's out next
+    memcpy(&back, stack + STACK_BACK, sizeof back);
+    for (int i = 0; i < 3; i++) v.place[i] -= v.ahead[i] * back;
+    pthread_mutex_lock(&g_lock);
+    g_seen = v;
+    pthread_mutex_unlock(&g_lock);
+}
+int d1_camera_view(D1View* v) {
+    pthread_mutex_lock(&g_lock);
+    *v = g_seen;
+    pthread_mutex_unlock(&g_lock);
+    return v->fov > 0;
 }
 
 void d1_camera_apply(u64 camera, u8* stack, float* fov) {

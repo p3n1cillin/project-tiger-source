@@ -22,6 +22,7 @@ int d1_ui_typing(void);                    // one of the panel's text boxes has 
 // What the mods draw (d1mods.c). The drawing thread fills the list between mod_begin and
 // mod_bounds, then paints the pixels it covers as premultiplied RGBA bytes.
 void d1_ui_mod_begin(void);
+void d1_ui_tester_overlay(int win_w, int win_h);  // F10 > Tester's names over the picture
 void d1_ui_mod_rect(float x, float y, float w, float h, u32 rgba, float radius);
 void d1_ui_mod_text(float x, float y, float size, u32 rgba, const char* utf8); // size: line height
 void d1_ui_mod_clip(float x, float y, float w, float h);                       // w <= 0: none

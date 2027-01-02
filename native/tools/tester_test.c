@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // F10 > Tester's shared page (src/d1tester.c): what each button sends to the servers, with a made-up panel and mission.
 #include <assert.h>
+#include <math.h>
 #include <string.h>
 
 #include "d1tester.h"
@@ -45,7 +46,7 @@ static int leave(int activity) { g_left = activity; return 1; }
 
 static const char* click(const char* row_text, const char* button) {
     static const D1Tester t = {.fold = fold, .text = text, .row = row, .buttons = buttons, .check = check, .slider = slider, .input = input, .copy = copy,
-                               .mission = mission, .missions = missions, .ask = ask, .file = file, .read = nothing, .pos = pos, .go = go, .damage = damage,
+                               .mission = mission, .missions = missions, .ask = ask, .file = file, .peek = nothing, .pos = pos, .go = go, .damage = damage,
                                .travel_here = here, .travel_may = may, .travel_go = leave};
     g_sent[0] = g_said[0] = 0;
     g_row = row_text, g_button = button;
@@ -63,6 +64,7 @@ int main(void) {
     assert(!strcmp(click("second.sq_a", "Kill"), "kill second.sq_a;clear second.sq_a;"));
     assert(!*click("second.sq_a", "Go") && strstr(g_said, "None of them"));
     assert(!strstr(g_said, "first.sq_b"));  // not placed
+    assert(!strcmp(click("Walker", "Start now"), "public-event tank_drop;"));
     // a mission that can't be left: the next one that is started becomes it
     assert(!strcmp(click("Vault of Glass (raid, level 26, 12)", "Start"), "start 12;") && strstr(g_said, "go to orbit"));
     // from the Tower: straight there, or to one the Guardian may start, which the servers swap
@@ -76,6 +78,13 @@ int main(void) {
     snprintf(g_type, sizeof g_type, "s.a.b.e.r FALLEN");
     click(NULL, NULL);
     assert(strstr(g_said, "Fallen") && !strstr(g_said, "Vault"));
+    // where a place is in the picture: 90 degrees across at 16:9, so 10 m ahead shows 10 m to each side
+    D1View v = {.place = {1, 2, 3}, .ahead = {1, 0, 0}, .up = {0, 0, 1}, .fov = 1.5707963f};
+    float x, y;
+    assert(d1_view_point(&v, (float[3]){11, 2, 3}, 1600, 900, &x, &y) && x == 800 && y == 450);
+    assert(d1_view_point(&v, (float[3]){11, -3, 5}, 1600, 900, &x, &y) && fabsf(x - 1200) < .1f && fabsf(y - 290) < .1f);  // 5 m right, 2 up
+    assert(d1_view_point(&v, (float[3]){11, -3, 5}, 2100, 900, &x, &y) && fabsf(x - 1450) < .1f);  // wider: more at the sides
+    assert(!d1_view_point(&v, (float[3]){-9, 2, 3}, 1600, 900, &x, &y));
     g_running = 0;
     click(NULL, NULL);
     assert(strstr(g_said, "No mission runs now"));
