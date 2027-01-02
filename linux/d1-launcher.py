@@ -436,7 +436,7 @@ def lab_up():
 
 
 def peers_up():
-    """macOS: lo0 carries only 127.0.0.1 until `d1-mac.sh net-up` adds the shared set's 127.78.0.1-12. Linux routes all of 127/8."""
+    """macOS: lo0 carries only 127.0.0.1 until `d1-mac.sh net-up` adds the shared set's 127.78.0.1-32. Linux routes all of 127/8."""
     if not MAC:
         return True
     try:

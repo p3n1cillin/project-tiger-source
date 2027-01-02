@@ -143,7 +143,7 @@ Our servers are multiplayer only: in the launcher every Play on them is `hosted 
 `Start-D1Session.ps1 -Session together`, so you have one Guardian there. It is Orbit in the shared server set, where the testers invite each
 other from the game's own roster; a Tower, Mission 1 or activity pick starts the same. Only the Test server keeps the other sessions.
 The relay client runs with `--session together` and says, before `ready`, which address and Guardian name you have in the set
-(`d1-relay: peer address=10.78.0.<1-12> player=<NAME>`). The script hands the address to the emulator as `D1_NET_SELF` and signs in
+(`d1-relay: peer address=10.78.0.<1-32> player=<NAME>`). The script hands the address to the emulator as `D1_NET_SELF` and signs in
 with that name; neither is printed. If the line is missing or not that shape, or the relay does not know the session, the start stops with
 "Our servers can't do Play together yet. Try again later." It needs the emulator build that ships with 0.1.29. This is offline-tested only.
 

@@ -1197,7 +1197,7 @@ relay_items_sync() { # $1 = the run folder
 }
 
 # Play together: the relay says which address and Guardian name this tester has in the shared set, in one line before `ready`:
-# "d1-relay: peer address=10.78.0.<1-12> player=<NAME>". Prints "ADDRESS NAME", or nothing when the line is missing or not that shape
+# "d1-relay: peer address=10.78.0.<1-32> player=<NAME>". Prints "ADDRESS NAME", or nothing when the line is missing or not that shape
 # (an older relay says none; the address and the name are never taken from anything looser).
 relay_peer_now() { # $1 = the run folder
     local l

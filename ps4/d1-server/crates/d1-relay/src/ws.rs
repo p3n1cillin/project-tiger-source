@@ -155,6 +155,9 @@ pub struct Hello {
     /// The player number the game on this PC already runs with.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub number: Option<u8>,
+    /// The highest player number this PC has an address for (`crate::peer::MAX_PEERS`). None: a client that knows twelve.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub peers: Option<u8>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
@@ -222,7 +225,7 @@ pub struct Ack {
     /// an older client ignores it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub items: bool,
-    /// This player's number in the shared set (1..=12); only a shared session has one.
+    /// This player's number in the shared set (1..=32); only a shared session has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub peer: Option<u8>,
     /// The online name this player has in the shared set, where every player needs their own.

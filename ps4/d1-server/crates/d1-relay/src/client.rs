@@ -4,7 +4,7 @@
 
 use crate::mux::{out_queue, End, Limits, Mux, Side};
 use crate::direct::Direct;
-use crate::peer::{PeerLink, PeerSockets, MAX_PEERS, PEER_PORTS};
+use crate::peer::{PeerLink, PeerSockets, MAX_PEERS, OLD_PEERS, PEER_PORTS};
 use crate::ports::Allowlist;
 use crate::takeover::{Outage, TakeOver, Way};
 use crate::ws::{pump, Ack, BoxSink, BoxStream, Hello, WsIn, WsOut, MAX_MESSAGE, SUBPROTOCOL};
@@ -346,13 +346,19 @@ fn bind_all(cfg: &ClientConfig, cur: &Current) -> Result<(Guard, Vec<(u16, u16)>
     Ok((guard, moved))
 }
 
+/// The highest player number this PC has an address for. A Mac has only those `d1-mac.sh net-up` added (twelve until now).
+fn peers_here(net: [u8; 2]) -> u8 {
+    let has = |m: &u8| std::net::UdpSocket::bind((Ipv4Addr::new(net[0], net[1], 0, *m), 0)).is_ok();
+    (OLD_PEERS + 1..=MAX_PEERS).take_while(has).last().unwrap_or(OLD_PEERS)
+}
+
 /// Stand in for every other player: bind `<net>.0.M:p` for each M but `me` and each peer port. A
 /// datagram from the game's own address becomes a PEER frame for player M. A bind that fails is a
 /// warning, not an end of the client.
 fn bind_peers(cfg: &ClientConfig, me: u8, cur: &Current) -> Arc<PeerSockets> {
     let mut ps = PeerSockets { me, net: cfg.peer_net, socks: Default::default(), tasks: Vec::new() };
     let game = ps.game_addr();
-    for m in (1..=MAX_PEERS).filter(|m| *m != me) {
+    for m in (1..=peers_here(cfg.peer_net)).filter(|m| *m != me) {
         for port in PEER_PORTS {
             let addr = SocketAddr::new(Ipv4Addr::new(cfg.peer_net[0], cfg.peer_net[1], 0, m).into(), port);
             let sock = std::net::UdpSocket::bind(addr)
@@ -554,6 +560,7 @@ async fn handshake(cfg: &ClientConfig, direct: Option<String>, number: Option<u8
         direct,
         take_over: cfg.take_over.as_ref().map(|t| t.offer()),
         number,
+        peers: Some(peers_here(cfg.peer_net)),
     };
     if sink.send(WsOut::Text(serde_json::to_string(&hello).unwrap())).await.is_err() {
         return Attempt::Failed("send failed".into());

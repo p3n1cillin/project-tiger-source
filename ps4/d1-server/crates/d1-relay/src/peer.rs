@@ -18,7 +18,9 @@ use tokio::net::UdpSocket;
 use tokio::task::AbortHandle;
 
 /// Players in the shared set; a player's number is 1..=MAX_PEERS.
-pub const MAX_PEERS: u8 = 12;
+pub const MAX_PEERS: u8 = 32;
+/// The numbers a client knows that doesn't say how many it stands in for (`ws::Hello::peers`): up to release 0.1.48.
+pub const OLD_PEERS: u8 = 12;
 /// The only UDP ports the games use between themselves.
 pub const PEER_PORTS: [u16; 3] = [2001, 2002, 3074];
 
@@ -212,18 +214,19 @@ impl PeerHub {
     /// Give this tester and install a number: the one they had if it is free or still theirs,
     /// else the smallest free one. None when the set is full.
     pub fn join(self: &Arc<Self>, tester: &str, install: &str, out: OutQueue) -> Option<PeerSeat> {
-        self.join_as(None, tester, install, out)
+        self.join_as(None, MAX_PEERS, tester, install, out)
     }
 
     /// `running`: the number their game runs with and can't change, from before this server started; theirs when nobody has it.
-    pub fn join_as(self: &Arc<Self>, running: Option<u8>, tester: &str, install: &str, out: OutQueue) -> Option<PeerSeat> {
+    /// `most`: the highest number this client can have.
+    pub fn join_as(self: &Arc<Self>, running: Option<u8>, most: u8, tester: &str, install: &str, out: OutQueue) -> Option<PeerSeat> {
         let me = Some((tester.to_string(), install.to_string()));
         let mut g = self.slots.lock().unwrap();
         let running = running.map(|n| (n as usize).wrapping_sub(1)).filter(|i| g.get(*i).is_some_and(|s| s.held.is_none() || s.who == me));
         if running.is_some() {
             g.iter_mut().filter(|s| s.who == me && s.held.is_none()).for_each(|s| s.who = None);
         }
-        let i = running.or_else(|| g.iter().position(|s| s.who == me)).or_else(|| g.iter().position(|s| s.held.is_none()))?;
+        let i = running.or_else(|| g.iter().take(most.into()).position(|s| s.who == me)).or_else(|| g.iter().take(most.into()).position(|s| s.held.is_none()))?;
         let token = self.next.fetch_add(1, Ordering::Relaxed);
         g[i].who = me;
         g[i].held = Some((token, out));
@@ -335,7 +338,7 @@ mod tests {
         let hub = PeerHub::new();
         let join = |n, who| {
             let (q, r) = out_queue();
-            (hub.join_as(n, who, "i", q).unwrap(), r)
+            (hub.join_as(n, MAX_PEERS, who, "i", q).unwrap(), r)
         };
         let (c, _r) = join(Some(3), "cyd");
         let (x, _r) = join(Some(3), "eve");
@@ -397,6 +400,10 @@ mod tests {
         let hub = PeerHub::new();
         let mut seats = Vec::new();
         for i in 0..MAX_PEERS {
+            if i == OLD_PEERS {
+                let (q, _r) = out_queue();
+                assert!(hub.join_as(None, OLD_PEERS, "old", "i", q).is_none(), "an older client has no place above its own numbers");
+            }
             let (q, _r) = out_queue();
             seats.push(hub.join(&format!("t{i}"), "i", q).unwrap());
         }

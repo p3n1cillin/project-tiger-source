@@ -1063,9 +1063,12 @@ pub async fn session_on(s: Arc<ServerState>, mut sink: BoxSink, mut stream: BoxS
     // A number in the shared set, before its (maybe slow) start; kept until the session is gone.
     let seat = if let Some(set) = shared {
         let hub = if set == TEST_SHARED_SESSION { &s.test_peers } else { &s.peers };
-        match hub.join_as(hello.number, &tester, &hello.install_id, out.clone()) {
+        match hub.join_as(hello.number, hello.peers.unwrap_or(crate::peer::OLD_PEERS), &tester, &hello.install_id, out.clone()) {
             Some(seat) => Some(seat),
-            None => return refuse(&mut sink, "server full").await,
+            None => {
+                tracing::warn!(%tester, %install, players = hub.held(), "handshake refused: the shared set is full");
+                return refuse(&mut sink, "server full").await;
+            }
         }
     } else {
         None

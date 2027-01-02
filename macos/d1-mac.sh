@@ -8,7 +8,7 @@
 #   hosted    the game plays on our servers through d1-relay and your tester key (hosted)
 #
 #   d1-mac.sh prepare [hosted]  plain ELF + served manifest from your dump (once); "prepare hosted" writes only the client patch
-#   d1-mac.sh net-up     lo0 aliases 10.77.0.2 (the lab address), 127.77.0.2 (the contained network's host side) and 127.78.0.1-12
+#   d1-mac.sh net-up     lo0 aliases 10.77.0.2 (the lab address), 127.77.0.2 (the contained network's host side) and 127.78.0.1-32
 #                        (the other players in the shared set) + hosts
 #                        redirects (sudo, once per boot of the Mac; needs brew install socat)
 #   d1-mac.sh net-down   undo net-up (sudo)
@@ -129,8 +129,8 @@ MANIFEST_PIN=50f2b13866773d7143f65218c3205179147406ac3d32d50c536028d9de515bb0
 
 has_lab() { [[ "$(ifconfig lo0)" == *"inet $LAB_IP "* ]]; }
 has_contained() { [[ "$(ifconfig lo0)" == *"inet $CONTAINED_HOST "* ]]; }
-# The shared set: d1-relay stands in for each other player at 127.78.0.<1-12>.
-PEER_HOSTS=(127.78.0.{1..12})
+# The shared set: d1-relay stands in for each other player at 127.78.0.<1-32>.
+PEER_HOSTS=(127.78.0.{1..32})
 has_ip() { [[ "$(ifconfig lo0)" == *"inet $1 "* ]]; }
 # This start's own address in the shared set ($1 = 10.78.0.N): the emulator binds every guest socket to 127.78.0.N.
 need_own_address() {
@@ -856,7 +856,7 @@ hosted_cleanup() { # stops what hosted started, by exact PID; the root relays by
 }
 
 # Play together: the relay says which address and Guardian name this tester has in the shared set, in one line before `ready`:
-# "d1-relay: peer address=10.78.0.<1-12> player=<NAME>". Prints "ADDRESS NAME", or nothing when the line is missing or not that shape
+# "d1-relay: peer address=10.78.0.<1-32> player=<NAME>". Prints "ADDRESS NAME", or nothing when the line is missing or not that shape
 # (an older relay says none; the address and the name are never taken from anything looser).
 relay_peer_now() { # $1 = the run folder
     local l
