@@ -4,8 +4,8 @@
 # es\moon_raid_1\moon_raid_1_abyss_bridge.esu
 #
 # The bridge the Abyss' sigil builds (rows
-# finale_sigil.specops_abyss_bridge.*): seven segments and the monitor over the
-# finale's area. Our name for the class.
+# finale_sigil.specops_abyss_bridge.*): seven segments. Our name for the
+# class.
 # One run of the live capture (its rows two places below 56578's here) makes the
 # segments as the Abyss starts, unpowered and at 0, powers them one by one from the
 # plate, about 8.6 s apart, and raises all seven to 1 60 s after the first. Power is
@@ -14,18 +14,12 @@
 # dying would do.
 
 static_array<object, 7> o_bridge_segment
-trigger_volume tv_valid_finale_area
-player_monitor pm_valid_finale_area bind(tv_valid_finale_area)
 
 def make():
     for segment in o_bridge_segment:
         segment.create()
         segment.snap_device_position(0)
         segment.set_device_power(0)
-
-# Somebody has been in the finale's area.
-def reached():
-    return pm_valid_finale_area.was_entered()
 
 def build():
     for segment in o_bridge_segment:

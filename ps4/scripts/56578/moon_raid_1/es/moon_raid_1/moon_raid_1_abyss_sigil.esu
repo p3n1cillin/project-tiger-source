@@ -21,7 +21,7 @@ def make():
     specops_abyss_bridge.make()
 
 def raise():
-    # One run of the live capture raises it to 1 some 20 s before the plate is stood on.
+    # It fills for 80 s from here (one run of the live capture, a player's video).
     o_sigil_controller.set_device_position(1)
 
 def stood_on():
