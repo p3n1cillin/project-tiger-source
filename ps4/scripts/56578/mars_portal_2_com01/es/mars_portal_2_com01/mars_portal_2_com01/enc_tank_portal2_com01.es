@@ -13,6 +13,8 @@
 
 @activity_bundle("enc_tank_portal2_com01")
 bool staging_done = false
+encounter_handle enc_variants
+object o_taken_fx_tank
 bool repair_done = false
 squad sq_tank_taken_upper
 squad sq_tank_taken_middle_right
@@ -472,15 +474,27 @@ def begin_staging():
     # Armed before anything waits on it: nothing else resets this trigger, and a trigger nobody armed is never reported (ours).
     pt_staging_repair_trans.reset()
     o_tank_door.create()
-    sc_staging.wake()
+    if enc_variants.tank():
+        o_taken_fx_tank.snap_device_position(0.9)  # recorded
+        o_taken_fx_tank.create()
+        sc_taken_staging.wake()
+    else:
+        sc_staging.wake()
 
 script sc_staging():
     fight([sq_staging_anchor1, sq_staging_support1])
     fight([sq_staging_support2, sq_staging_support3])
+    staging_done = true
+
+# Recorded: all of the Taken come before the gladiator, the Cabal of his room last, and with them down the effect goes.
+script sc_taken_staging():
     place_group([sq_tank_taken_upper, sq_tank_taken_middle_right, sq_tank_taken_middle_center])
     place_group([sq_tank_taken_middle_left, sq_tank_taken_middle_back, sq_tank_taken_middle_back_right])
     sleep_until(group_dead([sq_tank_taken_upper, sq_tank_taken_middle_right, sq_tank_taken_middle_center]))
     sleep_until(group_dead([sq_tank_taken_middle_left, sq_tank_taken_middle_back, sq_tank_taken_middle_back_right]))
+    fight([sq_tank_taken_middle_center_hold, sq_tank_taken_middle_center_hold_named, sq_tank_taken_exit])
+    fight([sq_tank_taken_bossroom_anchor, sq_tank_taken_bossroom_fodder, sq_tank_cabal_bossroom_defenders])
+    o_taken_fx_tank.set_device_position(0)
     staging_done = true
 
 def staging_cleared():
@@ -511,9 +525,6 @@ script sc_waves():
     place_group([sq_repair_ultra_reinf_support3])
     sleep_until(group_dead([sq_repair_ultra_reinf_support2, sq_repair_ultra_reinf_support2a]))
     place_group([sq_repair_ultra_reinf_support3a, sq_repair_ultra_reinf_ammo])
-    sleep_until(group_dead([sq_repair_ultra_reinf_support3, sq_repair_ultra_reinf_support3a, sq_repair_ultra_reinf_ammo]))
-    fight([sq_tank_taken_middle_center_hold, sq_tank_taken_middle_center_hold_named, sq_tank_taken_exit])
-    fight([sq_tank_taken_bossroom_anchor, sq_tank_taken_bossroom_fodder, sq_tank_cabal_bossroom_defenders])
 
 def repair_cleared():
     return repair_done

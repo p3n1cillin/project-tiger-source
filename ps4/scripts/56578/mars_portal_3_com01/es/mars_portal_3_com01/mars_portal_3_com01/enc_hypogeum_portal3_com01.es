@@ -18,6 +18,19 @@
 
 @activity_bundle("enc_hypogeum_portal3_com01")
 bool entry_done = false
+encounter_handle enc_variants
+object o_hypogeum_taken_area_fx
+object o_vex_block
+object o_vex_block_1
+object o_vex_block_audio_1
+object o_vex_block_audio_2
+object o_ultra_titan_spawn_in
+object o_containment_wall
+mars_portal_3_com01_wave vexcloud_adds1
+mars_portal_3_com01_wave vexcloud_adds2
+mars_portal_3_com01_wave vexcloud_adds1_1
+mars_portal_3_com01_wave vexcloud_adds2_1
+mars_portal_3_com01_gate vex_warp_gate
 bool boss_done = false
 squad sq_entry_probe
 squad sq_entry_anchor
@@ -72,10 +85,6 @@ squad sq_polyp_hypo_taken_e
 squad_member sq_boss__ultra_hydra
 trigger_volume tv_start_boss
 player_trigger pt_start_boss bind(tv_start_boss)
-trigger_volume tv_approach_boss_1
-player_trigger pt_approach_boss_1 bind(tv_approach_boss_1)
-trigger_volume tv_approach_boss_2
-player_trigger pt_approach_boss_2 bind(tv_approach_boss_2)
 mars_portal_3_com01_squadwait cw_0
 mars_portal_3_com01_squadwait cw_1
 mars_portal_3_com01_squadwait cw_2
@@ -575,12 +584,20 @@ def wait_fall(boss):
     sleep_until(not boss.is_alive())
 
 def begin_entry():
+    if enc_variants.hypogeum():
+        o_hypogeum_taken_area_fx.snap_device_position(0.9)  # recorded
+        o_hypogeum_taken_area_fx.create()
     sc_entry.wake()
 
 script sc_entry():
     fight([sq_entry_probe, sq_entry_anchor, sq_entry_upper])
     fight([sq_bouncer360, sq_initial_sac, sq_sac_1, sq_sac_2, sq_ammo, sq_ammo_1])
-    fight([sq_vex_warped, sq_vex_warped_1, sq_vex_warped_2, sq_vex_warped_3, sq_vex_warped_4, sq_vex_warped_5])
+    if not enc_variants.hypogeum():
+        fight([sq_back_bouncer])
+        vex_warp_gate._squad.place()
+        entry_done = true
+        return
+    vex_warp_gate._squad.place()
     place_group([sq_back_bouncer, sq_hypo_vex_intro, sq_hypo_vex_gate])
     place_group([sq_hypo_taken_mid])
     sleep_until_timeout(group_dead([sq_hypo_vex_intro, sq_hypo_vex_gate]), 5)  # read from recordings of the original: the spacing of one recording
@@ -596,19 +613,8 @@ def entry_cleared():
 def begin_boss():
     sc_boss.wake()
 
-# The party approaches (two volumes), the intro squads and the named knight come,
-# the polyp groups fall one after another, then the boss is placed on its start
-# volume and waited on through its hydra member.
-script sc_boss():
-    # Armed when the scene starts, not after the fights before it: a trigger the party passed during an
-    # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from the tester's run
-    # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
-    pt_approach_boss_1.reset()
-    pt_approach_boss_2.reset()
-    pt_start_boss.reset()
-    sleep_until(pt_approach_boss_1.is_triggered() or pt_approach_boss_2.is_triggered() or pt_start_boss.is_triggered())
-    fight([sq_boss_intro01, sq_boss_intro02])
-    sleep_until(pt_approach_boss_2.is_triggered() or pt_start_boss.is_triggered())
+# The Taken's last stand before the boss: the named knight, then the blights one pair after another (rows: a Vex and a Taken one each).
+def taken_before_boss():
     fight([sq_named_knight])
     place_group([sq_polyp_hypo_vex_a, sq_polyp_hypo_taken_a])
     place_group([sq_polyp_hypo_vex_b_2])
@@ -618,10 +624,90 @@ script sc_boss():
     fight([sq_polyp_hypo_vex_c_2, sq_polyp_hypo_taken_c_2])
     fight([sq_polyp_hypo_vex_d_2, sq_polyp_hypo_taken_d_2])
     fight([sq_polyp_hypo_vex_e, sq_polyp_hypo_taken_e])
-    sleep_until(pt_start_boss.is_triggered())
+
+# The boss as in the non-Taken twin (mars_portal_3), whose rows are all here too; this world's recording has the same blocks, orb and wall.
+script sc_boss():
+    o_ultra_titan_spawn_in.create()
+    pt_start_boss.reset()
+    o_vex_block.snap_device_position(0.3)
+    o_vex_block.create()
+    o_vex_block_1.snap_device_position(0.3)
+    o_vex_block_1.create()
+    if enc_variants.hypogeum():
+        taken_before_boss()
+        o_hypogeum_taken_area_fx.set_device_position(0)
+    sleep_until_timeout(pt_start_boss.is_triggered(), 60)  # open value: ours
+    # as recorded in the original (Project Golden Age's notes; one run): the gate brings eighteen, then two, and she comes over them
+    sleep(2.9)
+    vex_warp_gate.warp_in(sq_boss_intro01)
+    sleep(27.9)
+    vex_warp_gate.warp_in(sq_boss_intro02)
+    sleep(26)
+    blocks_up()
+    o_vex_block_audio_1.create()
+    o_vex_block_audio_2.create()
+    if not enc_variants.hypogeum():
+        bundle_9c8b7f92.seq_mars_portal3_cue2.cue_start()  # as in the twin; with the Taken here it starts as they fall (below)
+    sleep(8.2)
+    o_ultra_titan_spawn_in.set_device_position(1)
+    sleep(4.1)
     place_group([sq_boss])
+    o_containment_wall.create()
+    sc_adds.wake()
     wait_fall(sq_boss__ultra_hydra)
+    sc_adds.kill()
+    blocks_down()
     boss_done = true
+
+# As recorded: low (0.3) from the start, up (0.6) for the fight, low again when she is dead.
+def blocks_up():
+    o_vex_block.set_device_position(0.6)
+    o_vex_block_1.set_device_position(0.6)
+
+def blocks_down():
+    o_vex_block.set_device_position(0.3)
+    o_vex_block_1.set_device_position(0.3)
+
+# Five rounds, each at the next fifth of her health or after the time the recording took (the shares are inferred, the times are
+# recorded). Nothing waits on who comes.
+script sc_adds():
+    sleep(1.9)
+    vex_warp_gate.warp_in(sq_vex_warped)
+    sleep(7.8)
+    blocks_down()
+    sleep(4.3)
+    vex_warp_gate.warp_in(sq_vex_warped_1)
+    next_round(0.8, 99)
+    sleep(0.4)
+    blocks_up()
+    sleep(1.9)
+    vex_warp_gate.warp_in(sq_vex_warped_2)
+    sleep(12.7)
+    vex_warp_gate.warp_in(sq_vex_warped_3)
+    sleep(8.1)
+    blocks_down()
+    next_round(0.6, 132)
+    cloud(vexcloud_adds1)
+    cloud(vexcloud_adds2)
+    next_round(0.4, 136)
+    sleep(3.9)
+    blocks_up()
+    sleep(2.1)
+    vex_warp_gate.warp_in(sq_vex_warped_4)
+    sleep(11.8)
+    vex_warp_gate.warp_in(sq_vex_warped_5)
+    sleep(9.4)
+    blocks_down()
+    next_round(0.2, 152)
+    cloud(vexcloud_adds1_1)
+    cloud(vexcloud_adds2_1)
+
+def next_round(share, limit):
+    sleep_until_timeout(sq_boss.was_reported_alive() and sq_boss__ultra_hydra.get_health_fraction() <= share, limit)
+
+def cloud(wave):
+    wave.arm()
+    wave._squad[0].place()
 
 def boss_dead():
     return boss_done

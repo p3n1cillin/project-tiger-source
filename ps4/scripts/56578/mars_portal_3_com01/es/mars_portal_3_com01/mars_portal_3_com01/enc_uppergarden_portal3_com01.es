@@ -18,6 +18,29 @@
 
 @activity_bundle("enc_uppergarden_portal3_com01")
 bool climb_done = false
+encounter_handle enc_variants
+object o_uppergarden_taken_area_fx
+mars_portal_3_com01_wave vexcloud_upper_a1
+mars_portal_3_com01_wave vexcloud_upper_a2
+mars_portal_3_com01_wave vexcloud_upper_a3
+mars_portal_3_com01_wave vexcloud_upper_b1
+mars_portal_3_com01_wave vexcloud_upper_b2
+mars_portal_3_com01_wave vexcloud_upper_b3
+mars_portal_3_com01_wave vexcloud_upper_c1
+mars_portal_3_com01_wave vexcloud_upper_c2
+mars_portal_3_com01_wave vexcloud_upper_d1
+mars_portal_3_com01_wave vexcloud_upper_d2
+mars_portal_3_com01_wave vexcloud_upper_e1
+mars_portal_3_com01_wave vexcloud_upper_e2
+mars_portal_3_com01_wave vexcloud_upper_e3
+mars_portal_3_com01_wave vexcloud_upper_f1
+mars_portal_3_com01_wave vexcloud_upper_f2
+mars_portal_3_com01_wave vexcloud_upper_f3
+mars_portal_3_com01_wave vexcloud_adds_2a
+mars_portal_3_com01_wave vexcloud_adds_2b
+mars_portal_3_com01_wave vexcloud_adds_2c
+mars_portal_3_com01_wave vexcloud_adds_3a
+mars_portal_3_com01_wave vexcloud_adds_3b
 bool exterior_done = false
 bool cyclops_done = false
 bool interior_done = false
@@ -154,6 +177,27 @@ mars_portal_3_com01_squadwait cw_40
 mars_portal_3_com01_squadwait cw_41
 mars_portal_3_com01_squadwait cw_42
 mars_portal_3_com01_squadwait cw_43
+mars_portal_3_com01_squadwait cw_44
+mars_portal_3_com01_squadwait cw_45
+mars_portal_3_com01_squadwait cw_46
+mars_portal_3_com01_squadwait cw_47
+mars_portal_3_com01_squadwait cw_48
+mars_portal_3_com01_squadwait cw_49
+mars_portal_3_com01_squadwait cw_50
+mars_portal_3_com01_squadwait cw_51
+mars_portal_3_com01_squadwait cw_52
+mars_portal_3_com01_squadwait cw_53
+mars_portal_3_com01_squadwait cw_54
+mars_portal_3_com01_squadwait cw_55
+mars_portal_3_com01_squadwait cw_56
+mars_portal_3_com01_squadwait cw_57
+mars_portal_3_com01_squadwait cw_58
+mars_portal_3_com01_squadwait cw_59
+mars_portal_3_com01_squadwait cw_60
+mars_portal_3_com01_squadwait cw_61
+mars_portal_3_com01_squadwait cw_62
+mars_portal_3_com01_squadwait cw_63
+mars_portal_3_com01_squadwait cw_64
 
 # The wait on a squad (ours, see mars_portal_3_com01_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 device d_door_hypogeum
@@ -247,6 +291,48 @@ def carry_mark(sq):
         cw_42.mark()
     if sq == sq_int_exit_blight:
         cw_43.mark()
+    if sq == vexcloud_upper_a1._squad[0]:
+        cw_44.mark()
+    if sq == vexcloud_upper_a2._squad[0]:
+        cw_45.mark()
+    if sq == vexcloud_upper_a3._squad[0]:
+        cw_46.mark()
+    if sq == vexcloud_upper_b1._squad[0]:
+        cw_47.mark()
+    if sq == vexcloud_upper_b2._squad[0]:
+        cw_48.mark()
+    if sq == vexcloud_upper_b3._squad[0]:
+        cw_49.mark()
+    if sq == vexcloud_upper_c1._squad[0]:
+        cw_50.mark()
+    if sq == vexcloud_upper_c2._squad[0]:
+        cw_51.mark()
+    if sq == vexcloud_upper_d1._squad[0]:
+        cw_52.mark()
+    if sq == vexcloud_upper_d2._squad[0]:
+        cw_53.mark()
+    if sq == vexcloud_upper_e1._squad[0]:
+        cw_54.mark()
+    if sq == vexcloud_upper_e2._squad[0]:
+        cw_55.mark()
+    if sq == vexcloud_upper_e3._squad[0]:
+        cw_56.mark()
+    if sq == vexcloud_upper_f1._squad[0]:
+        cw_57.mark()
+    if sq == vexcloud_upper_f2._squad[0]:
+        cw_58.mark()
+    if sq == vexcloud_upper_f3._squad[0]:
+        cw_59.mark()
+    if sq == vexcloud_adds_2a._squad[0]:
+        cw_60.mark()
+    if sq == vexcloud_adds_2b._squad[0]:
+        cw_61.mark()
+    if sq == vexcloud_adds_2c._squad[0]:
+        cw_62.mark()
+    if sq == vexcloud_adds_3a._squad[0]:
+        cw_63.mark()
+    if sq == vexcloud_adds_3b._squad[0]:
+        cw_64.mark()
     pass
 
 def squad_gone(sq):
@@ -338,6 +424,48 @@ def squad_gone(sq):
         return cw_42.gone(sq_int_exit_vex, "sq_int_exit_vex", false, "")
     if sq == sq_int_exit_blight:
         return cw_43.gone(sq_int_exit_blight, "sq_int_exit_blight", false, "")
+    if sq == vexcloud_upper_a1._squad[0]:
+        return cw_44.gone(vexcloud_upper_a1._squad[0], "vexcloud_upper_a1._squad[0]", false, "")
+    if sq == vexcloud_upper_a2._squad[0]:
+        return cw_45.gone(vexcloud_upper_a2._squad[0], "vexcloud_upper_a2._squad[0]", false, "")
+    if sq == vexcloud_upper_a3._squad[0]:
+        return cw_46.gone(vexcloud_upper_a3._squad[0], "vexcloud_upper_a3._squad[0]", false, "")
+    if sq == vexcloud_upper_b1._squad[0]:
+        return cw_47.gone(vexcloud_upper_b1._squad[0], "vexcloud_upper_b1._squad[0]", false, "")
+    if sq == vexcloud_upper_b2._squad[0]:
+        return cw_48.gone(vexcloud_upper_b2._squad[0], "vexcloud_upper_b2._squad[0]", false, "")
+    if sq == vexcloud_upper_b3._squad[0]:
+        return cw_49.gone(vexcloud_upper_b3._squad[0], "vexcloud_upper_b3._squad[0]", false, "")
+    if sq == vexcloud_upper_c1._squad[0]:
+        return cw_50.gone(vexcloud_upper_c1._squad[0], "vexcloud_upper_c1._squad[0]", false, "")
+    if sq == vexcloud_upper_c2._squad[0]:
+        return cw_51.gone(vexcloud_upper_c2._squad[0], "vexcloud_upper_c2._squad[0]", false, "")
+    if sq == vexcloud_upper_d1._squad[0]:
+        return cw_52.gone(vexcloud_upper_d1._squad[0], "vexcloud_upper_d1._squad[0]", false, "")
+    if sq == vexcloud_upper_d2._squad[0]:
+        return cw_53.gone(vexcloud_upper_d2._squad[0], "vexcloud_upper_d2._squad[0]", false, "")
+    if sq == vexcloud_upper_e1._squad[0]:
+        return cw_54.gone(vexcloud_upper_e1._squad[0], "vexcloud_upper_e1._squad[0]", false, "")
+    if sq == vexcloud_upper_e2._squad[0]:
+        return cw_55.gone(vexcloud_upper_e2._squad[0], "vexcloud_upper_e2._squad[0]", false, "")
+    if sq == vexcloud_upper_e3._squad[0]:
+        return cw_56.gone(vexcloud_upper_e3._squad[0], "vexcloud_upper_e3._squad[0]", false, "")
+    if sq == vexcloud_upper_f1._squad[0]:
+        return cw_57.gone(vexcloud_upper_f1._squad[0], "vexcloud_upper_f1._squad[0]", false, "")
+    if sq == vexcloud_upper_f2._squad[0]:
+        return cw_58.gone(vexcloud_upper_f2._squad[0], "vexcloud_upper_f2._squad[0]", false, "")
+    if sq == vexcloud_upper_f3._squad[0]:
+        return cw_59.gone(vexcloud_upper_f3._squad[0], "vexcloud_upper_f3._squad[0]", false, "")
+    if sq == vexcloud_adds_2a._squad[0]:
+        return cw_60.gone(vexcloud_adds_2a._squad[0], "vexcloud_adds_2a._squad[0]", false, "")
+    if sq == vexcloud_adds_2b._squad[0]:
+        return cw_61.gone(vexcloud_adds_2b._squad[0], "vexcloud_adds_2b._squad[0]", false, "")
+    if sq == vexcloud_adds_2c._squad[0]:
+        return cw_62.gone(vexcloud_adds_2c._squad[0], "vexcloud_adds_2c._squad[0]", false, "")
+    if sq == vexcloud_adds_3a._squad[0]:
+        return cw_63.gone(vexcloud_adds_3a._squad[0], "vexcloud_adds_3a._squad[0]", false, "")
+    if sq == vexcloud_adds_3b._squad[0]:
+        return cw_64.gone(vexcloud_adds_3b._squad[0], "vexcloud_adds_3b._squad[0]", false, "")
     return sq.alive_count() == 0
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
@@ -411,6 +539,18 @@ def lone(sq):
     if sq == sq_int_exit_vex:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_int_exit_blight:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == vexcloud_upper_b3._squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == vexcloud_upper_c1._squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == vexcloud_upper_d1._squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == vexcloud_upper_d2._squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == vexcloud_upper_e3._squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == vexcloud_upper_f2._squad[0]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 
@@ -515,6 +655,48 @@ def squad_still(sq):
         return cw_42.still_for()
     if sq == sq_int_exit_blight:
         return cw_43.still_for()
+    if sq == vexcloud_upper_a1._squad[0]:
+        return cw_44.still_for()
+    if sq == vexcloud_upper_a2._squad[0]:
+        return cw_45.still_for()
+    if sq == vexcloud_upper_a3._squad[0]:
+        return cw_46.still_for()
+    if sq == vexcloud_upper_b1._squad[0]:
+        return cw_47.still_for()
+    if sq == vexcloud_upper_b2._squad[0]:
+        return cw_48.still_for()
+    if sq == vexcloud_upper_b3._squad[0]:
+        return cw_49.still_for()
+    if sq == vexcloud_upper_c1._squad[0]:
+        return cw_50.still_for()
+    if sq == vexcloud_upper_c2._squad[0]:
+        return cw_51.still_for()
+    if sq == vexcloud_upper_d1._squad[0]:
+        return cw_52.still_for()
+    if sq == vexcloud_upper_d2._squad[0]:
+        return cw_53.still_for()
+    if sq == vexcloud_upper_e1._squad[0]:
+        return cw_54.still_for()
+    if sq == vexcloud_upper_e2._squad[0]:
+        return cw_55.still_for()
+    if sq == vexcloud_upper_e3._squad[0]:
+        return cw_56.still_for()
+    if sq == vexcloud_upper_f1._squad[0]:
+        return cw_57.still_for()
+    if sq == vexcloud_upper_f2._squad[0]:
+        return cw_58.still_for()
+    if sq == vexcloud_upper_f3._squad[0]:
+        return cw_59.still_for()
+    if sq == vexcloud_adds_2a._squad[0]:
+        return cw_60.still_for()
+    if sq == vexcloud_adds_2b._squad[0]:
+        return cw_61.still_for()
+    if sq == vexcloud_adds_2c._squad[0]:
+        return cw_62.still_for()
+    if sq == vexcloud_adds_3a._squad[0]:
+        return cw_63.still_for()
+    if sq == vexcloud_adds_3b._squad[0]:
+        return cw_64.still_for()
     return -1
 
 # the seconds without a change after which this fight counts as idle, once it has had them; 0 before
@@ -602,13 +784,34 @@ script carry_clock():
         held = cw_41.observe(sq_int_exit_taken_2, "sq_int_exit_taken_2", false, "") or held
         held = cw_42.observe(sq_int_exit_vex, "sq_int_exit_vex", false, "") or held
         held = cw_43.observe(sq_int_exit_blight, "sq_int_exit_blight", false, "") or held
+        held = cw_44.observe(vexcloud_upper_a1._squad[0], "vexcloud_upper_a1._squad[0]", false, "") or held
+        held = cw_45.observe(vexcloud_upper_a2._squad[0], "vexcloud_upper_a2._squad[0]", false, "") or held
+        held = cw_46.observe(vexcloud_upper_a3._squad[0], "vexcloud_upper_a3._squad[0]", false, "") or held
+        held = cw_47.observe(vexcloud_upper_b1._squad[0], "vexcloud_upper_b1._squad[0]", false, "") or held
+        held = cw_48.observe(vexcloud_upper_b2._squad[0], "vexcloud_upper_b2._squad[0]", false, "") or held
+        held = cw_49.observe(vexcloud_upper_b3._squad[0], "vexcloud_upper_b3._squad[0]", false, "") or held
+        held = cw_50.observe(vexcloud_upper_c1._squad[0], "vexcloud_upper_c1._squad[0]", false, "") or held
+        held = cw_51.observe(vexcloud_upper_c2._squad[0], "vexcloud_upper_c2._squad[0]", false, "") or held
+        held = cw_52.observe(vexcloud_upper_d1._squad[0], "vexcloud_upper_d1._squad[0]", false, "") or held
+        held = cw_53.observe(vexcloud_upper_d2._squad[0], "vexcloud_upper_d2._squad[0]", false, "") or held
+        held = cw_54.observe(vexcloud_upper_e1._squad[0], "vexcloud_upper_e1._squad[0]", false, "") or held
+        held = cw_55.observe(vexcloud_upper_e2._squad[0], "vexcloud_upper_e2._squad[0]", false, "") or held
+        held = cw_56.observe(vexcloud_upper_e3._squad[0], "vexcloud_upper_e3._squad[0]", false, "") or held
+        held = cw_57.observe(vexcloud_upper_f1._squad[0], "vexcloud_upper_f1._squad[0]", false, "") or held
+        held = cw_58.observe(vexcloud_upper_f2._squad[0], "vexcloud_upper_f2._squad[0]", false, "") or held
+        held = cw_59.observe(vexcloud_upper_f3._squad[0], "vexcloud_upper_f3._squad[0]", false, "") or held
+        held = cw_60.observe(vexcloud_adds_2a._squad[0], "vexcloud_adds_2a._squad[0]", false, "") or held
+        held = cw_61.observe(vexcloud_adds_2b._squad[0], "vexcloud_adds_2b._squad[0]", false, "") or held
+        held = cw_62.observe(vexcloud_adds_2c._squad[0], "vexcloud_adds_2c._squad[0]", false, "") or held
+        held = cw_63.observe(vexcloud_adds_3a._squad[0], "vexcloud_adds_3a._squad[0]", false, "") or held
+        held = cw_64.observe(vexcloud_adds_3b._squad[0], "vexcloud_adds_3b._squad[0]", false, "") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("mars_portal_3_com01: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending() or cw_39.pending() or cw_40.pending() or cw_41.pending() or cw_42.pending() or cw_43.pending():
-            if idle_after([sq_initial_taken_1, sq_initial_taken_2, sq_initial_vex_1, sq_initial_vex_2, sq_hypo, sq_ledge, sq_pit, sq_annex, sq_stair_a, sq_stair_b, sq_stair_c, sq_stair_d, sq_bottom, sq_bottom_1, sq_harpy1, sq_stair_upper, sq_ext_sniper_1, sq_ext_support_1, sq_ext_turret_1, sq_ext_sniper_2, sq_ext_support_2, sq_ext_turret_2, sq_ext_polyp_1, sq_ext_beast_1, sq_ext_polyp_2, sq_ext_beast_2, sq_ext_polyp_add, sq_ext_beast_add, sq_ext_blight_beast, sq_ext_blight_sniper, sq_ext_named_1, sq_ext_named_2, sq_turret_minions, sq_int_shadow_summon, sq_int_shadow_1, sq_int_shadow_2, sq_int_shadow_3, sq_int_sniper_1, sq_int_sniper_2, sq_int_sniper_3, sq_int_exit_taken_1, sq_int_exit_taken_2, sq_int_exit_vex, sq_int_exit_blight], []) > 0:
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending() or cw_39.pending() or cw_40.pending() or cw_41.pending() or cw_42.pending() or cw_43.pending() or cw_44.pending() or cw_45.pending() or cw_46.pending() or cw_47.pending() or cw_48.pending() or cw_49.pending() or cw_50.pending() or cw_51.pending() or cw_52.pending() or cw_53.pending() or cw_54.pending() or cw_55.pending() or cw_56.pending() or cw_57.pending() or cw_58.pending() or cw_59.pending() or cw_60.pending() or cw_61.pending() or cw_62.pending() or cw_63.pending() or cw_64.pending():
+            if idle_after([sq_initial_taken_1, sq_initial_taken_2, sq_initial_vex_1, sq_initial_vex_2, sq_hypo, sq_ledge, sq_pit, sq_annex, sq_stair_a, sq_stair_b, sq_stair_c, sq_stair_d, sq_bottom, sq_bottom_1, sq_harpy1, sq_stair_upper, sq_ext_sniper_1, sq_ext_support_1, sq_ext_turret_1, sq_ext_sniper_2, sq_ext_support_2, sq_ext_turret_2, sq_ext_polyp_1, sq_ext_beast_1, sq_ext_polyp_2, sq_ext_beast_2, sq_ext_polyp_add, sq_ext_beast_add, sq_ext_blight_beast, sq_ext_blight_sniper, sq_ext_named_1, sq_ext_named_2, sq_turret_minions, sq_int_shadow_summon, sq_int_shadow_1, sq_int_shadow_2, sq_int_shadow_3, sq_int_sniper_1, sq_int_sniper_2, sq_int_sniper_3, sq_int_exit_taken_1, sq_int_exit_taken_2, sq_int_exit_vex, sq_int_exit_blight, vexcloud_upper_a1._squad[0], vexcloud_upper_a2._squad[0], vexcloud_upper_a3._squad[0], vexcloud_upper_b1._squad[0], vexcloud_upper_b2._squad[0], vexcloud_upper_b3._squad[0], vexcloud_upper_c1._squad[0], vexcloud_upper_c2._squad[0], vexcloud_upper_d1._squad[0], vexcloud_upper_d2._squad[0], vexcloud_upper_e1._squad[0], vexcloud_upper_e2._squad[0], vexcloud_upper_e3._squad[0], vexcloud_upper_f1._squad[0], vexcloud_upper_f2._squad[0], vexcloud_upper_f3._squad[0], vexcloud_adds_2a._squad[0], vexcloud_adds_2b._squad[0], vexcloud_adds_2c._squad[0], vexcloud_adds_3a._squad[0], vexcloud_adds_3b._squad[0]], []) > 0:
                 cw_0.give_up("sq_initial_taken_1", sq_initial_taken_1, true)
                 cw_1.give_up("sq_initial_taken_2", sq_initial_taken_2, true)
                 cw_2.give_up("sq_initial_vex_1", sq_initial_vex_1, true)
@@ -653,7 +856,28 @@ script carry_clock():
                 cw_41.give_up("sq_int_exit_taken_2", sq_int_exit_taken_2, true)
                 cw_42.give_up("sq_int_exit_vex", sq_int_exit_vex, true)
                 cw_43.give_up("sq_int_exit_blight", sq_int_exit_blight, true)
-            elif (cw_0.met(sq_initial_taken_1) or cw_1.met(sq_initial_taken_2) or cw_2.met(sq_initial_vex_1) or cw_3.met(sq_initial_vex_2) or cw_4.met(sq_hypo) or cw_5.met(sq_ledge) or cw_6.met(sq_pit) or cw_7.met(sq_annex) or cw_8.met(sq_stair_a) or cw_9.met(sq_stair_b) or cw_10.met(sq_stair_c) or cw_11.met(sq_stair_d) or cw_12.met(sq_bottom) or cw_13.met(sq_bottom_1) or cw_14.met(sq_harpy1) or cw_15.met(sq_stair_upper) or cw_16.met(sq_ext_sniper_1) or cw_17.met(sq_ext_support_1) or cw_18.met(sq_ext_turret_1) or cw_19.met(sq_ext_sniper_2) or cw_20.met(sq_ext_support_2) or cw_21.met(sq_ext_turret_2) or cw_22.met(sq_ext_polyp_1) or cw_23.met(sq_ext_beast_1) or cw_24.met(sq_ext_polyp_2) or cw_25.met(sq_ext_beast_2) or cw_26.met(sq_ext_polyp_add) or cw_27.met(sq_ext_beast_add) or cw_28.met(sq_ext_blight_beast) or cw_29.met(sq_ext_blight_sniper) or cw_30.met(sq_ext_named_1) or cw_31.met(sq_ext_named_2) or cw_32.met(sq_turret_minions) or cw_33.met(sq_int_shadow_summon) or cw_34.met(sq_int_shadow_1) or cw_35.met(sq_int_shadow_2) or cw_36.met(sq_int_shadow_3) or cw_37.met(sq_int_sniper_1) or cw_38.met(sq_int_sniper_2) or cw_39.met(sq_int_sniper_3) or cw_40.met(sq_int_exit_taken_1) or cw_41.met(sq_int_exit_taken_2) or cw_42.met(sq_int_exit_vex) or cw_43.met(sq_int_exit_blight)) and fight_quiet([sq_initial_taken_1, sq_initial_taken_2, sq_initial_vex_1, sq_initial_vex_2, sq_hypo, sq_ledge, sq_pit, sq_annex, sq_stair_a, sq_stair_b, sq_stair_c, sq_stair_d, sq_bottom, sq_bottom_1, sq_harpy1, sq_stair_upper, sq_ext_sniper_1, sq_ext_support_1, sq_ext_turret_1, sq_ext_sniper_2, sq_ext_support_2, sq_ext_turret_2, sq_ext_polyp_1, sq_ext_beast_1, sq_ext_polyp_2, sq_ext_beast_2, sq_ext_polyp_add, sq_ext_beast_add, sq_ext_blight_beast, sq_ext_blight_sniper, sq_ext_named_1, sq_ext_named_2, sq_turret_minions, sq_int_shadow_summon, sq_int_shadow_1, sq_int_shadow_2, sq_int_shadow_3, sq_int_sniper_1, sq_int_sniper_2, sq_int_sniper_3, sq_int_exit_taken_1, sq_int_exit_taken_2, sq_int_exit_vex, sq_int_exit_blight]):
+                cw_44.give_up("vexcloud_upper_a1._squad[0]", vexcloud_upper_a1._squad[0], false)
+                cw_45.give_up("vexcloud_upper_a2._squad[0]", vexcloud_upper_a2._squad[0], false)
+                cw_46.give_up("vexcloud_upper_a3._squad[0]", vexcloud_upper_a3._squad[0], false)
+                cw_47.give_up("vexcloud_upper_b1._squad[0]", vexcloud_upper_b1._squad[0], false)
+                cw_48.give_up("vexcloud_upper_b2._squad[0]", vexcloud_upper_b2._squad[0], false)
+                cw_49.give_up("vexcloud_upper_b3._squad[0]", vexcloud_upper_b3._squad[0], true)
+                cw_50.give_up("vexcloud_upper_c1._squad[0]", vexcloud_upper_c1._squad[0], true)
+                cw_51.give_up("vexcloud_upper_c2._squad[0]", vexcloud_upper_c2._squad[0], false)
+                cw_52.give_up("vexcloud_upper_d1._squad[0]", vexcloud_upper_d1._squad[0], true)
+                cw_53.give_up("vexcloud_upper_d2._squad[0]", vexcloud_upper_d2._squad[0], true)
+                cw_54.give_up("vexcloud_upper_e1._squad[0]", vexcloud_upper_e1._squad[0], false)
+                cw_55.give_up("vexcloud_upper_e2._squad[0]", vexcloud_upper_e2._squad[0], false)
+                cw_56.give_up("vexcloud_upper_e3._squad[0]", vexcloud_upper_e3._squad[0], true)
+                cw_57.give_up("vexcloud_upper_f1._squad[0]", vexcloud_upper_f1._squad[0], false)
+                cw_58.give_up("vexcloud_upper_f2._squad[0]", vexcloud_upper_f2._squad[0], true)
+                cw_59.give_up("vexcloud_upper_f3._squad[0]", vexcloud_upper_f3._squad[0], false)
+                cw_60.give_up("vexcloud_adds_2a._squad[0]", vexcloud_adds_2a._squad[0], false)
+                cw_61.give_up("vexcloud_adds_2b._squad[0]", vexcloud_adds_2b._squad[0], false)
+                cw_62.give_up("vexcloud_adds_2c._squad[0]", vexcloud_adds_2c._squad[0], false)
+                cw_63.give_up("vexcloud_adds_3a._squad[0]", vexcloud_adds_3a._squad[0], false)
+                cw_64.give_up("vexcloud_adds_3b._squad[0]", vexcloud_adds_3b._squad[0], false)
+            elif (cw_0.met(sq_initial_taken_1) or cw_1.met(sq_initial_taken_2) or cw_2.met(sq_initial_vex_1) or cw_3.met(sq_initial_vex_2) or cw_4.met(sq_hypo) or cw_5.met(sq_ledge) or cw_6.met(sq_pit) or cw_7.met(sq_annex) or cw_8.met(sq_stair_a) or cw_9.met(sq_stair_b) or cw_10.met(sq_stair_c) or cw_11.met(sq_stair_d) or cw_12.met(sq_bottom) or cw_13.met(sq_bottom_1) or cw_14.met(sq_harpy1) or cw_15.met(sq_stair_upper) or cw_16.met(sq_ext_sniper_1) or cw_17.met(sq_ext_support_1) or cw_18.met(sq_ext_turret_1) or cw_19.met(sq_ext_sniper_2) or cw_20.met(sq_ext_support_2) or cw_21.met(sq_ext_turret_2) or cw_22.met(sq_ext_polyp_1) or cw_23.met(sq_ext_beast_1) or cw_24.met(sq_ext_polyp_2) or cw_25.met(sq_ext_beast_2) or cw_26.met(sq_ext_polyp_add) or cw_27.met(sq_ext_beast_add) or cw_28.met(sq_ext_blight_beast) or cw_29.met(sq_ext_blight_sniper) or cw_30.met(sq_ext_named_1) or cw_31.met(sq_ext_named_2) or cw_32.met(sq_turret_minions) or cw_33.met(sq_int_shadow_summon) or cw_34.met(sq_int_shadow_1) or cw_35.met(sq_int_shadow_2) or cw_36.met(sq_int_shadow_3) or cw_37.met(sq_int_sniper_1) or cw_38.met(sq_int_sniper_2) or cw_39.met(sq_int_sniper_3) or cw_40.met(sq_int_exit_taken_1) or cw_41.met(sq_int_exit_taken_2) or cw_42.met(sq_int_exit_vex) or cw_43.met(sq_int_exit_blight) or cw_44.met(vexcloud_upper_a1._squad[0]) or cw_45.met(vexcloud_upper_a2._squad[0]) or cw_46.met(vexcloud_upper_a3._squad[0]) or cw_47.met(vexcloud_upper_b1._squad[0]) or cw_48.met(vexcloud_upper_b2._squad[0]) or cw_49.met(vexcloud_upper_b3._squad[0]) or cw_50.met(vexcloud_upper_c1._squad[0]) or cw_51.met(vexcloud_upper_c2._squad[0]) or cw_52.met(vexcloud_upper_d1._squad[0]) or cw_53.met(vexcloud_upper_d2._squad[0]) or cw_54.met(vexcloud_upper_e1._squad[0]) or cw_55.met(vexcloud_upper_e2._squad[0]) or cw_56.met(vexcloud_upper_e3._squad[0]) or cw_57.met(vexcloud_upper_f1._squad[0]) or cw_58.met(vexcloud_upper_f2._squad[0]) or cw_59.met(vexcloud_upper_f3._squad[0]) or cw_60.met(vexcloud_adds_2a._squad[0]) or cw_61.met(vexcloud_adds_2b._squad[0]) or cw_62.met(vexcloud_adds_2c._squad[0]) or cw_63.met(vexcloud_adds_3a._squad[0]) or cw_64.met(vexcloud_adds_3b._squad[0])) and fight_quiet([sq_initial_taken_1, sq_initial_taken_2, sq_initial_vex_1, sq_initial_vex_2, sq_hypo, sq_ledge, sq_pit, sq_annex, sq_stair_a, sq_stair_b, sq_stair_c, sq_stair_d, sq_bottom, sq_bottom_1, sq_harpy1, sq_stair_upper, sq_ext_sniper_1, sq_ext_support_1, sq_ext_turret_1, sq_ext_sniper_2, sq_ext_support_2, sq_ext_turret_2, sq_ext_polyp_1, sq_ext_beast_1, sq_ext_polyp_2, sq_ext_beast_2, sq_ext_polyp_add, sq_ext_beast_add, sq_ext_blight_beast, sq_ext_blight_sniper, sq_ext_named_1, sq_ext_named_2, sq_turret_minions, sq_int_shadow_summon, sq_int_shadow_1, sq_int_shadow_2, sq_int_shadow_3, sq_int_sniper_1, sq_int_sniper_2, sq_int_sniper_3, sq_int_exit_taken_1, sq_int_exit_taken_2, sq_int_exit_vex, sq_int_exit_blight, vexcloud_upper_a1._squad[0], vexcloud_upper_a2._squad[0], vexcloud_upper_a3._squad[0], vexcloud_upper_b1._squad[0], vexcloud_upper_b2._squad[0], vexcloud_upper_b3._squad[0], vexcloud_upper_c1._squad[0], vexcloud_upper_c2._squad[0], vexcloud_upper_d1._squad[0], vexcloud_upper_d2._squad[0], vexcloud_upper_e1._squad[0], vexcloud_upper_e2._squad[0], vexcloud_upper_e3._squad[0], vexcloud_upper_f1._squad[0], vexcloud_upper_f2._squad[0], vexcloud_upper_f3._squad[0], vexcloud_adds_2a._squad[0], vexcloud_adds_2b._squad[0], vexcloud_adds_2c._squad[0], vexcloud_adds_3a._squad[0], vexcloud_adds_3b._squad[0]]):
                 cw_0.leave_out("sq_initial_taken_1", sq_initial_taken_1)
                 cw_1.leave_out("sq_initial_taken_2", sq_initial_taken_2)
                 cw_2.leave_out("sq_initial_vex_1", sq_initial_vex_1)
@@ -698,6 +922,27 @@ script carry_clock():
                 cw_41.leave_out("sq_int_exit_taken_2", sq_int_exit_taken_2)
                 cw_42.leave_out("sq_int_exit_vex", sq_int_exit_vex)
                 cw_43.leave_out("sq_int_exit_blight", sq_int_exit_blight)
+                cw_44.leave_out("vexcloud_upper_a1._squad[0]", vexcloud_upper_a1._squad[0])
+                cw_45.leave_out("vexcloud_upper_a2._squad[0]", vexcloud_upper_a2._squad[0])
+                cw_46.leave_out("vexcloud_upper_a3._squad[0]", vexcloud_upper_a3._squad[0])
+                cw_47.leave_out("vexcloud_upper_b1._squad[0]", vexcloud_upper_b1._squad[0])
+                cw_48.leave_out("vexcloud_upper_b2._squad[0]", vexcloud_upper_b2._squad[0])
+                cw_49.leave_out("vexcloud_upper_b3._squad[0]", vexcloud_upper_b3._squad[0])
+                cw_50.leave_out("vexcloud_upper_c1._squad[0]", vexcloud_upper_c1._squad[0])
+                cw_51.leave_out("vexcloud_upper_c2._squad[0]", vexcloud_upper_c2._squad[0])
+                cw_52.leave_out("vexcloud_upper_d1._squad[0]", vexcloud_upper_d1._squad[0])
+                cw_53.leave_out("vexcloud_upper_d2._squad[0]", vexcloud_upper_d2._squad[0])
+                cw_54.leave_out("vexcloud_upper_e1._squad[0]", vexcloud_upper_e1._squad[0])
+                cw_55.leave_out("vexcloud_upper_e2._squad[0]", vexcloud_upper_e2._squad[0])
+                cw_56.leave_out("vexcloud_upper_e3._squad[0]", vexcloud_upper_e3._squad[0])
+                cw_57.leave_out("vexcloud_upper_f1._squad[0]", vexcloud_upper_f1._squad[0])
+                cw_58.leave_out("vexcloud_upper_f2._squad[0]", vexcloud_upper_f2._squad[0])
+                cw_59.leave_out("vexcloud_upper_f3._squad[0]", vexcloud_upper_f3._squad[0])
+                cw_60.leave_out("vexcloud_adds_2a._squad[0]", vexcloud_adds_2a._squad[0])
+                cw_61.leave_out("vexcloud_adds_2b._squad[0]", vexcloud_adds_2b._squad[0])
+                cw_62.leave_out("vexcloud_adds_2c._squad[0]", vexcloud_adds_2c._squad[0])
+                cw_63.leave_out("vexcloud_adds_3a._squad[0]", vexcloud_adds_3a._squad[0])
+                cw_64.leave_out("vexcloud_adds_3b._squad[0]", vexcloud_adds_3b._squad[0])
 
 def place_group(squads):
     for sq in squads:
@@ -740,7 +985,12 @@ script sc_doors():
     o_door_y1.create()
 
 def begin_climb():
-    sc_climb.wake()
+    if enc_variants.upper():
+        o_uppergarden_taken_area_fx.snap_device_position(0.9)  # by analogy with the other areas' effects, whose 0.9 is recorded
+        o_uppergarden_taken_area_fx.create()
+        sc_taken_climb.wake()
+    else:
+        sc_climb.wake()
 
 script sc_climb():
     # Armed when the scene starts, not after the fights before it: a trigger the party passed during an
@@ -748,12 +998,16 @@ script sc_climb():
     # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_stair.reset()
     pt_upper_stair.reset()
-    fight([sq_initial_taken_1, sq_initial_taken_2, sq_initial_vex_1, sq_initial_vex_2])
     sleep_until(pt_stair.is_triggered() or pt_upper_stair.is_triggered())
     fight([sq_hypo, sq_ledge, sq_pit, sq_annex])
     fight([sq_stair_a, sq_stair_b, sq_stair_c, sq_stair_d])
     sleep_until(pt_upper_stair.is_triggered())
     fight([sq_bottom, sq_bottom_1, sq_harpy1, sq_stair_upper])
+    climb_done = true
+
+# The Taken and the Vex they fight at the way in (ours: that the two belong to the Taken variant; the names pair them).
+script sc_taken_climb():
+    fight([sq_initial_taken_1, sq_initial_taken_2, sq_initial_vex_1, sq_initial_vex_2])
     climb_done = true
 
 def climb_cleared():
@@ -780,12 +1034,62 @@ script sc_exterior():
 def exterior_cleared():
     return exterior_done
 
+def wave(squads):
+    place_group(squads)
+    sleep(8)
+    sleep_until_timeout(group_dead(squads), 90)  # pacing, ours: it only brings the next wave
+
+# The Vex path: the waves and the cyclops of the non-Taken twin (mars_portal_3), whose rows are all here too.
 def begin_cyclops():
+    sc_waves.wake()
+
+script sc_waves():
+    vexcloud_upper_a1.arm()
+    vexcloud_upper_a2.arm()
+    vexcloud_upper_a3.arm()
+    wave([vexcloud_upper_a1._squad[0], vexcloud_upper_a2._squad[0], vexcloud_upper_a3._squad[0]])
+    pt_trigger_b.reset()
+    sleep_until_timeout(pt_trigger_b.is_triggered(), 30)  # open value: ours
+    vexcloud_upper_b1.arm()
+    vexcloud_upper_b2.arm()
+    vexcloud_upper_b3.arm()
+    wave([vexcloud_upper_b1._squad[0], vexcloud_upper_b2._squad[0], vexcloud_upper_b3._squad[0]])
+    pt_trigger_c.reset()
+    sleep_until_timeout(pt_trigger_c.is_triggered(), 30)  # open value: ours
+    vexcloud_upper_c1.arm()
+    vexcloud_upper_c2.arm()
+    wave([vexcloud_upper_c1._squad[0], vexcloud_upper_c2._squad[0]])
+    pt_trigger_d.reset()
+    sleep_until_timeout(pt_trigger_d.is_triggered(), 30)  # open value: ours
+    vexcloud_upper_d1.arm()
+    vexcloud_upper_d2.arm()
+    wave([vexcloud_upper_d1._squad[0], vexcloud_upper_d2._squad[0]])
+    pt_trigger_e.reset()
+    sleep_until_timeout(pt_trigger_e.is_triggered(), 30)  # open value: ours
+    vexcloud_upper_e1.arm()
+    vexcloud_upper_e2.arm()
+    vexcloud_upper_e3.arm()
+    wave([vexcloud_upper_e1._squad[0], vexcloud_upper_e2._squad[0], vexcloud_upper_e3._squad[0]])
+    pt_trigger_f.reset()
+    sleep_until_timeout(pt_trigger_f.is_triggered(), 30)  # open value: ours
+    vexcloud_upper_f1.arm()
+    vexcloud_upper_f2.arm()
+    vexcloud_upper_f3.arm()
+    wave([vexcloud_upper_f1._squad[0], vexcloud_upper_f2._squad[0], vexcloud_upper_f3._squad[0]])
+    sleep_until(group_dead([vexcloud_upper_a1._squad[0], vexcloud_upper_a2._squad[0], vexcloud_upper_a3._squad[0], vexcloud_upper_b1._squad[0], vexcloud_upper_b2._squad[0], vexcloud_upper_b3._squad[0], vexcloud_upper_c1._squad[0], vexcloud_upper_c2._squad[0], vexcloud_upper_d1._squad[0], vexcloud_upper_d2._squad[0], vexcloud_upper_e1._squad[0], vexcloud_upper_e2._squad[0], vexcloud_upper_e3._squad[0], vexcloud_upper_f1._squad[0], vexcloud_upper_f2._squad[0], vexcloud_upper_f3._squad[0]]))
     sc_cyclops.wake()
 
 script sc_cyclops():
     fight([sq_turret_minions])
+    vexcloud_adds_2a.arm()
+    vexcloud_adds_2b.arm()
+    vexcloud_adds_2c.arm()
+    wave([vexcloud_adds_2a._squad[0], vexcloud_adds_2b._squad[0], vexcloud_adds_2c._squad[0]])
     place_group([sq_turret])
+    vexcloud_adds_3a.arm()
+    vexcloud_adds_3a._squad[0].place()
+    vexcloud_adds_3b.arm()
+    vexcloud_adds_3b._squad[0].place()
     wait_fall(sq_turret__cyclops)
     cyclops_done = true
 

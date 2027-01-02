@@ -16,6 +16,8 @@
 mars_portal_1_com01_interact pf_io_door1
 mars_portal_1_com01_interact pf_io_door2
 bool first_done = false
+encounter_handle enc_variants
+object o_taken_area_fx
 bool second_done = false
 squad sq_office_cabal01
 squad sq_office_cabal02
@@ -651,12 +653,25 @@ def fight(squads):
     place_group(squads)
     sleep_until(group_dead(squads))
 
+# by analogy with the other reworked strikes' effects, whose 0.9 is recorded
+def taken_air():
+    o_taken_area_fx.snap_device_position(0.9)
+    o_taken_area_fx.create()
+
 def begin_first():
-    sc_first.wake()
+    if enc_variants.office_taken():
+        taken_air()
+        sc_taken_first.wake()
+    else:
+        sc_first.wake()
+
+script sc_taken_first():
+    fight([sq_office_intro_faction_fight_taken, sq_office_intro_faction_fight_cabal, sq_office_intro_named_major])
+    fight([sq_office_post_faction_fight_taken, sq_office_gate_rusher_taken_1, sq_office_gate_rusher_taken_2, sq_office_gate_mini_boss_taken])
+    first_done = true
 
 # The office, then the first gate and its mini-boss, then the first lower squads.
 script sc_first():
-    fight([sq_office_intro_faction_fight_taken, sq_office_intro_faction_fight_cabal, sq_office_intro_named_major])
     fight([sq_office_cabal01, sq_office_cabal02])
     fight([sq_office_cabal03, sq_office_cabal04])
     place_group([sq_gate01_cabal01b, sq_gate01_cabal02])
@@ -664,7 +679,6 @@ script sc_first():
     sleep_until(group_dead([sq_gate01_cabal01b, sq_gate01_cabal02]))
     place_group([sq_gate01_miniboss, sq_gate01_miniboss_helper01, sq_gate01_miniboss_helper02])
     sleep_until(group_dead([sq_gate01_cabal03a, sq_gate01_miniboss, sq_gate01_miniboss_helper01, sq_gate01_miniboss_helper02]))
-    fight([sq_office_post_faction_fight_taken, sq_office_gate_rusher_taken_1, sq_office_gate_rusher_taken_2, sq_office_gate_mini_boss_taken])
     fight([sq_atriumlower_cabal01a, sq_atriumlower_cabal01b])
     first_done = true
 
@@ -694,22 +708,31 @@ def open_door1():
     o_dummy_door2.set_device_position(1)
 
 def begin_second():
-    sc_second.wake()
+    if enc_variants.atrium_taken():
+        taken_air()
+        sc_taken_second.wake()
+    else:
+        sc_second.wake()
+
+script sc_taken_second():
+    fight([sq_atrium_snipers_taken, sq_atrium_door_blocker_taken])
+    fight([sq_atrium_downstairs_snipers_taken, sq_atrium_downstairs_rusher_taken_1, sq_atrium_downstairs_rusher_taken_2])
+    fight([sq_atrium_upstairs_guards_taken_1, sq_atrium_upstairs_guards_taken_2, sq_atrium_upstairs_fodder_taken, sq_atrium_upstairs_rusher_taken_1, sq_atrium_upstairs_rusher_taken_2, sq_atrium_upstairs_snipers_taken])
+    fight([sq_atrium_named_major, sq_atrium_miniboss_taken, sq_atrium_miniboss_support_taken[0], sq_atrium_miniboss_support_taken[1]])
+    second_done = true
 
 # The second lower pair, the upper atrium, then the second gate and its mini-boss.
 script sc_second():
-    fight([sq_atrium_intro_cabal, sq_atrium_snipers_taken, sq_atrium_door_blocker_taken])
-    fight([sq_atrium_downstairs_snipers_taken, sq_atrium_downstairs_rusher_taken_1, sq_atrium_downstairs_rusher_taken_2])
-    fight([sq_atriumlower_cabal02a, sq_atriumlower_cabal02b])
-    fight([sq_atriumupper_cabal01, sq_atriumupper_cabal02])
-    fight([sq_atrium_upstairs_guards_taken_1, sq_atrium_upstairs_guards_taken_2, sq_atrium_upstairs_fodder_taken, sq_atrium_upstairs_rusher_taken_1, sq_atrium_upstairs_rusher_taken_2, sq_atrium_upstairs_snipers_taken])
+    if not enc_variants.atrium_vex():  # recorded: after the Vex turrets the second gate's Cabal come all the same
+        fight([sq_atrium_intro_cabal])
+        fight([sq_atriumlower_cabal02a, sq_atriumlower_cabal02b])
+        fight([sq_atriumupper_cabal01, sq_atriumupper_cabal02])
     place_group([sq_gate02_cabal01, sq_gate02_cabal02a])
     sleep_until_timeout(group_dead([sq_gate02_cabal01, sq_gate02_cabal02a]), 10)  # read from recordings of the original, one observation
     place_group([sq_gate02_cabal03])
     sleep_until(group_dead([sq_gate02_cabal01, sq_gate02_cabal02a]))
     place_group([sq_gate02_miniboss, sq_gate02_miniboss_helper01])
     sleep_until(group_dead([sq_gate02_cabal03, sq_gate02_miniboss, sq_gate02_miniboss_helper01]))
-    fight([sq_atrium_named_major, sq_atrium_miniboss_taken, sq_atrium_miniboss_support_taken[0], sq_atrium_miniboss_support_taken[1]])
     second_done = true
 
 def second_cleared():
@@ -737,7 +760,7 @@ def open_door2():
     o_dummy_door2.set_device_position(0)  # recorded: back to 0 right after this console, as the party goes on
     seq_at_7abbdfab = true  # recorded sequences
 
-# The second kill objective's own extra (pf_atrium_kill_vex_turrets, a row the
+# The Vex atrium's own kill objective, before the second console as recorded (pf_atrium_kill_vex_turrets, a row the
 # reworked phase03 adds): the Vex turret squad. Which squad its encounter binding
 # (_squad) names is inferred from the squad's name.
 def begin_turrets():

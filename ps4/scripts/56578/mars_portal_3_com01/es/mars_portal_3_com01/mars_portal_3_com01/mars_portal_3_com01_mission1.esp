@@ -15,6 +15,7 @@ mars_portal_3_com01_objective pf_objective_lower_taken_boss
 mars_portal_3_com01_goto_area_nav pf_objective_upper
 location uppergarden
 encounter_handle enc_lowergarden_portal3_com01
+encounter_handle enc_variants
 encounter_handle enc_uppergarden_portal3_com01
 encounter_handle bundle_9c8b7f92  # recorded sequences
 
@@ -33,22 +34,25 @@ script main():
     # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
     sleep_until(enc_lowergarden_portal3_com01.lower_cleared() or enc_uppergarden_portal3_com01.passed())
     pf_objective_lower.finish()
-    pf_objective_lower_gate.announce()
-    sleep_until_timeout(enc_lowergarden_portal3_com01.at_gate(), 120)  # open value: ours
-    pf_objective_lower_gate.finish()
-    pf_objective_lower_taken_kill.announce()
-    enc_lowergarden_portal3_com01.begin_taken_kill()
-    sleep_until(enc_lowergarden_portal3_com01.taken_kill_cleared() or enc_uppergarden_portal3_com01.passed())
-    pf_objective_lower_taken_kill.finish()
-    pf_objective_lower_taken_polyps.announce()
-    enc_lowergarden_portal3_com01.begin_taken_polyps()
-    sleep_until(enc_lowergarden_portal3_com01.taken_polyps_cleared() or enc_uppergarden_portal3_com01.passed())
-    pf_objective_lower_taken_polyps.finish()
-    pf_objective_lower_taken_boss.announce()
+    if enc_variants.lower():
+        pf_objective_lower_taken_kill.announce()
+        enc_lowergarden_portal3_com01.begin_taken_kill()
+        sleep_until(enc_lowergarden_portal3_com01.taken_kill_cleared() or enc_uppergarden_portal3_com01.passed())
+        pf_objective_lower_taken_kill.finish()
+        pf_objective_lower_taken_polyps.announce()
+        enc_lowergarden_portal3_com01.begin_taken_polyps()
+        sleep_until(enc_lowergarden_portal3_com01.taken_polyps_cleared() or enc_uppergarden_portal3_com01.passed())
+        pf_objective_lower_taken_polyps.finish()
+        pf_objective_lower_taken_boss.announce()
+        enc_lowergarden_portal3_com01.begin_taken_boss()
+        sleep_until(enc_lowergarden_portal3_com01.taken_boss_cleared())
+        pf_objective_lower_taken_boss.finish()
+    else:
+        pf_objective_lower_gate.announce()
+        enc_lowergarden_portal3_com01.begin_waves()
+        sleep_until(enc_lowergarden_portal3_com01.waves_cleared() or enc_uppergarden_portal3_com01.passed())
+        pf_objective_lower_gate.finish()
     enc_uppergarden_portal3_com01.open_recorded_1()
-    enc_lowergarden_portal3_com01.begin_taken_boss()
-    sleep_until(enc_lowergarden_portal3_com01.taken_boss_cleared())
-    pf_objective_lower_taken_boss.finish()
     pf_objective_upper.announce()
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(pf_objective_upper.reached() or enc_uppergarden_portal3_com01.entered())

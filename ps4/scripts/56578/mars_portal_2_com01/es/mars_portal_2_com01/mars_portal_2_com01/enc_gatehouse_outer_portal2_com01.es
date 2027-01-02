@@ -15,6 +15,11 @@
 @activity_bundle("enc_gatehouse_outer_portal2_com01")
 mars_portal_2_com01_interact pf_obj_gatehouse_outer_outpost_placement
 bool outpost_done = false
+encounter_handle enc_variants
+object o_taken_area_fx_outpost
+object o_lure_gatehouse_arena_1
+object o_lure_gatehouse_arena_2
+object o_lure_gatehouse_arena_3
 bool drop_done = false
 bool push_done = false
 bool arena_done = false
@@ -873,7 +878,12 @@ def begin_garage():
     place_group([sq_garage_anchor, sq_garage_support1])
 
 def begin_outpost():
-    sc_outpost.wake()
+    if enc_variants.outpost():
+        o_taken_area_fx_outpost.snap_device_position(0.9)  # recorded
+        o_taken_area_fx_outpost.create()
+        sc_taken_garage.wake()
+    else:
+        sc_outpost.wake()
 
 script sc_outpost():
     fight([sq_outpost_outer_support1, sq_outpost_outer_support2, sq_outpost_outer_support3])
@@ -936,13 +946,15 @@ def arena_cleared():
 # The reworked world's own Taken squads (rows the base world does not have). The
 # outpost's Taken majors (phase02's pf_obj_taken_outpost_kill_majors): the garage
 # and tower squads, two waves with their majors (the names carry wave1 and wave2)
-# and the snipers. The order inside is ours; which of the base's Cabal squads the
-# rework dropped is not known, so both sets are played.
+# and the snipers. The order inside is ours, and so is that the first group stands before the console is used.
+script sc_taken_garage():
+    fight([sq_taken_outpost_garage, sq_taken_outpost_tower, sq_taken_outpost_platform_front, sq_taken_outpost_platform_side, sq_taken_outpost_sniper1, sq_taken_outpost_sniper3])
+    outpost_done = true
+
 def begin_taken_outpost():
     sc_taken_outpost.wake()
 
 script sc_taken_outpost():
-    fight([sq_taken_outpost_garage, sq_taken_outpost_tower, sq_taken_outpost_platform_front, sq_taken_outpost_platform_side, sq_taken_outpost_sniper1, sq_taken_outpost_sniper3])
     place_group([sq_taken_outpost_wave1_platform_major, sq_taken_outpost_wave1_platform_support, sq_taken_outpost_wave1_fork_right, sq_taken_outpost_wave1_fork_left])
     place_group([sq_taken_outpost_wave2_behind_major, sq_taken_outpost_wave2_behind_support1])
     sleep_until(group_dead([sq_taken_outpost_wave1_platform_major, sq_taken_outpost_wave1_platform_support, sq_taken_outpost_wave1_fork_right, sq_taken_outpost_wave1_fork_left]))
@@ -954,38 +966,34 @@ script sc_taken_outpost():
 def taken_outpost_cleared():
     return taken_outpost_done
 
-# The arena's scan (phase03's pf_obj_gatehouse_arena_scan, with a nav point
-# np_obj_lure_first and three lure triggers pt_lure_gatehouse_arena_1..3): reading
-# of the names is that the party scans three lures and each brings a Taken stage
-# (stage1..stage3, four squads each). Inferred; the cliff squads wait with them.
+# The arena's scan (phase03's pf_obj_gatehouse_arena_scan): the anomaly, a light that flees as the party comes near. Recorded: the
+# first light stands at 0 from the objective on and goes to 1 as it ends; the other two are never seen anywhere but at 0, so they
+# are not put out. Inferred: that the trigger of the light's own name sends it off. It is taken away after 3.5 s, as in mission_darksnow.
 def begin_scan():
     sc_scan.wake()
 
 script sc_scan():
-    # Armed when the scene starts, not after the fights before it: a trigger the party passed during an
-    # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from the tester's run
-    # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_lure_gatehouse_arena_1.reset()
-    pt_lure_gatehouse_arena_2.reset()
-    pt_lure_gatehouse_arena_3.reset()
-    sleep_until(pt_lure_gatehouse_arena_1.is_triggered() or pt_lure_gatehouse_arena_2.is_triggered() or pt_lure_gatehouse_arena_3.is_triggered())
-    fight([sq_taken_gatehouse_arena_stage1[0], sq_taken_gatehouse_arena_stage1[1], sq_taken_gatehouse_arena_stage1[2], sq_taken_gatehouse_arena_stage1[3]])
-    sleep_until(pt_lure_gatehouse_arena_2.is_triggered() or pt_lure_gatehouse_arena_3.is_triggered())
-    fight([sq_taken_gatehouse_arena_stage2[0], sq_taken_gatehouse_arena_stage2[1], sq_taken_gatehouse_arena_stage2[2], sq_taken_gatehouse_arena_stage2[3]])
-    sleep_until(pt_lure_gatehouse_arena_3.is_triggered())
-    fight([sq_taken_gatehouse_arena_stage3[0], sq_taken_gatehouse_arena_stage3[1], sq_taken_gatehouse_arena_stage3[2], sq_taken_gatehouse_arena_stage3[3]])
-    fight([sq_taken_arena_cliff_center, sq_taken_arena_cliff_left, sq_taken_arena_cliff_right])
+    o_lure_gatehouse_arena_1.create()
+    o_lure_gatehouse_arena_1.set_device_position(0)
+    sleep_until(pt_lure_gatehouse_arena_1.is_triggered())
+    o_lure_gatehouse_arena_1.set_device_position(1)
     scan_done = true
+    sleep(3.5)
+    o_lure_gatehouse_arena_1.delete_object()
 
 def scan_cleared():
     return scan_done
 
-# The arena boss (pf_obj_gatehouse_arena_boss): the Taken Gate Lord (the actor
-# member of sq_taken_gatehouse_arena_boss). Waited on like the base arena's major.
+# The arena boss (pf_obj_gatehouse_arena_boss): two Taken stages, then the Taken Gate Lord (the actor member of
+# sq_taken_gatehouse_arena_boss). The recording places stages 1 and 2 and never stage 3, nor is it known what would bring that one.
 def begin_arena_boss():
     sc_arena_boss.wake()
 
 script sc_arena_boss():
+    fight([sq_taken_gatehouse_arena_stage1[0], sq_taken_gatehouse_arena_stage1[1], sq_taken_gatehouse_arena_stage1[2], sq_taken_gatehouse_arena_stage1[3]])
+    fight([sq_taken_gatehouse_arena_stage2[0], sq_taken_gatehouse_arena_stage2[1], sq_taken_gatehouse_arena_stage2[2], sq_taken_gatehouse_arena_stage2[3]])
+    fight([sq_taken_arena_cliff_center, sq_taken_arena_cliff_left, sq_taken_arena_cliff_right])
     place_group([sq_taken_gatehouse_arena_boss])
     wait_fall(sq_taken_gatehouse_arena_boss__taken_gate_lord)
     arena_boss_done = true

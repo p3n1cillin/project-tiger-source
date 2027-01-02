@@ -24,6 +24,7 @@
 @activity_bundle("enc_technogod_portal2_redux")
 venus_portal_2_redux_coffin soul_coffin_prefab
 bool fallen_done = false
+object o_taken_area_effect
 bool taken_done = false
 bool boss_done = false
 bool taken_boss_done = false
@@ -669,6 +670,8 @@ def fallen_cleared():
     return fallen_done
 
 def begin_taken():
+    o_taken_area_effect.snap_device_position(0.9)  # recorded
+    o_taken_area_effect.create()
     sc_taken.wake()
 
 script sc_taken():
@@ -772,6 +775,7 @@ def begin_taken_boss():
 script sc_taken_boss():
     place_group([sq_boss_taken])
     wait_fall(sq_boss_taken__ultra_captain)
+    soul_coffin_prefab.drop()
     taken_boss_done = true
 
 def taken_boss_dead():

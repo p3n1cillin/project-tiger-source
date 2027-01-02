@@ -10,6 +10,7 @@ venus_portal_2_redux_objective pf_kill_fallen
 nav_point ap_technogod_obj
 venus_portal_2_redux_objective pf_kill_taken
 encounter_handle enc_technogod_portal2_redux
+encounter_handle enc_variants
 encounter_handle bundle_da38da7b  # recorded sequences
 
 script init(): pass
@@ -17,16 +18,19 @@ script init(): pass
 script complete(): pass
 
 script main():
-    pf_kill_fallen.announce()
-    pf_kill_fallen._player_objective.nav_point_activate(ap_technogod_obj)  # waypoint: by analogy (ours)
-    enc_technogod_portal2_redux.begin_fallen()
-    sleep_until(enc_technogod_portal2_redux.fallen_cleared())
-    pf_kill_fallen._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
-    pf_kill_fallen.finish()
-    pf_kill_taken.announce()
-    enc_technogod_portal2_redux.begin_taken()
-    sleep_until(enc_technogod_portal2_redux.taken_cleared())
-    pf_kill_taken.finish()
+    if enc_variants.technogod_taken():
+        pf_kill_taken.announce()
+        enc_technogod_portal2_redux.begin_taken()
+        sleep_until(enc_technogod_portal2_redux.taken_cleared())
+        pf_kill_taken.finish()
+    else:
+        pf_kill_fallen.announce()
+        pf_kill_fallen._player_objective.nav_point_activate(ap_technogod_obj)  # waypoint: by analogy (ours)
+        enc_technogod_portal2_redux.begin_fallen()
+        sleep_until(enc_technogod_portal2_redux.fallen_cleared())
+        pf_kill_fallen._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
+        pf_kill_fallen.finish()
+        bundle_da38da7b.venus_portal2_music_cue2.cue_start()  # the music as in the twin (venus_portal_2)
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()

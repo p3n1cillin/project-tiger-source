@@ -17,6 +17,8 @@
 
 @activity_bundle("enc_thieves_den_portal2_redux")
 bool den_done = false
+encounter_handle enc_variants
+object o_taken_area_effect
 squad sq_entrance_fallen
 squad sq_bottom_fallen
 squad sq_ledge_fallen
@@ -264,29 +266,47 @@ script sc_cloud_goes():
     sleep(12)
     sq_bottom_cloud.remove()
 
-def begin_den():
-    sc_den.wake()
+def taken_air():
+    o_taken_area_effect.snap_device_position(0.9)  # recorded
+    o_taken_area_effect.create()
 
-script sc_den():
+def begin_den():
     # Armed when the scene starts, not after the fights before it: a trigger the party passed during an
     # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from the tester's run
     # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_big_bottom.reset()
     pt_spawn_hall.reset()
-    place_group([sq_entrance_fallen, sq_entrance_taken])
-    place_group([sq_bottom_fallen, sq_taken_bottom01, sq_taken_bottom02, sq_taken_snipers])
-    sleep_until(group_dead([sq_entrance_fallen, sq_entrance_taken]))
-    sleep_until(group_dead([sq_bottom_fallen, sq_taken_bottom01, sq_taken_bottom02, sq_taken_snipers]))
+    if enc_variants.den_taken():
+        taken_air()
+        sc_taken_den.wake()
+    else:
+        sc_den.wake()
+
+script sc_den():
+    place_group([sq_entrance_fallen])
+    place_group([sq_bottom_fallen])
+    sleep_until(group_dead([sq_entrance_fallen]))
+    sleep_until(group_dead([sq_bottom_fallen]))
     sleep_until(pt_big_bottom.is_triggered())
-    fight([sq_bottom_taken_big])
     place_group([sq_bottom_cloud])
     sc_cloud_goes.wake()
     # the cloud is placed and not waited on: the client never reports a transport fallen (ours)
     sleep_until(pt_spawn_hall.is_triggered())
+    fight([sq_ledge_fallen])
+    den_done = true
+
+script sc_taken_den():
+    place_group([sq_entrance_taken])
+    place_group([sq_taken_bottom01, sq_taken_bottom02, sq_taken_snipers])
+    sleep_until(group_dead([sq_entrance_taken]))
+    sleep_until(group_dead([sq_taken_bottom01, sq_taken_bottom02, sq_taken_snipers]))
+    sleep_until(pt_big_bottom.is_triggered())
+    fight([sq_bottom_taken_big])
+    sleep_until(pt_spawn_hall.is_triggered())
     place_group([sq_taken_hall])
-    place_group([sq_ledge_fallen, sq_ledge_taken, sq_ledge_taken_snipers])
+    place_group([sq_ledge_taken, sq_ledge_taken_snipers])
     sleep_until(group_dead([sq_taken_hall]))
-    sleep_until(group_dead([sq_ledge_fallen, sq_ledge_taken, sq_ledge_taken_snipers]))
+    sleep_until(group_dead([sq_ledge_taken, sq_ledge_taken_snipers]))
     den_done = true
 
 def den_cleared():

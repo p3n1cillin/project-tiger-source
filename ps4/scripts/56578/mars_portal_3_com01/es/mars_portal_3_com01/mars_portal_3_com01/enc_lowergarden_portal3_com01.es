@@ -17,6 +17,36 @@
 
 @activity_bundle("enc_lowergarden_portal3_com01")
 bool lower_done = false
+bool waves_done = false
+encounter_handle enc_variants
+object o_lowergarden_taken_area_fx
+mars_portal_3_com01_wave smp_lower1
+mars_portal_3_com01_wave smp_lower2
+mars_portal_3_com01_wave smp_lower3
+mars_portal_3_com01_wave smp_lower4
+mars_portal_3_com01_wave smp_lower5
+mars_portal_3_com01_wave cloud_sniper1
+mars_portal_3_com01_wave cloud_sniper2
+mars_portal_3_com01_wave cloud_sniper3
+mars_portal_3_com01_wave cloud_sniper4
+mars_portal_3_com01_wave cloud_sniper5
+mars_portal_3_com01_wave vexcloud_lowgarden
+mars_portal_3_com01_wave wave_1_back
+mars_portal_3_com01_wave wave_1_front
+mars_portal_3_com01_wave wave_1_front_1
+mars_portal_3_com01_wave wave_2_front
+mars_portal_3_com01_wave wave_2_top
+mars_portal_3_com01_wave wave_2_top_1
+mars_portal_3_com01_wave wave_2_harpy1
+mars_portal_3_com01_wave wave_2_harpy2
+mars_portal_3_com01_wave wave_3_back
+mars_portal_3_com01_wave wave_3_harpy1
+mars_portal_3_com01_wave wave_3_harpy2
+mars_portal_3_com01_wave cloud_hydra_top
+mars_portal_3_com01_wave cloud_hydra_left
+mars_portal_3_com01_wave cloud_hydra_right
+mars_portal_3_com01_wave cloud_hydra_front
+mars_portal_3_com01_wave wave_boss
 bool taken_kill_done = false
 bool taken_polyps_done = false
 bool taken_boss_done = false
@@ -112,6 +142,33 @@ mars_portal_3_com01_squadwait cw_37
 mars_portal_3_com01_squadwait cw_38
 mars_portal_3_com01_squadwait cw_39
 mars_portal_3_com01_squadwait cw_40
+mars_portal_3_com01_squadwait cw_41
+mars_portal_3_com01_squadwait cw_42
+mars_portal_3_com01_squadwait cw_43
+mars_portal_3_com01_squadwait cw_44
+mars_portal_3_com01_squadwait cw_45
+mars_portal_3_com01_squadwait cw_46
+mars_portal_3_com01_squadwait cw_47
+mars_portal_3_com01_squadwait cw_48
+mars_portal_3_com01_squadwait cw_49
+mars_portal_3_com01_squadwait cw_50
+mars_portal_3_com01_squadwait cw_51
+mars_portal_3_com01_squadwait cw_52
+mars_portal_3_com01_squadwait cw_53
+mars_portal_3_com01_squadwait cw_54
+mars_portal_3_com01_squadwait cw_55
+mars_portal_3_com01_squadwait cw_56
+mars_portal_3_com01_squadwait cw_57
+mars_portal_3_com01_squadwait cw_58
+mars_portal_3_com01_squadwait cw_59
+mars_portal_3_com01_squadwait cw_60
+mars_portal_3_com01_squadwait cw_61
+mars_portal_3_com01_squadwait cw_62
+mars_portal_3_com01_squadwait cw_63
+mars_portal_3_com01_squadwait cw_64
+mars_portal_3_com01_squadwait cw_65
+mars_portal_3_com01_squadwait cw_66
+mars_portal_3_com01_squadwait cw_67
 
 # The wait on a squad (ours, see mars_portal_3_com01_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 device d_original_door
@@ -190,6 +247,60 @@ def carry_mark(sq):
         cw_39.mark()
     if sq == sq_taken_blight_named_2:
         cw_40.mark()
+    if sq == smp_lower1._squad[0]:
+        cw_41.mark()
+    if sq == smp_lower2._squad[0]:
+        cw_42.mark()
+    if sq == smp_lower3._squad[0]:
+        cw_43.mark()
+    if sq == smp_lower4._squad[0]:
+        cw_44.mark()
+    if sq == smp_lower5._squad[0]:
+        cw_45.mark()
+    if sq == cloud_sniper1._squad[0]:
+        cw_46.mark()
+    if sq == cloud_sniper2._squad[0]:
+        cw_47.mark()
+    if sq == cloud_sniper3._squad[0]:
+        cw_48.mark()
+    if sq == cloud_sniper4._squad[0]:
+        cw_49.mark()
+    if sq == cloud_sniper5._squad[0]:
+        cw_50.mark()
+    if sq == vexcloud_lowgarden._squad[0]:
+        cw_51.mark()
+    if sq == wave_1_back._squad[0]:
+        cw_52.mark()
+    if sq == wave_1_front._squad[0]:
+        cw_53.mark()
+    if sq == wave_1_front_1._squad[0]:
+        cw_54.mark()
+    if sq == wave_2_front._squad[0]:
+        cw_55.mark()
+    if sq == wave_2_top._squad[0]:
+        cw_56.mark()
+    if sq == wave_2_top_1._squad[0]:
+        cw_57.mark()
+    if sq == wave_2_harpy1._squad[0]:
+        cw_58.mark()
+    if sq == wave_2_harpy2._squad[0]:
+        cw_59.mark()
+    if sq == wave_3_back._squad[0]:
+        cw_60.mark()
+    if sq == wave_3_harpy1._squad[0]:
+        cw_61.mark()
+    if sq == wave_3_harpy2._squad[0]:
+        cw_62.mark()
+    if sq == cloud_hydra_top._squad[0]:
+        cw_63.mark()
+    if sq == cloud_hydra_left._squad[0]:
+        cw_64.mark()
+    if sq == cloud_hydra_right._squad[0]:
+        cw_65.mark()
+    if sq == cloud_hydra_front._squad[0]:
+        cw_66.mark()
+    if sq == wave_boss._squad[0]:
+        cw_67.mark()
     pass
 
 def squad_gone(sq):
@@ -265,6 +376,60 @@ def squad_gone(sq):
         return cw_39.gone(sq_taken_blight_named_1, "sq_taken_blight_named_1", false, "")
     if sq == sq_taken_blight_named_2:
         return cw_40.gone(sq_taken_blight_named_2, "sq_taken_blight_named_2", false, "")
+    if sq == smp_lower1._squad[0]:
+        return cw_41.gone(smp_lower1._squad[0], "smp_lower1._squad[0]", false, "")
+    if sq == smp_lower2._squad[0]:
+        return cw_42.gone(smp_lower2._squad[0], "smp_lower2._squad[0]", false, "")
+    if sq == smp_lower3._squad[0]:
+        return cw_43.gone(smp_lower3._squad[0], "smp_lower3._squad[0]", false, "")
+    if sq == smp_lower4._squad[0]:
+        return cw_44.gone(smp_lower4._squad[0], "smp_lower4._squad[0]", false, "")
+    if sq == smp_lower5._squad[0]:
+        return cw_45.gone(smp_lower5._squad[0], "smp_lower5._squad[0]", false, "")
+    if sq == cloud_sniper1._squad[0]:
+        return cw_46.gone(cloud_sniper1._squad[0], "cloud_sniper1._squad[0]", false, "")
+    if sq == cloud_sniper2._squad[0]:
+        return cw_47.gone(cloud_sniper2._squad[0], "cloud_sniper2._squad[0]", false, "")
+    if sq == cloud_sniper3._squad[0]:
+        return cw_48.gone(cloud_sniper3._squad[0], "cloud_sniper3._squad[0]", false, "")
+    if sq == cloud_sniper4._squad[0]:
+        return cw_49.gone(cloud_sniper4._squad[0], "cloud_sniper4._squad[0]", false, "")
+    if sq == cloud_sniper5._squad[0]:
+        return cw_50.gone(cloud_sniper5._squad[0], "cloud_sniper5._squad[0]", false, "")
+    if sq == vexcloud_lowgarden._squad[0]:
+        return cw_51.gone(vexcloud_lowgarden._squad[0], "vexcloud_lowgarden._squad[0]", false, "")
+    if sq == wave_1_back._squad[0]:
+        return cw_52.gone(wave_1_back._squad[0], "wave_1_back._squad[0]", false, "")
+    if sq == wave_1_front._squad[0]:
+        return cw_53.gone(wave_1_front._squad[0], "wave_1_front._squad[0]", false, "")
+    if sq == wave_1_front_1._squad[0]:
+        return cw_54.gone(wave_1_front_1._squad[0], "wave_1_front_1._squad[0]", false, "")
+    if sq == wave_2_front._squad[0]:
+        return cw_55.gone(wave_2_front._squad[0], "wave_2_front._squad[0]", false, "")
+    if sq == wave_2_top._squad[0]:
+        return cw_56.gone(wave_2_top._squad[0], "wave_2_top._squad[0]", false, "")
+    if sq == wave_2_top_1._squad[0]:
+        return cw_57.gone(wave_2_top_1._squad[0], "wave_2_top_1._squad[0]", false, "")
+    if sq == wave_2_harpy1._squad[0]:
+        return cw_58.gone(wave_2_harpy1._squad[0], "wave_2_harpy1._squad[0]", false, "")
+    if sq == wave_2_harpy2._squad[0]:
+        return cw_59.gone(wave_2_harpy2._squad[0], "wave_2_harpy2._squad[0]", false, "")
+    if sq == wave_3_back._squad[0]:
+        return cw_60.gone(wave_3_back._squad[0], "wave_3_back._squad[0]", false, "")
+    if sq == wave_3_harpy1._squad[0]:
+        return cw_61.gone(wave_3_harpy1._squad[0], "wave_3_harpy1._squad[0]", false, "")
+    if sq == wave_3_harpy2._squad[0]:
+        return cw_62.gone(wave_3_harpy2._squad[0], "wave_3_harpy2._squad[0]", false, "")
+    if sq == cloud_hydra_top._squad[0]:
+        return cw_63.gone(cloud_hydra_top._squad[0], "cloud_hydra_top._squad[0]", false, "")
+    if sq == cloud_hydra_left._squad[0]:
+        return cw_64.gone(cloud_hydra_left._squad[0], "cloud_hydra_left._squad[0]", false, "")
+    if sq == cloud_hydra_right._squad[0]:
+        return cw_65.gone(cloud_hydra_right._squad[0], "cloud_hydra_right._squad[0]", false, "")
+    if sq == cloud_hydra_front._squad[0]:
+        return cw_66.gone(cloud_hydra_front._squad[0], "cloud_hydra_front._squad[0]", false, "")
+    if sq == wave_boss._squad[0]:
+        return cw_67.gone(wave_boss._squad[0], "wave_boss._squad[0]", false, "")
     return sq.alive_count() == 0
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
@@ -318,6 +483,44 @@ def lone(sq):
     if sq == sq_taken_blight_named_1:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_taken_blight_named_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == smp_lower3._squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == smp_lower4._squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == cloud_sniper1._squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == cloud_sniper2._squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == cloud_sniper3._squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == cloud_sniper4._squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == cloud_sniper5._squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == vexcloud_lowgarden._squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == wave_2_top._squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == wave_2_top_1._squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == wave_2_harpy1._squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == wave_2_harpy2._squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == wave_3_harpy1._squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == wave_3_harpy2._squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == cloud_hydra_top._squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == cloud_hydra_left._squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == cloud_hydra_right._squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == cloud_hydra_front._squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == wave_boss._squad[0]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 
@@ -406,6 +609,60 @@ def squad_still(sq):
         return cw_39.still_for()
     if sq == sq_taken_blight_named_2:
         return cw_40.still_for()
+    if sq == smp_lower1._squad[0]:
+        return cw_41.still_for()
+    if sq == smp_lower2._squad[0]:
+        return cw_42.still_for()
+    if sq == smp_lower3._squad[0]:
+        return cw_43.still_for()
+    if sq == smp_lower4._squad[0]:
+        return cw_44.still_for()
+    if sq == smp_lower5._squad[0]:
+        return cw_45.still_for()
+    if sq == cloud_sniper1._squad[0]:
+        return cw_46.still_for()
+    if sq == cloud_sniper2._squad[0]:
+        return cw_47.still_for()
+    if sq == cloud_sniper3._squad[0]:
+        return cw_48.still_for()
+    if sq == cloud_sniper4._squad[0]:
+        return cw_49.still_for()
+    if sq == cloud_sniper5._squad[0]:
+        return cw_50.still_for()
+    if sq == vexcloud_lowgarden._squad[0]:
+        return cw_51.still_for()
+    if sq == wave_1_back._squad[0]:
+        return cw_52.still_for()
+    if sq == wave_1_front._squad[0]:
+        return cw_53.still_for()
+    if sq == wave_1_front_1._squad[0]:
+        return cw_54.still_for()
+    if sq == wave_2_front._squad[0]:
+        return cw_55.still_for()
+    if sq == wave_2_top._squad[0]:
+        return cw_56.still_for()
+    if sq == wave_2_top_1._squad[0]:
+        return cw_57.still_for()
+    if sq == wave_2_harpy1._squad[0]:
+        return cw_58.still_for()
+    if sq == wave_2_harpy2._squad[0]:
+        return cw_59.still_for()
+    if sq == wave_3_back._squad[0]:
+        return cw_60.still_for()
+    if sq == wave_3_harpy1._squad[0]:
+        return cw_61.still_for()
+    if sq == wave_3_harpy2._squad[0]:
+        return cw_62.still_for()
+    if sq == cloud_hydra_top._squad[0]:
+        return cw_63.still_for()
+    if sq == cloud_hydra_left._squad[0]:
+        return cw_64.still_for()
+    if sq == cloud_hydra_right._squad[0]:
+        return cw_65.still_for()
+    if sq == cloud_hydra_front._squad[0]:
+        return cw_66.still_for()
+    if sq == wave_boss._squad[0]:
+        return cw_67.still_for()
     return -1
 
 # the seconds without a change after which this fight counts as idle, once it has had them; 0 before
@@ -485,13 +742,40 @@ script carry_clock():
         held = cw_38.observe(sq_taken_exit_e_2, "sq_taken_exit_e_2", false, "") or held
         held = cw_39.observe(sq_taken_blight_named_1, "sq_taken_blight_named_1", false, "") or held
         held = cw_40.observe(sq_taken_blight_named_2, "sq_taken_blight_named_2", false, "") or held
+        held = cw_41.observe(smp_lower1._squad[0], "smp_lower1._squad[0]", false, "") or held
+        held = cw_42.observe(smp_lower2._squad[0], "smp_lower2._squad[0]", false, "") or held
+        held = cw_43.observe(smp_lower3._squad[0], "smp_lower3._squad[0]", false, "") or held
+        held = cw_44.observe(smp_lower4._squad[0], "smp_lower4._squad[0]", false, "") or held
+        held = cw_45.observe(smp_lower5._squad[0], "smp_lower5._squad[0]", false, "") or held
+        held = cw_46.observe(cloud_sniper1._squad[0], "cloud_sniper1._squad[0]", false, "") or held
+        held = cw_47.observe(cloud_sniper2._squad[0], "cloud_sniper2._squad[0]", false, "") or held
+        held = cw_48.observe(cloud_sniper3._squad[0], "cloud_sniper3._squad[0]", false, "") or held
+        held = cw_49.observe(cloud_sniper4._squad[0], "cloud_sniper4._squad[0]", false, "") or held
+        held = cw_50.observe(cloud_sniper5._squad[0], "cloud_sniper5._squad[0]", false, "") or held
+        held = cw_51.observe(vexcloud_lowgarden._squad[0], "vexcloud_lowgarden._squad[0]", false, "") or held
+        held = cw_52.observe(wave_1_back._squad[0], "wave_1_back._squad[0]", false, "") or held
+        held = cw_53.observe(wave_1_front._squad[0], "wave_1_front._squad[0]", false, "") or held
+        held = cw_54.observe(wave_1_front_1._squad[0], "wave_1_front_1._squad[0]", false, "") or held
+        held = cw_55.observe(wave_2_front._squad[0], "wave_2_front._squad[0]", false, "") or held
+        held = cw_56.observe(wave_2_top._squad[0], "wave_2_top._squad[0]", false, "") or held
+        held = cw_57.observe(wave_2_top_1._squad[0], "wave_2_top_1._squad[0]", false, "") or held
+        held = cw_58.observe(wave_2_harpy1._squad[0], "wave_2_harpy1._squad[0]", false, "") or held
+        held = cw_59.observe(wave_2_harpy2._squad[0], "wave_2_harpy2._squad[0]", false, "") or held
+        held = cw_60.observe(wave_3_back._squad[0], "wave_3_back._squad[0]", false, "") or held
+        held = cw_61.observe(wave_3_harpy1._squad[0], "wave_3_harpy1._squad[0]", false, "") or held
+        held = cw_62.observe(wave_3_harpy2._squad[0], "wave_3_harpy2._squad[0]", false, "") or held
+        held = cw_63.observe(cloud_hydra_top._squad[0], "cloud_hydra_top._squad[0]", false, "") or held
+        held = cw_64.observe(cloud_hydra_left._squad[0], "cloud_hydra_left._squad[0]", false, "") or held
+        held = cw_65.observe(cloud_hydra_right._squad[0], "cloud_hydra_right._squad[0]", false, "") or held
+        held = cw_66.observe(cloud_hydra_front._squad[0], "cloud_hydra_front._squad[0]", false, "") or held
+        held = cw_67.observe(wave_boss._squad[0], "wave_boss._squad[0]", false, "") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("mars_portal_3_com01: no squad report from the game yet in this world: waits hold")
-        if cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_26.pending() or cw_29.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending() or cw_39.pending() or cw_40.pending():
-            if idle_after([sq_initial_vex_left_2, sq_initial_vex_right_1, sq_initial_vex_right_2, sq_initial_vex_sniper, sq_harpy_right, sq_harpy_left, sq_sniper_right, sq_sniper_left, sq_initial_taken_base, sq_initial_taken_sniper, sq_initial_taken_center, sq_taken_turret_center, sq_initial_taken_left, sq_taken_turret_left, sq_initial_taken_right, sq_taken_turret_right, sq_taken_polyp_a_1, sq_taken_polyp_b_1, sq_taken_turret_b_1, sq_taken_polyp_b_2, sq_taken_turret_b_2, sq_taken_polyp_b_3, sq_taken_turret_b_3, sq_taken_stealth_b_1, sq_taken_stealth_b_3, sq_taken_sniper_b_3, sq_taken_blight_boss_1, sq_taken_exit_c_1, sq_taken_exit_c_2, sq_taken_exit_c_3, sq_taken_exit_d_1, sq_taken_exit_d_2, sq_taken_exit_e_1, sq_taken_exit_e_2, sq_taken_blight_named_1, sq_taken_blight_named_2], []) > 0:
+        if cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_26.pending() or cw_29.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending() or cw_39.pending() or cw_40.pending() or cw_41.pending() or cw_42.pending() or cw_43.pending() or cw_44.pending() or cw_45.pending() or cw_46.pending() or cw_47.pending() or cw_48.pending() or cw_49.pending() or cw_50.pending() or cw_51.pending() or cw_52.pending() or cw_53.pending() or cw_54.pending() or cw_55.pending() or cw_56.pending() or cw_57.pending() or cw_58.pending() or cw_59.pending() or cw_60.pending() or cw_61.pending() or cw_62.pending() or cw_63.pending() or cw_64.pending() or cw_65.pending() or cw_66.pending() or cw_67.pending():
+            if idle_after([sq_initial_vex_left_2, sq_initial_vex_right_1, sq_initial_vex_right_2, sq_initial_vex_sniper, sq_harpy_right, sq_harpy_left, sq_sniper_right, sq_sniper_left, sq_initial_taken_base, sq_initial_taken_sniper, sq_initial_taken_center, sq_taken_turret_center, sq_initial_taken_left, sq_taken_turret_left, sq_initial_taken_right, sq_taken_turret_right, sq_taken_polyp_a_1, sq_taken_polyp_b_1, sq_taken_turret_b_1, sq_taken_polyp_b_2, sq_taken_turret_b_2, sq_taken_polyp_b_3, sq_taken_turret_b_3, sq_taken_stealth_b_1, sq_taken_stealth_b_3, sq_taken_sniper_b_3, sq_taken_blight_boss_1, sq_taken_exit_c_1, sq_taken_exit_c_2, sq_taken_exit_c_3, sq_taken_exit_d_1, sq_taken_exit_d_2, sq_taken_exit_e_1, sq_taken_exit_e_2, sq_taken_blight_named_1, sq_taken_blight_named_2, smp_lower1._squad[0], smp_lower2._squad[0], smp_lower3._squad[0], smp_lower4._squad[0], smp_lower5._squad[0], cloud_sniper1._squad[0], cloud_sniper2._squad[0], cloud_sniper3._squad[0], cloud_sniper4._squad[0], cloud_sniper5._squad[0], vexcloud_lowgarden._squad[0], wave_1_back._squad[0], wave_1_front._squad[0], wave_1_front_1._squad[0], wave_2_front._squad[0], wave_2_top._squad[0], wave_2_top_1._squad[0], wave_2_harpy1._squad[0], wave_2_harpy2._squad[0], wave_3_back._squad[0], wave_3_harpy1._squad[0], wave_3_harpy2._squad[0], cloud_hydra_top._squad[0], cloud_hydra_left._squad[0], cloud_hydra_right._squad[0], cloud_hydra_front._squad[0], wave_boss._squad[0]], []) > 0:
                 cw_1.give_up("sq_initial_vex_left_2", sq_initial_vex_left_2, false)
                 cw_2.give_up("sq_initial_vex_right_1", sq_initial_vex_right_1, true)
                 cw_3.give_up("sq_initial_vex_right_2", sq_initial_vex_right_2, false)
@@ -527,7 +811,34 @@ script carry_clock():
                 cw_38.give_up("sq_taken_exit_e_2", sq_taken_exit_e_2, true)
                 cw_39.give_up("sq_taken_blight_named_1", sq_taken_blight_named_1, true)
                 cw_40.give_up("sq_taken_blight_named_2", sq_taken_blight_named_2, true)
-            elif (cw_1.met(sq_initial_vex_left_2) or cw_2.met(sq_initial_vex_right_1) or cw_3.met(sq_initial_vex_right_2) or cw_4.met(sq_initial_vex_sniper) or cw_5.met(sq_harpy_right) or cw_6.met(sq_harpy_left) or cw_7.met(sq_sniper_right) or cw_8.met(sq_sniper_left) or cw_9.met(sq_initial_taken_base) or cw_10.met(sq_initial_taken_sniper) or cw_11.met(sq_initial_taken_center) or cw_12.met(sq_taken_turret_center) or cw_13.met(sq_initial_taken_left) or cw_14.met(sq_taken_turret_left) or cw_15.met(sq_initial_taken_right) or cw_16.met(sq_taken_turret_right) or cw_17.met(sq_taken_polyp_a_1) or cw_18.met(sq_taken_polyp_b_1) or cw_19.met(sq_taken_turret_b_1) or cw_20.met(sq_taken_polyp_b_2) or cw_21.met(sq_taken_turret_b_2) or cw_22.met(sq_taken_polyp_b_3) or cw_23.met(sq_taken_turret_b_3) or cw_24.met(sq_taken_stealth_b_1) or cw_26.met(sq_taken_stealth_b_3) or cw_29.met(sq_taken_sniper_b_3) or cw_32.met(sq_taken_exit_c_1) or cw_33.met(sq_taken_exit_c_2) or cw_34.met(sq_taken_exit_c_3) or cw_35.met(sq_taken_exit_d_1) or cw_36.met(sq_taken_exit_d_2) or cw_37.met(sq_taken_exit_e_1) or cw_38.met(sq_taken_exit_e_2) or cw_39.met(sq_taken_blight_named_1) or cw_40.met(sq_taken_blight_named_2)) and fight_quiet([sq_initial_vex_left_2, sq_initial_vex_right_1, sq_initial_vex_right_2, sq_initial_vex_sniper, sq_harpy_right, sq_harpy_left, sq_sniper_right, sq_sniper_left, sq_initial_taken_base, sq_initial_taken_sniper, sq_initial_taken_center, sq_taken_turret_center, sq_initial_taken_left, sq_taken_turret_left, sq_initial_taken_right, sq_taken_turret_right, sq_taken_polyp_a_1, sq_taken_polyp_b_1, sq_taken_turret_b_1, sq_taken_polyp_b_2, sq_taken_turret_b_2, sq_taken_polyp_b_3, sq_taken_turret_b_3, sq_taken_stealth_b_1, sq_taken_stealth_b_3, sq_taken_sniper_b_3, sq_taken_blight_boss_1, sq_taken_exit_c_1, sq_taken_exit_c_2, sq_taken_exit_c_3, sq_taken_exit_d_1, sq_taken_exit_d_2, sq_taken_exit_e_1, sq_taken_exit_e_2, sq_taken_blight_named_1, sq_taken_blight_named_2]):
+                cw_41.give_up("smp_lower1._squad[0]", smp_lower1._squad[0], false)
+                cw_42.give_up("smp_lower2._squad[0]", smp_lower2._squad[0], false)
+                cw_43.give_up("smp_lower3._squad[0]", smp_lower3._squad[0], true)
+                cw_44.give_up("smp_lower4._squad[0]", smp_lower4._squad[0], true)
+                cw_45.give_up("smp_lower5._squad[0]", smp_lower5._squad[0], false)
+                cw_46.give_up("cloud_sniper1._squad[0]", cloud_sniper1._squad[0], true)
+                cw_47.give_up("cloud_sniper2._squad[0]", cloud_sniper2._squad[0], true)
+                cw_48.give_up("cloud_sniper3._squad[0]", cloud_sniper3._squad[0], true)
+                cw_49.give_up("cloud_sniper4._squad[0]", cloud_sniper4._squad[0], true)
+                cw_50.give_up("cloud_sniper5._squad[0]", cloud_sniper5._squad[0], true)
+                cw_51.give_up("vexcloud_lowgarden._squad[0]", vexcloud_lowgarden._squad[0], true)
+                cw_52.give_up("wave_1_back._squad[0]", wave_1_back._squad[0], false)
+                cw_53.give_up("wave_1_front._squad[0]", wave_1_front._squad[0], false)
+                cw_54.give_up("wave_1_front_1._squad[0]", wave_1_front_1._squad[0], false)
+                cw_55.give_up("wave_2_front._squad[0]", wave_2_front._squad[0], false)
+                cw_56.give_up("wave_2_top._squad[0]", wave_2_top._squad[0], true)
+                cw_57.give_up("wave_2_top_1._squad[0]", wave_2_top_1._squad[0], true)
+                cw_58.give_up("wave_2_harpy1._squad[0]", wave_2_harpy1._squad[0], true)
+                cw_59.give_up("wave_2_harpy2._squad[0]", wave_2_harpy2._squad[0], true)
+                cw_60.give_up("wave_3_back._squad[0]", wave_3_back._squad[0], false)
+                cw_61.give_up("wave_3_harpy1._squad[0]", wave_3_harpy1._squad[0], true)
+                cw_62.give_up("wave_3_harpy2._squad[0]", wave_3_harpy2._squad[0], true)
+                cw_63.give_up("cloud_hydra_top._squad[0]", cloud_hydra_top._squad[0], true)
+                cw_64.give_up("cloud_hydra_left._squad[0]", cloud_hydra_left._squad[0], true)
+                cw_65.give_up("cloud_hydra_right._squad[0]", cloud_hydra_right._squad[0], true)
+                cw_66.give_up("cloud_hydra_front._squad[0]", cloud_hydra_front._squad[0], true)
+                cw_67.give_up("wave_boss._squad[0]", wave_boss._squad[0], true)
+            elif (cw_1.met(sq_initial_vex_left_2) or cw_2.met(sq_initial_vex_right_1) or cw_3.met(sq_initial_vex_right_2) or cw_4.met(sq_initial_vex_sniper) or cw_5.met(sq_harpy_right) or cw_6.met(sq_harpy_left) or cw_7.met(sq_sniper_right) or cw_8.met(sq_sniper_left) or cw_9.met(sq_initial_taken_base) or cw_10.met(sq_initial_taken_sniper) or cw_11.met(sq_initial_taken_center) or cw_12.met(sq_taken_turret_center) or cw_13.met(sq_initial_taken_left) or cw_14.met(sq_taken_turret_left) or cw_15.met(sq_initial_taken_right) or cw_16.met(sq_taken_turret_right) or cw_17.met(sq_taken_polyp_a_1) or cw_18.met(sq_taken_polyp_b_1) or cw_19.met(sq_taken_turret_b_1) or cw_20.met(sq_taken_polyp_b_2) or cw_21.met(sq_taken_turret_b_2) or cw_22.met(sq_taken_polyp_b_3) or cw_23.met(sq_taken_turret_b_3) or cw_24.met(sq_taken_stealth_b_1) or cw_26.met(sq_taken_stealth_b_3) or cw_29.met(sq_taken_sniper_b_3) or cw_32.met(sq_taken_exit_c_1) or cw_33.met(sq_taken_exit_c_2) or cw_34.met(sq_taken_exit_c_3) or cw_35.met(sq_taken_exit_d_1) or cw_36.met(sq_taken_exit_d_2) or cw_37.met(sq_taken_exit_e_1) or cw_38.met(sq_taken_exit_e_2) or cw_39.met(sq_taken_blight_named_1) or cw_40.met(sq_taken_blight_named_2) or cw_41.met(smp_lower1._squad[0]) or cw_42.met(smp_lower2._squad[0]) or cw_43.met(smp_lower3._squad[0]) or cw_44.met(smp_lower4._squad[0]) or cw_45.met(smp_lower5._squad[0]) or cw_46.met(cloud_sniper1._squad[0]) or cw_47.met(cloud_sniper2._squad[0]) or cw_48.met(cloud_sniper3._squad[0]) or cw_49.met(cloud_sniper4._squad[0]) or cw_50.met(cloud_sniper5._squad[0]) or cw_51.met(vexcloud_lowgarden._squad[0]) or cw_52.met(wave_1_back._squad[0]) or cw_53.met(wave_1_front._squad[0]) or cw_54.met(wave_1_front_1._squad[0]) or cw_55.met(wave_2_front._squad[0]) or cw_56.met(wave_2_top._squad[0]) or cw_57.met(wave_2_top_1._squad[0]) or cw_58.met(wave_2_harpy1._squad[0]) or cw_59.met(wave_2_harpy2._squad[0]) or cw_60.met(wave_3_back._squad[0]) or cw_61.met(wave_3_harpy1._squad[0]) or cw_62.met(wave_3_harpy2._squad[0]) or cw_63.met(cloud_hydra_top._squad[0]) or cw_64.met(cloud_hydra_left._squad[0]) or cw_65.met(cloud_hydra_right._squad[0]) or cw_66.met(cloud_hydra_front._squad[0]) or cw_67.met(wave_boss._squad[0])) and fight_quiet([sq_initial_vex_left_2, sq_initial_vex_right_1, sq_initial_vex_right_2, sq_initial_vex_sniper, sq_harpy_right, sq_harpy_left, sq_sniper_right, sq_sniper_left, sq_initial_taken_base, sq_initial_taken_sniper, sq_initial_taken_center, sq_taken_turret_center, sq_initial_taken_left, sq_taken_turret_left, sq_initial_taken_right, sq_taken_turret_right, sq_taken_polyp_a_1, sq_taken_polyp_b_1, sq_taken_turret_b_1, sq_taken_polyp_b_2, sq_taken_turret_b_2, sq_taken_polyp_b_3, sq_taken_turret_b_3, sq_taken_stealth_b_1, sq_taken_stealth_b_3, sq_taken_sniper_b_3, sq_taken_blight_boss_1, sq_taken_exit_c_1, sq_taken_exit_c_2, sq_taken_exit_c_3, sq_taken_exit_d_1, sq_taken_exit_d_2, sq_taken_exit_e_1, sq_taken_exit_e_2, sq_taken_blight_named_1, sq_taken_blight_named_2, smp_lower1._squad[0], smp_lower2._squad[0], smp_lower3._squad[0], smp_lower4._squad[0], smp_lower5._squad[0], cloud_sniper1._squad[0], cloud_sniper2._squad[0], cloud_sniper3._squad[0], cloud_sniper4._squad[0], cloud_sniper5._squad[0], vexcloud_lowgarden._squad[0], wave_1_back._squad[0], wave_1_front._squad[0], wave_1_front_1._squad[0], wave_2_front._squad[0], wave_2_top._squad[0], wave_2_top_1._squad[0], wave_2_harpy1._squad[0], wave_2_harpy2._squad[0], wave_3_back._squad[0], wave_3_harpy1._squad[0], wave_3_harpy2._squad[0], cloud_hydra_top._squad[0], cloud_hydra_left._squad[0], cloud_hydra_right._squad[0], cloud_hydra_front._squad[0], wave_boss._squad[0]]):
                 cw_1.leave_out("sq_initial_vex_left_2", sq_initial_vex_left_2)
                 cw_2.leave_out("sq_initial_vex_right_1", sq_initial_vex_right_1)
                 cw_3.leave_out("sq_initial_vex_right_2", sq_initial_vex_right_2)
@@ -563,6 +874,33 @@ script carry_clock():
                 cw_38.leave_out("sq_taken_exit_e_2", sq_taken_exit_e_2)
                 cw_39.leave_out("sq_taken_blight_named_1", sq_taken_blight_named_1)
                 cw_40.leave_out("sq_taken_blight_named_2", sq_taken_blight_named_2)
+                cw_41.leave_out("smp_lower1._squad[0]", smp_lower1._squad[0])
+                cw_42.leave_out("smp_lower2._squad[0]", smp_lower2._squad[0])
+                cw_43.leave_out("smp_lower3._squad[0]", smp_lower3._squad[0])
+                cw_44.leave_out("smp_lower4._squad[0]", smp_lower4._squad[0])
+                cw_45.leave_out("smp_lower5._squad[0]", smp_lower5._squad[0])
+                cw_46.leave_out("cloud_sniper1._squad[0]", cloud_sniper1._squad[0])
+                cw_47.leave_out("cloud_sniper2._squad[0]", cloud_sniper2._squad[0])
+                cw_48.leave_out("cloud_sniper3._squad[0]", cloud_sniper3._squad[0])
+                cw_49.leave_out("cloud_sniper4._squad[0]", cloud_sniper4._squad[0])
+                cw_50.leave_out("cloud_sniper5._squad[0]", cloud_sniper5._squad[0])
+                cw_51.leave_out("vexcloud_lowgarden._squad[0]", vexcloud_lowgarden._squad[0])
+                cw_52.leave_out("wave_1_back._squad[0]", wave_1_back._squad[0])
+                cw_53.leave_out("wave_1_front._squad[0]", wave_1_front._squad[0])
+                cw_54.leave_out("wave_1_front_1._squad[0]", wave_1_front_1._squad[0])
+                cw_55.leave_out("wave_2_front._squad[0]", wave_2_front._squad[0])
+                cw_56.leave_out("wave_2_top._squad[0]", wave_2_top._squad[0])
+                cw_57.leave_out("wave_2_top_1._squad[0]", wave_2_top_1._squad[0])
+                cw_58.leave_out("wave_2_harpy1._squad[0]", wave_2_harpy1._squad[0])
+                cw_59.leave_out("wave_2_harpy2._squad[0]", wave_2_harpy2._squad[0])
+                cw_60.leave_out("wave_3_back._squad[0]", wave_3_back._squad[0])
+                cw_61.leave_out("wave_3_harpy1._squad[0]", wave_3_harpy1._squad[0])
+                cw_62.leave_out("wave_3_harpy2._squad[0]", wave_3_harpy2._squad[0])
+                cw_63.leave_out("cloud_hydra_top._squad[0]", cloud_hydra_top._squad[0])
+                cw_64.leave_out("cloud_hydra_left._squad[0]", cloud_hydra_left._squad[0])
+                cw_65.leave_out("cloud_hydra_right._squad[0]", cloud_hydra_right._squad[0])
+                cw_66.leave_out("cloud_hydra_front._squad[0]", cloud_hydra_front._squad[0])
+                cw_67.leave_out("wave_boss._squad[0]", wave_boss._squad[0])
 
 def place_group(squads):
     for sq in squads:
@@ -602,11 +940,61 @@ script sc_lower():
 def lower_cleared():
     return lower_done
 
-# The gate objective ends where the party reaches the gate's volume.
-def at_gate():
-    return pt_gate.is_triggered()
+def wave(squads):
+    place_group(squads)
+    sleep(8)
+    sleep_until_timeout(group_dead(squads), 90)  # pacing, ours: it only brings the next wave
+
+# The Precursors, when the Vex hold this garden: the waves of the non-Taken twin (mars_portal_3), whose rows are all here too.
+def begin_waves():
+    sc_waves.wake()
+
+script sc_waves():
+    smp_lower1.arm()
+    smp_lower2.arm()
+    smp_lower3.arm()
+    smp_lower4.arm()
+    smp_lower5.arm()
+    wave([smp_lower1._squad[0], smp_lower2._squad[0], smp_lower3._squad[0], smp_lower4._squad[0], smp_lower5._squad[0]])
+    cloud_sniper1.arm()
+    cloud_sniper2.arm()
+    cloud_sniper3.arm()
+    cloud_sniper4.arm()
+    cloud_sniper5.arm()
+    vexcloud_lowgarden.arm()
+    wave([cloud_sniper1._squad[0], cloud_sniper2._squad[0], cloud_sniper3._squad[0], cloud_sniper4._squad[0], cloud_sniper5._squad[0], vexcloud_lowgarden._squad[0]])
+    wave_1_back.arm()
+    wave_1_front.arm()
+    wave_1_front_1.arm()
+    wave([wave_1_back._squad[0], wave_1_front._squad[0], wave_1_front_1._squad[0]])
+    wave_2_front.arm()
+    wave_2_top.arm()
+    wave_2_top_1.arm()
+    wave_2_harpy1.arm()
+    wave_2_harpy2.arm()
+    wave([wave_2_front._squad[0], wave_2_top._squad[0], wave_2_top_1._squad[0], wave_2_harpy1._squad[0], wave_2_harpy2._squad[0]])
+    wave_3_back.arm()
+    wave_3_harpy1.arm()
+    wave_3_harpy2.arm()
+    wave([wave_3_back._squad[0], wave_3_harpy1._squad[0], wave_3_harpy2._squad[0]])
+    cloud_hydra_top.arm()
+    cloud_hydra_left.arm()
+    cloud_hydra_right.arm()
+    cloud_hydra_front.arm()
+    wave([cloud_hydra_top._squad[0], cloud_hydra_left._squad[0], cloud_hydra_right._squad[0], cloud_hydra_front._squad[0]])
+    wave_boss.arm()
+    wave([wave_boss._squad[0]])
+    sleep_until(group_dead([smp_lower1._squad[0], smp_lower2._squad[0], smp_lower3._squad[0], smp_lower4._squad[0], smp_lower5._squad[0], cloud_sniper1._squad[0], cloud_sniper2._squad[0], cloud_sniper3._squad[0], cloud_sniper4._squad[0], cloud_sniper5._squad[0], vexcloud_lowgarden._squad[0], wave_1_back._squad[0], wave_1_front._squad[0], wave_1_front_1._squad[0], wave_2_front._squad[0], wave_2_top._squad[0], wave_2_top_1._squad[0], wave_2_harpy1._squad[0], wave_2_harpy2._squad[0], wave_3_back._squad[0], wave_3_harpy1._squad[0], wave_3_harpy2._squad[0], cloud_hydra_top._squad[0], cloud_hydra_left._squad[0], cloud_hydra_right._squad[0], cloud_hydra_front._squad[0]]))
+    # the boss: no time limit
+    sleep_until(group_dead([wave_boss._squad[0]]))
+    waves_done = true
+
+def waves_cleared():
+    return waves_done
 
 def begin_taken_kill():
+    o_lowergarden_taken_area_fx.snap_device_position(0.9)  # recorded
+    o_lowergarden_taken_area_fx.create()
     sc_taken_kill.wake()
 
 script sc_taken_kill():
@@ -616,9 +1004,9 @@ script sc_taken_kill():
     pt_lower_entrance_1.reset()
     pt_lower_entrance_2.reset()
     sleep_until(pt_lower_entrance_1.is_triggered() or pt_lower_entrance_2.is_triggered())
-    fight([sq_initial_taken_base, sq_initial_taken_sniper, sq_initial_taken_center, sq_taken_turret_center])
-    sleep_until(pt_lower_entrance_2.is_triggered())
-    fight([sq_initial_taken_left, sq_taken_turret_left, sq_initial_taken_right, sq_taken_turret_right])
+    place_group([sq_initial_taken_base, sq_initial_taken_sniper, sq_initial_taken_center, sq_taken_turret_center])
+    fight([sq_initial_taken_left, sq_taken_turret_left, sq_initial_taken_right, sq_taken_turret_right])  # recorded: with the others
+    sleep_until(group_dead([sq_initial_taken_base, sq_initial_taken_sniper, sq_initial_taken_center, sq_taken_turret_center]))
     taken_kill_done = true
 
 def taken_kill_cleared():

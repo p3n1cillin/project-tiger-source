@@ -13,6 +13,8 @@
 
 @activity_bundle("enc_gatehouse_portal2_com01")
 bool cave_done = false
+encounter_handle enc_variants
+object o_taken_area_fx_cave
 squad sq_taken_cave_sniper1
 squad sq_taken_cave_sniper2
 squad sq_taken_cave_sniper3
@@ -592,7 +594,12 @@ def close_door():
     o_mesa_gatehouse_door.create()
 
 def begin_cave():
-    sc_cave.wake()
+    if enc_variants.cave():
+        o_taken_area_fx_cave.snap_device_position(0.9)  # recorded
+        o_taken_area_fx_cave.create()
+        sc_taken_cave.wake()
+    else:
+        sc_cave.wake()
 
 script sc_cave():
     fight([sq_cave_entry_left_anchor, sq_cave_entry_left_support1])
@@ -601,6 +608,9 @@ script sc_cave():
     fight([sq_cave_platform_left_anchor, sq_cave_platform_left_support1])
     fight([sq_cave_exit_center_anchor, sq_cave_exit_support1, sq_cave_exit_support2])
     fight([sq_cave_exit_back_anchor, sq_cave_exit_back_support1])
+    cave_done = true
+
+script sc_taken_cave():
     fight([sq_taken_cave_entrance_front, sq_taken_cave_entrance_back, sq_taken_cave_sniper1, sq_taken_cave_sniper2, sq_taken_cave_sniper3, sq_taken_cave_sniper4])
     place_group([sq_taken_cave_pit_defend, sq_taken_cave_pit_attack, sq_taken_cave_pit_skirmish, sq_taken_cave_bridge_left])
     place_group([sq_taken_cave_platform])

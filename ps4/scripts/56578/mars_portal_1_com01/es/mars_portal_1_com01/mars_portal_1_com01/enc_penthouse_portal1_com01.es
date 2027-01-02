@@ -14,6 +14,8 @@
 @activity_bundle("enc_penthouse_portal1_com01")
 mars_portal_1_com01_interact pf_io_door3
 bool penthouse_done = false
+encounter_handle enc_variants
+object o_taken_area_fx
 object o_dummy_door3
 squad sq_foyer_psion01
 squad sq_foyer_psion02
@@ -612,6 +614,14 @@ def begin_foyer():
     sc_foyer.wake()
 
 script sc_foyer():
+    if enc_variants.penthouse_taken():
+        o_taken_area_fx.snap_device_position(0.9)  # by analogy with the other reworked strikes' effects, whose 0.9 is recorded
+        o_taken_area_fx.create()
+        place_group([sq_foyer_cabal_intro, sq_foyer_taken_snipers_right, sq_foyer_taken_snipers_left, sq_foyer_taken_snipers_exit, sq_foyer_taken_replicant_1])
+        return
+    if enc_variants.penthouse_vex():
+        place_group([sq_foyer_vex_faction_fight, sq_foyer_cabal_faction_fight])
+        return
     place_group([sq_foyer_psion01, sq_foyer_psion02])
     place_group([sq_foyer_cabal03, sq_foyer_cabal04, sq_foyer_cabal05])
 
@@ -633,7 +643,6 @@ def begin_taken():
     sc_taken.wake()
 
 script sc_taken():
-    fight([sq_foyer_cabal_intro, sq_foyer_taken_snipers_right, sq_foyer_taken_snipers_left, sq_foyer_taken_snipers_exit, sq_foyer_taken_replicant_1])
     fight([sq_foyer_taken_door_blockers, sq_foyer_taken_door_major_blocker, sq_foyer_taken_door_major_blocker_support])
     fight([sq_gate_taken_turrets[0], sq_gate_taken_turrets[1], sq_gate_taken_turrets[2]])
     fight([sq_gate_taken_miniboss_1, sq_gate_taken_miniboss_support_1, sq_gate_taken_miniboss_support_2])
@@ -647,7 +656,6 @@ def begin_vex():
     sc_vex.wake()
 
 script sc_vex():
-    fight([sq_foyer_vex_faction_fight, sq_foyer_cabal_faction_fight])
     fight([sq_foyer_vex_anchor_1, sq_foyer_vex_anchor_2, sq_foyer_vex_anchor_3, sq_foyer_vex_support])
     fight([sq_reactor_vex_intro, sq_reactor_vex_reinforcements[0], sq_reactor_vex_reinforcements[1], sq_reactor_vex_reinforcements[2]])
     fight([sq_reactor_vex_boss, sq_reactor_vex_boss_support[0], sq_reactor_vex_boss_support[1]])

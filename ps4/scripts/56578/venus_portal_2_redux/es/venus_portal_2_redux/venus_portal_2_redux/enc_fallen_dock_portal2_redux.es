@@ -18,6 +18,8 @@
 @activity_bundle("enc_fallen_dock_portal2_redux")
 venus_portal_2_redux_door pf_door_terminal
 bool clear_done = false
+encounter_handle enc_variants
+object o_taken_area_effect
 bool defend_done = false
 squad sq_taken01
 squad sq_taken02
@@ -692,8 +694,20 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
+def taken_air():
+    o_taken_area_effect.snap_device_position(0.9)  # recorded
+    o_taken_area_effect.create()
+
 def begin_clear():
-    sc_clear.wake()
+    if enc_variants.dock() == 1:
+        taken_air()
+        sc_taken_clear.wake()
+    else:
+        sc_clear.wake()
+
+script sc_taken_clear():
+    fight([sq_taken01, sq_taken02, sq_taken_top, sq_taken_snipers])
+    clear_done = true
 
 script sc_clear():
     place_group([sq_fallen01, sq_fallen02])
@@ -702,7 +716,6 @@ script sc_clear():
     sleep_until(group_dead([sq_fallen01, sq_fallen02]))
     sleep_until(group_dead([sq_vex01, sq_vex02]))
     sleep_until(group_dead([sq_vex_top, sq_vex_snipers]))
-    fight([sq_taken01, sq_taken02, sq_taken_top, sq_taken_snipers])
     clear_done = true
 
 def clear_cleared():
@@ -739,20 +752,29 @@ script sc_cloud04_goes():
 def begin_defend():
     sc_defend.wake()
 
-# The party engages (the monitor), then the three waves and the second tier, each
-# with a cloud squad between them.
+# The party engages (the monitor), then three waves of the one side that holds the dock in this run; the clouds and the second
+# tier are the Vex's.
 script sc_defend():
     sleep_until(pm_engagement.test_any_inside())
+    if enc_variants.dock() == 1:
+        fight([sq_wave01_taken_anchor, sq_wave01_taken_fodder01, sq_wave01_taken_fodder02, sq_wave01_taken_tier2])
+        fight([sq_wave02_taken_anchor, sq_wave02_taken_fodder01, sq_wave02_taken_fodder02, sq_wave02_taken_snipers])
+        fight([sq_wave03_taken_anchor, sq_wave03_taken_fodder01, sq_wave03_taken_fodder02, sq_wave03_taken_tier2, sq_wave03_taken_turret01, sq_wave03_taken_turret02])
+        defend_done = true
+        return
+    if enc_variants.dock() == 2:
+        fight([sq_wave01_fallen_anchor, sq_wave01_fallen_fodder01, sq_wave01_fallen_fodder02, sq_wave01_fallen_tier2])
+        fight([sq_wave02_fallen_snipers])
+        fight([sq_wave03_fallen_anchor, sq_wave03_fallen_fodder01, sq_wave03_fallen_fodder02, sq_wave03_fallen_tier2])
+        defend_done = true
+        return
     fight([sq_wave01_minotaur, sq_wave01_goblins01, sq_wave01_goblins02])
-    fight([sq_wave01_taken_anchor, sq_wave01_taken_fodder01, sq_wave01_taken_fodder02, sq_wave01_taken_tier2, sq_wave01_fallen_anchor, sq_wave01_fallen_fodder01, sq_wave01_fallen_fodder02, sq_wave01_fallen_tier2])
     place_group([sq_cloud01, sq_cloud02])  # ours: a transport squad is placed, not waited on (it may never die or be reported; same rule as carry.mjs transportTest)
     sc_clouds_go.wake()
     fight([sq_wave02_goblins01, sq_wave02_goblins02, sq_wave02_hobgoblins, sq_wave02_snipers])
-    fight([sq_wave02_taken_anchor, sq_wave02_taken_fodder01, sq_wave02_taken_fodder02, sq_wave02_taken_snipers, sq_wave02_fallen_snipers])
     place_group([sq_cloud03])  # ours: a transport squad is placed, not waited on (it may never die or be reported; same rule as carry.mjs transportTest)
     sc_cloud03_goes.wake()
     fight([sq_wave03_hydra, sq_wave03_harpies01, sq_wave03_harpies02])
-    fight([sq_wave03_taken_anchor, sq_wave03_taken_fodder01, sq_wave03_taken_fodder02, sq_wave03_taken_tier2, sq_wave03_taken_turret01, sq_wave03_taken_turret02, sq_wave03_fallen_anchor, sq_wave03_fallen_fodder01, sq_wave03_fallen_fodder02, sq_wave03_fallen_tier2])
     place_group([sq_cloud04])  # ours: a transport squad is placed, not waited on (it may never die or be reported; same rule as carry.mjs transportTest)
     sc_cloud04_goes.wake()
     fight([sq_tier2_hobgoblins, sq_tier2_hydra])

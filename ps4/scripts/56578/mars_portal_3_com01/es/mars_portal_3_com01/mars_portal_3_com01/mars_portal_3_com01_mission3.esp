@@ -12,6 +12,7 @@ mars_portal_3_com01_objective pf_objective_cyclops
 mars_portal_3_com01_goto_nav pf_objective_taken_int
 mars_portal_3_com01_objective_nav pf_objective_taken_necro
 encounter_handle enc_uppergarden_portal3_com01
+encounter_handle enc_variants
 encounter_handle enc_hypogeum_portal3_com01
 
 script init(): pass
@@ -19,15 +20,17 @@ script init(): pass
 script complete(): pass
 
 script main():
+    if not enc_variants.upper():  # recorded: with the Vex here the cyclops is the one objective
+        pf_objective_cyclops.announce()
+        enc_uppergarden_portal3_com01.begin_cyclops()
+        sleep_until(enc_uppergarden_portal3_com01.cyclops_dead())
+        pf_objective_cyclops.finish()
+        return
     pf_objective_kill.announce()
     enc_uppergarden_portal3_com01.begin_exterior()
     # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
     sleep_until(enc_uppergarden_portal3_com01.exterior_cleared() or enc_hypogeum_portal3_com01.passed())
     pf_objective_kill.finish()
-    pf_objective_cyclops.announce()
-    enc_uppergarden_portal3_com01.begin_cyclops()
-    sleep_until(enc_uppergarden_portal3_com01.cyclops_dead())
-    pf_objective_cyclops.finish()
     pf_objective_taken_int.announce()
     sleep_until_timeout(pf_objective_taken_int.reached() or enc_uppergarden_portal3_com01.in_interior(), 180)  # ours: the waypoint is outside this volume; or a spot further on was passed
     pf_objective_taken_int.finish()

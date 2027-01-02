@@ -15,6 +15,8 @@
 
 @activity_bundle("enc_baby_dock_portal2_redux")
 bool back_done = false
+encounter_handle enc_variants
+object o_taken_area_effect
 squad sq_back_anchor_ledge
 squad sq_back_ledge
 squad sq_back_anchor_bottom
@@ -362,17 +364,39 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-def begin_back():
-    sc_back.wake()
+def taken_air():
+    o_taken_area_effect.snap_device_position(0.9)  # recorded
+    o_taken_area_effect.create()
 
+def begin_back():
+    if enc_variants.back() == 1:
+        taken_air()
+        sc_taken_back.wake()
+    else:
+        sc_back.wake()
+
+# The plain rows are the Vex's; the Fallen hold only the way in, and the Vex the middle behind them (rows: the middle has no Fallen).
 script sc_back():
-    fight([sq_back_anchor_ledge, sq_back_ledge, sq_back_taken_anchor_ledge, sq_back_taken_ledge, sq_back_fallen_anchor_ledge, sq_back_fallen_ledge])
-    fight([sq_back_anchor_bottom, sq_back_bottom, sq_back_taken_anchor_bottom, sq_back_taken_bottom, sq_back_fallen_anchor_bottom, sq_back_fallen_bottom])
-    place_group([sq_mid_snipers, sq_mid_taken_snipers])
+    if enc_variants.back() == 2:
+        fight([sq_back_fallen_anchor_ledge, sq_back_fallen_ledge])
+        fight([sq_back_fallen_anchor_bottom, sq_back_fallen_bottom])
+    else:
+        fight([sq_back_anchor_ledge, sq_back_ledge])
+        fight([sq_back_anchor_bottom, sq_back_bottom])
+    fight([sq_mid_snipers])
+    fight([sq_mid01, sq_mid02, sq_mid_anchor])
+    pikes()
+
+script sc_taken_back():
+    fight([sq_back_taken_anchor_ledge, sq_back_taken_ledge])
+    fight([sq_back_taken_anchor_bottom, sq_back_taken_bottom])
+    place_group([sq_mid_taken_snipers])
     place_group([sq_mid_taken01, sq_mid_taken02, sq_mid_taken_anchor])
-    sleep_until(group_dead([sq_mid_snipers, sq_mid_taken_snipers]))
-    place_group([sq_mid01, sq_mid02, sq_mid_anchor])
-    sleep_until(group_dead([sq_mid01, sq_mid02, sq_mid_anchor, sq_mid_taken01, sq_mid_taken02, sq_mid_taken_anchor]))
+    sleep_until(group_dead([sq_mid_taken_snipers]))
+    sleep_until(group_dead([sq_mid_taken01, sq_mid_taken02, sq_mid_taken_anchor]))
+    pikes()
+
+def pikes():
     place_group([sq_pike[0], sq_pike[1], sq_pike[2], sq_pike[3], sq_pike[4], sq_pike[5]])
     back_done = true
 
