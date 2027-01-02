@@ -1,10 +1,10 @@
 # Mission sandbox
 
-**Click "Mission sandbox" in the launcher** (This PC, Tools).
+**In the launcher: This PC, Tools, Build, "Open the sandbox".**
 
 A page on your own computer that runs a mission's real scripts against a simulated player: watch it in 3D or on a flat
-map, take it apart into steps, change it, play it again, export it as a mod. No game is running. What you see is what
-the scripts do when a client answers as this simulation does, **not** proof of what happens in game.
+map, take it apart into steps, change it, play it again, or play it in the real game on This PC. Unless **Live** is on,
+what you see is what the scripts do when a client answers as this simulation does, **not** proof of what happens in game.
 
 ## With the launcher
 
@@ -91,11 +91,16 @@ behind is not checked. **All missions** shows the list made by `check --all`. Sq
 sniper, turret, anchor, stealth or boss are kept apart under "probably on purpose". `check` ends with 0 when there is
 nothing else to look at, 1 when there is, and 2 when it could not run or had nothing to check.
 
+**How far each mission gets** lists every mission with the step where the simulated player stands still, or the minutes it
+took to the end. **Run them all** makes the list in the background; `play --all` does the same. **My last runs** lists the
+missions you played on This PC, whose scripts are recorded in each run's folder (nothing of who played), and plays one again
+with the scripts of now: where it stood still, and whether these scripts get past it.
+
 The same without the page, `--json` for other tools:
 
 ```sh
 node tools/script-host/tools/sandbox-cli.mjs check --world <world>   # or --all
-node tools/script-host/tools/sandbox-cli.mjs play --world <world>
+node tools/script-host/tools/sandbox-cli.mjs play --world <world>    # or --all
 node tools/script-host/tools/sandbox-cli.mjs back <activity-host.log> [--at <seconds>]
 ```
 
@@ -108,7 +113,9 @@ player stood.
 ## Watch a running game
 
 **With the launcher:** play a mission in a **This PC** session, open the Mission sandbox and switch **Live** on. It finds the
-session by itself, and its buttons act in the game. Our servers can't be watched.
+session by itself, and its buttons act in the game. Our servers can't be watched. The native version also says where your
+Guardian stands: the map follows it, and a click on the map (or **Go there** on a row) puts your Guardian there. The emulator version
+does not say it.
 
 **From a checkout:** on the computer that runs the servers, start them with `D1_SCRIPTS_STATE=<folder>` (off by default) and the sandbox
 with `--state <folder>`, then switch **Live** on:
@@ -120,7 +127,7 @@ node tools/script-host/tools/sandbox.mjs --state <folder> --control <run folder>
 It draws the groups placed and alive, doors, armed triggers, the current step and what it waits on, and says how old
 the picture is; after 5 s it says it is stale. With `--control` the buttons place, kill and clear groups, fire triggers
 and change the step through the host's control file (the host needs `D1_SANDBOX=1` and `D1_AH_CONTROL_FILE`). Without
-it you can only look. The state file says neither where a player stands nor where a goal's marker is.
+it you can only look. The state file does not say where a goal's marker is.
 
 ## Take it apart, change it, test it
 
@@ -163,13 +170,30 @@ node tools/script-host/tools/sandbox-cli.mjs diff --draft <name> --out <file>
 A move is a move in the script's order, within one phase: no script can set where a group or an object stands. A group
 that an encounter script places cannot be taken out on its own, only the call that starts the encounter.
 
-**Export as mod** writes `<user data>/ProjectTiger/mods/<name>/` (`mod.json` and the mission's scripts) for your own
-This PC. To play it there, start the server with `D1_SCRIPTS_MOD=<that folder>` in its
-environment (mission scripts on, as for any scripted activity): the mod's world then runs the mod's scripts, every other
-world its own. The script host says so in its log; a missing or broken mod leaves the normal scripts and says why.
-Shared hosted sets never load a mod. Not yet tried in a running game.
+**Play in the game** plays the draft on This PC from the phase of the step picked. With that mission running there, the game takes the draft
+over. With no game open, the launcher starts one in the mission. With the game open somewhere else, start the mission there. From then
+on every change you make goes to the running game about a second later, which starts the phase it is in again. The page says
+what the scripts answered; what does not compile, or breaks off while it runs, is shown with its file and line.
+**Stop the draft in the game** gives the mission its own scripts back. A draft is played only after this button: the next
+start of the mission has its own scripts again.
+
+**Export as mod** writes `<user data>/ProjectTiger/mods/<name>/` (`mod.json` and the mission's scripts). Without the
+launcher, a server started with `D1_SCRIPTS_MOD=<that folder>` plays it: the mod's world then runs the mod's scripts, every
+other world its own. A missing or broken mod leaves the normal scripts and says why.
+
+Our servers never load a draft or a mod: their start script empties `D1_SCRIPTS_MOD` whatever is set.
+
+## New challenges
+
+**New challenge** makes a draft from what one phase of the mission really has: **Waves in an arena**, **Boss rush**, **Defend a
+place**, **Race between points** and **Hide and seek**. The enemies are the groups that phase's scripts place, where the game puts
+them, each once; the points are its triggers. The mission's own steps are switched off, not gone, and every new step can be
+changed like any other. An area with too little for a challenge is not offered. A race has no clock on the screen.
 
 ## Turn a change into a pull request
+
+**Send to the project** has the patch and the text of the pull request to save, and opens the project's page on GitHub with
+them filled in. Nothing is sent by the sandbox. By hand:
 
 Play your draft, then find the changed scripts in `<user data>/ProjectTiger/sandbox/drafts/<name>/build/es/`.
 
@@ -187,8 +211,13 @@ with game data or captures to the repository.
 
 ## Drafts from other people
 
-A draft is code: opening one runs its script. It runs in the script machine, which has no way to files, the network or
-other programs that we know of, but it can hang the sandbox or use up its memory. Look at it before you open it.
+**Share** saves a draft as one file, **Open a shared mission** opens one. It first says in words what the mission changes and shows
+the script lines that are not the game's own; nothing of it runs before you choose **Play in the game** or **Open in the
+editor**. A file that is not such a mission, or names a world or a phase there is not, is refused.
+
+A draft is code. It runs in the script machine, which has no way to files, the network or other programs that we know of.
+Scripts of a draft or a mod are stopped, with the reason in the page, when they take longer than five seconds at once or more than
+768 MB. The memory is the whole script host's, looked at while the scripts run, so it is a brake and not a wall.
 
 ## What it does not simulate
 

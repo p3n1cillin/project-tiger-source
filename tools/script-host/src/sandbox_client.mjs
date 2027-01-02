@@ -38,11 +38,12 @@ function typeId(session, name) {
   return session.types[name] ?? TYPE_IDS[name];
 }
 
-// Every row of the listed kinds, once: [{ key, name, kind, typeId, phase, cells?, members?, row, bundle }].
+// Every row of the listed kinds, once: [{ key, name, kind, typeId, phase, transport?, cells?, members?, row, bundle }].
 export function listRows(session) {
   const kinds = new Map(Object.entries(KIND_OF_TYPE).map(([type, kind]) => [typeId(session, type), kind]));
   const phases = (session.activity?.phases ?? []).map((p) => p.name);
   const actor = typeId(session, "Actor");
+  const isTransport = transportTest();
   const out = [];
   const seen = new Set();
   for (const tag of session.bundles) {
@@ -56,6 +57,7 @@ export function listRows(session) {
       const name = row.name ?? `0x${hex8(row.nameHash)}`;
       const entry = { key, name, kind, typeId: row.typeId, phase: phases.find((p) => name.startsWith(`${p}.`)) ?? null, bundle: tag.bundle >>> 0, row };
       if (kind === "squad") {
+        if (isTransport(row)) entry.transport = true;
         if (row.cells) entry.cells = row.cells.map(Number);
         const own = members.filter((m) => m.name.startsWith(`${name}__`));
         if (own.length > 0) {

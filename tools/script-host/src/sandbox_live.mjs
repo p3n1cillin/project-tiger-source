@@ -36,6 +36,23 @@ export function readMe(dir, now = Date.now()) {
   }
 }
 
+// The recordings of the last runs on This PC, newest first: each run's folder has them beside its state files.
+export function lastRuns(stateDir, most = 40) {
+  if (!stateDir) return [];
+  const runs = join(stateDir, "../..");
+  const list = (dir) => {
+    try {
+      return readdirSync(dir);
+    } catch {
+      return [];
+    }
+  };
+  return list(runs).flatMap((run) => list(join(runs, run, "recordings")).filter((f) => f.endsWith(".jsonl")).map((f) => {
+    const path = join(runs, run, "recordings", f);
+    return { id: `${run}/${f}`, path, activity: f.split(".")[0], at: statSync(path).mtimeMs };
+  })).sort((a, b) => b.at - a.at).slice(0, most);
+}
+
 // Puts the Guardian there, in the world that is loaded.
 export function goTo(dir, p) {
   if (!Array.isArray(p) || p.length !== 3 || !p.every((x) => Number.isFinite(x) && Math.abs(x) < 1e5)) throw new Error("go wants p: [x, y, z]");

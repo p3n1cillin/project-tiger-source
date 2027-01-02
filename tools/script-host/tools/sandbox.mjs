@@ -27,7 +27,7 @@ import {
 } from "../src/sandbox_mission.mjs";
 import { NOT_CHECKED } from "../src/sandbox_check.mjs";
 import { draftFile, forProject, lookAt, newProblems, patch, readDraftFile } from "../src/sandbox_edit.mjs";
-import { controlLine, goTo, readLive, readMe, STALE, whereLive, writeControl } from "../src/sandbox_live.mjs";
+import { controlLine, goTo, lastRuns, readLive, readMe, STALE, whereLive, writeControl } from "../src/sandbox_live.mjs";
 import { askStart, clearPlayed, played, putPlayed } from "../src/sandbox_play.mjs";
 import { Sidecar } from "../src/sidecar.mjs";
 import { bundlesPathFor, readBundlesFile } from "../src/session.mjs";
@@ -420,8 +420,8 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
     // its own folder: "build" is what the page is playing
     const build = join(draftDir(data, draft.name), "check");
     compile(draft, worldDir(draft.world), build);
-    const run = (more) => new Promise((done, fail) => {
-      execFile(process.execPath, [CLI, "check", "--world", draft.world, "--maps", maps, "--json", ...more], { maxBuffer: 1 << 26, timeout: 10 * 60 * 1000 }, (error, out, err) => {
+    const run = (command, more) => new Promise((done, fail) => {
+      execFile(process.execPath, [CLI, command, "--world", draft.world, "--maps", maps, "--json", ...more], { maxBuffer: 1 << 26, timeout: 10 * 60 * 1000 }, (error, out, err) => {
         try {
           done(JSON.parse(out));
         } catch {
@@ -429,8 +429,21 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
         }
       });
     });
-    const [before, after] = [await run([]), await run(["--scripts", build])];
-    return { problems: newProblems(before.problems, after.problems), skipped: after.skipped };
+    const mine = ["--scripts", build];
+    const [before, after] = [await run("check", []), await run("check", mine)];
+    const [own, changed] = (await Promise.all([run("play", []), run("play", mine)])).map(({ summary: { outcome, seconds, step } }) => ({ outcome, seconds, step }));
+    return { problems: newProblems(before.problems, after.problems), skipped: after.skipped, own, changed };
+  }
+
+  // How far the simulated player gets in every mission: made in the background, one list at a time.
+  let listing;
+  const plays = () => {
+    const path = join(data, "plays.json");
+    return { running: Boolean(listing), ...(existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : { worlds: [] }) };
+  };
+  function playAll() {
+    if (listing) return;
+    listing = execFile(process.execPath, [CLI, "play", "--all", "--maps", maps, "--out", join(data, "plays.json")], { maxBuffer: 1 << 26 }, () => (listing = undefined));
   }
 
   const site = siteFiles();
@@ -487,6 +500,8 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
           if (!run.state) return reply(204, "");
           return json(200, { ...readLive(run.state, searchParams.get("id")), stale: STALE, control: Boolean(run.control), token, me: readMe(run.state) });
         }
+        if (pathname === "/api/plays") return json(200, plays());
+        if (pathname === "/api/recordings") return json(200, lastRuns(running().state).map(({ path, ...run }) => run));
         if (pathname === "/api/problems") {
           const name = searchParams.get("world");
           if (name) return json(200, await problemsOf(name));
@@ -524,7 +539,7 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
           res.write(`data: ${JSON.stringify(state())}\n\n`);
           return undefined;
         }
-      } else if (req.method === "POST" && ["/api/open", "/api/do", "/api/draft", "/api/play", "/api/unplay", "/api/look", "/api/import", "/api/export", "/api/check", "/api/make", "/api/live/do"].includes(pathname)) {
+      } else if (req.method === "POST" && ["/api/open", "/api/do", "/api/draft", "/api/play", "/api/unplay", "/api/look", "/api/import", "/api/plays", "/api/replay", "/api/export", "/api/check", "/api/make", "/api/live/do"].includes(pathname)) {
         if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) return json(415, { error: "want application/json" });
         const limit = ["/api/draft", "/api/look", "/api/import"].includes(pathname) ? MAX_DRAFT : MAX_BODY;
         const chunks = [];
@@ -598,7 +613,15 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
           const index = game ? readWorld(worldDir(body.world), body.world).phases.findIndex((p) => p.phase === game.state?.phase.name) : -1;
           if (game) writeControl(game.control, `sandbox reload ${Math.max(0, index)}`);
         }
-        else if (pathname === "/api/check") return json(200, await checkDraft(String(body.draft)));
+        else if (pathname === "/api/replay") {
+          const run = lastRuns(running().state).find((r) => r.id === body.id);
+          if (!run) throw new Error("that recording is gone");
+          return json(200, await new Promise((done, fail) => execFile(process.execPath, [join(HERE, "recordings.mjs"), run.path, "--json"], { maxBuffer: 1 << 26, timeout: 10 * 60 * 1000 },
+            (error, out, err) => (error ? fail(new Error(`the recording did not play: ${String(err || error.message).trim().split("\n").at(-1)}`)) : done(JSON.parse(out))))));
+        } else if (pathname === "/api/plays") {
+          playAll();
+          return json(200, plays());
+        } else if (pathname === "/api/check") return json(200, await checkDraft(String(body.draft)));
         else if (pathname === "/api/export") {
           const draft = loadDraft(data, String(body.draft));
           const dir = exportMod(draft, worldDir(draft.world), modsDir(data));
@@ -612,6 +635,7 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
     }
   });
   server.on("close", () => {
+    listing?.kill();
     clearInterval(timer);
     clearTimeout(takeOver);
     client?.close();

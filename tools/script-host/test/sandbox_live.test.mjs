@@ -4,14 +4,14 @@
 // The live view: the sidecar's state file (D1_SCRIPTS_STATE) and the page's routes, on made-up scripts.
 
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { findBullshcript } from "../src/bullshcript.mjs";
 import { LiveState, sayWhere, WHERE } from "../src/live_state.mjs";
-import { controlLine, goTo, readLive, readMe, whereLive } from "../src/sandbox_live.mjs";
+import { controlLine, goTo, lastRuns, readLive, readMe, whereLive } from "../src/sandbox_live.mjs";
 import { SimClient } from "../src/sandbox_client.mjs";
 import { liveFirst } from "../sandbox/list.js";
 import { Sidecar } from "../src/sidecar.mjs";
@@ -327,4 +327,20 @@ describe("the live routes", () => {
     assert.throws(() => controlLine({ do: "place", key: "k", count: 0 }, names));
     assert.throws(() => controlLine({ do: "phase", index: "1" }, names));
   });
+});
+
+it("lists the recordings of the runs beside the running one, newest first, and none when nothing ran", () => {
+  const runs = temp();
+  try {
+    for (const [run, file, at] of [["r1", "strike_pandora.1.2.jsonl", 100], ["r2", "mission_toaster.3.4.jsonl", 200]]) {
+      mkdirSync(join(runs, run, "recordings"), { recursive: true });
+      writeFileSync(join(runs, run, "recordings", file), "{}");
+      utimesSync(join(runs, run, "recordings", file), at, at);
+    }
+    mkdirSync(join(runs, "r3/mission-state"), { recursive: true });
+    assert.deepEqual(lastRuns(join(runs, "r3/mission-state")).map((r) => [r.id, r.activity]), [["r2/mission_toaster.3.4.jsonl", "mission_toaster"], ["r1/strike_pandora.1.2.jsonl", "strike_pandora"]]);
+    assert.deepEqual(lastRuns(undefined), []);
+  } finally {
+    rmSync(runs, { recursive: true, force: true });
+  }
 });
