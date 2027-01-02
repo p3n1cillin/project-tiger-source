@@ -146,6 +146,9 @@ pub struct RegionView {
     pub threshold: bool,
     /// `(region, session, host)`: the public sessions this client reported.
     pub sessions: Vec<(u32, Vec<u8>, u64)>,
+    /// Its game stands in `region`, loads it or has no area yet. False once it turned back before it got there: the record stays,
+    /// as the live host's did, but nobody there looks for a public session.
+    pub there: bool,
 }
 
 impl RegionView {
@@ -408,9 +411,12 @@ impl InstanceGroup {
             for (slot, v) in &here {
                 record[RM::PAH_PEER_TOKENS + slot] = v.token_in(region).unwrap_or(0);
             }
-            // The member that opened the public session stays its ambassador.
+            // The member that opened the public session stays its ambassador. Without one it is a member whose game is there: one
+            // who turned back opens nothing, and whoever joins then waits for a session for ever (error COCKATIEL).
             let opened = |v: &RegionView| v.sessions.iter().any(|s| s.0 == region);
-            let Some((ambassador, lead)) = here.iter().find(|(_, v)| opened(v)).or(here.first()) else { continue };
+            let there = |v: &RegionView| v.there || v.region != region;
+            let lead = here.iter().find(|(_, v)| opened(v)).or(here.iter().find(|(_, v)| there(v))).or(here.first());
+            let Some((ambassador, lead)) = lead else { continue };
             RM::apply_region_flags(record, *ambassador, ambassadors, here.iter().any(|(_, v)| v.public && v.region == region || opened(v)));
             record[RM::PAH_REGION_THRESHOLD] = u8::from(lead.threshold && lead.region == region);
             if let Some((_, session, host)) = self.views.values().flat_map(|v| &v.sessions).find(|s| s.0 == region) {
@@ -817,9 +823,14 @@ impl GroupLink {
         let (Some(host), Some(slot)) = (self.host, self.slot) else { return };
         let mut groups = self.lock();
         let Some(g) = groups.groups.get_mut(&host) else { return };
-        if let Some(m) = g.members.get_mut(&slot).filter(|m| !m.in_world) {
-            m.in_world = true;
-            g.generation += 1;
+        let Some(m) = g.members.get_mut(&slot).filter(|m| !m.in_world) else { return };
+        m.in_world = true;
+        let me = m.account();
+        g.generation += 1;
+        let others: Vec<u64> = g.members.values().map(Member::account).filter(|a| *a != me).collect();
+        drop(groups);
+        if !others.is_empty() {
+            crate::public_registry::tell_entered(me, &others);
         }
     }
 
@@ -1339,7 +1350,7 @@ mod tests {
         let ra = join_request(HOST, 0xA, 1);
         a.join(0, &ra).unwrap();
         let session = vec![7u8; RM::PAH_ADVERTISED_SESSION_LEN];
-        let mut view = RegionView { region: 56, token: 3, standing: None, public: true, threshold: true, sessions: vec![(56, session.clone(), 0x33)] };
+        let mut view = RegionView { region: 56, token: 3, standing: None, public: true, threshold: true, sessions: vec![(56, session.clone(), 0x33)], there: true };
         a.share_region(Some(view.clone()));
         let untouched = solo_image(&ra);
         let mut image = untouched.clone();
@@ -1348,7 +1359,7 @@ mod tests {
 
         b.join(0, &join_request(HOST, 0xB, 1)).unwrap();
         assert!(a.take_changed());
-        b.share_region(Some(RegionView { region: 56, token: 1, standing: None, public: true, threshold: false, sessions: vec![] }));
+        b.share_region(Some(RegionView { region: 56, token: 1, standing: None, public: true, threshold: false, sessions: vec![], there: true }));
         assert!(a.take_changed(), "A re-publishes when B's area changes");
         groups.lock().unwrap().get(HOST).unwrap().compose_regions(&mut image, true);
         let record = |image: &[u8], i: usize| image[RM::PAH_REGIONS + i * RM::PAH_REGION_STRIDE..][..RM::PAH_REGION_STRIDE].to_vec();
@@ -1377,6 +1388,35 @@ mod tests {
         assert_eq!((id(&first), id(&second), id(&record(&image, 2))), (48, 56, u32::MAX));
         assert_eq!((second[RM::PAH_PEER_TOKENS], second[RM::PAH_PEER_TOKENS + 1], second[RM::PAH_AMBASSADOR_PEER]), (0, 1, 1));
         assert_eq!(second[RM::PAH_ADVERTISED_HOST], 0x33);
+    }
+
+    /// The Will of Crota, 2 January: the first player headed back to the start area, turned round and played on; the area's public
+    /// session had ended, and everybody who joined waited for that player to open another.
+    #[test]
+    fn a_joiner_opens_the_area_the_others_turned_back_from() {
+        let groups = InstanceGroups::shared();
+        let (mut a, mut b) = (GroupLink::new(groups.clone(), 1), GroupLink::new(groups.clone(), 2));
+        let ra = join_request(HOST, 0xA, 1);
+        a.join(0, &ra).unwrap();
+        b.join(0, &join_request(HOST, 0xB, 2)).unwrap();
+        let back = RegionView { region: 88, token: 4, standing: Some((72, 3)), public: true, threshold: true, sessions: vec![], there: false };
+        a.share_region(Some(back.clone()));
+        b.share_region(Some(RegionView { token: 1, standing: None, threshold: false, there: true, ..back.clone() }));
+        let mut image = solo_image(&ra);
+        let record = |image: &mut [u8]| {
+            groups.lock().unwrap().get(HOST).unwrap().compose_regions(image, true);
+            image[RM::PAH_REGIONS..][..RM::PAH_REGION_STRIDE].to_vec()
+        };
+        let r = record(&mut image);
+        assert_eq!(r[RM::PAH_PEER_TOKENS..][..2], [4, 1]);
+        assert_eq!((r[RM::PAH_AMBASSADOR_PEER], r[RM::PAH_REGION_THRESHOLD]), (1, 0), "B looks for a session first");
+        b.share_region(Some(RegionView { token: 1, standing: None, there: true, ..back.clone() }));
+        let r = record(&mut image);
+        assert_eq!((r[RM::PAH_AMBASSADOR_PEER], r[RM::PAH_REGION_THRESHOLD]), (1, 1), "and then opens its own");
+        // A's session is still open: B joins that one.
+        a.share_region(Some(RegionView { sessions: vec![(88, vec![7; RM::PAH_ADVERTISED_SESSION_LEN], 0x33)], ..back }));
+        let r = record(&mut image);
+        assert_eq!((r[RM::PAH_AMBASSADOR_PEER], r[RM::PAH_ADVERTISED_HOST]), (0, 0x33));
     }
 
     #[test]

@@ -330,7 +330,8 @@ pub fn matchmaking_reply(conn: u64, body: &[u8]) -> Option<Vec<u8>> {
         crate::public_feed::on_bubble_search_by(w.set_id, w.needed as usize, searcher.map(|a| a.0))
             .map(|accounts| accounts.into_iter().map(d1_mp::identity::AccountSoid).collect())
     };
-    with(|s| match s.matchmaking_placed(ConnectionId(conn), body, now_ms(), &mut place) {
+    let entered = |me: d1_mp::identity::AccountSoid, other: d1_mp::identity::AccountSoid, ms| crate::public_feed::entered(me.0, other.0, ms);
+    with(|s| match s.matchmaking_placed(ConnectionId(conn), body, now_ms(), &mut place, &entered) {
         Ok(r) => {
             warn!("      ⭐ MP matchmaking (connection #{conn}): {:?}", r.action);
             Some(r.body)

@@ -327,6 +327,33 @@ pub fn reservations_pending() -> bool {
     std::env::var_os(INSTANCES_FILE_KNOB).filter(|p| !p.is_empty()).is_some_and(|p| reservations_file_for(std::path::Path::new(&p)).exists())
 }
 
+/// Who got into a game with whom, beside the snapshot: one line `UNIX_SECONDS ACCOUNT OTHER...` each. The responder's matchmaker
+/// does not offer a player again the game they never got into (`d1_mp::Services::matchmaking_placed`).
+pub fn entered_file_for(snapshot: &std::path::Path) -> std::path::PathBuf {
+    let mut s = snapshot.as_os_str().to_owned();
+    s.push(".entered");
+    std::path::PathBuf::from(s)
+}
+
+/// `account` is in the world of a game with `others` ([`entered_file_for`]).
+pub fn tell_entered(account: u64, others: &[u64]) {
+    let Some(path) = std::env::var_os(INSTANCES_FILE_KNOB).filter(|p| !p.is_empty()) else { return };
+    let path = entered_file_for(std::path::Path::new(&path));
+    if let Err(e) = write_entered(&path, crate::activity_driver::unix_now() as u64, account, others) {
+        tracing::warn!("⚠ {}: {e}", path.display());
+    }
+}
+
+fn write_entered(path: &std::path::Path, now: u64, account: u64, others: &[u64]) -> std::io::Result<()> {
+    use std::io::Write;
+    // Only the last minutes count: start over before it gets long to read.
+    let long = std::fs::metadata(path).is_ok_and(|m| m.len() > 256 * 1024);
+    let mut line = format!("{now} {account:#x}");
+    others.iter().for_each(|o| line.push_str(&format!(" {o:#x}")));
+    line.push('\n');
+    std::fs::OpenOptions::new().create(true).write(true).append(!long).truncate(long).open(path)?.write_all(line.as_bytes())
+}
+
 /// Apply the responder's reservations, then write the snapshot ([`INSTANCES_FILE_KNOB`]).
 pub fn sync_with_responder(registry: &mut PublicRegistry) {
     let Some(path) = std::env::var_os(INSTANCES_FILE_KNOB).filter(|p| !p.is_empty()).map(std::path::PathBuf::from) else { return };
@@ -676,6 +703,19 @@ mod tests {
     }
 
     /// Stream O2: the snapshot the responder reads, and its reservations coming back.
+    #[test]
+    fn who_got_in_is_written_a_line_each() {
+        let path = entered_file_for(&std::env::temp_dir().join(format!("d1ah-entered-{}", std::process::id())));
+        let _ = std::fs::remove_file(&path);
+        write_entered(&path, 7, 0xB, &[0xA, 0xC]).unwrap();
+        write_entered(&path, 9, 0xA, &[0xB]).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "7 0xb 0xa 0xc\n9 0xa 0xb\n");
+        std::fs::write(&path, vec![b'x'; 300 * 1024]).unwrap();
+        write_entered(&path, 10, 0xB, &[0xA]).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "10 0xb 0xa\n", "a long one starts over");
+        let _ = std::fs::remove_file(&path);
+    }
+
     #[test]
     fn the_responder_sees_the_instances_and_its_reservations_hold() {
         let now = Instant::now();

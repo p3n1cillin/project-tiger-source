@@ -3850,6 +3850,7 @@ impl ActivityInstance {
             public: self.region_is_public(region),
             threshold: matches!(self.public_threshold, Some((r, _, true)) if r == region),
             sessions: self.public_sessions.clone(),
+            there: self.current_slice.is_none_or(|s| s == region) || self.target_search.is_some_and(|(t, _, _)| t == region),
         })
     }
 
@@ -6462,6 +6463,21 @@ mod tests {
         i.player_team_sensed(&report(&[0]));
         assert_eq!(i.sensor_payload.as_deref(), Some(&[9u8][..]), "a mission step's frame stays");
         assert!(i.sensor_team_frames.as_ref().unwrap().2.contains(&i.activity_index()), "the next one is team 0's");
+    }
+
+    #[test]
+    fn a_player_who_turned_back_is_not_in_the_area_of_the_record() {
+        let (mut i, t0) = instance();
+        i.set_pah_region(88, 0, 4);
+        let there = |i: &ActivityInstance| i.region_view().unwrap().there;
+        assert!(there(&i), "still loading the first area");
+        i.current_slice = Some(72);
+        i.target_search = Some((88, 1, t0));
+        assert!(there(&i), "on the way");
+        i.target_search = None;
+        assert!(!there(&i), "turned back");
+        i.current_slice = Some(88);
+        assert!(there(&i));
     }
 
     /// ⭐ A client walking into another bubble gets the region record for its target, once.
