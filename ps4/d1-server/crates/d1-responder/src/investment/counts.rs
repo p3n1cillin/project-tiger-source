@@ -235,6 +235,11 @@ pub fn on() -> bool {
     std::env::var("D1_BOUNTY_COUNTS").is_ok_and(|v| v.trim() == "1")
 }
 
+/// Whether something counts for `objective`.
+pub(super) fn counted_here(objective: u32) -> bool {
+    on() && rules().iter().any(|r| r.objective == objective)
+}
+
 impl Rule {
     fn here(&self, at: &[&ActivityRow]) -> bool {
         self.places == ["*"] || at.iter().any(|a| {

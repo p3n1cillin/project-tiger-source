@@ -83,6 +83,9 @@ pub fn values_enabled() -> bool {
 
 /// The character attribute with the hashes of the questlines it has finished.
 const DONE: &str = "investment.quests_done";
+/// The character attribute with the step each dropped line was at. The original's Abandoned Quests kiosk gives that one back.
+/// shortcut: here the quest's giver does, and a line without one comes back with the next quest change, until the kiosk is served.
+const DROPPED: &str = "investment.quests_dropped";
 /// The character attribute with the visits made of steps several vendors turn in: `line:step` -> objective bits.
 const VISITS: &str = "investment.quest_visits";
 /// Where the profile object keeps the character's unlock values: s32 by slot (`quest-lines.tsv`).
@@ -429,13 +432,20 @@ fn start_lines(s: &mut Snapshot, template: &[u8]) -> Vec<String> {
         }
         notes.push(start_line(s, line, template));
     }
+    // A dropped line that no vendor gives (the first quest, one from a chest or an item) comes back by itself.
+    let dropped: Vec<u32> = s.attribute(DROPPED).and_then(Value::as_object).into_iter().flat_map(|all| all.keys().filter_map(|l| l.parse().ok())).collect();
+    for line in dropped.into_iter().filter(|l| !super::packages::offered(*l)) {
+        if !is_done(s, line) && held_line(s, line).is_none() {
+            notes.push(start_line(s, line, template));
+        }
+    }
     notes
 }
 
 /// Gives `line` at the step after the last of its missions that is finished.
 fn start_line(s: &mut Snapshot, line: u32, template: &[u8]) -> String {
     let last = quests().missions.iter().filter(|(k, m)| k.0 == line && m.iter().any(|a| s.completions.contains(a))).map(|(k, _)| k.1).max();
-    let step = next_open(s, line, last.map_or(0, |n| n + 1));
+    let step = next_open(s, line, last.map_or(0, |n| n + 1).max(dropped_at(s, line)));
     match line_step(line, step).and_then(|c| new_step(s, c, template)) {
         Ok(soid) => format!("quest {line:#010x} starts at step {step} as {soid:#x}"),
         Err(e) => format!("quest {line:#010x} not started: {e}"),
@@ -756,7 +766,7 @@ pub(super) fn held_line(s: &Snapshot, line: u32) -> Option<(u64, u32)> {
 }
 
 /// The questline hash of `class`'s starter quest.
-fn starter_line(class: u32) -> Option<u32> {
+pub(super) fn starter_line(class: u32) -> Option<u32> {
     crate::content::item_hash(ROOTS.iter().find(|r| r.0 == class)?.1)
 }
 
@@ -860,6 +870,31 @@ fn has_next(line: u32, step: u32) -> bool {
 /// The objectives of `line`'s `step` that vendors turn in, as bits.
 fn visit_mask(line: u32, step: u32) -> u64 {
     quests().turn_ins.values().filter(|t| t.0 == line && t.1 == step).fold(0, |m, t| m | 1 << t.4.min(63))
+}
+
+/// Whether a vendor or a mission ends objective `slot` of the quest step `content`.
+pub(super) fn ends_here(content: u16, slot: usize) -> bool {
+    values_enabled() && held_step(content).is_some_and(|at| visit_mask(at.0, at.1) >> slot.min(63) & 1 == 1 || quests().missions.contains_key(&at))
+}
+
+/// The quest step `content` was dropped: its line's value goes too, so its giver offers it again, and the step is kept for then.
+pub(super) fn dropped(s: &mut Snapshot, content: u16) {
+    let Some((line, step)) = held_step(content) else { return };
+    let mut all = s.attribute(DROPPED).and_then(Value::as_object).cloned().unwrap_or_default();
+    all.insert(line.to_string(), step.into());
+    s.set_attribute(DROPPED, all.into());
+    if let Some(mut all) = s.attribute(VISITS).and_then(Value::as_object).cloned() {
+        all.remove(&format!("{line}:{step}"));
+        s.set_attribute(VISITS, all.into());
+    }
+    if values_enabled() {
+        write_values(s);
+    }
+}
+
+/// The step at which `line` was dropped, 0 if it never was.
+pub(super) fn dropped_at(s: &Snapshot, line: u32) -> u32 {
+    s.attribute(DROPPED).and_then(|v| v.get(line.to_string())?.as_u64()).map_or(0, |n| n as u32)
 }
 
 /// The held instance whose objective an interaction would mark ([`turn_in`] of a step several vendors

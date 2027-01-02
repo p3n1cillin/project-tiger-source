@@ -137,6 +137,11 @@ fn quest_gifts(vendor: u8, sale: u16, class: u32) -> Vec<(u16, u32, i32)> {
     (0x07..=0x0a).filter_map(piece).chain(crate::content::item_index(GLIMMER).map(|g| (g, PACKAGE_GLIMMER, 0))).collect()
 }
 
+/// Whether a vendor gives `line`.
+pub(super) fn offered(line: u32) -> bool {
+    offers().values().any(|l| *l == line)
+}
+
 /// Accepting a quest in a vendor's conversation: the questline's first step, once.
 fn accept_quest(s: &mut Snapshot, vendor: u8, a: i16, line: u32, template: &[u8]) -> Result<String, Refusal> {
     use super::starter_quest as q;
@@ -146,7 +151,8 @@ fn accept_quest(s: &mut Snapshot, vendor: u8, a: i16, line: u32, template: &[u8]
     if q::is_done(s, line) {
         return Ok(format!("vendor {vendor} interaction {a}: questline {line:#x} is finished; nothing given"));
     }
-    let step = if q::values_enabled() { q::next_open(s, line, 0) } else { 0 };
+    let from = q::dropped_at(s, line);
+    let step = if q::values_enabled() { q::next_open(s, line, from) } else { from };
     let content = match q::line_step(line, step) {
         Ok(c) => c,
         Err(e) => return Ok(format!("vendor {vendor} interaction {a}: questline {line:#x} not given: {e}")),

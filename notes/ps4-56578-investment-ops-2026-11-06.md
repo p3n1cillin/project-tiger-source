@@ -63,6 +63,12 @@ A deleted item is an item object of length 0, as the live pushes delete a consum
 | **1802** | `book:i8` | remembered once (`.unsealed`) | the book state's object fields are not decoded: nothing pushed |
 | **1803** | `entry:i16, row:i8, table:i8` | remembered once (`.claimed`) | `0x277340` checks the row's progression level, its requirement list and room for the entry's item; the table (manager slot `+0x490`) is not exported, so nothing is granted |
 
+**Update (2 January 2027): the number in a 402 is no action.** The client's item request (`0xA29D30`, its actions 3 and 4, both the
+one call at `0xA29E29`) sends the quantity of the profile slot entry (`+0x10`, read at `0xA82CFA`), which the server wrote there itself:
+bought bounties had 0 and quest steps 1 in all 391 live requests. "Abandon" (the only action the manifest names for a quest step) and a
+claim are the same request. So the item's objectives decide: all full is the turn-in; one short, that something here counts, is dropped
+without pay or next step, and the quest is given again at that step; what nothing here counts stays as before and is logged.
+
 ## The two placeholders the capture contradicted
 
 | Placeholder | Was | Now | Evidence |

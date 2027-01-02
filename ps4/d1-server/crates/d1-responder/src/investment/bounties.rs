@@ -6,9 +6,10 @@
 //! `{I {flag 1, instance, content}, action 1}` on the bounty, then one family-4 push carrying **the
 //! bounty deleted, one 15-byte item update for each of the 10 equipped items** (their XP share) and
 //! the profile, then the reply, whose value is **0** (402's replies carry 0, unlike the others).
-//! Action 1 on gear is the dismantle; the action index is per item definition. Two finished Trials bounties (contents 7569 and
-//! 7795, build 56578) were claimed with action **0**, which also drops a bounty: so action 0 is the turn-in of one whose
-//! objectives are all met ([`is_finished`]), and drops any other.
+//!
+//! **That number is no action** (56578): the client's item request (`0xA29D30`, its actions 3 and 4) sends the quantity its
+//! profile slot holds (`0xA82CFA`: entry `+0x10`), which is what the server wrote there. "Abandon" and the turn-in are one
+//! request, so the item's own objectives tell them apart ([`progress`]): all full is a turn-in, one short is dropped.
 //!
 //! Served here (behind `D1_SOCIAL=1`, the player store on):
 //! - the item must be a held bounty or quest step (`tables::bounties`, stream I's manifest table);
@@ -28,22 +29,34 @@ use super::{Refusal, Status};
 use crate::bounties::{reward_progression, EXPERIENCE};
 use crate::tables::BountyRow;
 
-/// The action index a bounty's turn-in sends (#328).
+/// The number of the original's turn-ins (#328): the quantity of a held instance, 1 there.
 pub const TURN_IN: i32 = 1;
-
-/// `BountyRow::item_type` of a bounty; a quest step's is 12.
-const BOUNTY: u8 = 4;
 
 pub fn is_bounty(content: u16) -> bool {
     crate::tables::tables().bounties.contains_key(&content)
 }
 
-/// Whether a bounty's `element` has every objective at its completion value. A quest step is never dropped this way, nor claimed.
-pub fn is_finished(content: u16, element: &[u8]) -> bool {
-    crate::tables::tables().bounties.get(&content).is_some_and(|b| {
-        b.item_type == BOUNTY && element.len() == el::BYTES && (1..=el::OBJECTIVE_COUNT).contains(&b.objectives.len())
-            && b.objectives.iter().enumerate().all(|(i, &(_, need))| el::u32_at(element, el::OBJECTIVES + 4 * i) >= need)
-    })
+/// Whether every objective of a bounty's or quest step's `element` is full, as the client shows it. `None`: nobody can tell,
+/// as the element is unread, the step has no objectives, or nothing here counts one that is short.
+pub fn progress(content: u16, element: &[u8]) -> Option<bool> {
+    let b = crate::tables::tables().bounties.get(&content)?;
+    if element.len() != el::BYTES || !(1..=el::OBJECTIVE_COUNT).contains(&b.objectives.len()) {
+        return None;
+    }
+    let mut short = b.objectives.iter().enumerate().filter(|(i, o)| el::u32_at(element, el::OBJECTIVES + 4 * i) < o.1).peekable();
+    if short.peek().is_none() {
+        return Some(true);
+    }
+    short.all(|(i, o)| super::counts::counted_here(o.0) || super::starter_quest::ends_here(content, i)).then_some(false)
+}
+
+/// Drop an unfinished bounty or quest step: it goes, nothing is paid. A quest is given again at the step it was dropped at.
+pub fn abandon(s: &mut Snapshot, item: ItemSelector) -> Result<String, Refusal> {
+    let content = s.content_of(item.instance).ok_or_else(|| Refusal::new(Status::NotFound, format!("instance {:#x} is not held", item.instance)))?;
+    s.remove_instance(item.instance).map_err(|e| Refusal::new(Status::NotFound, e))?;
+    super::starter_quest::dropped(s, content);
+    live_order(&mut s.log);
+    Ok(format!("{content} abandoned unfinished: nothing paid"))
 }
 
 /// The order of the live turn-in push: the deletion, the item updates, then the account and the profile.
@@ -371,23 +384,27 @@ mod tests {
         assert_eq!(kinds.len(), 3, "{kinds:?}");
     }
 
-    /// The two Trials bounties claimed with action 0 (56578): finished they are, an objective short they are not.
+    /// The two Trials bounties claimed in 56578, and a quest step: finished, an objective short, and not to be told.
     #[test]
-    fn only_a_finished_bounty_is_claimed_by_action_0() {
-        for content in [7569, 7795] {
+    fn only_full_objectives_are_finished() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let knobs = ["D1_BOUNTY_COUNTS", super::super::starter_quest::VALUES_KNOB].map(|k| (k, std::env::var_os(k)));
+        knobs.iter().for_each(|k| std::env::set_var(k.0, "1"));
+        for content in [7569, 7795, 8585, 8586] {
             let needs: Vec<u32> = crate::tables::tables().bounties[&content].objectives.iter().map(|o| o.1).collect();
             let mut e = vec![0; el::BYTES];
             for (i, need) in needs.iter().enumerate() {
-                assert!(!is_finished(content, &e), "{content}: objective {i} is open");
+                assert_eq!(progress(content, &e), Some(false), "{content}: objective {i} is open");
                 set_objective(content, &mut e, i, *need).unwrap();
             }
-            assert!(is_finished(content, &e), "{content}");
-            assert!(!is_finished(content, &[]), "{content}: no element");
+            assert_eq!(progress(content, &e), Some(true), "{content}");
+            assert_eq!(progress(content, &[]), None, "{content}: no element");
         }
-        let (step, row) = crate::tables::tables().bounties.iter().find(|(_, b)| b.item_type == 12 && b.objectives.len() == 1).unwrap();
-        let mut e = vec![0; el::BYTES];
-        el::set_i32(&mut e, el::OBJECTIVES, row.objectives[0].1 as i32);
-        assert!(!is_finished(*step, &e), "a quest step");
+        // Nothing here counts what 7843 asks for.
+        assert_eq!(progress(7843, &vec![0; el::BYTES]), None);
+        for (k, v) in knobs {
+            v.map_or_else(|| std::env::remove_var(k), |v| std::env::set_var(k, v));
+        }
     }
 
     /// Every Trials bounty that names gear or a tier pays from its pool: Year 3 for the gear, Year 2 in the tiers, for the class.

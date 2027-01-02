@@ -6,7 +6,7 @@
 //! |---|---|---|---|
 //! | 406 | the item's state flags (bit 0: the lock) | `D1_SOCIAL=1` | [`item_lock`] |
 //! | 402 on a package stack, ammo synthesis or Mote of Light | one taken from the stack, its contents or experience given | `D1_SOCIAL=1` + `D1_STACK_ITEM_USE=1` | [`packages`] |
-//! | 402 action 1 on a bounty | the bounty turn-in (gear's 402 stays the dismantle) | `D1_SOCIAL=1` | [`bounties`] |
+//! | 402 on a bounty or quest step | finished: the turn-in; unfinished: abandoned (gear's 402 stays the dismantle) | `D1_SOCIAL=1` | [`bounties`] |
 //! | 801 | activate a talent node (upgrades) | `D1_REWARDS=1` | [`talents`] |
 //! | 802 | change a node's step | `D1_REWARDS=1` | [`talents`] |
 //! | 804 | infusion | `D1_REWARDS=1` | [`infusion`] |
@@ -147,6 +147,7 @@ impl Served {
 enum Job {
     Request(Request),
     TurnIn(ops::ItemSelector),
+    Abandon(ops::ItemSelector),
     /// `D1_STACK_ITEM_USE`: an ammo synthesis, a Mote of Light, a Three of Coins, an item that pays reputation, a package or a stack that is dismantled, one taken from it.
     Consume(ops::ItemSelector),
 }
@@ -278,9 +279,16 @@ fn job(service: u16, body: &[u8]) -> Option<Job> {
         if !bounties::is_bounty(content) {
             return None;
         }
-        // Action 0 claims a finished bounty and drops any other (`vendor::on_item_action`).
-        let claimed = action == bounties::TURN_IN || store_io::element_of(item.instance).is_some_and(|e| bounties::is_finished(content, &e));
-        return claimed.then_some(Job::TurnIn(item));
+        return match store_io::element_of(item.instance).and_then(|e| bounties::progress(content, &e)) {
+            Some(true) => Some(Job::TurnIn(item)),
+            Some(false) => Some(Job::Abandon(item)),
+            // Nobody can tell: as before, so that no finished step is lost. What is not taken here is dropped by `vendor::on_item_action`.
+            None => {
+                let taken = action == bounties::TURN_IN;
+                tracing::warn!("402 on {content} ({:#x}): not known here whether it is finished; {}", item.instance, if taken { "taken as finished" } else { "dropped" });
+                taken.then_some(Job::TurnIn(item))
+            }
+        };
     }
     ops::decode(service, body).map(Job::Request)
 }
@@ -301,6 +309,7 @@ fn answer(service: u16, job: Job, version: u32) -> Served {
     let what_req = match &job {
         Job::Request(r) => format!("{r:?}"),
         Job::TurnIn(i) => format!("bounty turn-in {i:?}"),
+        Job::Abandon(i) => format!("bounty or quest dropped {i:?}"),
         Job::Consume(i) => format!("use of a stack item {i:?}"),
     };
     // The reply value: the version after the push, except 402's (live: 0).
@@ -310,6 +319,7 @@ fn answer(service: u16, job: Job, version: u32) -> Served {
             Job::Request(r) => wants(r),
             // Its gear, a cosmetic item and the questline's next step.
             Job::TurnIn(i) => (vec![i.instance], 3),
+            Job::Abandon(i) => (vec![i.instance], 0),
             // A package gives at most three instanced items (a piece for each class).
             Job::Consume(_) => (Vec::new(), 3),
         };
@@ -318,6 +328,7 @@ fn answer(service: u16, job: Job, version: u32) -> Served {
         let mut after = before.clone();
         let what = match &job {
             Job::Request(r) => handle(&mut after, r, &template)?,
+            Job::Abandon(item) => bounties::abandon(&mut after, *item)?,
             Job::TurnIn(item) => bounties::turn_in(&mut after, *item, store_io::curves().as_ref(), &template)?,
             Job::Consume(item) if packages::is_bag(item.index as u16) => packages::open(&mut after, item.index as u16, &template)?,
             Job::Consume(item) if reputation_boost::faction(item.index).is_some() => {
@@ -507,6 +518,69 @@ mod tests {
         let m: &'static _ = Box::leak(Box::new(std::sync::Mutex::new(store)));
         TEST_STORE.with(|t| t.set(Some(m)));
         Some(m)
+    }
+
+    /// A 402 carries the slot's quantity, whatever the player chose: the objectives tell a claim from a drop.
+    #[test]
+    fn an_unfinished_step_or_bounty_is_dropped_unpaid_and_a_finished_one_is_claimed() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        if test_store().is_none() { return }
+        let knobs = ["D1_BOUNTY_COUNTS", starter_quest::VALUES_KNOB].map(|k| (k, std::env::var_os(k)));
+        knobs.iter().for_each(|k| std::env::set_var(k.0, "1"));
+        const LINE: u32 = 0x4057_ab02; // In the Presents of Friends: 8585, 8586, 8587
+        let state = || store_io::load(&[], 0).unwrap();
+        let line = || starter_quest::held_line(&state(), LINE).map(|h| h.1);
+        let seed = |content: u16, full: bool| {
+            let before = store_io::load(&[], 1).unwrap();
+            let mut after = before.clone();
+            let soid = starter_quest::new_step(&mut after, content, &store_io::template()).unwrap();
+            let mut e = after.elements[&soid].clone();
+            for (i, o) in crate::tables::tables().bounties[&content].objectives.iter().enumerate().filter(|_| full) {
+                bounties::set_objective(content, &mut e, i, o.1).unwrap();
+            }
+            after.set_element(soid, e);
+            store_io::commit(&before, &after, "seed").unwrap();
+            soid
+        };
+        let press = |content: u16, soid: u64, number: i32| {
+            let item = ops::ItemSelector { instanced: true, instance: soid, index: content as i16 };
+            let (_, body) = ops::encode(&Request::ItemFlags { item, flags: number }); // the same layout
+            let served = answer(402, job(402, &body).unwrap(), 5);
+            assert!(served.push.is_some(), "{}", served.what);
+            served.what
+        };
+        // The second step, its three gifts undelivered: gone, no third one.
+        let what = press(8586, seed(8586, false), 1);
+        assert_eq!(line(), None, "{what}");
+        // Its giver has it again, where it was dropped.
+        answer(904, Job::Request(Request::VendorInteract { vendor: 6, a: 17, b: 0, sale: -1 }), 5);
+        assert_eq!(line(), Some(1));
+        press(8586, starter_quest::held_line(&state(), LINE).unwrap().0, 1);
+        let what = press(8586, seed(8586, true), 1);
+        assert_eq!(line(), Some(2), "{what}");
+        // A Guardian Rises, given once and by nobody: dropped at its second step, it is back there with the next quest change.
+        let class = state().class_type;
+        let starter = starter_quest::starter_line(class).unwrap();
+        let content = starter_quest::line_step(starter, 1).unwrap();
+        press(content, seed(content, false), 1);
+        assert_eq!(starter_quest::held_line(&state(), starter), None);
+        let before = store_io::load(&[], 3).unwrap();
+        let mut after = before.clone();
+        starter_quest::settle(&mut after, &store_io::template(), &mut Vec::new());
+        assert_eq!(starter_quest::held_line(&after, starter).map(|h| h.1), Some(1));
+        // Quick Drops, 30 precision kills: nothing for it with either number, and its pay when it is done.
+        for number in [0, 1] {
+            let what = press(7616, seed(7616, false), number);
+            assert!(what.contains("nothing paid") && state().instances_of(7616).is_empty(), "{what}");
+            let what = press(7616, seed(7616, true), number);
+            assert!(what.contains("turned in") && what.contains("XP"), "{what}");
+        }
+        // Nothing here counts what 7843 asks for: as before.
+        assert!(press(7843, seed(7843, false), 1).contains("next step 7844"));
+        for (k, v) in knobs {
+            v.map_or_else(|| std::env::remove_var(k), |v| std::env::set_var(k, v));
+        }
+        crate::player_store::TEST_STORE.with(|t| t.set(None));
     }
 
     /// The whole request: one Mote is gone and its experience is in the save.
