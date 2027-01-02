@@ -157,17 +157,18 @@ class Player:
 
     def error(self, now):
         """The aim's error once it has settled: radians, standard deviation."""
-        return 0.0025 + 0.030 * (1.0 - self.skill(now)) ** 1.5
+        return 0.004 + 0.030 * (1.0 - self.skill(now)) ** 1.5
 
-    def off_target(self, now, dist):
-        """(m to the side, m up) the aim is off at this distance: a hand that drifts, and settles on a target."""
+    def off_target(self, now, dist, across=0.0, primary=True):
+        """(m to the side, m up) the aim is off at this distance: a hand that drifts, and settles on a target. It follows worse who runs across (m/s),
+        and only the primary goes for the head: a sniper rifle or a shotgun there is a kill a shot."""
         dt = min(0.2, max(0.0, now - self.hand_t)) if self.hand_t is not None else 0.0
         self.hand_t = now
         tau = lerp(0.9, 0.25, self.skill(now)) if now - self.target_t < 1.5 else WOBBLE_S
         keep = math.exp(-dt / tau)
-        push = self.error(now) * math.sqrt(1.0 - keep * keep)
+        push = self.error(now) * (1.0 + min(across, 8.0) / 4.0) * math.sqrt(1.0 - keep * keep)
         self.hand = [keep * h + self.rng.gauss(0.0, push) for h in self.hand]
-        return self.hand[0] * dist, self.hand[1] * dist + (HEAD_UP if self.head else 0.0)
+        return self.hand[0] * dist, self.hand[1] * dist + (HEAD_UP if self.head and primary else 0.0)
 
     def tolerance(self, now):
         """How much further than on the body the crosshair may be when they pull the trigger (1: not at all)."""

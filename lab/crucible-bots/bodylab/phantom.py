@@ -271,6 +271,8 @@ GEAR_AT, GEAR_ENTRY, DYES_AT, DYES = 0xE40, 64, 0x28, 6
 # (d1-responder, INSPECT_WEAPON_PERKS and INSPECT_WEAPON_STATS, 0xC28 further on here). Read in the same match: all 13 stats of each of the
 # player's three guns were the item table's, but Attack, which is the level's. Without them a gun had three rounds.
 PERKS_AT, STATS_AT, NO_PERK, ATTACK = 0x1400, 0x14E0, 256, 11
+# Before the guns': what is always on for the Guardian, of the subclass's nodes and the armour (peer view 0x798, 32 u16). Abilities are in rows of their own.
+OWN_PERKS_AT, OWN_PERKS = 0x13C0, 32
 ITEMS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'ps4', 'fixtures', '56578', 'items'))
 NOTHING, NO_NAME = 0xFFFF, 0x811C9DC5
 _ITEMS, _WORN = {}, {}
@@ -515,10 +517,13 @@ def dress(game, index, say):
     bag = growing.carried(name)
     guns = arm(blob, lo, people.loadout(name) if bag is None else bag) if name and os.environ.get('CB_PEOPLE_GUNS', '1') == '1' else 0
     pieces = dress_up(game, blob, lo, index, say) if name else 0
+    plain = bool(name) and 'CB_TEAM_MODE' in os.environ             # in the Crucible: nobody has your armour's and your subclass's resistances
+    if plain:
+        struct.pack_into(f'<{OWN_PERKS}H', blob, OWN_PERKS_AT - lo, *[NO_PERK] * OWN_PERKS)
     with p.frozen():
         p.write(r1 + lo, bytes(blob))
     say(f'  copied player 0 character data (+{lo:#x}..+{hi:#x}) to player {index} ({kept} pointer-like words left alone)')
-    own = build_own(game, index, say) if guns or pieces else None
+    own = build_own(game, index, say) if guns or pieces or plain else None
     if guns or pieces:
         say(f'  {name}: ' + (f'{guns} guns and {pieces} pieces of armour of their own' if own else 'the game made no configuration of their own: they carry and wear yours'))
     res = call_live(game, SET_DEFINITION, index, say, rsi=own or r0 + 0x1660)

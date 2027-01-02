@@ -17,6 +17,14 @@ pub type Cards = Vec<(String, Vec<u8>)>;
 
 /// How many bots can be asked for (the member seats of an activity).
 const MOST: usize = 20;
+/// What the bots of a shared match are called, by number: as together.py (`CREW`) puts them on the session's list.
+#[rustfmt::skip]
+const CREW: [&str; MOST] = [
+    "DadGamer_Dave", "BountyBacklog", "xQuickscopeQ", "DropRateDenier", "BroomBotFriend",
+    "CalmCallouts", "PostcardFromVoG", "FoundVerdictVex", "ShankStomper", "ControllerCrumbs",
+    "AccountantAdam", "AnotherDupe", "TruthSeekerTru", "SkyTempleSky", "SpicyNoodleNat",
+    "PortalPartner", "WhiteGunWinnie", "BubbleBaiterBez", "RecordBookRex", "SpaceMagicSpence",
+];
 /// The link key's distance from the character's id, as in the stock cards.
 const LINK: u64 = 0x400;
 const NAME: std::ops::Range<usize> = 0x10..0x44;
@@ -32,9 +40,9 @@ pub struct Look {
 }
 
 impl Look {
-    /// A bot nobody gave a name.
+    /// Bot `n` of a shared match.
     pub fn numbered(n: usize) -> Self {
-        Self { name: format!("Bot {}", n + 1), ..Self::default() }
+        Self { name: CREW[n].into(), ..Self::default() }
     }
 }
 
@@ -140,16 +148,16 @@ mod tests {
     #[test]
     fn a_card_gets_the_bots_keys_and_nothing_else_changes() {
         let mut view = vec![7u8; 2632];
-        let link = rekey(&mut view, false, 1, "Bot 2").unwrap();
+        let link = rekey(&mut view, false, 1, "Ann").unwrap();
         assert_eq!(link, bot_ids(1)[2] + LINK);
         assert_eq!(view[..8], link.to_le_bytes());
         assert!(view[8..].iter().all(|b| *b == 7), "it wears what the player wears");
         let mut contact = vec![7u8; 80];
         assert_eq!(rekey(&mut contact, true, 1, &Look::numbered(1).name), Some(bot_ids(1)[1]));
         assert_eq!(contact[8..16], link.to_le_bytes(), "the contact names the view's key");
-        assert_eq!(contact[0x10..0x1C], *b"B\0o\0t\0 \0\x32\0\0\0");
+        assert_eq!(contact[0x10..0x1C], *b"B\0o\0u\0n\0t\0y\0");
         assert!(contact[0x44..].iter().all(|b| *b == 7));
-        assert_eq!(rekey(&mut [0; 20], true, 0, "Bot 1"), None);
+        assert_eq!(rekey(&mut [0; 20], true, 0, "Ann"), None);
     }
 
     #[test]

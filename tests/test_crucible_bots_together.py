@@ -42,9 +42,10 @@ class Pieces(unittest.TestCase):
         self.assertEqual(together.answer(bytes(page)), {'why': 0, 'players': 0b1101, 'console': 0, 'me': 0, 'bots': [2, 3], 'renewed': 2, 'list': 0x7000})
 
     def test_the_bots_of_a_match_have_names_of_their_own(self):
-        crew = together.called('7')
-        self.assertEqual((crew, len(set(crew.values()))), (together.called('7'), together.MOST))
-        self.assertNotEqual(crew, together.called('8'))
+        crew = dict(enumerate(together.CREW))
+        self.assertEqual(len(set(together.CREW)), together.MOST)
+        cards = (ROOT / 'ps4/d1-server/crates/d1-responder/src/bot_cards.rs').read_text(encoding='utf-8')
+        self.assertEqual(tuple(re.findall(r'"([^"]+)"', re.search(r'const CREW.*?\];', cards, re.S)[0])), together.CREW, 'the server calls them the same')
         page, plain = together.order(0x400000, together.ADD, 5, names_=crew), together.order(0x400000, together.ADD, 5)
         self.assertIn(crew[4].encode('utf-16-le'), page)
         at = page.index(crew[0].encode('ascii'))
@@ -138,6 +139,20 @@ class Pieces(unittest.TestCase):
 
     def test_the_server_is_told_the_seats_people_and_bots(self):
         self.assertEqual(self.told(3, 0b0111, [2]), ([5], 3))
+
+    def test_the_bots_of_a_match_on_our_servers_are_people(self):
+        """They carried the leader's own Black Spindle and never missed (a tester's report, 2 January 2027)."""
+        import people
+        with mock.patch.dict(os.environ, CB_SERVER_FILL='1', CB_PEOPLE=''):
+            together.seat([2, 3, 5])
+            self.assertEqual(people.seated(), {2: together.CREW[0], 3: together.CREW[1], 5: together.CREW[2]})
+            self.assertTrue(all(people.loadout(n) for n in together.CREW))
+            self.assertEqual(len(people.Roster().seat(people.seated())), 3)
+            together.seat([])
+            self.assertEqual(people.seated(), {})
+        with mock.patch.dict(os.environ, CB_SERVER_FILL='', CB_PEOPLE='Ann'):
+            together.seat([1])
+            self.assertEqual(people.seated(), {1: 'Ann'}, 'in your own fireteam they are who you invited')
 
     def test_no_more_bots_than_the_game_can_be_given(self):
         self.assertEqual(self.told(15, 0b1, []), ([1 + together.MANY], together.MANY))

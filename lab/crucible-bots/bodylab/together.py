@@ -23,7 +23,6 @@ The brains (brainsrun.py) drive them like the others: they are players of this g
 session, which the game's own roster shows as your fireteam, with a ship each. A bot's entry is a copy of yours, and yours changes with the destination you
 pick: whoever put them in asks again then (copied), or the game waits for them. Seen in one running game by one person, a launch to a patrol included."""
 import os
-import random
 import struct
 import sys
 import time
@@ -83,6 +82,11 @@ CODE = bytes.fromhex(
     '850cfeffffe9f6f9ffffb8ffffffffe95dfaffff498b80381d00004c39d80f854fffffffe9d7f9ffff4d89f2488b4c24204c8b74245841c7421004000000e9dcf9ffff4d89f2'
     '488b4c24208b7c2454496342184c8b7424584869c068010000488d84018c010000893841c7421004000000e9a9f9ffffba03000000b803000000e9a8f8ffff')
 ENTER, ENTRY = 0x90, 0x120
+# Who the bots of a shared match are, by number: people of names.py, each kind among the first five. The responder puts the same names on their cards
+# (bot_cards.rs, CREW), and it knows a bot by its number alone.
+CREW = ('DadGamer_Dave', 'BountyBacklog', 'xQuickscopeQ', 'DropRateDenier', 'BroomBotFriend', 'CalmCallouts', 'PostcardFromVoG',
+        'FoundVerdictVex', 'ShankStomper', 'ControllerCrumbs', 'AccountantAdam', 'AnotherDupe', 'TruthSeekerTru', 'SkyTempleSky',
+        'SpicyNoodleNat', 'PortalPartner', 'WhiteGunWinnie', 'BubbleBaiterBez', 'RecordBookRex', 'SpaceMagicSpence')
 
 
 def bot_ids(n):
@@ -90,10 +94,12 @@ def bot_ids(n):
     return tuple(first + (n << 16) for first in (0x0B070001, 0xD1B0700000001001, 0xD1B0700000001501))
 
 
-def called(match):
-    """{number: name}: what the bots of that match are called. Without one they have the name of the player at their console, on the list and over the head."""
-    import names
-    return dict(enumerate(random.Random(match).sample(sorted({n for kind in names.NAMES.values() for n in kind}), MOST)))
+def seat(bots):
+    """In a match the server fills: these players (in the order of the bots' numbers) are the crew, for phantom.dress and brainsrun.py (people.seated).
+    Without that they carried the guns of whoever's PC they run on, and shot without a person's reaction and hand."""
+    if os.environ.get('CB_SERVER_FILL') == '1':
+        who = dict(zip(bots, CREW))
+        os.environ['CB_PEOPLE'] = ','.join(who.get(i, '') for i in range(1, max(who, default=0) + 1))
 
 
 def order(base, what, count, who=None, names_=None):
@@ -223,7 +229,8 @@ def play_along(game, control, count, say=print, wait=6.0, at=None):
         let_in(game)
         guards(game, say)
         tell_host(control, bin(now['players'] & 0xFFFFF).count('1') - len(now['bots']) + count)
-    got = t.ask(ADD if count else OUT, count, names_=called(os.environ.get('CB_MATCH', '')))
+    got = t.ask(ADD if count else OUT, count, names_=dict(enumerate(CREW)))
+    seat(got['bots'])
     say(f"{len(got['bots'])} bots on the session's list (players {got['players']:#b}, you are {got['me']}): {WHY.get(got['why'], got['why'])}")
     end = time.time() + wait
     while time.time() < end:

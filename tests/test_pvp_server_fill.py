@@ -49,6 +49,7 @@ class Assignment(unittest.TestCase):
                 fill.watch(app)
         start.assert_called_once()
         self.assertEqual(start.call_args.kwargs['env']['CB_SIDES'], '1,0,1,0,1')
+        self.assertIn('people', start.call_args.args[0], 'with a person\'s reaction and hand')
         app.ensure_places.assert_called_with('pvp_factory', 'default')
         self.assertEqual([c.args[1] for c in stop.call_args_list].count(start.return_value), 1)
         self.assertEqual([call.args for call in app.py.call_args_list], [

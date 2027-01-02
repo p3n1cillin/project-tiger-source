@@ -2381,8 +2381,9 @@ class Brain:
             az_ = GOD_AIM_Z + (NADE_LOB * math.dist(me[:2], tgt[1][:2]) if throwing_ else 0.0)
             if self.who:
                 # the lock-on is exact, a hand is not. The cave aims at the target's place plus velocity x lead: a person's error goes in there
-                off_, up_ = self.who.off_target(now, math.dist(me[:2], tgt[1][:2]))
                 dx_, dy_ = tgt[1][0] - me[0], tgt[1][1] - me[1]
+                across_ = abs(v_[0] * dy_ - v_[1] * dx_) / max(math.hypot(dx_, dy_), 0.1)
+                off_, up_ = self.who.off_target(now, math.dist(me[:2], tgt[1][:2]), across_, self.slot == 0)
                 n_ = max(math.hypot(dx_, dy_), 0.1) * max(GOD_LEAD, 0.02)
                 v_ = (v_[0] - dy_ * off_ / n_, v_[1] + dx_ * off_ / n_, v_[2])
                 az_ += up_

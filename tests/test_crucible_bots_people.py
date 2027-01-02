@@ -93,6 +93,18 @@ class Aim(unittest.TestCase):
             self.assertEqual(off, sorted(off, reverse=True))
             self.assertTrue(0.03 < off[-1] < 0.1 and 0.3 < off[0] < 0.6, off)
 
+    def test_who_runs_across_is_harder_to_follow_and_no_sniper_goes_for_the_head(self):
+        for kind in SLOW_TO_FAST:
+            off = {}
+            for across in (0.0, 6.0):
+                p = average(kind)
+                p.new_target(0.0)
+                off[across] = statistics.pstdev(p.off_target(2 + k / 45, 20.0, across)[0] for k in range(20000))
+            self.assertGreater(off[6.0], 2 * off[0.0], kind)
+        p.head = True
+        up = [statistics.mean(p.off_target(900 + k / 45, 20.0, 0.0, primary)[1] for k in range(20000)) for primary in (True, False)]
+        self.assertAlmostEqual(up[0] - up[1], people.HEAD_UP, delta=0.03)
+
     def test_the_first_flick_is_worse(self):
         for kind in SLOW_TO_FAST:
             first, later = [], []
@@ -318,7 +330,14 @@ class Dressing(unittest.TestCase):
                 frozen = staticmethod(mock.MagicMock())
         with mock.patch.object(phantom, 'player0', return_value=0), mock.patch.object(phantom, 'call_live', return_value=1), \
                 mock.patch.object(phantom, 'build_own', return_value=None), mock.patch.dict('os.environ', {'CB_PEOPLE': 'PatrolPigeon'}):
+            perks = lambda of: struct.unpack_from(f'<{phantom.OWN_PERKS}H', memory, phantom.STRIDE * of + phantom.OWN_PERKS_AT)
+            struct.pack_into('<2H', memory, phantom.OWN_PERKS_AT, 104, 42)
             phantom.dress(Game, 1, lambda text: None)
+            self.assertEqual(perks(1), perks(0), 'who plays along in an activity')
+            with mock.patch.dict('os.environ', CB_TEAM_MODE='two'):
+                phantom.dress(Game, 1, lambda text: None)
+            self.assertEqual(perks(1), (phantom.NO_PERK,) * phantom.OWN_PERKS, 'in the Crucible none of your resistances')
+            self.assertEqual(perks(0)[:2], (104, 42))
         bot = memory[phantom.STRIDE:]
         self.assertEqual(bot[phantom.CARD_BLOCK:phantom.GEAR_AT], memory[phantom.CARD_BLOCK:phantom.GEAR_AT])
         self.assertEqual(struct.unpack_from('<Q', bot, lo + 0x20)[0], 0x11111110000)

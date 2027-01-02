@@ -102,7 +102,7 @@ def watch(app):
             if not count:
                 previous = row
                 continue
-            env = dict(os.environ, CB_SERVER_FILL='1', CB_SHARED_BOTS='1', CB_MAP_KEY=key, CB_MATCH=str(serial),
+            env = dict(os.environ, CB_SERVER_FILL='1', CB_SHARED_BOTS='1', CB_MAP_KEY=key,
                        CB_TEAM_MODE='ffa' if not mode['teams'] else 'two',
                        CB_SIDES=','.join(map(str, sides)), **app.mode_env(mode))
             if current(modes, since) != row:
@@ -114,7 +114,7 @@ def watch(app):
             previous = row
             child = subprocess.Popen([sys.executable, os.path.join(app.HERE, 'brainsrun.py'),
                                       '3600',                 # (it is ended with the match; nine rounds are longer than any clock)
-                                      f'map={key}'],       # (no 'localallies': with your identity their kills and medals are yours)
+                                      f'map={key}', 'people'],       # (no 'localallies': with your identity their kills and medals are yours)
                                      cwd=app.MOD, env=env, **app.NO_WINDOW)
             app.say(f'Match {serial}: playing {count} bots in {mode["id"]}')
     finally:

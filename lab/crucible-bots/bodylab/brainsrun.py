@@ -184,6 +184,7 @@ if os.environ.get('CB_SHARED_BOTS') == '1':
     except OSError as _e:
         _shared = []
         print('the session\'s list is not readable:', _e)
+    together.seat(_shared)
     if _shared:
         brain.seat_sides(_shared, [i for i in BOTS if i not in _shared])
         BOTS = [i for i in _shared if i in BOTS]
