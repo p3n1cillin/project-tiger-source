@@ -352,14 +352,14 @@ class Host(unittest.TestCase):
             w.ui_mode = mode
             w.blockers.return_value = []
             w.set_ui_mode = lambda m, w=w: setattr(w, "ui_mode", m)
-            with patch.object(L, "read_test_relay", return_value="wss://test.example/r"), patch.object(L, "read_key", return_value=""):
+            with patch.object(L, "read_test_relay", return_value="wss://test.example/r"):
                 L.Launcher.play_activity(w, 9)
             self.assertEqual((w.ui_mode, w.test_relay, w.activity), ("test", "wss://test.example/r", 9), mode)
-            w.start_play.assert_called_once_with(True, "mission1")
+            w.check_account.assert_called_once_with("mission1")      # also on a PC that never played: it gets its own Guardian there
             self.assertEqual(L.play_session("mission1", True, w.ui_mode in B.TEST_MODES), "mission1")   # so the activity is kept
 
     def test_a_server_full_retry_goes_to_the_same_server(self):
-        w = self.fake(stopping=False, full_retries=1, queue=[], play_relay="wss://test.example/r", test_relay="")
+        w = self.fake(stopping=False, full_retries=1, new_retries=0, queue=[], play_relay="wss://test.example/r", test_relay="")
         L.Launcher.retry_play(w, ("Play: project's servers, mission1", []))
         self.assertEqual(w.test_relay, "wss://test.example/r")
         w.enqueue.assert_called_once()
@@ -372,8 +372,7 @@ class Host(unittest.TestCase):
             with patch.object(L, "MAC", True), patch.object(L, "emu_contained", return_value=(True, True)), \
                     patch.object(L.subprocess, "run", return_value=MagicMock(stdout=listed)), patch.object(L, "read_env", return_value={}), \
                     patch.object(L, "missing_tools", return_value=[]), patch.object(L, "servers_built", return_value=True), \
-                    patch.object(L, "prepared", return_value=True), patch.object(L, "config_done", return_value=True), \
-                    patch.object(L, "key_saved", return_value=True):
+                    patch.object(L, "prepared", return_value=True), patch.object(L, "config_done", return_value=True):
                 self.assertEqual(L.Launcher.step_state(w)["network"][0], want)
 
     def test_play_is_ignored_while_something_runs(self):
@@ -458,7 +457,7 @@ class Host(unittest.TestCase):
                 ({"result": "ok", "account": {**ada, "name": "Bob"}}, "notice", "Name changed."),
                 ({"result": "rejected", "message": "That name is taken."}, "error", "That name is taken."),
                 ({"result": "rejected", "message": "no " + self.KEY}, "error", "[redacted]"),
-                ({"result": "key_refused"}, "error", "The servers did not accept your tester key. Save the right one under Tester key."),
+                ({"result": "key_refused"}, "error", L.UNKNOWN_GUARDIAN),
                 ({"result": "too_many", "retry": 2, "status": 429}, "error", "You have asked too many times in a row. Try again in 2 minutes."),
                 (None, "error", "Can't reach d1reimagined.com. Check your internet connection and try again.")):
             w = self.servers_window(ada)
@@ -479,38 +478,29 @@ class Host(unittest.TestCase):
         self.assertEqual(self.shown(w)["error"], L.RENAME_BLOCKED)
         cpp = (ROOT / "tools" / "launcher" / "src" / "destiny_main.cpp").read_text(encoding="utf-8")
         self.assertIn("app.accountKeyChanges != d1_hosted::keyChanges()", cpp[cpp.index("void accountDone(unsigned gen, bool put) {"):cpp.index("// The GET before a hosted Play.")])
-        for words in (L.RENAME_BLOCKED, "The servers did not accept your tester key. Save the right one under Tester key."):          # the same words on Windows
-            self.assertIn(f'"{words}"', cpp)
-        self.assertEqual([f for f in ts_fields("ServersState") if "key" in f.lower() or "mask" in f.lower()], ["keySaved"])       # yes or no, nothing of the key
+        self.assertIn(f'"{L.RENAME_BLOCKED}"', cpp)                                # the same words on Windows
+        self.assertIn(f'"{L.UNKNOWN_GUARDIAN}"', (ROOT / "tools" / "launcher" / "include" / "d1l" / "hosted.h").read_text(encoding="utf-8"))
+        self.assertEqual([f for f in ts_fields("ServersState") if "key" in f.lower()], [])
 
-    def test_a_new_key_goes_to_the_key_file_and_nowhere_else(self):
-        for bad in ({}, {"key": 5}, {"key": None}):
-            act, why = B.parse_action(json.dumps({"type": "settings/save-key", "payload": bad}))
-            self.assertEqual((act, why), (None, "settings/save-key requires payload.key"))
-        with tempfile.TemporaryDirectory() as tmp:
-            file = Path(tmp) / "conf" / "tester-key.txt"
-            with patch.object(L, "CONF_DIR", file.parent), patch.object(L, "KEYFILE", file), patch.object(L, "ACCOUNT_FILE", file.with_name("none")):
-                other = self.KEY[:-1] + "8"
-                for pasted, kept in ((f"`{self.KEY.lower()}`\n", self.KEY), (f"\u201c{other}\u201d", other), (other[:-1], other), ("", other)):
-                    w = self.fake(queue=[])
-                    w.rb_local.isChecked.return_value = False
-                    w.ui_get_servers = lambda *a, w=w, **kw: L.Launcher.ui_get_servers(w, *a, **kw)
-                    act, why = B.parse_action(json.dumps({"type": "settings/save-key", "payload": {"key": pasted}}))
-                    self.assertEqual(why, "")
-                    with patch.object(L, "read_account_cache", return_value=None):
-                        L.Launcher.ui_save_key(w, act)
-                    self.assertEqual(file.read_text(), kept + "\n")                     # a refused one leaves the old key
-                    if os.name == "posix":
-                        self.assertEqual(file.stat().st_mode & 0o777, 0o600)
-                    self.assertEqual([p.name for p in file.parent.iterdir()], [file.name])
-                    ok = L.key_problem(pasted) == ""
-                    self.assertEqual((self.shown(w)["keySaved"], self.shown(w)["notice"], self.shown(w)["error"], w.key_changed.called),
-                                     (True, "Your key is saved." if ok else "", L.key_problem(pasted), ok))
-                    for call in w.ui_send.call_args_list + w.say.call_args_list:
-                        self.assertNotIn(self.KEY[4:30], str(call).upper())
-                with patch.object(L.os, "replace", side_effect=OSError(28, "full")):
-                    self.assertEqual(L.store_key(self.KEY), "Destiny could not keep your key on this PC.")
-                self.assertEqual((file.read_text(), [p.name for p in file.parent.iterdir()]), (other + "\n", [file.name]))
+    def test_the_first_play_gets_its_own_identity_and_a_refused_one_asks_who_is_playing(self):
+        with patch.object(L.d1_identity, "own", return_value=(self.KEY, 200, "")), patch.object(L, "account_request", return_value={"result": "no_account"}) as asked:
+            self.assertEqual(self.thread_answer()["result"], "no_account")
+            asked.assert_called_once_with("GET", self.KEY, "", "")
+        for status, result in ((0, "unreachable"), (403, "key_refused"), (429, "too_many"), (503, "paused"), (-1, "unreachable")):
+            with patch.object(L.d1_identity, "own", return_value=("", status, "Why not.")), patch.object(L, "account_request") as asked:
+                ans = self.thread_answer()
+            self.assertEqual((ans["result"], L.failed_text(ans)), (result, "Why not."))
+            asked.assert_not_called()
+        w = self.fake(queue=[])
+        L.Launcher.on_account(w, {"result": "key_refused", "message": "Ask us."}, "orbit")
+        self.assertEqual(w.who_is_playing.call_args.args[0], "Ask us.")
+        w.who_is_playing.call_args.args[1]()
+        w.check_account.assert_called_once_with("orbit")
+
+    def thread_answer(self):
+        th = MagicMock(args=("GET", "", "", ""))
+        L.AccountThread.run(th)
+        return th.done.emit.call_args.args[0]
 
     def test_another_key_forgets_the_account_and_drops_an_answer_that_is_on_its_way(self):
         other = self.KEY[:-1] + "8"
@@ -521,19 +511,20 @@ class Host(unittest.TestCase):
                 p = patch.object(L, name, value)
                 p.start()
                 self.addCleanup(p.stop)
-            self.assertEqual(L.store_key(self.KEY), "")
+            keep = lambda key: L.d1_identity.store(L.KEYFILE, key)
+            keep(self.KEY)
             L.write_account_cache(ada)
-            self.assertEqual(L.store_key(self.KEY.lower()), "")                    # the same key again: the name stays
-            self.assertEqual(L.read_account_cache()["name"], "Ada_1")
             w = self.fake(queue=[])
+            w.identity_changed = lambda: L.Launcher.identity_changed(w)
             w.rb_local.isChecked.return_value = False
             w.ui_get_servers = lambda *a, **kw: L.Launcher.ui_get_servers(w, *a, **kw)
             w.set_account = lambda acct: L.write_account_cache(acct)
             answers = []
             w.ui_call = lambda fn, args, then: answers.append(then)
             L.Launcher.ui_rename_guardian(w, {"name": "Bob_2"})                    # asked with the first key
-            L.Launcher.ui_save_key(w, {"key": other})
-            self.assertEqual((self.shown(w)["guardian"], self.shown(w)["notice"]), ("", "Your key is saved."))
+            w.sign_in = lambda: (keep(other), w.identity_changed(), "")[2]
+            L.Launcher.ui_sign_in(w, {})
+            self.assertEqual((self.shown(w)["guardian"], self.shown(w)["notice"]), ("", "You are signed in."))
             sent = w.ui_send.call_count
             answers[0]({"result": "ok", "account": bob})
             self.assertEqual((w.ui_send.call_count, L.read_account_cache()), (sent, None))
@@ -546,19 +537,10 @@ class Host(unittest.TestCase):
             with patch.object(L, "AccountThread") as thread:
                 for key, goes_on in ((other, True), (self.KEY, False)):
                     L.Launcher.check_account(w, "orbit")
-                    self.assertEqual(L.store_key(key), "")
+                    keep(key)
                     w.on_account.reset_mock()
                     thread.return_value.done.connect.call_args.args[0]({"result": "ok", "account": bob})
                     self.assertEqual(w.on_account.called, goes_on)
-
-    def test_what_is_wrong_with_a_key_is_said_in_the_same_words_on_windows(self):
-        cpp = (ROOT / "tools" / "launcher" / "src" / "hosted.cpp").read_text(encoding="utf-8")
-        words = cpp[cpp.index("std::string keyProblemText("):]
-        words = re.findall(r'KeyProblem::(\w+): return "([^"]+)"', words[:words.index("\n}")])
-        body = self.KEY[4:]
-        cases = {"Empty": " `` ", "WrongStart": "hello", "TooShort": "d1t", "TooLong": self.KEY + "0", "BadCharacter": "d1t_U" + body[1:]}
-        self.assertEqual({k: L.key_problem(v) for k, v in cases.items()}, dict(words))
-        self.assertEqual(L.key_problem(self.KEY.lower()), "")
 
     def test_automatic_play_is_orbit_and_only_a_missing_name_stops_a_play_the_servers_cannot_check(self):
         w = self.fake(ui_mode="this-pc")
@@ -635,7 +617,7 @@ class Host(unittest.TestCase):
         self.assertEqual(say(200, b'{"result":"ok"}')[1], "")
         for status in (200, 403, 404, 405, 426):                  # a server that does not know the call says nothing else
             self.assertEqual(say(status, b"Method Not Allowed"), ("", "Starting over is not available on this server yet."), status)
-        for status, body, words in ((0, b"", "Can't reach Our servers"), (401, b"", "tester key"), (409, b'{"result":"session_open"}', "still connected"),
+        for status, body, words in ((0, b"", "Can't reach Our servers"), (401, b"", "do not know the Guardian"), (409, b'{"result":"session_open"}', "still connected"),
                                     (429, b'{"result":"already_reset","retry":3601}', "Try again in 2 hours."),
                                     (500, b'{"result":"failed"}', "unchanged"), (502, b"", "status 502")):
             self.assertIn(words, say(status, body)[1], status)

@@ -314,7 +314,7 @@ export async function noteRun(env,name,t,{load=fetch,state=makeState(env.DB),now
 export const GUIDE_HEAD='**Welcome to tester chat**',HELP_HEAD='**Help wanted';
 export const HELP_DOC='docs/HELP-WANTED.md',HELP_DOC_URL=`${SOURCE_URL}/blob/main/${HELP_DOC}`;
 const LATEST_URL=`${SOURCE_URL}/releases/latest`,TESTING_URL=`${SOURCE_URL}/blob/main/docs/TESTING.md`;
-// 0.1.8 brings the self-updating launcher (#609, #611-#614) and This PC without a key (#615).
+// 0.1.8 brings the self-updating launcher (#609, #611-#614).
 const atLeast=(v,min)=>{const a=v.split('.').map(Number),b=min.split('.').map(Number);for(let i=0;i<3;i++){if((a[i]||0)!==b[i])return (a[i]||0)>b[i];}return true;};
 // The Windows tester zip as published: from the release's assets when present, else by name. Builds up to 0.1.14
 // shipped as D1Reimagined-tester-*.zip; the Project Tiger rename (11 Dec 2026) ships ProjectTiger-tester-*.zip.

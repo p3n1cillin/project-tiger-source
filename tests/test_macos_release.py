@@ -178,7 +178,7 @@ class BuildTests(unittest.TestCase):
             names = subprocess.run(["unzip", "-Z1", str(out)], capture_output=True, text=True).stdout.split()
             top = "ProjectTiger-macos-9.9.9/"
             for n in ("bin/macos/shadps4", "bin/macos/libvulkan.dylib", "bin/macos/servers/d1-relay", "Play-macOS.command",
-                      "macos/d1-launcher.py", "macos/d1_ui_bridge.py", "macos/ui/index.html", "macos/ui/assets/app.js"):
+                      "macos/d1-launcher.py", "macos/d1_identity.py", "macos/d1_ui_bridge.py", "macos/ui/index.html", "macos/ui/assets/app.js"):
                 self.assertIn(top + n, names)
             rel = subprocess.run(["unzip", "-p", str(out), top + "RELEASE.txt"], capture_output=True, text=True).stdout.splitlines()
             self.assertEqual(rel[0], "Project Tiger tester release 9.9.9")

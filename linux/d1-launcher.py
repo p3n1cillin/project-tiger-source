@@ -3755,7 +3755,7 @@ class Launcher(QMainWindow, d1_identity.Window):
     def ui_get_servers(self, act=None, notice="", error=""):
         acct = read_account_cache()
         self.ui_send(bridge.servers_message("local" if self.rb_local.isChecked() else "hosted", acct["name"] if acct else "",
-                                            "" if acct else RENAME_BLOCKED, notice, error, self.reset_blocked()))
+                                            "" if acct and read_key() else RENAME_BLOCKED, notice, error, self.reset_blocked()))
 
     def ui_sign_in(self, act):
         why = self.sign_in()

@@ -2656,7 +2656,7 @@ void postWebUiState() {
 // Why the Servers page cannot change the Guardian's name now ("" when it can).
 std::string renameBlocked() {
     if (localServersActive()) return "Not available while you play on your own local servers.";
-    return d1l_settings::savedGuardianName().empty() ? "You choose a name the first time you play." : "";
+    return d1l_settings::savedGuardianName().empty() ? "You choose a name the first time you play on our servers." : "";
 }
 
 void postServersPage(const std::string& notice, const std::string& error) {

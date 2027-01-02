@@ -552,11 +552,11 @@ class SessionDryRun(unittest.TestCase):
         settings = 'D1_SERVERS=hosted\nD1_RELAY_URL=wss://relay.example/ws\n'
         r = self.dry('orbit', settings)
         self.assertNotEqual(r.returncode, 0)
-        self.assertIn('Hosted servers: no tester key. Get one with /tester-key in the Discord.', r.stdout + r.stderr)
+        self.assertIn('Hosted servers: no Guardian on this PC yet. Press Play in Destiny.exe.', r.stdout + r.stderr)
         self.key('  \n')   # an empty line is no key either
         r = self.dry('tower', settings)
         self.assertNotEqual(r.returncode, 0)
-        self.assertIn('Hosted servers: no tester key.', r.stdout + r.stderr)
+        self.assertIn('Hosted servers: no Guardian on this PC yet.', r.stdout + r.stderr)
 
     def test_hosted_dry_run_names_the_relay_not_the_servers(self):
         self.key()

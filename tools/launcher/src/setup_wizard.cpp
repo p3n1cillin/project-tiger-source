@@ -901,7 +901,7 @@ void onReportSaved() {
                     narrow(zip + L"\n\nIt holds a summary, the setup check results, facts about your PC (Windows, processor, memory, graphics card and driver, "
                                  L"monitors, the folders the game uses), Windows' own crash records of our programs, and the logs of the last three runs "
                                  L"(errors first), with your home folder replaced by %USERPROFILE%. It never holds game files, screenshots, the manifest "
-                                 L"or ELF, config.json, paths.json or your key. Look through it, then attach it to your report."),
+                                 L"or ELF, config.json, paths.json or your sign-in. Look through it, then attach it to your report."),
                     {{"OK", 1, true}});
 }
 
