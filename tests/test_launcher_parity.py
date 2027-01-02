@@ -185,6 +185,7 @@ def server_knobs(path):
 # Where the servers and This PC differ on purpose. A new difference fails: make it the same, or say why here.
 SERVER_DIFFERENCES = {
     "where things are on that computer": "D1_BUILDS D1_STAGING D1_PYTHON D1_ORACLE_WORKDIR D1_AH_SENSOR_CACHE D1_UPLOAD_DIR D1_CHARACTER_TRANSCRIPT_DIR D1_AH_WORLD_TABLE",
+    "the talent tool's folders there, and it never downloads on a server": "D1_FIXTURES D1_DIM_MANIFEST_DIR D1_ITEM_MANAGER_DATA D1_ITEM_MANAGER_NO_FETCH",
     "Start-D1ContainedBoot.ps1 gives This PC the same value": "D1_BUILD D1_503_SOID D1_ACCOUNT_SOID D1_CHARACTER_SOID D1_CHARACTER_LIFECYCLE D1_PUSH_AFTER_206 D1_PUSH_AT D1_PUSH_CHARACTER D1_PUSH_FAMILY",
     "only many players need it": "D1_MM_START_WAIT_S",
     "what the host loads before anybody picks: This PC gives it as an argument": "D1_AH_ACTIVITY",
