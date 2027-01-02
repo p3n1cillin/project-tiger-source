@@ -216,7 +216,7 @@ the script lines that are not the game's own; nothing of it runs before you choo
 editor**. A file that is not such a mission, or names a world or a phase there is not, is refused.
 
 A draft is code. It runs in the script machine, which has no way to files, the network or other programs that we know of.
-Scripts of a draft or a mod are stopped, with the reason in the page, when they take longer than a second at once or more than
+Scripts of a draft or a mod are stopped, with the reason in the page, when they take longer than five seconds at once or more than
 768 MB. The memory is the whole script host's, looked at while the scripts run, so it is a brake and not a wall.
 
 ## What it does not simulate
