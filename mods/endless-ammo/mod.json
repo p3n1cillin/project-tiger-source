@@ -10,7 +10,7 @@
     "game": "56578",
     "api": 1,
     "main": "main.js",
-    "servers": ["test", "this-pc"],
+    "servers": ["this-pc"],
     "settings": [
         { "key": "every", "type": "number", "label": "Fill up every (seconds)", "min": 1, "max": 30, "step": 1, "default": 5 }
     ]

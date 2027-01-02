@@ -10,7 +10,7 @@
     "game": "56578",
     "api": 1,
     "main": "main.js",
-    "servers": ["our", "test", "this-pc"],
+    "servers": ["our", "this-pc"],
     "settings": [
         { "key": "open", "type": "key", "label": "Write", "default": "j" },
         { "key": "show", "type": "bool", "label": "Show the notes while I play", "default": true },

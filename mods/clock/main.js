@@ -4,10 +4,10 @@
 'use strict';
 
 const EVERY = { 'Every 30 minutes': 30, 'Every hour': 60, 'Every 2 hours': 120 };
-const begun = mod.now();
-let told = 0, note = 0;
+let begun, told = 0, note = 0;
 
 mod.on('draw', () => {
+    if (begun === undefined) begun = mod.now();
     const { w, h, scale } = mod.draw.size(), now = mod.clock(), minutes = Math.floor((mod.now() - begun) / 60), every = EVERY[mod.settings.rest];
     if (!now) return;
     const twelve = mod.settings.hours === '12 hours', two = n => String(n).padStart(2, '0');

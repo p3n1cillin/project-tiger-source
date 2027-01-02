@@ -10,7 +10,7 @@
     "game": "56578",
     "api": 1,
     "main": "main.js",
-    "servers": ["test", "this-pc"],
+    "servers": ["this-pc"],
     "settings": [
         { "key": "shape", "type": "choice", "label": "Shape", "options": ["Dot", "Cross", "Cross with a dot"], "default": "Cross" },
         { "key": "size", "type": "number", "label": "Size", "min": 4, "max": 40, "step": 2, "default": 14 },

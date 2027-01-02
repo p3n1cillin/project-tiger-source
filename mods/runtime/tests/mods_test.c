@@ -668,8 +668,8 @@ static void easier_enemies(void) {
     SAW("damage 150 25\n");
     CHECK(d1mod_set_on("easier-enemies", 0));
     SAW("damage 100 100\n");
-    CHECK(start(mods_dir, NULL, "test", "easier-enemies") == 1);
-    clear();
+    /* alone on your own PC only */
+    CHECK(start(mods_dir, NULL, "test", "easier-enemies") == 0);
     CHECK(start(mods_dir, NULL, "our", "easier-enemies") == 0);
     CHECK(start(mods_dir, NULL, NULL, "easier-enemies") == 0);
     NOT_SAW("damage");
@@ -683,7 +683,7 @@ static void plays(void) {
     mod(r, "two", "mod.player.gravity(50); mod.input.block('melee'); mod.input.hold('forward', 'sprint'); mod.camera.zoom(4); mod.camera.tilt(-30); mod.world.speed(50); mod.player.push(1, 2, 3);");
     mod(r, "wrong", "mod.player.gravity(900);");
     mod(r, "button", "mod.input.hold('options');");
-    CHECK(start(r, NULL, "test", "one") == 1);
+    CHECK(start(r, NULL, "this-pc", "one") == 1);
     SAW("log one: 1 4 5 90 true false");
     SAW("play 7 20.0");
     SAW("play 12 16384.0");

@@ -10,7 +10,7 @@
     "game": "56578",
     "api": 1,
     "main": "main.js",
-    "servers": ["our", "test", "this-pc"],
+    "servers": ["our", "this-pc"],
     "settings": [
         { "key": "key", "type": "key", "label": "Quiet and back", "default": "b" },
         { "key": "level", "type": "number", "label": "How loud when quiet (percent)", "min": 0, "max": 80, "step": 5, "default": 15 },

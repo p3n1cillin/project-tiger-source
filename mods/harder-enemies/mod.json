@@ -10,7 +10,7 @@
     "game": "56578",
     "api": 1,
     "main": "main.js",
-    "servers": ["test", "this-pc"],
+    "servers": ["this-pc"],
     "settings": [
         { "key": "how", "type": "choice", "label": "How", "options": ["Hard", "Very hard", "Glass: both hit hard", "Worse every minute"], "default": "Hard" }
     ]

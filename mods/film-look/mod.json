@@ -10,7 +10,7 @@
     "game": "56578",
     "api": 1,
     "main": "main.js",
-    "servers": ["our", "test", "this-pc"],
+    "servers": ["our", "this-pc"],
     "settings": [
         { "key": "toggle", "type": "key", "label": "On and off", "default": "h" },
         { "key": "bars", "type": "choice", "label": "Shape of the picture", "options": ["As the screen", "Cinema", "Square", "Tall, for a phone"], "default": "Cinema" }

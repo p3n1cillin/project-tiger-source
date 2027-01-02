@@ -10,7 +10,7 @@
     "game": "56578",
     "api": 1,
     "main": "main.js",
-    "servers": ["our", "test", "this-pc"],
+    "servers": ["our", "this-pc"],
     "settings": [
         { "key": "unit", "type": "choice", "label": "Unit", "options": ["km/h", "mph", "m/s"], "default": "km/h" },
         { "key": "top", "type": "bool", "label": "Show the fastest", "default": true }

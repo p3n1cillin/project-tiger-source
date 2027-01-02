@@ -10,7 +10,7 @@
     "game": "56578",
     "api": 1,
     "main": "main.js",
-    "servers": ["our", "test", "this-pc"],
+    "servers": ["our", "this-pc"],
     "settings": [
         { "key": "way", "type": "choice", "label": "How", "options": ["Lean into turns", "A little crooked", "On its side", "Upside down"], "default": "Lean into turns" },
         { "key": "most", "type": "number", "label": "Most it leans (degrees)", "min": 2, "max": 30, "step": 1, "default": 10 }

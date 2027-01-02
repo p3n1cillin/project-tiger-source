@@ -10,7 +10,7 @@
     "game": "56578",
     "api": 1,
     "main": "main.js",
-    "servers": ["our", "test", "this-pc"],
+    "servers": ["our", "this-pc"],
     "settings": [
         { "key": "filter", "type": "choice", "label": "Colour", "options": ["Warm", "Cold", "Sepia", "Night (less blue)", "Green screen", "Rose"], "default": "Warm" },
         { "key": "strength", "type": "number", "label": "Strength (percent)", "min": 5, "max": 50, "step": 5, "default": 15 },

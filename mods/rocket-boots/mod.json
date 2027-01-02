@@ -10,7 +10,7 @@
     "game": "56578",
     "api": 1,
     "main": "main.js",
-    "servers": ["test", "this-pc"],
+    "servers": ["this-pc"],
     "settings": [
         { "key": "tank", "type": "number", "label": "Seconds of rocket", "min": 1, "max": 20, "step": 1, "default": 3 },
         { "key": "power", "type": "number", "label": "Climb (metres a second)", "min": 4, "max": 15, "step": 1, "default": 7 }

@@ -10,7 +10,7 @@
     "game": "56578",
     "api": 1,
     "main": "main.js",
-    "servers": ["our", "test", "this-pc"],
+    "servers": ["our", "this-pc"],
     "settings": [
         { "key": "hours", "type": "choice", "label": "Time", "options": ["24 hours", "12 hours"], "default": "24 hours" },
         { "key": "played", "type": "bool", "label": "Show how long I have played", "default": true },

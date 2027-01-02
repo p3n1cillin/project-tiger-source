@@ -10,7 +10,7 @@
     "game": "56578",
     "api": 1,
     "main": "main.js",
-    "servers": ["our", "test", "this-pc"],
+    "servers": ["our", "this-pc"],
     "settings": [
         { "key": "key", "type": "key", "label": "Start, stop, clear", "default": "p" },
         { "key": "arrive", "type": "bool", "label": "Start when I arrive somewhere", "default": false }

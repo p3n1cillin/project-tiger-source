@@ -9,7 +9,7 @@
     "game": "56578",
     "api": 1,
     "main": "main.js",
-    "servers": ["test", "this-pc"],
+    "servers": ["this-pc"],
     "settings": [
         { "key": "dealt", "type": "choice", "label": "Your damage", "options": ["As in the game", "Half more", "Double", "Triple"], "default": "Half more" },
         { "key": "taken", "type": "choice", "label": "Damage you take", "options": ["As in the game", "Three quarters", "Half", "A quarter"], "default": "Half" }

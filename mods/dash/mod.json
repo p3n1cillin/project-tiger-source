@@ -10,7 +10,7 @@
     "game": "56578",
     "api": 1,
     "main": "main.js",
-    "servers": ["test", "this-pc"],
+    "servers": ["this-pc"],
     "settings": [
         { "key": "dash", "type": "key", "label": "Dash", "default": "left_alt" },
         { "key": "strength", "type": "number", "label": "Strength (metres a second)", "min": 6, "max": 30, "step": 2, "default": 16 },

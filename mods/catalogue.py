@@ -10,7 +10,6 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 GROUPS = json.loads((HERE / "schema/mod.schema.json").read_text(encoding="utf-8"))["properties"]["group"]["enum"]
-SERVERS = {"our": ["Our servers"], "test": ["Test servers", "Modded servers"], "this-pc": ["This PC"]}  # the launcher's words; the modded set counts as "test"
 KEYS = {"left_alt": "Left Alt", "delete": "Delete", "enter": "Enter"}
 
 
@@ -27,7 +26,7 @@ def catalogue():
         m = json.loads(path.read_text(encoding="utf-8"))
         mods.append({
             "id": m["id"], "name": m["name"], "sentence": m["description"], "group": m["group"], "author": m["author"],
-            "servers": [w for s in m["servers"] for w in SERVERS[s]],
+            "runs": "On Our servers and This PC" if "our" in m["servers"] else "This PC only",
             "native": True, "emulator": False,
             "settings": [{"label": s["label"], "default": value(s), "key": s["type"] == "key"} for s in m.get("settings", [])],
             "note": " ".join(filter(None, [m.get("note"), "New, not tried in the game yet." if m.get("untried") else ""])),
@@ -44,13 +43,13 @@ def as_markdown(mods):
            f"{len(mods)} mods come with the game. Each is **off until you switch it on**: press **F10** in the game, open **Mods**, click its switch.",
            "Its keys and settings are below the switch, and a change applies at once.", "",
            "- They work the same on Windows, Linux and Mac, in the native version of the game. The emulator has no mods yet.",
-           "- What changes how the game plays doesn't run on Our servers: there everybody plays the same game.",
+           "- Every mod runs on This PC. On Our servers, where everybody plays together, only those run that give nobody an advantage.",
            "- How each works, and how to write one: [mods/README.md](../mods/README.md).", ""]
     for group in GROUPS:
-        out += [f"## {group}", "", "| Mod | What it does | Keys | Runs on |", "|---|---|---|---|"]
+        out += [f"## {group}", "", "| Mod | What it does | Keys | Where |", "|---|---|---|---|"]
         for m in (m for m in mods if m["group"] == group):
             keys = ", ".join(f"{s['default']} ({s['label'][0].lower() + s['label'][1:]})" for s in m["settings"] if s["key"])
-            out.append(f"| **{m['name']}** | {m['sentence']}{' ' + m['note'] if m['note'] else ''} | {keys} | {', '.join(m['servers'])} |")
+            out.append(f"| **{m['name']}** | {m['sentence']}{' ' + m['note'] if m['note'] else ''} | {keys} | {m['runs']} |")
         out.append("")
     return "\n".join(out)
 

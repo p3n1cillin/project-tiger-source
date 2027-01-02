@@ -10,7 +10,7 @@
     "game": "56578",
     "api": 1,
     "main": "main.js",
-    "servers": ["our", "test", "this-pc"],
+    "servers": ["our", "this-pc"],
     "settings": [
         { "key": "corner", "type": "choice", "label": "Where", "options": ["Top left", "Top right", "Bottom right"], "default": "Top right" }
     ]

@@ -7,8 +7,8 @@ The game stays as it was. Anything extra is a **mod**, and every mod is **off un
 - **All of them, with what each does, its keys and where it runs: [docs/MODS.md](../docs/MODS.md)**, or the website's page Mods.
 - The native game shows a switch for each mod on its F10 page (**Mods**). That page is the only place to
   switch them; mod support in the emulator comes later.
-- They work the same on Windows, Linux and Mac. Where a mod may run is the same for local play and for servers: one that changes how the
-  game plays runs on **Test servers**, **Modded servers** and **This PC**, and not on **Our servers**.
+- They work the same on Windows, Linux and Mac. Every mod runs on **This PC**. On **Our servers**, where
+  everybody plays together, only those run that give nobody an advantage.
 - **Only the mods that come with a release run.** They are in its `mods` folder. Player-made mods come later:
   they need to be shut in a process of their own first, so that a bad one can't harm your game or PC.
 - **The files in `mods` are not checked for changes.** Whatever is in that folder runs when you switch it on, so
@@ -99,7 +99,7 @@ less theirs do to you (down to a quarter). Enemies, their numbers and their tric
 
 - The Crucible stays as it is: hits between players don't change.
 - What isn't an enemy's hit still hurts as before: a long fall, or a place that kills.
-- It runs on **Test servers**, **Modded servers** and **This PC**.
+- It runs on **This PC** only. Everywhere else it would change the game for one player in a world shared with others.
 
 ### Free camera
 
@@ -196,8 +196,8 @@ mod.on('draw', () => {
 });
 ```
 
-`servers` in `mod.json` says where a mod may run: `our`, `test` (Test servers and Modded servers), `this-pc`. One that changes how the game
-plays leaves out `our` and has the other two, as [No sprint cooldown](no-sprint-cooldown/mod.json) does; what is marked ▲ below throws an error on Our servers.
+`servers` in `mod.json` says where a mod may run: `our` and `this-pc`. One that could give a player an advantage
+(it helps to aim, moves them faster, presses buttons for them) has only `this-pc`, as [Dash](dash/mod.json) does; what is marked ▲ below throws an error on Our servers.
 `group` says where F10 and the catalogue show it, `note` what is different on some systems or cards. After adding or changing a mod run
 `python3 mods/catalogue.py`, which makes [catalogue.json](catalogue.json) and [docs/MODS.md](../docs/MODS.md).
 

@@ -10,7 +10,7 @@
     "game": "56578",
     "api": 1,
     "main": "main.js",
-    "servers": ["our", "test", "this-pc"],
+    "servers": ["our", "this-pc"],
     "settings": [
         { "key": "wait", "type": "number", "label": "Only after a wait of (seconds)", "min": 0, "max": 60, "step": 5, "default": 10 },
         { "key": "loud", "type": "number", "label": "How loud (percent)", "min": 10, "max": 100, "step": 10, "default": 50 },

@@ -10,7 +10,7 @@
     "game": "56578",
     "api": 1,
     "main": "main.js",
-    "servers": ["test", "this-pc"],
+    "servers": ["this-pc"],
     "settings": [
         { "key": "speed", "type": "number", "label": "Metres a second", "min": 1, "max": 8, "step": 1, "default": 3 }
     ]

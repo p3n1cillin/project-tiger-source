@@ -10,7 +10,7 @@
     "game": "56578",
     "api": 1,
     "main": "main.js",
-    "servers": ["test", "this-pc"],
+    "servers": ["this-pc"],
     "settings": [
         { "key": "pick", "type": "key", "label": "Pick, then go", "default": "y" },
         { "key": "patrol", "type": "bool", "label": "Patrols", "default": true },

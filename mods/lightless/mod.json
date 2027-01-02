@@ -10,7 +10,7 @@
     "game": "56578",
     "api": 1,
     "main": "main.js",
-    "servers": ["test", "this-pc"],
+    "servers": ["this-pc"],
     "settings": [
         { "key": "jump", "type": "bool", "label": "Only one jump", "default": true },
         { "key": "sprint", "type": "bool", "label": "No sprint either", "default": false }

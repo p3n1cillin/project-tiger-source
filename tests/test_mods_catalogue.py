@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("catalogue", ROOT / "mods/catalogue.py")
 catalogue = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(catalogue)
-# what changes how the game plays (the runtime refuses most of these on Our servers by itself: k_play in mods/runtime/d1mod.c)
+# what could give one player an advantage (the runtime refuses most of these on Our servers by itself: k_play in mods/runtime/d1mod.c)
 PLAYS = re.compile(r"mod\.(player\.(push|place|gravity|ammo|damage|sprintCooldown|sparrowWait)|input\.(hold|block)|world\.speed|camera\.(zoom|free|behind|panorama)|travel\.go)\b")
 
 
@@ -23,12 +23,12 @@ class Catalogue(unittest.TestCase):
         for path, made in catalogue.FILES.items():
             self.assertEqual(path.read_text(encoding="utf-8"), made(catalogue.catalogue()), f"run python3 mods/catalogue.py ({path.name})")
 
-    def test_what_changes_play_stays_off_our_servers(self):
+    def test_no_advantage_on_our_servers(self):
         for name, m in self.mods.items():
             script = (ROOT / "mods" / name / m["main"]).read_text(encoding="utf-8")
             if PLAYS.search(script):
                 self.assertNotIn("our", m["servers"], name)
-            self.assertEqual("test" in m["servers"], "this-pc" in m["servers"], name)  # the same on a server and alone
+            self.assertIn("this-pc", m["servers"], name)
 
     def test_keys_are_each_mods_own(self):
         keys = [s["default"] for m in self.mods.values() for s in m.get("settings", []) if s["type"] == "key"]

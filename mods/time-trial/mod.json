@@ -10,7 +10,7 @@
     "game": "56578",
     "api": 1,
     "main": "main.js",
-    "servers": ["test", "this-pc"],
+    "servers": ["this-pc"],
     "settings": [
         { "key": "gate", "type": "key", "label": "Set a gate here", "default": "t" },
         { "key": "clear", "type": "key", "label": "Clear the course", "default": "delete" },

@@ -10,7 +10,7 @@
     "game": "56578",
     "api": 1,
     "main": "main.js",
-    "servers": ["test", "this-pc"],
+    "servers": ["this-pc"],
     "settings": [
         { "key": "mark", "type": "key", "label": "Mark this place", "default": "k" },
         { "key": "back", "type": "key", "label": "Back to the mark", "default": "l" }
