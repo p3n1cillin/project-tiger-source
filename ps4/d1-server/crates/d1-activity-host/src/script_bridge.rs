@@ -6668,6 +6668,21 @@ impl ScriptBridge {
         }
     }
 
+    /// The activity is complete: nothing is wiped any more, and who is dead gets up. A mission that ends in its darkness zone
+    /// never disarms it, and the words of the wipe stood over its completion screen.
+    fn darkness_lifts(&mut self) {
+        if !self.wipe_armed || self.wipe.is_some_and(|w| w.step > 0) {
+            return; // no zone, or its world already starts again
+        }
+        self.wipe_armed = false;
+        self.wipe_end("the activity is complete");
+        let Some(key) = self.rows.rows().map(|(k, _)| *k).find(|k| k.kind == crate::row_encoders::KIND_HARD_WIPE) else { return };
+        let Some(mut row) = self.rows.get(&key).cloned() else { return };
+        let Some((_, image)) = row.a.as_mut() else { return };
+        crate::row_encoders::set_hard_wipe(image, false, false, None);
+        self.rows.set(key, row);
+    }
+
     /// Every present player answered in the slice set the last move went to (see [`ARRIVAL_ANSWERED`]).
     fn everyone_answered(&self) -> bool {
         self.run.as_ref().is_some_and(|run| {
@@ -7506,6 +7521,7 @@ impl ScriptBridge {
                         run.activity.activity
                     ),
                 }
+                self.darkness_lifts();
             }
             SidecarMsg::Ended {} => {
                 run.ended = true;
@@ -15456,6 +15472,31 @@ pub(crate) mod tests {
             rig.step(0.1, &shared);
         }
         assert_eq!(rig.b.restart_party, party, "one who joins during the countdown is not in it");
+    }
+
+    /// World's Grave, 30 Dec: a player who died as the mission ended had the wipe's words over the completion screen.
+    #[test]
+    fn a_complete_activity_has_no_darkness_zone() {
+        for dead_before in [true, false] {
+            let shared = Arc::new(Mutex::new(Shared::default()));
+            let mut rig = WipeRig::new(&shared, true);
+            let die = |rig: &mut WipeRig| rig.b.on_client_message(&incident(2079, None), 165, HOST, rig.t);
+            if dead_before {
+                die(&mut rig);
+                rig.step(2.0, &shared);
+                assert!(rig.b.wipe.is_some(), "it counts down");
+            }
+            rig.b.apply(SidecarMsg::ActivityComplete {}, rig.t);
+            if !dead_before {
+                die(&mut rig);
+            }
+            rig.step(20.0, &shared);
+            assert!(rig.b.wipe.is_none());
+            let row = rig.frames().into_iter().filter_map(|f| f.5).next_back().expect("the row goes out");
+            assert_eq!(row[..2], [0, 0], "the zone is off");
+            assert!(rig.incidents().iter().all(|i| i.1 != known::HARD_WIPE.index), "and nothing is wiped");
+            assert_eq!(rig.b.rows.generation(), 0);
+        }
     }
 
     #[test]
