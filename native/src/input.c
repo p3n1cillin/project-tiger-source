@@ -1402,6 +1402,9 @@ int d1_input_loop(volatile int* game_running) {
         return 0;
     }
     if (!load_sdl()) return 0;
+#ifdef _WIN32
+    pthread_setname_np(pthread_self(), "d1 window");  // for the log's [cpu] line; on Linux it would rename the process
+#endif
     if (!pSDL_Init(0x20 | 0x2000 | 0x4000)) {
         d1_log("[input] SDL_Init failed: %s; running without input", pSDL_GetError());
         return 0;
@@ -1516,7 +1519,13 @@ shown:
                 d1_log("[input] info screen frame %d presented", frames);
         }
         // Mouse motion is taken as it arrives: read every 4 ms, a frame got 3 to 5 reads' worth and the view moved unevenly.
-        if (pSDL_WaitEventTimeout) pSDL_WaitEventTimeout(NULL, d1_interp_enabled() ? 1 : 4);
+#ifdef _WIN32
+        // SDL cuts what is left of the wait to whole milliseconds here: asked for 1 it waited 0, and this loop took a whole core.
+        const s32 shortest = 2;
+#else
+        const s32 shortest = 1;
+#endif
+        if (pSDL_WaitEventTimeout) pSDL_WaitEventTimeout(NULL, d1_interp_enabled() ? shortest : 4);
         else usleep(4000);
     }
     return 1;

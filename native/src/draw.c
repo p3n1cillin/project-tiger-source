@@ -238,6 +238,7 @@ static struct {
     double ts_period;   // ns per GPU timestamp tick
     u64 gpu_ns, wait_ns, rec_ns, t_last, bb_ns, tu_ns, fl_ns;
     u64 tu_frame, tu_worst, tu_worst_bytes;  // texture uploads: this frame, and the frame with most of them
+    u64 tu_img, tu_worst_img;                // ... of it making the images
     u64 res_ns, emit_ns;  // D1_FRAME_TIMELINE: parts of rec_ns
     VkSemaphore tl;      // timeline semaphore: value n = the n-th batch submitted has finished
     u64 tl_val, tl_waits;  // last value signalled by a submit
@@ -2999,8 +3000,8 @@ int d1_draw_display_image(u64 addr, VkImage* img, VkImageView* view, u32* w, u32
     if (!D.ok) return -1;
     pipe_bg_note_frame_draws(D.draws);
     static u64 bytes;
-    if (D.tu_frame > D.tu_worst) { D.tu_worst = D.tu_frame; D.tu_worst_bytes = D.tex_upload_bytes - bytes; }
-    D.tu_frame = 0;
+    if (D.tu_frame > D.tu_worst) { D.tu_worst = D.tu_frame; D.tu_worst_bytes = D.tex_upload_bytes - bytes; D.tu_worst_img = D.tu_img; }
+    D.tu_frame = D.tu_img = 0;
     bytes = D.tex_upload_bytes;
     if (D.ts.spill_free) tex_stage_reap(&D.ts, now_ns(), STAGE_SPILL_IDLE_NS);
     Target* t = find_target(addr);
@@ -5027,6 +5028,7 @@ static int tex_upload_(Tex* x, const u32 t[8], u32 type, const TexLayout* L, con
     if (!stage) { D.tex_deferred++; D.tex_short = 1; return -2; }
     int is_new = !x->img;
     if (is_new) {
+        u64 t0 = now_ns();
         tex_evict(need);
         VkImageCreateInfo ii = {VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, NULL, L->cube ? VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT : 0,
                                 L->vol ? VK_IMAGE_TYPE_3D : L->one_d ? VK_IMAGE_TYPE_1D : VK_IMAGE_TYPE_2D,
@@ -5049,6 +5051,7 @@ static int tex_upload_(Tex* x, const u32 t[8], u32 type, const TexLayout* L, con
         x->bytes = size;
         D.tex_bytes += size;
         x->live = 1;
+        D.tu_img += now_ns() - t0;
     }
     VkBufferImageCopy rg[16];
     u64 o = start_off;
@@ -7694,7 +7697,7 @@ void d1_draw_stats(void) {
     g_probe.asked = g_probe.counted = g_probe.seen = g_probe.dropped = 0;
     gp_report(span / 1e9);
     d1vk_geo_stats(span / 1e9);
-    if (D.tu_worst) d1_log("[time] the frame with most new textures spent %.1f ms on %.1f MB", D.tu_worst / 1e6, D.tu_worst_bytes / 1048576.0);
+    if (D.tu_worst) d1_log("[time] the frame with most new textures spent %.1f ms on %.1f MB (%.1f ms of it making the images)", D.tu_worst / 1e6, D.tu_worst_bytes / 1048576.0, D.tu_worst_img / 1e6);
     D.gpu_ns = D.wait_ns = D.rec_ns = D.bb_ns = D.tu_ns = D.fl_ns = D.tu_worst = 0;
     D.res_ns = D.emit_ns = d1_prof_xlat_ns = d1_prof_ce_ns = 0;
     D.w_slot = D.w_dma = D.w_tex = D.w_draw = P.n_snap = P.n_snapcopy = P.snap_bytes = 0;
