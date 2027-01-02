@@ -154,7 +154,7 @@ impl Journal {
         let mut options = std::fs::OpenOptions::new();
         options.create(true).append(true);
         #[cfg(unix)]
-        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o640); // the relay, another user of the same group, hands it to its players
         let file = options.open(&path)?;
         open_set(|s| s.insert(path.clone()));
         Ok(Self { path, file, buffer: Vec::new(), ticks: None, world, failed: false })

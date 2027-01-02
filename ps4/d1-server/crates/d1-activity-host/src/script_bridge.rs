@@ -10083,7 +10083,7 @@ pub(crate) mod tests {
         }
         let offered = Arc::new(Mutex::new(Vec::new()));
         let mut b = scoreboard_bridge(&Arc::new(Mutex::new(Shared::default())), false);
-        Arc::get_mut(&mut b.config).expect("one owner").rewards = Arc::new(Mutex::new(Drops(offered.clone())));
+        b.rewards = Arc::new(Mutex::new(Drops(offered.clone())));
         let t = Instant::now();
         b.on_client_message(&join(7), 165, HOST, t);
         b.players.push(CharacterRef { identity: vec![9; 40] });
@@ -11752,9 +11752,9 @@ pub(crate) mod tests {
         let _ = std::fs::remove_file(&control);
         {
             let c = Arc::get_mut(&mut b.config).expect("one owner");
-            c.rewards = Arc::new(Mutex::new(Forwarding(crate::reward_forward::GrantForwarder::new(&control), shared.clone())));
             c.arrival_cushion = Duration::from_secs(20);
         }
+        b.rewards = Arc::new(Mutex::new(Forwarding(crate::reward_forward::GrantForwarder::new(&control), shared.clone())));
         b.set_served_start(Some(25));
         let mut t = Instant::now();
         let mut wire = Vec::new();
