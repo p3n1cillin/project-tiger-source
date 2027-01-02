@@ -40,6 +40,8 @@
     // Hosted play (GET /api/tester/relay): "1" answers with the relay address, the Worker secret RELAY_URL. "0", or no
     // secret, answers 503 paused.
     "TESTER_HOSTED_ENABLED": "1",
+    // "1" = the Modded servers take players: the launcher's "Modded servers" can be chosen (/api/players-online). "0": "Not open yet.".
+    "MODDED_SERVERS": "0",
     // Same for the update jobs in worker/discord-updates.mjs (dev digest, progress, releases, polls), switched separately. Live since 5 Dec 2026.
     "DISCORD_UPDATES_DRY_RUN": "0",
     // 22 Dec (owner): no release is announced by itself. "." skips every tag (remembered as seen, silent).

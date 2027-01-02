@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Destiny explorer on Linux: loads you into any zone of the game, the cut ones too. README.md says how.
-#   bash EXPLORE-LINUX.sh                start, as the launcher does it with "Test server on This PC"
-#   bash EXPLORE-LINUX.sh this-pc        the same with the Guardian of "Our servers, hosted on this PC", from now on (back: test)
+#   bash EXPLORE-LINUX.sh                start, as the launcher does it with "This PC, Test"
+#   bash EXPLORE-LINUX.sh this-pc        the same with the Guardian of "This PC", from now on (back: test)
 #   bash EXPLORE-LINUX.sh --check        try everything out except the game itself
 #   bash EXPLORE-LINUX.sh --app FOLDER   when it does not find Project Tiger by itself (the folder with Play-Linux.sh)
 #   bash EXPLORE-LINUX.sh --wayland      leave the game's window to Wayland: no keys and no list in the game, only typing here

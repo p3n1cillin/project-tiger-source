@@ -387,8 +387,8 @@ report (or one with a trace) only while the terms are accepted. The lab (a devel
 The Settings screen writes `%APPDATA%/ProjectTiger/launcher.env`, next to the lab's `paths.json`: one
 `D1_KEY=VALUE` line per emulator knob (an empty value unsets the knob), and these launcher-only keys,
 `D1_LAUNCHER_WIDTH`, `D1_LAUNCHER_HEIGHT` (the render size), `D1_LAUNCHER_TOWER_NPCS`, `D1_LAUNCHER_FPS60`, `D1_LAUNCHER_NATIVE`, `D1_LAUNCHER_NO_IDLE_KICK`, `D1_LAUNCHER_ASCEND_TO_LIGHT` and `D1_LAUNCHER_START_ITEMS`, which are not passed on.
-`D1_LAUNCHER_NO_IDLE_KICK=1` ("Never kick for inactivity (This PC)", off by default, Windows) has the servers on This PC give both of the game's idle limits (`D1_INACTIVITY_MS`, `D1_SOCIAL_INACTIVITY_MS`) as 2147483647 ms, 24 days. Without it they are one day in activities and the game's own 60 minutes in social places. Every game that joins those servers gets the same.
-`D1_LAUNCHER_ASCEND_TO_LIGHT=1` ("Year 1 gear can reach your Light (This PC)", off by default, Windows) sets the servers' `D1_ASCEND_TO_LIGHT=1` on This PC: "Ascend" takes a Year 1 item to the Light of the gear the Guardian wears, at most 400, instead of 170. Ours, not the original's. Every game that joins those servers gets the same.
+`D1_LAUNCHER_NO_IDLE_KICK=1` ("Never kick for inactivity (This PC)", off by default) has the servers on This PC give both of the game's idle limits (`D1_INACTIVITY_MS`, `D1_SOCIAL_INACTIVITY_MS`) as 2147483647 ms, 24 days. Without it they are one day in activities and the game's own 60 minutes in social places. Every game that joins those servers gets the same.
+`D1_LAUNCHER_ASCEND_TO_LIGHT=1` ("Year 1 gear can reach your Light (This PC)", off by default) sets the servers' `D1_ASCEND_TO_LIGHT=1` on This PC: "Ascend" takes a Year 1 item to the Light of the gear the Guardian wears, at most 400, instead of 170. Ours, not the original's. Every game that joins those servers gets the same.
 `D1_LAUNCHER_START_ITEMS` ("Start the item manager with the game", on unless it is `0`) starts the item manager with every Play on This PC (bundled Python, no console) and ends it with the game, without a message box and without opening the page: F10 > Tester does, which gets its address in `D1_ITEMS_URL`. The launcher's log says when it was not started and why. Our servers never start it.
 `D1_LAUNCHER_NATIVE=1` ("Run without the emulator (experimental)", off by default) makes Play run d1native (`native/`) instead of
 shadPS4. The release's `bin/native/` holds it under the emulator's file name (`shadPS4.exe`, with `SDL3.dll`, `libssl-3.dll` and `libcrypto-3.dll` beside it; `New-TesterRelease.ps1 -NativeExe -SdlZip`),
@@ -544,7 +544,7 @@ v1
 <message>
 ```
 
-The session also gets `D1_LAUNCHER_SERVERS` (`ours`, `this-pc`, `test` or `test-this-pc`; the native game's mods go by it) and `D1_MARK_FILE` (`marks-<UTC yyyymmdd-hhmmss>.tsv` in `%LOCALAPPDATA%\ProjectTiger`, the
+The session also gets `D1_LAUNCHER_SERVERS` (`ours`, `test`, `modded`, `this-pc`, `test-this-pc` or `modded-this-pc`; the native game's mods go by it) and `D1_MARK_FILE` (`marks-<UTC yyyymmdd-hhmmss>.tsv` in `%LOCALAPPDATA%\ProjectTiger`, the
 folder the bug report reads the launcher's logs from); a bug report includes the newest such file when it is under 256 KiB. To try it offline, serve a
 static file over https and set `D1_NOTICE_URL` to its address.
 
@@ -637,15 +637,16 @@ in-game button needs a restart of the session.
 ## Home screen (WebView2 build)
 
 With `D1L_WEBVIEW_UI` the launcher shows a React home screen while it sits at Home (every other screen stays ImGui, which is also the whole UI
-where WebView2 is missing). Three choices: **Our servers** and **Our servers, hosted on this PC** (one Play button each: the Orbit start, which
-on Our servers is the shared set `-Session together`; the game's own menus do the routing) and **Test server** (Orbit, Missions and strikes
-with an optional activity number, or the Tower, plus a Test tools box: Test teleport = `D1_TELEPORT` and Open item manager). The test
-server is Our servers' relay with a solo session (its own Guardian) or, from its **Play together** button (hosted only), the Test
-servers' own shared set `test-together` (never Our servers' set), or `D1_TEST_RELAY_URL=wss://...` in
-`launcher.env` when set (no request to the website). Either way the session gets `D1_LAUNCHER_SERVERS=test`.
+where WebView2 is missing). One choice of four and one Play button: **Our servers** (the default: the shared set `-Session together`), **Test servers**
+(`test-together`, or under Test tools a start of your own: Orbit, a mission or the Tower), **Modded servers** (`-Session modded`; greyed with "Not open
+yet." until `/api/players-online` answers `"modded": true`, the website's `MODDED_SERVERS`) and **This PC**, which plays the same three kinds here: Normal,
+Test and Modded, the last two with Guardians of their own (`player-store-test`, `player-store-modded`). The last Play's choice is kept as
+`D1_LAUNCHER_PLAY` and is there again next time. Test tools (the start, the test teleport = `D1_TELEPORT`, the item manager, the mission sandbox) show for
+the Test servers and This PC only, folded. `D1_TEST_RELAY_URL=wss://...` in `launcher.env` sends the Test servers' start to that relay (no request to the
+website). The session gets which it is as `D1_LAUNCHER_SERVERS`.
 A **Game language** list (English, Français, Español, Deutsch, Italiano, Japanese, Português (Brasil)) is `D1_LAUNCHER_LANGUAGE` in `launcher.env`
 (PS4 system language ids 1, 2, 3, 4, 5, 0, 17); each session writes it to `General.console_language` of the emulator's `user\config.json` and puts the file back,
 like the render size. The voices of This PC follow it (`Get-D1VoiceManifest`). Nothing saved leaves the emulator's own setting. The game shows the language only if the copy of the game includes it.
-Side panels, each polled at most once a minute on a thread of its own (not while `D1_LOCAL_RELAY_URL` is set): players online (`GET /api/players-online`), this week's rotation (`GET /api/rotation`; no items shows "Rotation not published yet" with the week's date), server status (Online when players-online answered, else Unreachable) and News (the `/api/notice` line). Anything not fetched yet says "Not available".
+**Friends and news** is the second tab: this week, news, events, friends and the clan. The servers' state and the players online stand under Play. Each is polled at most once a minute on a thread of its own (not while `D1_LOCAL_RELAY_URL` is set): players online (`GET /api/players-online`), this week's rotation (`GET /api/rotation`; no items shows "Rotation not published yet" with the week's date), server status (Online when players-online answered, else Unreachable) and News (the `/api/notice` line). 
 Friends (Our servers) talks to `GET/POST <site>/api/friends[/request|accept|decline|remove]` with the tester key as Bearer token.
 Clan (Our servers) does the same with `GET/POST <site>/api/clans[/create|join|leave|invite|kick|open|close]`; `/clan` in Discord is the other way in.
