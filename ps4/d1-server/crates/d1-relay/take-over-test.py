@@ -126,7 +126,7 @@ class Ours:
         self.set = subprocess.Popen([sys.executable, os.path.abspath(__file__), "set"])
         self.proc = subprocess.Popen(
             [RELAY, "server", "--listen", f"127.0.0.1:{self.port}", "--keys", DIR / "keys.json", "--launch-cmd", "exit 0", "--store-root", DIR / "store",
-             "--log-root", DIR / "logs", "--addr-template", "127.99.{slot}.2", "--loop-template", "127.99.{slot}.1"],
+             "--log-root", DIR / "logs", "--addr-template", "127.99.{slot}.2", "--loop-template", "127.99.{slot}.1", "--sentinel-addr", "192.0.2.1"],     # not checked: CI's Windows has a web server on every address of its own
             env={**os.environ, "D1R_TAKEOVER_FILE": str(DIR / "on")}, stdout=open(DIR / "ours.log", "a"), stderr=subprocess.STDOUT)
 
     def kill(self):
@@ -184,8 +184,11 @@ def until(what, ok, most=240 if WINDOWS else 90):
     end = time.time() + most
     while not ok():
         if time.time() > end:
+            print("--- Our servers\n" + "\n".join((DIR / "ours.log").read_text(errors="replace").splitlines()[-15:]))
             for p in players:
-                print(f"--- {p.name}: on {p.on}\n" + "\n".join(p.log.read_text().splitlines()[-25:]))
+                print(f"--- {p.name}: on {p.on}\n" + "\n".join(p.log.read_text(errors="replace").splitlines()[-25:]))
+            for f in sorted(DIR.glob("*/take/servers.log")) + sorted((DIR / "pc").glob("**/full-game/*/**/*.log")) + sorted((DIR / "pc").glob("**/receipt.json")):
+                print(f"--- {f.name}\n" + f.read_text(errors="replace")[-3000:])
             sys.exit(f"FAILED: {what}")
         time.sleep(0.1)
     say("OK " + what)
