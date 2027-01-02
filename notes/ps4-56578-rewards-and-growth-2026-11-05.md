@@ -101,7 +101,7 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 | `light.basis` | The basis is the highest Light the character could equip (one Exotic weapon, one Exotic armour piece) | Rise of Iron player reports | community |
 | `light.weights` | Character Light: weapons 6, armour 5, Ghost/Artifact/class item 4 of 50, floored | DIM's D1 code; needs checking against the client's `0x265EF0` | community |
 | `light.infusion` | In primary input + quality curve units: gain = min(diff, max(diff × tier rate, Attack quality curve(tier floor index))) | Owned 56578 `items/infusion.tsv`, `items/stat-curves.json`; client `0x26F400` selects by definition `+0x8A` | verified |
-| `light.infusion_cost` | No cost | Needs evidence | placeholder |
+| `light.infusion_cost` | The requirement set the infusion node's step names | Client content, as `grid.node_cost` | verified |
 | `engram.bucket` | An engram decrypts into its own bucket | Manifest (engrams carry their slot's bucket) | verified |
 | `engram.class` | Armour is for the decrypting character's class | | community |
 | `engram.min_tier` | Never below the engram's tier | Patch notes 2.0.0 (no materials from Legendary engrams), community | community |
@@ -166,9 +166,9 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 | `quests.advance` | A step completes with its objectives; the next in the questline follows | Manifest (questline order) | community |
 
 Count:
-- 24 verified;
+- 25 verified;
 - 21 community;
-- 30 placeholder.
+- 29 placeholder.
 
 ## Evidence needed, by rule
 
@@ -188,7 +188,7 @@ silently substituted. The `inventory_ops` mutation still uses its older labelled
 Per-item definition offsets, progression rank, nonzero explicit base stats and talent effects
 are still needed for `ClientIndex::level_for_primary`; `item.level_for_light` therefore remains
 open. Exporting the global curves does not verify an inverse for every item or a server mutation.
-Infusion costs, category validation and final wire mutation remain open. No game or lab run.
+Infusion's category validation and final wire mutation remain open. No game or lab run.
 
 - **Drop chances, the Light spread, decrypt upgrades, dismantle amounts and the Marks weekly
   cap:** counts from recordings or live captures. The private Xbox 360 captures

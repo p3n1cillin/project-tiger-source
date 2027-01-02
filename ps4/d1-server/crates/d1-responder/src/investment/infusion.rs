@@ -11,7 +11,7 @@
 //! | `0x1000` | an instance is missing |
 //! | `0x800` | a definition is missing |
 //! | `0x100` | the source is not in a bucket of the target's type (`0x26BE90`, definition `+0x88`) |
-//! | `0x400` / `0x40` | the target has no infusion category / the two differ (definition `+0x30` block `+0x4C`): ⚠ **not exported**, so not checked here |
+//! | `0x400` / `0x40` | the target has no infusion category / the two differ (definition `+0x30` block `+0x4C`): not checked here, the client does. All gear that has one has the same (`0x54C4050D`): Legendary and Exotic gear since Year 2 and some Rares |
 //! | `0x1` | the source's state flags have bit 0 (the lock, slot `+0x18`) |
 //! | `0x80` | the source is equipped (`0x2696B0`, profile `+0x2B80`) |
 //! | `0x200` | the gain is at most `0.0001` |
@@ -23,14 +23,16 @@
 //! talent-quality term is not exported and is taken as 0 for both items.
 //!
 //! **The mutation** (never observed: no 804 is in any capture): the target's level rises by the
-//! gain, rounded down (`infusion.level`, a labelled reading of "the value is level + curve"), and the
-//! source is destroyed. The infusion node's own cost stays `light.infusion_cost` ("no cost").
-//! The push is by analogy with a dismantle's and an 801's: the deleted source first, then the
+//! gain, rounded down but by at least 1 (`infusion.level`, a labelled reading of "the value is level +
+//! curve"), the source is destroyed, and the node's price is paid: the requirement set its step names in
+//! content, as for an 801 (an Exotic: 250 Glimmer, 10 parts, 3 Legendary Marks and an Exotic Shard).
+//! The push is by analogy with a dismantle's and an 801's: what was paid, the deleted source, the
 //! profile (its slot freed), then the target's element.
 
 use super::snapshot::{element as el, Place, Snapshot};
 use super::talents::item_def;
 use super::{Refusal, Status};
+use crate::perks::{ContentCacheLoader, GridLoader};
 
 /// The manifest's item tier type hashes, by `rewards` tier (the rows of `items/infusion.tsv`).
 fn tier_hash(t: d1_loadout::model::Tier) -> Option<u32> {
@@ -86,6 +88,10 @@ pub fn refusal_mask(s: &Snapshot, target: u64, source: u64) -> (u16, f32) {
 }
 
 pub fn infuse(s: &mut Snapshot, target: u64, node: i8, source: u64) -> Result<String, Refusal> {
+    infuse_with(s, target, node, source, &ContentCacheLoader)
+}
+
+fn infuse_with(s: &mut Snapshot, target: u64, node: i8, source: u64, content: &dyn GridLoader) -> Result<String, Refusal> {
     if target == source {
         return Err(Refusal::new(Status::Invalid, "an item cannot be infused into itself"));
     }
@@ -95,22 +101,25 @@ pub fn infuse(s: &mut Snapshot, target: u64, node: i8, source: u64) -> Result<St
         return Err(Refusal::new(status, format!("0x26F260 mask {mask:#x} (gain {gain})")));
     }
     let tc = s.content_of(target).unwrap();
-    let grid = item_def(tc).and_then(|d| crate::rewards::tables::tables().grids.get(&d.talent_grid));
-    if let Some(g) = grid {
-        if node < 0 || !g.nodes.iter().any(|n| n.index == node as u16) {
-            return Err(Refusal::new(Status::Invalid, format!("grid {} has no node {node}", g.hash)));
-        }
-    }
+    let grid = item_def(tc).and_then(|d| crate::rewards::tables::tables().grids.get(&d.talent_grid))
+        .ok_or_else(|| Refusal::new(Status::Invalid, format!("content {tc} has no talent grid")))?;
+    let at = usize::try_from(node).ok().filter(|i| grid.nodes.iter().any(|n| usize::from(n.index) == *i))
+        .ok_or_else(|| Refusal::new(Status::Invalid, format!("grid {} has no node {node}", grid.hash)))?;
     let mut e = s.elements[&target].clone();
+    let costs = crate::content::grid_index(grid.hash)
+        .ok_or_else(|| anyhow::anyhow!("grid {} has no 56578 content row", grid.hash))
+        .and_then(|row| crate::perks::step_cost(content, row, at, 0, e.get(el::VARIANT).copied().unwrap_or(0)))
+        .map_err(|why| Refusal::new(Status::NotAvailable, format!("the cost of node {node} of grid {} cannot be read from content: {why:#}", grid.hash)))?;
     let before = el::i32_at(&e, el::LEVEL);
-    let after = before.saturating_add(gain.floor() as i32);
+    let after = before.saturating_add((gain.floor() as i32).max(1));
     el::set_i32(&mut e, el::LEVEL, after);
     // D1_ITEM_LEVEL_CAP (off by default): infusion does not lift an item past the cap.
     el::cap_item_level(&mut e);
     let after = el::i32_at(&e, el::LEVEL);
+    super::talents::charge(s, &costs)?;
     s.remove_instance(source).map_err(|why| Refusal::new(Status::NotFound, why))?;
     s.set_element(target, e);
-    Ok(format!("{source:#x} into {target:#x} (node {node}): level {before} -> {after} (gain {gain:.3}, infusion.level reading)"))
+    Ok(format!("{source:#x} into {target:#x} (node {node}): level {before} -> {after} (gain {gain:.3}, infusion.level reading; cost {costs:?})"))
 }
 
 #[cfg(test)]
@@ -118,8 +127,29 @@ mod tests {
     use super::*;
     use crate::investment::snapshot::tests::{equip, snapshot, with_instance};
     use crate::investment::snapshot::Touch;
+    use crate::investment::talents::tests::priced;
     use crate::rewards::tables::tables;
     use d1_loadout::model::Tier;
+
+    /// 804 against content where every node is free.
+    fn infuse(s: &mut Snapshot, target: u64, node: i8, source: u64) -> Result<String, Refusal> {
+        infuse_with(s, target, node, source, &priced(s.content_of(target).unwrap(), &[], &[]))
+    }
+
+    #[test]
+    fn an_infusion_is_paid_for_and_one_that_cannot_be_changes_nothing() {
+        let (glimmer, shard) = (869, 879);
+        let game = priced(pair().0, &[0], &[&[(glimmer, 250), (shard, 1)]]);
+        let mut s = two(49, 52);
+        s.give(glimmer, 400, 25_000).unwrap();
+        let before = s.clone();
+        assert_eq!(infuse_with(&mut s, 0x401, 0, 0x402, &game).unwrap_err().status, Status::NoFunds, "no Exotic Shard");
+        assert_eq!(s, before);
+        s.give(shard, 2, 50).unwrap();
+        infuse_with(&mut s, 0x401, 0, 0x402, &game).unwrap();
+        assert_eq!((s.quantity(glimmer), s.quantity(shard), el::i32_at(&s.elements[&0x401], el::LEVEL)), (150, 1, 52));
+        assert_eq!(s.locate(0x402), None);
+    }
 
     /// Two Legendary weapons of one bucket, the target's grid with a node 0.
     fn pair() -> (u16, u16) {

@@ -296,7 +296,7 @@ one unnamed cinematic (233). They play a video or launch another activity.
 | Three of Coins | partial | verified (what it waits for: the item's text; five for seven Strange Coins at Xûr); community (a miss raises the next chance, an Exotic starts it over); placeholder (5% a coin) | `D1_SOCIAL=1`, `D1_STACK_ITEM_USE=1`, `D1_REWARDS=1`, `D1_ENEMY_DROPS=1` | – | unit | The player isn't shown that a coin waits. |
 | Drop Light | partial | verified (caps 400 and 385, at-or-above rule, Rare 365, Exotic 400); community (Legendary 390, the basis); placeholder (spread, slow zone) | `D1_REWARDS=1` | #311 | unit | – |
 | Character Light | partial | community (DIM's weights) | – | #311 | unit | Read the client's own sum (`0x265EF0`). The lab Guardian is Light 385 throughout. |
-| Infusion (804) | partial | verified (the client's refusal mask, formula and rates); placeholder (no cost, level rounding, talent quality taken as 0) | `D1_REWARDS=1`, `D1_STORE=1` | #311, #318, #322, stream P | unit | Served; no reply or push was ever seen, so the push is by analogy. The category bits are not exported. |
+| Infusion (804) | partial | verified (the client's refusal mask, formula and rates, and the price from content); placeholder (level rounding, talent quality taken as 0) | `D1_REWARDS=1`, `D1_STORE=1` | #311, #318, #322, stream P | unit | Served; no reply or push was ever seen, so the push is by analogy. The category bits are left to the client. |
 | Personal loot per member | yes | community | `D1_REWARDS=1` | #311 | unit | With two players, grants pay player 1 (review 4; O3 is #330). |
 | Post-game reward screens | yes | verified | lab-base | earlier | baseline native | – |
 
@@ -613,7 +613,6 @@ emulator build.
 | Item XP share | `rewards/placeholders.rs` | #328's 10 item updates on a turn-in fit "every equipped grid item"; a decoded 56578 item object would confirm it |
 | Node-state bytes, level for a Light, stat rolls | `item_instance.rs` | Serve an instance with one node toggled and read it back; read the level curve (`d1-oracle character derived-stat`) |
 | Character Light weights | `rewards` (community) | An eboot read of `0x265EF0` against a known loadout |
-| Infusion cost | `rewards/placeholders.rs` | A capture of an 804, and its push |
 | Grimoire card triggers, Record Book points | `rewards` | A capture of an account with Grimoire and Record Book progress, or the eboot's readers |
 | A Guardian Rises' 900 XP and the other stand-in completion rows | `progression/activity-rewards.tsv` | A capture of each mission's completion push (XP is in the profile's later fields, which need a 51539 executable's descriptors to read) |
 | The 901 stamp's unit | `player_store.rs` | #328 shows it rising about one a second: a run that buys twice, timed |

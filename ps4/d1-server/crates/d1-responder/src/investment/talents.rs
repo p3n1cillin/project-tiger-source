@@ -296,7 +296,7 @@ pub(crate) mod tests {
     }
 
     /// Content where every step of every node of `content_index`'s grid names `sets`.
-    fn priced(content_index: u16, sets: &[u16], rows: &[&[(u16, u32)]]) -> Entries {
+    pub(crate) fn priced(content_index: u16, sets: &[u16], rows: &[&[(u16, u32)]]) -> Entries {
         let grid = item_def(content_index).and_then(grid_of).unwrap();
         content(crate::content::grid_index(grid.hash).unwrap(), &vec![vec![sets.to_vec(); 8]; 36], rows)
     }

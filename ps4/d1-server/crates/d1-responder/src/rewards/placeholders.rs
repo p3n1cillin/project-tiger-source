@@ -115,7 +115,6 @@ pub const ALL: &[(&str, &str)] = &[
     ("light.spread", "SPREAD_ABOVE_BASIS = 4"),
     ("light.slow_zone", "SLOW_ZONE = 15, SLOW_ZONE_UP_PER_MILLE = 500"),
     ("light.common_roll", "uniform between floor and cap"),
-    ("light.infusion_cost", "no cost"),
     ("engram.upgrade", "0 per mille for every tier"),
     ("engram.pool.fallback", "every matching instanced item, for Rare and higher only those reaching the cap"),
     ("engram.uncommon_convert.amount", "UNCOMMON_CONVERT_AMOUNT = 1"),
