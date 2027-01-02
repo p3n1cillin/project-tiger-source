@@ -314,28 +314,26 @@ fn main() {
     let mut state = State::new(hosted, port as u16, bind.clone());
     actions::prepare_codec_env(&state);
 
-    // Names and descriptions are downloaded once, on the first start (--check only with --fetch).
-    if !check || fetch {
-        state.ensure_names();
-    }
-    let loaded = match state.reload_items() {
-        Ok(v) => v,
-        Err(e) => {
+    if check {
+        // --check stays synchronous: it reports what was found, then exits. Names and
+        // descriptions are downloaded once, on the first start (--check only with --fetch).
+        if fetch {
+            state.ensure_names();
+        }
+        if let Err(e) = state.reload_items() {
             eprintln!("D1 item manager: {e}");
             std::process::exit(1);
         }
-    };
-    if !check {
-        println!(
-            "{} items, {} named",
-            loaded.get("items").and_then(|x| x.as_u64()).unwrap_or(0),
-            loaded.get("named").and_then(|x| x.as_u64()).unwrap_or(0)
-        );
-    }
-    if check {
         check_report(&mut state);
         return;
     }
+
+    // The first-start downloads and the catalog build run as the actor's first jobs: the port
+    // is bound and listening while they work, and requests queue behind them — the Python tool
+    // loads all of this before it binds.
+    let (app, rx) = serve::channel();
+    app.init_ensure_names();
+    app.init_reload();
 
     // Bind before the actor starts, so a taken port exits the way the Python's serve_forever did.
     // from_std needs a reactor, so the conversion happens inside the runtime below.
@@ -351,7 +349,6 @@ fn main() {
         std::process::exit(1);
     }
 
-    let (app, rx) = serve::channel();
     // No eager warm: it ran guardian() as the actor's first job, so every request - including
     // /api/status - waited for a full profile decode before the page could even load. The first
     // /api/guardian pays that decode itself; the codec cache then serves the rest, as before.

@@ -85,6 +85,15 @@ impl App {
         self.job("__watch");
     }
 
+    /// The first-start jobs, queued ahead of every request so the port listens while they run.
+    pub fn init_ensure_names(&self) {
+        self.job("__init-ensure-names");
+    }
+
+    pub fn init_reload(&self) {
+        self.job("__init-reload");
+    }
+
     fn job(&self, method: &str) {
         let (reply, _rx) = oneshot::channel();
         let _ = self.tx.send(Msg {
@@ -200,6 +209,27 @@ fn route(state: &mut State, msg: &Msg) -> Resp {
             state.watch_clan();
             return Resp { status: 200, headers: vec![], body: vec![] };
         }
+        // First-start work, queued before the listener accepts so the port answers while the
+        // downloads and the catalog build run (the Python tool loads all of this before it
+        // binds). A reload failure exits the way the synchronous start did.
+        "__init-ensure-names" => {
+            state.ensure_names();
+            return Resp { status: 200, headers: vec![], body: vec![] };
+        }
+        "__init-reload" => match state.reload_items() {
+            Ok(loaded) => {
+                println!(
+                    "{} items, {} named",
+                    loaded.get("items").and_then(|x| x.as_u64()).unwrap_or(0),
+                    loaded.get("named").and_then(|x| x.as_u64()).unwrap_or(0)
+                );
+                return Resp { status: 200, headers: vec![], body: vec![] };
+            }
+            Err(e) => {
+                eprintln!("D1 item manager: {e}");
+                std::process::exit(1);
+            }
+        },
         _ => {}
     }
     let req = Req {
