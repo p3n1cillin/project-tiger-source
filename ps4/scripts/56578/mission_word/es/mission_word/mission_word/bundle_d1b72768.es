@@ -40,6 +40,7 @@ mission_word_squadwait cw_12
 mission_word_squadwait cw_13
 mission_word_squadwait cw_14
 mission_word_squadwait cw_15
+static_array<mission_word_area_o_siva_tendril_cloud, 3> siva_tendril_cloud
 
 def arm_squad(sq):
     pass
@@ -343,8 +344,8 @@ def begin_underdock():
     sc_underdock.wake()
 
 script sc_underdock():
-    # or the yard is clear: no waypoint leads up to the dock, so a player stood in an empty yard (ours)
     pt_on_dock.reset()
+    # or the yard is clear: no waypoint leads up to the dock, so a player stood in an empty yard (ours)
     sleep_until(pt_on_dock.is_triggered() or tanker_done)
     place_squads([], [sq_underdock_hive])
     place_squads([], [sq_underdock_fallen])
@@ -366,3 +367,9 @@ script sc_miniboss():
 
 def miniboss_cleared():
     return miniboss_done
+
+# objects of the area: the rows are the content's, the step they are placed in is ours
+def place_area_2():
+    siva_tendril_cloud[0].o_siva_tendril_cloud.create()
+    siva_tendril_cloud[1].o_siva_tendril_cloud.create()
+    siva_tendril_cloud[2].o_siva_tendril_cloud.create()

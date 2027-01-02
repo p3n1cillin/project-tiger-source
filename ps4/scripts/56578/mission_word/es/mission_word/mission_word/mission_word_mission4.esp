@@ -15,6 +15,7 @@ nav_point ap_lock_real
 player_objective po_clues_collect
 nav_point ap_clues_interact
 encounter_handle bundle_6387377f
+encounter_handle bundle_7af7ed6c
 trigger_volume tv_near_crate
 player_trigger pt_near_crate bind(tv_near_crate)
 
@@ -40,6 +41,7 @@ script main():
     show(po_clues_collect)
     po_clues_collect.nav_point_activate(ap_clues_interact)  # waypoint: by analogy (ours)
     bundle_6387377f.begin_clues()
-    sleep_until(bundle_6387377f.clues_cleared())
+    # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
+    sleep_until(bundle_6387377f.clues_cleared() or bundle_7af7ed6c.passed())
     po_clues_collect.nav_point_clear()  # waypoint: by analogy (ours)
     done(po_clues_collect)

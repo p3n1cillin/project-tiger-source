@@ -251,3 +251,7 @@ def open_containers():
     seq_explosion.start()
     for d in d_container_door:
         d.set_device_position(1)
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_dock_hive[0].area_entered()

@@ -18,11 +18,11 @@
 player_objective po_goto_fortress
 nav_point ap_goto_fortress
 player_objective po_discover
+nav_point ap_goto_discovery
 player_objective po_kill_defenses
 nav_point ap_goto_hideout
 player_objective po_surprise
 player_objective po_info
-nav_point ap_goto_discovery
 encounter_handle bundle_7af7ed6c
 trigger_volume tv_fortress
 player_trigger pt_fortress bind(tv_fortress)
@@ -42,6 +42,7 @@ def done(o):
     o.clear()
 
 script main():
+    bundle_7af7ed6c.place_area_5()
     show(po_goto_fortress)
     po_goto_fortress.nav_point_activate(ap_goto_fortress)  # waypoint: by analogy (ours)
     pt_fortress.reset()
