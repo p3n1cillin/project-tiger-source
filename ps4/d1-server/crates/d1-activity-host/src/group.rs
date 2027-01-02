@@ -24,7 +24,7 @@
 //!
 //! * member slot `i` holds member `i`'s 40-byte identity and 184-byte properties prefix, each
 //!   echoed from **that member's own** join request, as the solo membership echoes one;
-//! * the occupancy masks (`+0x502C` and the simulation mask `+0x5028`) have bit `i` for each
+//! * the occupancy masks (`+0x502C` and, without the bots, the simulation mask `+0x5028`) have bit `i` for each
 //!   occupied slot: `FUN_0029FE70` finds the local member by walking the set bits, so each client
 //!   finds itself wherever it sits;
 //! * `+0x5020`, the acknowledged peer-session host, is the elected physics host's identity;
@@ -351,6 +351,10 @@ impl InstanceGroup {
         }
         // A bot is a member of the console that holds the simulation: that game plays it, and lists it in its own session as one
         // more player of its machine. The games make a player only of somebody this list names with a fireteam (`0xBA6830`).
+        // It is no console of its own, so its bit stays out of the simulation mask: a game keeps one view of the world for each bit there, on the
+        // connection to that machine (`0xBA33D5`), which has room for three. With each list it took all of a machine's views for its first
+        // member's (`0xBA3210`) and made the bots' again: who joined a match with bots crashed at `0xB63A18`.
+        let consoles = mask;
         if let Some(lead) = self.physics_host.and_then(|s| self.members.get(&s)) {
             for (slot, n) in self.bot_seats() {
                 let base = RM::MEMBERS + slot * RM::MEMBER_STRIDE;
@@ -374,7 +378,7 @@ impl InstanceGroup {
             image[base..base + RM::IDENTITY_SIZE].copy_from_slice(id);
             listed |= 1 << slot;
         }
-        image[RM::SIMULATION_OCCUPANCY_MASK..RM::SIMULATION_OCCUPANCY_MASK + 4].copy_from_slice(&mask.to_le_bytes());
+        image[RM::SIMULATION_OCCUPANCY_MASK..RM::SIMULATION_OCCUPANCY_MASK + 4].copy_from_slice(&consoles.to_le_bytes());
         image[RM::OCCUPANCY_MASK..RM::OCCUPANCY_MASK + 4].copy_from_slice(&listed.to_le_bytes());
         image[RM::IN_WORLD_MASK..RM::IN_WORLD_MASK + 4].copy_from_slice(&in_world.to_le_bytes());
         let ack = RM::ACKNOWLEDGED_SESSION_HOST;
@@ -1080,7 +1084,7 @@ mod tests {
         assert!(b.take_changed(), "the others are told");
         assert!(a.compose(&mut image));
         assert_eq!(mask(&image, RM::OCCUPANCY_MASK), 1 << 18 | 1 << 17 | 0b11);
-        assert_eq!(mask(&image, RM::SIMULATION_OCCUPANCY_MASK), 1 << 18 | 1 << 17 | 0b11);
+        assert_eq!(mask(&image, RM::SIMULATION_OCCUPANCY_MASK), 0b11, "one view of the world for each console, not for each bot");
         let member = |image: &[u8], s: usize| image[RM::MEMBERS + s * RM::MEMBER_STRIDE..][..RM::MEMBER_STRIDE].to_vec();
         assert_eq!((member(&image, 0), member(&image, 1)), (member(&before, 0), member(&before, 1)), "the players are listed as before");
         for (slot, n) in [(18, 0), (17, 1)] {

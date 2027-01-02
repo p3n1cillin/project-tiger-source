@@ -81,6 +81,10 @@
 //                  then lies over the counts behind the list (0xB61F89, 0xB62458, 0xB63A05, 0xB63A18, 0xB5E222: nine crashes in
 //                  two days, the pointer's upper half being the flag at +0x1BC). Both callers hold the view in rbx, and the
 //                  list has its address: it goes by the number it joined with.
+//   view too many  0xB62000 adds one to that list, room or not. (Every bot was told of as a console, and got a view each time the
+//                  list of members came: after nine the count itself was written over, and who joined a match with bots crashed at
+//                  0xB63A18.) One more of the same world, or a fourth: the older goes first, as the game itself takes one out. When
+//                  that one leaves later it is not in the list any more, and nothing is taken out.
 //   no own player  0x65FD84 movzx r12d,ax: the label over a player compares levels with the PC's own player. Without one the number
 //                  is -1, read as entry 0xFFFF of the players (fault at 0x6600F5). The player is compared with itself: no
 //                  difference.
@@ -101,7 +105,7 @@
 #include "d1rules.h"
 
 static u64* g_counts;  // near the eboot (the stubs count with rip-relative increments)
-#define NGUARDS 23
+#define NGUARDS 25
 static u64 g_seen[NGUARDS];
 static const char* k_names[NGUARDS] = {"entity bucket (eboot+0x4cd7ea)", "handle slot loop (eboot+0x336b67)",
                                        "handle slot object (eboot+0xd2348)", "ground-probe result store (eboot+0x20f34f)",
@@ -113,7 +117,9 @@ static const char* k_names[NGUARDS] = {"entity bucket (eboot+0x4cd7ea)", "handle
                                        "definition map that is gone (eboot+0x324870)", "missing callback (eboot+0x1cfca0)",
                                        "blank update (eboot+0xb54d3f)", "owner of a stale handle (eboot+0xba7f59)", "view left in a peer's list (eboot+0xb621b0)",
                                        "label without an own player (eboot+0x6600f5)",
-                                       "value of an unknown type (eboot+0x102e452)", "parent never set (eboot+0x325dbc)"};
+                                       "value of an unknown type (eboot+0x102e452)", "parent never set (eboot+0x325dbc)",
+                                       "view too many in a peer's list (eboot+0xb62000)",
+                                       "new Guardian without a record of its death (eboot+0x4147ca)"};
 
 // 56578: the job dispatched at 0x83943C walks handles at [rbx+0x18C].
 // The -1 branch skips empty entries, but during world cleanup a queued
@@ -185,15 +191,43 @@ static void on_view_leaves(u64* r, float* x) {
     (void)x;
     for (s32 i = 0; i < *(s32*)(r[9] + 0xA0) && i < 3; i++) {
         const u64* e = (u64*)(r[9] + 0xA8 + 0x58 * (u64)i);
-        if (e[1] != r[12] + 0x100 || e[0] == r[10]) continue;
-        r[10] = e[0];
-        count(19);
+        if (e[1] != r[12] + 0x100) continue;
+        if (e[0] != r[10]) {
+            r[10] = e[0];
+            count(19);
+        }
         return;
     }
+    r[10] = ~0ull;  // not in the list (on_view_joins): the number may be another's now
+}
+// What 0xB621B0 does for entry i: its eight sizes out of the two sums, the entries behind it moved up in both lists.
+static void view_out(u8* list, s32 i) {
+    s32 *n = (s32*)(list + 0x10), *views = (s32*)(list + 0xA0), *sum = (s32*)(list + 0x1B0);
+    u8 *number = list + 0x18 + 0x10 * (u64)i, *e = list + 0xA8 + 0x58 * (u64)i;
+    for (int k = 0; k < 4; k++) {
+        sum[0] -= ((s32*)(e + 0x28))[k];
+        sum[1] -= ((s32*)(e + 0x38))[k];
+    }
+    memmove(e, e + 0x58, 0x58 * (u64)(*views - i - 1));
+    memmove(number, number + 0x10, 0x10 * (u64)(*n - i - 1));
+    --*views;
+    --*n;
+    list[0x1BC] = 1;
+}
+static void on_view_joins(u64* r, float* x) {
+    (void)x;
+    u8* list = (u8*)r[9];
+    if (*(s32*)(list + 0xA0) != 3 || *(s32*)(list + 0x10) != 3) return;
+    s32 i = 2;
+    while (i && *(u64*)(list + 0xA8 + 0x58 * (u64)i) != r[10]) i--;  // none of this world: the oldest
+    view_out(list, i);
+    count(23);
 }
 static int view_leaves(void) {
+    static const u8 add[6] = {0x55, 0x48, 0x89, 0xE5, 0x41, 0x56};
     static const u8 span[6] = {0x55, 0x48, 0x89, 0xE5, 0x41, 0x57}, joins[8] = {0x4E, 0x89, 0x8C, 0x33, 0xB0, 0, 0, 0};  // mov [rbx+r14+0xB0],r9
-    return !memcmp((void*)(D1_EBOOT + 0xB62067), joins, sizeof joins) && d1_detour(0xB621B0, span, sizeof span, on_view_leaves);
+    return !memcmp((void*)(D1_EBOOT + 0xB62067), joins, sizeof joins) && !memcmp((void*)(D1_EBOOT + 0xB62000), add, sizeof add) &&
+           d1_detour(0xB621B0, span, sizeof span, on_view_leaves) && d1_detour(0xB62000, add, sizeof add, on_view_joins);
 }
 
 static void on_label(u64* r, float* x) {
@@ -239,6 +273,17 @@ static int unset_parent(u64* count) {
     };
     return *(u8*)(D1_EBOOT + 0x32F5B5) == 0xC3 &&
            d1_pointer_guard(0x32F5C0, span, sizeof span, D1_GUARD_RSI, set, sizeof set, span, sizeof span, 0x32F5C6, NULL, 0, 0x32F5B5, count);
+}
+
+// A player who comes back: the spot to look from is in a record (+0x80), which is not there for one who leaves at that moment, as
+// the bots do at the end of a match. The game tests for that at 0x41454B, not here. 0x414819: its own way past this step.
+static int no_death_record(u64* count) {
+    static const u8 span[7] = {0x44, 0x89, 0xAD, 0x80, 0xE3, 0xFF, 0xFF};          // mov [rbp-0x1c80],r13d, after a je: al is not 0
+    static const u8 read[7] = {0x48, 0x8B, 0x85, 0x28, 0xE3, 0xFF, 0xFF};          // mov rax,[rbp-0x1cd8]
+    static const u8 past[6] = {0x8B, 0xBD, 0x98, 0xE3, 0xFF, 0xFF};
+    static const u8 set[] = {0x48, 0x8B, 0x85, 0x28, 0xE3, 0xFF, 0xFF, 0x48, 0x83, 0xF8, 0x01, 0x19, 0xC0};  // ...; cmp rax,1; sbb eax,eax
+    return !memcmp((void*)(D1_EBOOT + 0x4147C3), read, sizeof read) && !memcmp((void*)(D1_EBOOT + 0x414819), past, sizeof past) &&
+           d1_pointer_guard(0x4147B1, span, sizeof span, D1_GUARD_RAX, set, sizeof set, span, sizeof span, 0x4147B8, NULL, 0, 0x414819, count);
 }
 
 static void list_count_check(u64* r, s64 offset) {
@@ -577,6 +622,7 @@ void d1_guards_install(void) {
     d1_log("[guard] no own player: %s", label() ? "on" : "NOT FOUND");
     d1_log("[guard] unknown type: %s", value_types() ? "on" : "NOT FOUND");
     d1_log("[guard] unset parent: %s", unset_parent(&g_counts[22]) ? "on" : "NOT FOUND");
+    d1_log("[guard] no death record: %s", no_death_record(&g_counts[24]) ? "on" : "NOT FOUND");
     d1_log("[guard] list count: %s", list_count() ? "on" : "NOT FOUND");
     d1_log("[guard] copied list count: %s", copied_counts() ? "on" : "NOT FOUND");
     int r = render_guards();
