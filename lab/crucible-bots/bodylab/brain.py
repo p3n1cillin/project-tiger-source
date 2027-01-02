@@ -3625,6 +3625,29 @@ def route_front_update(bot, k, me):
 
 
 RESCUE_T = {}
+STILL = {}            # bot -> (since, where, how often it had been stuck by then)
+
+
+def get_unstuck(game, b, now, at, secs=40.0):
+    """A bot in the Crucible that has not got 2 m away in that time stands in a wall or a corner, in a fight too: put on floor close by, or,
+    where there is none and it did try to walk, sent through the kill plane. What was done, or None."""
+    import firetest
+    since, where, n = STILL.setdefault(b.i, (now, tuple(at[:3]), b.errors.get('stuck', 0)))
+    if math.dist(where[:2], at[:2]) > 2.0:
+        STILL.pop(b.i)
+        return None
+    if now - since < secs:
+        return None
+    STILL.pop(b.i)
+    spot = NAV.near_spot(at, rmin=4.0, rmax=12.0) if hasattr(NAV, 'near_spot') else None
+    if spot:
+        firetest.teleport(game, b.i, spot)
+        return 'put on floor close by'
+    if b.errors.get('stuck', 0) - n < 2:
+        return None
+    b.ability_swap(float('inf'), False)
+    firetest.drop(game, b.i)
+    return 'kill plane'
 RESCUE_LOG = []
 STRAGGLE = [None, -1]            # (since, log mark of the last fall/phase)
 STRAGGLE_AT = [0.0]
@@ -7705,7 +7728,15 @@ def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, sho
                                 pass
                     else:
                         trap_since.pop(b.i, None); trap_from.pop(b.i, None)
+                    if not (STRIKE_ROUTE or FOLLOW or RAID):
+                        try:
+                            did_ = get_unstuck(game, b, now, alive[0])
+                        except Exception as e_:  # noqa: BLE001
+                            did_ = f'not helped ({e_!r})'
+                        if did_:
+                            say(f'brains: bot {b.i} stood at {tuple(round(v, 1) for v in alive[0][:3])} for 40 s: {did_}')
                     continue
+                STILL.pop(b.i, None)
                 if b.i not in dead_since:
                     register_down(b.i, now, last_pose, poses, bots, say)
                     # 13 Dec 20:18 crash 0x65B7F2: bots 3 and 5 died mid ability swap (carrying YOUR identity), were taken
