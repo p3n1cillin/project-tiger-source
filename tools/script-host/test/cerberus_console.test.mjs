@@ -75,6 +75,19 @@ describe("Cerberus Vae III's console", { skip: !file && `D1_BUNDLES_DIR is not s
     assert.ok(t.placed(FIRST), "just after");
   });
 
+  for (const world of [W, `${W}_com01`]) it(`${world}: keeps the console usable after the cave has started by itself`, async () => {
+    const t = await start(0, undefined, world);
+    t.advance(30);
+    t.tell("player_monitor", "pm_strike2_mesa_garage", { count: 1 });
+    t.advance(300);
+    assert.ok(t.placed(FIRST), "the cave is on");
+    assert.deepEqual(t.flags(), [true], "the prompt stays");
+    t.use("pf_obj_mesa_garage_placement");
+    t.advance(5);
+    assert.deepEqual(t.flags(), [true, false], "the scan ends");
+    assert.ok(t.phases().some((p) => p.startsWith("phase01_gatehouse_outer_goto")), "and the objective with it");
+  });
+
   it("starts 180 s after the announce when the garage's monitor never reports", async () => {
     const t = await start();
     t.advance(177);
