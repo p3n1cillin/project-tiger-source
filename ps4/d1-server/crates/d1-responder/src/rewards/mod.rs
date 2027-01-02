@@ -80,7 +80,7 @@ pub(crate) fn raid_loot_draws() -> usize {
 /// panels, which the results screen of the final PS4 build shows (recording in issue #2111, 12:22).
 pub(crate) const ARCADIA_CLASS_JUMPSHIP: u32 = 2390487994;
 /// Its twin "serviced by the Tower shipyard" (its description), which the mission gave here until December 2026.
-const ARCADIA_SERVICED: u32 = 2390487995;
+pub(crate) const ARCADIA_SERVICED: u32 = 2390487995;
 /// The post-game watch fixture's Arcadia instance (`0xd1000000000003f1`): when present, the ship is
 /// already delivered another way.
 const POSTGAME_WATCH_ARCADIA_SOID: u64 = 0xD100_0000_0000_03F1;

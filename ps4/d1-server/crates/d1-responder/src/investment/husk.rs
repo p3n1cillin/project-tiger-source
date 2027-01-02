@@ -15,9 +15,12 @@ use crate::rewards::{placeholders as ph, tables::tables, Rng};
 const HIVE: u32 = 2414;
 const THRALL: u32 = 3736;
 const ACOLYTE: u32 = 1591;
-/// Lists a Knight or a Wizard, by its filter in the client's incident registry: a Knight is one that is no [`WIZARD`].
+/// Lists a Knight or a Wizard: a Knight is one that is no [`WIZARD`]. The registry's own `hive_knight` is 3631, which a yellow one lacks.
 const KNIGHT: u32 = 491;
-const WIZARD: u32 = 3427;
+/// The registry's `hive_wizard`.
+const WIZARD: u32 = 3572;
+/// Some of the Wizards' kills list this, never a Knight's: a yellow one has it without [`WIZARD`].
+const WIZARD_TOO: u32 = 3427;
 /// An enemy with a yellow bar.
 const MAJOR: u32 = 2793;
 const OGRE: u32 = 153;
@@ -25,7 +28,8 @@ const OGRE: u32 = 153;
 const AUTO_RIFLE: u32 = 3056;
 
 fn was(of: &[u32], kind: u32) -> bool {
-    of.contains(&kind) && !(kind == KNIGHT && of.contains(&WIZARD))
+    let wizard = of.contains(&WIZARD) || of.contains(&WIZARD_TOO);
+    if kind == WIZARD { wizard } else { of.contains(&kind) && !(kind == KNIGHT && wizard) }
 }
 
 /// The progressions only kills fill (`rewards/tables/progressions.tsv`), and the kills that do.
@@ -145,7 +149,8 @@ mod tests {
         assert_eq!(gain(of(HUSKS_3[0]), 700, &some), ph::HUSK_KNIGHT);
         assert_eq!(gain(of(HUSKS_3[1]), 700, &some), 2 * ph::HUSK_THRALL);
         assert_eq!(gain(of(HUSKS_3[2]), 700, &some), 0);
-        let wizards = [kills(3, &[AUTO_RIFLE, KNIGHT, WIZARD, HIVE])];
+        // As a player's game reported one, 2 January; the second is as some others come.
+        let wizards = [kills(2, &[2695, 2389, AUTO_RIFLE, 2512, 3572, HIVE, 491, 1864]), kills(1, &[AUTO_RIFLE, KNIGHT, 3427, HIVE])];
         assert_eq!([HUSKS_3[0], HUSKS_3[2]].map(|h| gain(of(h), 700, &wizards)), [0, 3 * ph::HUSK_WIZARD], "a Wizard's kill lists the Knights' number too");
         assert_eq!(gain(of(HUSK), 700, &[]), 0, "experience is no food");
         assert_eq!(gain(of(2_168_530_919), 700, &some), 700, "an Eidolon Ally takes experience");

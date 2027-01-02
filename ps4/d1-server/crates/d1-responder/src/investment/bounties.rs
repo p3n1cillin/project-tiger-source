@@ -188,7 +188,9 @@ pub(super) fn pay(s: &mut Snapshot, rewards: &[(u16, u32)], curves: Option<&crat
                 if (amount == 0 && !instanced) || TIERS.contains(&reward) {
                     continue;
                 }
-                let r = if instanced {
+                let r = if let Some(old) = first_ship(s, reward) {
+                    super::husk::become_next(s, old, crate::rewards::ARCADIA_SERVICED).map(|()| format!("the first ship {old:#x} is repaired"))
+                } else if instanced {
                     s.give_instance(reward, element(reward)).map(|soid| format!("{reward} as {soid:#x}"))
                 } else {
                     let cap = crate::content::item_hash(reward).map_or(u32::MAX, crate::rewards::currencies::cap);
@@ -200,6 +202,12 @@ pub(super) fn pay(s: &mut Snapshot, rewards: &[(u16, u32)], curves: Option<&crat
         }
     }
     room
+}
+
+/// The Guardian's damaged ship, when `reward` is the same one repaired: it is that ship, not a second one.
+fn first_ship(s: &Snapshot, reward: u16) -> Option<u64> {
+    let index = crate::content::item_index;
+    (index(crate::rewards::ARCADIA_SERVICED) == Some(reward)).then(|| s.instances_of(index(crate::rewards::ARCADIA_CLASS_JUMPSHIP)?).first().copied()).flatten()
 }
 
 /// The Trials' Bronze, Silver and Gold Tier.
@@ -269,6 +277,21 @@ mod tests {
         k.sort_by_key(|(c, _)| **c);
         let (c, b) = k[0];
         (*c, b.rewards.iter().find(|r| reward_progression(t, r.0) == Some(EXPERIENCE)).unwrap().1)
+    }
+
+    #[test]
+    fn the_repaired_ship_is_the_first_one_not_a_second() {
+        let [damaged, repaired] = [crate::rewards::ARCADIA_CLASS_JUMPSHIP, crate::rewards::ARCADIA_SERVICED].map(|h| crate::content::item_index(h).unwrap());
+        let paid = |s: &mut Snapshot| pay(s, &[(repaired, 1)], None, &|_| vec![0; el::BYTES], &mut Vec::new());
+        let mut s = snapshot();
+        with_instance(&mut s, damaged, 0x501, vec![0; el::BYTES]);
+        assert!(paid(&mut s));
+        assert_eq!((s.instances_of(damaged), s.instances_of(repaired)), (vec![], vec![0x501]));
+        // Who scrapped it gets one.
+        let mut s = snapshot();
+        s.minted = vec![0x900];
+        assert!(paid(&mut s));
+        assert_eq!(s.instances_of(repaired), [0x900]);
     }
 
     #[test]
