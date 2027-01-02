@@ -13,8 +13,8 @@ const stub={type:'ESModule',path:fileURLToPath(new URL('./friends-stub.mjs',impo
 const mf=new Miniflare(convertV4MiniflareOptions({modules:[stub],scriptPath:stub.path,d1Databases:['DB'],compatibilityDate:'2026-10-05'}));
 const DB=await mf.getD1Database('DB');
 await DB.prepare('CREATE TABLE IF NOT EXISTS rate_limits (bucket TEXT PRIMARY KEY, count INTEGER NOT NULL)').run();
-for(const m of ['0018_tester_keys.sql','0019_tester_key_role_check.sql','0020_tester_key_uses.sql','0022_tester_accounts.sql','0031_friends.sql'])
- for(const sql of (await readFile(new URL('../migrations/'+m,import.meta.url),'utf8')).split(';').filter(v=>v.replace(/--.*$/gm,'').trim()))await DB.prepare(sql).run();
+for(const m of ['0018_tester_keys.sql','0019_tester_key_role_check.sql','0020_tester_key_uses.sql','0022_tester_accounts.sql','0031_friends.sql','0036_friend_asks.sql'])
+ for(const sql of (await readFile(new URL('../migrations/'+m,import.meta.url),'utf8')).replace(/^--.*$/gm,'').split(';').filter(v=>v.trim()))await DB.prepare(sql).run();
 
 const T0=Date.parse('2026-12-20T12:00:00Z');
 const env={DB,RELAY_URL:'wss://relay.example.invalid/relay/v1',TESTER_HOSTED_ENABLED:'1',DISCORD_BOT_TOKEN:'bot',DISCORD_GUILD_ID:'100000000000000001',DISCORD_SCOUT_ROLE_ID:SCOUT_ROLE_FALLBACK};
@@ -84,10 +84,11 @@ test('the VPS feed lists accepted pairs by name; accounts that vanish take their
  assert.deepEqual(await friendsFeed(env),{pairs:[]});
 });
 
-test('/friends does the same on the same list, by member or name, and only who typed it sees it',async()=>{
+const slash=async(g,name,o={})=>(await friendsInteraction({member:{user:{id:g.user}},data:{options:[{name,options:Object.entries(o).map(([name,value])=>({name,value}))}]}},env,{now:T0})).data;
+
+test('/friends does the same on the same list, and only who typed it sees it',async()=>{
  const [dee,eve]=[await guardian('Dee_F'),await guardian('Eve_F')];
- const slash=async(g,name,o={})=>(await friendsInteraction({member:{user:{id:g.user}},data:{options:[{name,options:Object.entries(o).map(([name,value])=>({name,value}))}]}},env,{now:T0})).data;
- const asked=await slash(dee,'add',{member:eve.user});
+ const asked=await slash(dee,'add',{name:'eve_f'});
  assert.match(asked.content,/^Asked\.[^]*\*\*You asked:\*\* Eve_F/);
  assert.deepEqual([asked.flags,asked.allowed_mentions],[64,{parse:[]}]);
  assert.deepEqual((await call(eve,'')).incoming,['Dee_F'],'the launcher shows it');
@@ -97,11 +98,44 @@ test('/friends does the same on the same list, by member or name, and only who t
  assert.match((await slash(dee,'remove',{name:'Eve_F'})).content,/^Removed\.[^]*no friends/);
  assert.deepEqual((await call(eve,'')).friends,[]);
  await ask(eve,'request','Dee_F');
- assert.match((await slash(dee,'add',{member:eve.user})).content,/^You are friends now/);
+ assert.match((await slash(dee,'add',{name:'Eve_F'})).content,/^You are friends now/);
  for(const o of [{},{member:eve.user,name:'Eve_F'}])assert.match((await slash(dee,'add',o)).content,/one of the two/);
  assert.match((await slash(dee,'add',{member:dee.user})).content,/That is you/);
- assert.match((await slash(dee,'add',{member:user()})).content,/no Guardian/);
  assert.match((await slash({user:user()},'list')).content,/tester-key/);
+});
+
+test('who is asked by Discord member stays unnamed until they accept, and the answer never tells whether they play',async()=>{
+ const [fay,gil,hal,ivy]=[await guardian('Fay_F'),await guardian('Gil_F'),await guardian('Hal_F'),await guardian('Ivy_F')];
+ await ask(fay,'request','Hal_F');await ask(hal,'accept','Fay_F');// a friend already
+ await ask(ivy,'request','Fay_F');// has asked already
+ const before=(await slash(fay,'list')).content,nobody=user(),added=[];
+ for(const member of [gil.user,hal.user,ivy.user,nobody,gil.user]){
+  const now=(await slash(fay,'add',{member})).content;
+  added.push(now.split('\n')[0]);
+  assert.ok(now.includes(`<@${member}>`)&&!now.includes('Gil_F'));
+ }
+ assert.equal(new Set(added).size,1,'one answer for everybody');
+ const mine=await call(fay,'');
+ assert.deepEqual([mine.friends.map(f=>f.name),mine.incoming],[['Hal_F'],['Ivy_F']],'nothing else has moved');
+ assert.ok(mine.outgoing.length===4&&mine.outgoing.every(n=>/^-Discord-\d+$/.test(n)&&/^[A-Za-z0-9_-]{3,16}$/.test(n)),'what every launcher shows');
+ assert.deepEqual([(await call(gil,'')).incoming,(await call(hal,'')).incoming],[['Fay_F'],[]]);
+
+ // Declined: gone for who was asked, as before for who asked.
+ await ask(gil,'decline','Fay_F');
+ assert.deepEqual((await call(gil,'')).incoming,[]);
+ assert.deepEqual((await call(fay,'')).outgoing,mine.outgoing);
+ // Taken back in the launcher, only by who asked, and asked again.
+ await ask(gil,'remove',mine.outgoing[0]);
+ assert.equal((await call(fay,'')).outgoing.length,4);
+ assert.deepEqual((await ask(fay,'remove',mine.outgoing[0])).outgoing,mine.outgoing.slice(1));
+ await slash(fay,'add',{member:gil.user});
+ assert.match((await slash(gil,'accept',{name:'Fay_F'})).content,/^You are friends now/);
+ assert.deepEqual((await call(fay,'')).friends.map(f=>f.name),['Gil_F','Hal_F'],'now with the name');
+ // Taken back in Discord: the friend behind a member is neither named nor touched.
+ for(const member of [hal.user,ivy.user,nobody,gil.user])assert.match((await slash(fay,'remove',{member})).content,/^Removed\./);
+ const end=await call(fay,'');
+ assert.deepEqual([end.friends.map(f=>f.name),end.incoming,end.outgoing],[['Gil_F','Hal_F'],['Ivy_F'],[]]);
+ assert.ok(!before.includes('Gil_F'));
 });
 
 test('rotation: this week\'s Tuesday 09:00 UTC reset, no invented items',async()=>{

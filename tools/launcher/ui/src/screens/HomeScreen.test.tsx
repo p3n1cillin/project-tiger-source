@@ -145,6 +145,14 @@ describe("FriendsPanel", () => {
     expect(screen.getByText("request sent")).toBeTruthy();
   });
 
+  it("takes a request back, also one made in Discord, which has no name yet", () => {
+    const onAction = vi.fn();
+    render(<HomeScreen info={info} friends={{ ...friends, outgoing: ["Cyd", "-Discord-7"] }} releaseLabel="" onAction={onAction} onEvents={onEvents} />);
+    fireEvent.click(screen.getByRole("button", { name: "Take back Cyd" }));
+    fireEvent.click(screen.getByRole("button", { name: "Take back Asked on Discord, no. 7" }));
+    expect(onAction.mock.calls.map(([a]) => a.payload)).toEqual([{ op: "remove", name: "Cyd" }, { op: "remove", name: "-Discord-7" }]);
+  });
+
   it("shows the server's error text without crashing", () => {
     render(<HomeScreen info={info} friends={{ ...noFriends, loaded: true, error: "No such Guardian." }} releaseLabel="" onAction={vi.fn()} onEvents={onEvents} />);
     expect(screen.getByRole("alert").textContent).toBe("No such Guardian.");

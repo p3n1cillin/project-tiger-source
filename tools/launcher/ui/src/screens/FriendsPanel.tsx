@@ -12,6 +12,9 @@ export interface FriendsView {
   error: string;
 }
 
+// Who was asked in Discord has no name here until they accept (website/worker/friends.mjs).
+const shown = (who: string) => who.replace(/^-Discord-/, "Asked on Discord, no. ");
+
 export const noFriends: FriendsView = { loaded: false, friends: [], incoming: [], outgoing: [], error: "" };
 
 // Friends on Our servers; the game's roster shows the same list. Every answer (and error text) comes from the host.
@@ -20,10 +23,10 @@ export function FriendsPanel({ view, onAction }: { view: FriendsView; onAction: 
   const send = (op: FriendsOp, who?: string) => onAction({ type: "friends/action", payload: who ? { op, name: who } : { op } });
   const row = (who: string, label: string, buttons: [string, FriendsOp][]) => (
     <li key={`${label}-${who}`} className="flex items-center justify-between gap-2 py-1">
-      <span>{who} <span className="text-xs text-muted">{label}</span></span>
+      <span>{shown(who)} <span className="text-xs text-muted">{label}</span></span>
       <span className="flex gap-1">
         {buttons.map(([text, op]) => (
-          <Button key={op} size="sm" variant="outline" aria-label={`${text} ${who}`} onClick={() => send(op, who)}>{text}</Button>
+          <Button key={op} size="sm" variant="outline" aria-label={`${text} ${shown(who)}`} onClick={() => send(op, who)}>{text}</Button>
         ))}
       </span>
     </li>
@@ -52,7 +55,7 @@ export function FriendsPanel({ view, onAction }: { view: FriendsView; onAction: 
       <ul className="text-sm">
         {view.incoming.map((who) => row(who, "wants to be friends", [["Accept", "accept"], ["Decline", "decline"]]))}
         {view.friends.map((f) => row(f.name, f.online ? "online" : "offline", [["Remove", "remove"]]))}
-        {view.outgoing.map((who) => <li key={`out-${who}`} className="py-1 text-muted">{who} <span className="text-xs">request sent</span></li>)}
+        {view.outgoing.map((who) => row(who, "request sent", [["Take back", "remove"]]))}
       </ul>
       {empty ? <p className="text-sm text-muted">No friends yet.</p> : null}
     </section>
