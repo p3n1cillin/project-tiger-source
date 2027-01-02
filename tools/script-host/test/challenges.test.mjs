@@ -33,7 +33,8 @@ test("each challenge plays to its end", { skip }, async () => {
   const tmp = mkdtempSync(join(tmpdir(), "d1-challenge-"));
   const played = new Set();
   try {
-    for (const [world, phase] of [["strike_pandora", "pandora_block_goto_phase"], ["strike_starfish", "phase06"], ["mission_toaster", "assassinate_hold_phase"]]) {
+    for (const [world, phase] of [["strike_pandora", "pandora_block_goto_phase"], ["strike_starfish", "phase06"], ["mission_toaster", "assassinate_hold_phase"],
+      ["arena_angelfish", "phase_prison_angelfish_round2"]]) {
       const { info, draft, of } = await areas(world);
       const area = of(phase);
       for (const kind of Object.keys(CHALLENGES).filter((k) => possible(k, area))) {
