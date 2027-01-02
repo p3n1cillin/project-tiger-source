@@ -96,10 +96,7 @@ class Actions(unittest.TestCase):
         self.assertEqual(self.ok(type="home/play", payload={"mode": "ours"})["mode"], "ours")
         self.assertEqual(self.ok(type="home/play", payload={"mode": "test", "session": "mission1", "activity": 12})["activity"], 12)
         self.bad(type="home/play", payload={"mode": "other"})
-        self.ok(type="home/play", payload={"mode": "friends-host"})
-        self.ok(type="home/play", payload={"mode": "friends-join", "code": "tiger-" + "a" * 96})
-        for code in ("tiger-" + "a" * 95 + ";", "tiger-" + "a" * 97, "", None):
-            self.bad(type="home/play", payload={"mode": "friends-join", "code": code})
+        self.bad(type="home/play", payload={"mode": "friends-host"})
         self.bad(type="home/play", payload={"mode": "test", "session": "orbit", "activity": 3})
         self.bad(type="home/play", payload={"mode": "test", "session": "mission1", "activity": 70000})
         self.bad(type="home/play", payload={"mode": "test", "session": "nope"})
@@ -693,7 +690,7 @@ class Host(unittest.TestCase):
     def test_the_item_manager_comes_with_a_play_on_this_pc_without_any_setting(self):
         for label, setting, running, want in (("Play: local servers, orbit", None, False, True), ("Play: local servers, orbit", "", False, True),
                                               ("Play: local servers, orbit", "0", False, False), ("Play: local servers, orbit", None, True, False),
-                                              ("Play: project's servers, orbit", None, False, False), ("Play: with friends, hosting", None, False, False)):
+                                              ("Play: project's servers, orbit", None, False, False)):
             w = self.fake(queue=[(label, ["x"])], items_url="http://127.0.0.1:8777/", drive_anyway="", player_name="", items_proc=None)
             state = {"up": running}
             w.items_running.side_effect = lambda: state["up"]

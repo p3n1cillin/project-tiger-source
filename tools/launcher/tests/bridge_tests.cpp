@@ -120,15 +120,6 @@ int main() {
         EXPECT(parseClientAction(R"({"type":"home/play","payload":{"mode":"test","session":"test-together","activity":5}})").type == ActionType::Invalid);
         EXPECT(parseClientAction(R"({"type":"home/play","payload":{"mode":"x"}})").type == ActionType::Invalid);
         EXPECT(parseClientAction(R"({"type":"home/play"})").type == ActionType::Invalid);
-        // on a player's own PC: joining needs a whole code, and nothing else gets through (it goes into a script's environment)
-        EXPECT(parseClientAction(R"({"type":"home/play","payload":{"mode":"friends-host"}})").target == "friends-host");
-        const std::string code = "tiger-" + std::string(96, 'a');
-        a = parseClientAction(R"({"type":"home/play","payload":{"mode":"friends-join","code":")" + code + "\"}}");
-        EXPECT(a.type == ActionType::Play && a.key == code);
-        for (const std::string& bad : {code + "a", code.substr(1), "tiger-" + std::string(95, 'a') + "$", std::string()}) {
-            EXPECT(parseClientAction(R"({"type":"home/play","payload":{"mode":"friends-join","code":")" + bad + "\"}}").type == ActionType::Invalid);
-        }
-
         const std::string info = encodeInfoMessage({"", "", "", "Servers restart soon wss://h.example/x"});
         EXPECT(has(info, "state/info") && has(info, "[redacted]") && !has(info, "wss://"));
 

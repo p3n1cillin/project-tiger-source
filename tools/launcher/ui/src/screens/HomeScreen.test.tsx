@@ -30,19 +30,6 @@ describe("HomeScreen", () => {
     expect(screen.getAllByText("Not available")).toHaveLength(3);
   });
 
-  it("friends: hosts, and joins only with a whole code", () => {
-    const onAction = vi.fn();
-    render(<HomeScreen info={info} friends={noFriends} releaseLabel="" onAction={onAction} onEvents={onEvents} />);
-    const code = `tiger-${"a1".repeat(48)}`;
-    const join = screen.getByRole("button", { name: "Join" }) as HTMLButtonElement;
-    fireEvent.click(screen.getByRole("button", { name: "Host for friends" }));
-    fireEvent.change(screen.getByLabelText("Join code"), { target: { value: code.slice(1) } });
-    expect(join.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText("Join code"), { target: { value: ` ${code}\n` } });
-    fireEvent.click(join);
-    expect(onAction.mock.calls.map(([a]) => a.payload)).toEqual([{ mode: "friends-host" }, { mode: "friends-join", code }]);
-  });
-
   it("test server sends its session and activity, and test tools use the bridge", () => {
     const onAction = vi.fn();
     render(<HomeScreen info={info} friends={noFriends} releaseLabel="" onAction={onAction} onEvents={onEvents} />);

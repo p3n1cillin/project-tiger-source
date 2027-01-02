@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { JOIN_CODE, LANGUAGES, type ClanUpdate, type ClientAction, type HomeTarget, type InfoState, type PlayMode, type TestSession } from "@/bridge/messages";
+import { LANGUAGES, type ClanUpdate, type ClientAction, type HomeTarget, type InfoState, type PlayMode, type TestSession } from "@/bridge/messages";
 import { ClanPanel } from "./ClanPanel";
 import { FriendsPanel, type FriendsView } from "./FriendsPanel";
 
@@ -52,8 +52,6 @@ export function languageChoices(info: InfoState): { id: number; name: string }[]
 export function HomeScreen({ info, friends, clan = null, releaseLabel, testerMode = true, onAction, onEvents }: HomeScreenProps) {
   const [session, setSession] = useState<TestSession>("orbit");
   const [activity, setActivity] = useState("");
-  const [code, setCode] = useState("");
-  const codeOk = JOIN_CODE.test(code.trim());
   const play = (mode: PlayMode) => {
     const n = Number.parseInt(activity, 10);
     onAction({
@@ -90,24 +88,6 @@ export function HomeScreen({ info, friends, clan = null, releaseLabel, testerMod
         <section aria-label="Ways to play" className="flex flex-col gap-4">
           <Choice title="Our servers" playLabel={playLabel} text="Play online on the hosted servers, together with other Guardians." onPlay={() => play("ours")} />
           <Choice title="Our servers, hosted on this PC" playLabel={playLabel} text="The same game, run entirely on this PC." onPlay={() => play("this-pc")} />
-          <div className="rounded-lg border border-border bg-card p-5">
-            <h2 className="text-lg font-semibold">With friends, without our servers <span className="text-sm font-normal text-muted">(new, being tested)</span></h2>
-            <p className="mb-4 mt-1 text-sm text-muted">
-              One of you hosts: the servers run on that PC, and the others join with a code. Everybody has a Guardian there of their own, kept on the
-              host&apos;s PC. You see each other&apos;s internet address, so only do it with people you know.
-            </p>
-            <div className="flex flex-wrap items-center gap-3">
-              <Button aria-label="Host for friends" onClick={() => onAction({ type: "home/play", payload: { mode: "friends-host" } })}>Host</Button>
-              <input
-                aria-label="Join code"
-                placeholder="Join code from your friend"
-                value={code}
-                onChange={(e) => setCode(e.target.value.slice(0, 200))}
-                className={`${selectClass} min-w-48 flex-1`}
-              />
-              <Button variant="outline" disabled={!codeOk} onClick={() => onAction({ type: "home/play", payload: { mode: "friends-join", code: code.trim() } })}>Join</Button>
-            </div>
-          </div>
           <Choice
             title="Test server"
             playLabel={playLabel}

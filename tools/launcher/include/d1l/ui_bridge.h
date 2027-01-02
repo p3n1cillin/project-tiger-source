@@ -45,7 +45,7 @@ enum class ActionType { Invalid, UiReady, UpdateRetry, WindowClose, OpenExternal
 
 struct BridgeAction {
     ActionType type = ActionType::Invalid;
-    std::string target;  // OpenExternal: "discord" | "logs-folder" | "data-folder"; Play: "ours" | "this-pc" | "test" | "friends-host" | "friends-join" (key: the join code);
+    std::string target;  // OpenExternal: "discord" | "logs-folder" | "data-folder"; Play: "ours" | "this-pc" | "test";
                          // HomeOpen: "settings" | "setup" | "report-send" | "report-save" | "activities" | "known-issues";
                          // TestTool: "teleport" (D1_TELEPORT) | "items" (open the item manager); Friends: "refresh" | "request" | "accept" | "decline" | "remove";
                          // Clan: "refresh" | "create" | "join" | "leave" | "invite" | "kick" | "open" | "close"
