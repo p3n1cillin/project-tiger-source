@@ -59,7 +59,7 @@ See [current results and contribution priorities](docs/STATUS.md), [the roadmap]
 and [the full-game coverage register](docs/COVERAGE.md), which gives every activity a state. Where it
 stands now, on build 56578 (the figures are filled in from the register every day):
 
-- **Story:** <!-- count:story -->42 of 50<!-- /count --> missions and <!-- count:quest -->20 of 26<!-- /count --> quests work in game, most of them finished by testers.
+- **Story:** <!-- count:story -->43 of 50<!-- /count --> missions and <!-- count:quest -->20 of 26<!-- /count --> quests work in game, most of them finished by testers.
 - **Strikes, raids and Prison of Elders:** <!-- count:strike -->11 of 22<!-- /count --> strikes, <!-- count:raid -->2 of 4<!-- /count --> raids and <!-- count:arena -->2 of 9<!-- /count --> arena activities work in game.
 - **Guardians:** all three classes can be created and are saved, with levels, Light, reputation, bounties, quests,
   vendors and loot.
