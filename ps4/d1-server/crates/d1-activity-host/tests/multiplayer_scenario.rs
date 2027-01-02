@@ -196,5 +196,5 @@ fn the_snapshot_names_members_by_account_and_each_missions_destination() {
     let snap = r.snapshot_json();
     let tower = snap["instances"].as_array().unwrap().iter().find(|i| i["social"] == "Tower").unwrap();
     assert_eq!(tower["accounts"], serde_json::json!([format!("{:#018x}", account(2))]));
-    assert_eq!(snap["missions"], serde_json::json!([{"account": format!("{:#018x}", account(1)), "destination": "Moon"}]));
+    assert_eq!(snap["missions"], serde_json::json!([{"account": format!("{:#018x}", account(1)), "destination": "Moon", "host": format!("{MISSION_HOST:#018x}"), "world": "act_moon_m1_cave_a"}]));
 }
