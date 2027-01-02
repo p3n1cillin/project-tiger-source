@@ -374,7 +374,8 @@ clearing it or giving its only key to another shortcut brings F10 back. Join and
     `linux.env`. d1native takes the port from `D1_ITEMS_URL` (set by the script when the relay was
     listening at the start) or the run folder's `relay-items.txt` (a late start or a reconnect),
     and says when the server isn't offering items or the port is taken.
-  - This PC: the launcher's Items button starts it on `D1_ITEM_MANAGER_PORT` or 8777.
+  - This PC: the launcher starts it with the game and says where in `D1_ITEMS_URL`; without the launcher it is looked for on
+    `D1_ITEM_MANAGER_PORT` or 8777.
 - **Exit game** (click twice) and **Close**.
 
 A connected controller and the keyboard and mouse work together: each stick and trigger takes

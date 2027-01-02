@@ -678,7 +678,7 @@ class Host(unittest.TestCase):
                     self.assertEqual({k: p[k] for k in B.GAME_KEYS}, want)
                     self.assertEqual((p["saved"], p["error"]), (True, ""))
             first = json.loads(w.ui_send.call_args_list[0].args[0])["payload"]
-            self.assertEqual((first["discord"], first["native"], first["towerNpcs"], first["startItems"]), (False, False, True, False))      # an older D1_DISCORD=0 is off
+            self.assertEqual((first["discord"], first["native"], first["towerNpcs"], first["startItems"]), (False, False, True, True))      # an older D1_DISCORD=0 is off
             self.assertEqual(conf.read_text(encoding="utf-8").splitlines()[:2], ["D1_LAUNCHER_LANGUAGE=4", "D1_FPS=120"])
             w.refresh_all.assert_called()                   # without the emulator needs the Network step
 
@@ -690,19 +690,28 @@ class Host(unittest.TestCase):
             self.assertEqual(what in gone, name not in mac, what)
         self.assertEqual(json.loads(B.game_message({}, True, True))["payload"]["unsupported"], ["noIdleKick", "ascendToLight"])
 
-    def test_the_item_manager_starts_by_itself_only_with_a_test_server_play_on_this_pc(self):
-        for mode, setting, running, want in (("test-this-pc", "1", False, True), ("test-this-pc", "", False, False), ("test-this-pc", "1", True, False),
-                                             ("test", "1", False, False), ("ours", "1", False, False), ("this-pc", "1", False, False)):
-            w = self.fake()
-            w.session.count.return_value = 0
-            w.items_running.return_value = running
-            order = []
-            w.set_ui_mode.side_effect = lambda m: order.append("mode")          # sets D1_STORE_SUFFIX: the item manager must open the test Guardian
-            w.start_items.side_effect = lambda quiet: order.append("items")
-            w.on_play.side_effect = lambda **kw: order.append("play")
-            with patch.object(L, "read_env", return_value={"D1_LAUNCHER_START_ITEMS": setting}), patch.object(L, "read_test_relay", return_value=""):
-                L.Launcher.ui_home_play(w, {"type": "home/play", "mode": mode, "session": "orbit"})
-            self.assertEqual(order, ["mode", "items", "play"] if want else ["mode", "play"], (mode, setting, running))
+    def test_the_item_manager_comes_with_a_play_on_this_pc_without_any_setting(self):
+        for label, setting, running, want in (("Play: local servers, orbit", None, False, True), ("Play: local servers, orbit", "", False, True),
+                                              ("Play: local servers, orbit", "0", False, False), ("Play: local servers, orbit", None, True, False),
+                                              ("Play: project's servers, orbit", None, False, False), ("Play: with friends, hosting", None, False, False)):
+            w = self.fake(queue=[(label, ["x"])], items_url="http://127.0.0.1:8777/", drive_anyway="", player_name="", items_proc=None)
+            state = {"up": running}
+            w.items_running.side_effect = lambda: state["up"]
+            w.start_items.side_effect = lambda quiet: state.update(up=quiet)
+            w.auto_items.side_effect = lambda: L.Launcher.auto_items(w)
+            w.screen.return_value = None
+            env = {} if setting is None else {"D1_LAUNCHER_START_ITEMS": setting}
+            with patch.object(L, "QProcess"), patch.object(L, "QProcessEnvironment") as qenv, patch.object(L, "read_env", return_value=env), \
+                    patch.object(L, "client_knobs_for_start", return_value={}):
+                L.Launcher.next_step(w)
+                told = {c.args[0]: c.args[1] for c in qenv.systemEnvironment.return_value.insert.call_args_list}
+            self.assertEqual(w.start_items.called, want, (label, setting, running))
+            self.assertEqual(told.get("D1_ITEMS_URL"), "http://127.0.0.1:8777" if want or running else None, (label, setting, running))
+        for quiet in (True, False):             # it ends with the game; one the player opened stays
+            w = self.fake(current_label="Play: local servers, orbit", queue=[], on_done=None, stopping=True, items_quiet=quiet)
+            w.items_running.return_value = True
+            L.Launcher.on_finished(w, 0, None)
+            self.assertEqual(w.stop_items.called, quiet)
 
     CONTROLS = {"pcLayout": True, "kbmPrompts": True, "invertY": True, "lookSens": "1.5", "adsSens": "0.6"}
 

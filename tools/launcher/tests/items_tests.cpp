@@ -86,11 +86,11 @@ int main() {
     EXPECT(std::strcmp(kRelayItemsFile, "relay-items.txt") == 0);
 
     // Start with the launcher: needs the setting and a working Items button (so never on our servers, never without Python or script).
-    EXPECT(startItemsWithLauncher(true, itemsButton(false, true, true)));
-    EXPECT(!startItemsWithLauncher(false, itemsButton(false, true, true)));
-    EXPECT(!startItemsWithLauncher(true, itemsButton(true, true, true)));
-    EXPECT(!startItemsWithLauncher(true, itemsButton(false, false, true)));
-    EXPECT(!startItemsWithLauncher(true, itemsButton(false, true, false)));
+    EXPECT(startItemsWithGame(true, itemsButton(false, true, true)));
+    EXPECT(!startItemsWithGame(false, itemsButton(false, true, true)));
+    EXPECT(!startItemsWithGame(true, itemsButton(true, true, true)));
+    EXPECT(!startItemsWithGame(true, itemsButton(false, false, true)));
+    EXPECT(!startItemsWithGame(true, itemsButton(false, true, false)));
 
     if (failures) return 1;
     std::puts("items_tests: ok");

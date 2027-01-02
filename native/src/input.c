@@ -223,7 +223,7 @@ static int load_sdl(void) {
     pSDL_SetGamepadLED = dlsym(sdl, "SDL_SetGamepadLED");
     {
         const char* iu = getenv("D1_ITEMS_URL");
-        if (local_url_port(iu)) d1_log("[ui] item manager: Our servers' relay on 127.0.0.1:%d (F10 > Tester)", local_url_port(iu));
+        if (local_url_port(iu)) d1_log("[ui] item manager: on 127.0.0.1:%d (F10 > Tester)", local_url_port(iu));
     }
     if (!pSDL_RenderDebugText) d1_log("[input] this SDL3 has no SDL_RenderDebugText (needs 3.2+): the info screen will have no text");
     return 1;
@@ -1042,8 +1042,8 @@ static int open_in_browser(const char* url) {
 
 // F10 > Tester > Open item manager. Our servers: the server runs this session's item manager and
 // the relay client carries it to 127.0.0.1:<D1_LAUNCHER_ITEMS_PORT> (D1_ITEMS_URL when it was
-// listening at the start; relay-items.txt after a late start or a reconnect). This PC: the
-// launcher's own item manager on D1_ITEM_MANAGER_PORT or 8777.
+// listening at the start; relay-items.txt after a late start or a reconnect). This PC: the one
+// the launcher started with the game (D1_ITEMS_URL too), or one on D1_ITEM_MANAGER_PORT or 8777.
 static void items_open(void) {
     char url[64], rel[32] = "";
     int port = local_url_port(getenv("D1_ITEMS_URL"));
@@ -1067,10 +1067,15 @@ static void items_open(void) {
         port = pe ? atoi(pe) : 0;
         if (port < 1024 || port > 65535) port = 8777;
     }
+    const char* servers = getenv("D1_LAUNCHER_SERVERS");
+    int here = servers && (!strcmp(servers, "this-pc") || !strcmp(servers, "test-this-pc"));
     if (!port_answers(port)) {
-        if (hosted) d1_ui_items_status("The relay isn't answering on the item manager's port: is the session still connected?");
+        // (This PC: its page is up within a second of Play and says itself what it is still loading)
+        if (here && hosted) d1_ui_items_status("The item manager started with the game, but isn't answering. Try again in a moment. If it stays like this it has stopped: close the game and press Play again.");
+        else if (here) d1_ui_items_status("The item manager did not start with the game. Look in the launcher's Settings > Game whether it is switched on. If it is, its files or its Python are missing or blocked: install the release again.");
+        else if (hosted) d1_ui_items_status("The relay isn't answering on the item manager's port: is the session still connected?");
         else d1_ui_items_status("No item manager found. Our servers: add D1_LAUNCHER_ITEMS_PORT=8778 to linux.env (or start from the launcher) and restart. This PC: start it with the launcher's Items button.");
-        d1_log("[ui] item manager: nothing answers on 127.0.0.1:%d (%s)", port, hosted ? "the relay's port" : "no relay port; This PC default");
+        d1_log("[ui] item manager: nothing answers on 127.0.0.1:%d (%s)", port, here ? "This PC" : hosted ? "the relay's port" : "no relay port; This PC default");
         return;
     }
     snprintf(url, sizeof url, "http://127.0.0.1:%d/", port);

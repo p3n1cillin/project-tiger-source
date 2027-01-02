@@ -156,7 +156,7 @@ struct LauncherSettings {
     bool native = false;              // D1_LAUNCHER_NATIVE=1: Play runs d1native (bin/native) instead of the emulator, on the hosted servers (experimental; off by default)
     bool noIdleKick = false;          // D1_LAUNCHER_NO_IDLE_KICK=1: This PC servers never send an idle player back to orbit (off by default)
     bool ascendToLight = false;       // D1_LAUNCHER_ASCEND_TO_LIGHT=1: on This PC servers "Ascend" takes Year 1 gear to the Guardian's Light (off by default)
-    bool startItems = false;          // D1_LAUNCHER_START_ITEMS=1: the item manager starts with the launcher (This PC only; off by default)
+    bool startItems = true;           // D1_LAUNCHER_START_ITEMS: the item manager starts with a Play on This PC; "0" is off
     bool autoReports = true;          // D1_LAUNCHER_AUTO_REPORTS: automatic crash and run reports while the tester terms are accepted ("0" = off; on by default)
     bool discord = true;              // D1_LAUNCHER_DISCORD: Discord rich presence ("0" = off; on by default). A legacy D1_DISCORD=0 also reads as off
     bool direct = true;               // D1_LAUNCHER_DIRECT: straight connections between players' PCs ("0" = off; on by default)

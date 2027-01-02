@@ -92,7 +92,7 @@ export interface GameSettings {
   towerNpcs: boolean;   // the characters of all three Tower areas on This PC
   noIdleKick: boolean;  // the servers on This PC never send an idle player back to orbit
   ascendToLight: boolean;  // on This PC "Ascend" takes Year 1 gear to the Guardian's Light
-  startItems: boolean;  // the item manager starts with a Test server Play on This PC
+  startItems: boolean;  // the item manager starts with a Play on This PC
 }
 // What this install or system does not have: the page leaves those switches out (native without its files; noIdleKick and ascendToLight on Linux and macOS, whose start scripts do not read them).
 export const GAME_UNSUPPORTED = ["native", "towerNpcs", "noIdleKick", "ascendToLight"] as const;

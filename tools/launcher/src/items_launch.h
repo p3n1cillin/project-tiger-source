@@ -31,9 +31,13 @@ d1l::ItemsButton button(bool ourServers, bool testServer);
 // is shown in a message box. Safe to call again.
 void open();
 
-// "Start the item manager with the launcher": the same start as open(), but quiet (no message box, and the page is not opened
-// again when it is already up). Called once, after the launcher's window is ready, when d1l::startItemsWithLauncher says so.
+// A Play on This PC brings it along: the same start as open(), but quiet (no message box, and the page is not opened; F10 > Tester
+// opens it), when d1l::startItemsWithGame says so.
 bool autoStart();  // false: the bundled Python did not run
+// "http://127.0.0.1:<port>" of this launcher's own item manager while it runs (the game's D1_ITEMS_URL on This PC), else "".
+std::string localUrl();
+// Ends the one autoStart() started; one the player opened stays. Called when the session is over, so an update or Start over finds nothing running.
+void endWithGame();
 
 // Whether an item manager is up: this launcher's, or one that answers on its port.
 bool isUp();

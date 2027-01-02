@@ -281,8 +281,8 @@ where a new Guardian starts is up to the game and the servers), the "What works 
   starting gear (the responder's `D1_CREATE_IF_NEW`, set by `d1-linux.sh` for every This PC run; the old "Guardian on This PC" choice and
   `D1_CREATE_GUARDIAN` are gone). An account has up to three Guardians with one vault: **Start over on This PC** puts all of them
   aside (the folder the session's servers use, as `d1-linux.sh store-dir` (`d1-mac.sh store-dir`) says, with `.<time>` added; nothing is deleted) so creation is offered again, for another class. It refuses while a This PC session is running, whoever started it (`d1-linux.sh running`). **Tower characters** (on by default, `D1_LAUNCHER_TOWER_NPCS=0` turns it off) places the characters of all three Tower areas in a This PC Orbit session
-  (`tools/ps4_setup/d1-tower-npcs.py`; a failure costs only the extra characters), and **Start the item manager with the launcher** (`D1_LAUNCHER_START_ITEMS=1`, off by default)
-  starts the item manager with a Test server Play on This PC, as on Windows, without opening the page (in the older window without the web screen: when the launcher opens). Advanced: the game and update folders and the developer options. There is no key-binding page on
+  (`tools/ps4_setup/d1-tower-npcs.py`; a failure costs only the extra characters), and **Start the item manager with the game** (on by default, `D1_LAUNCHER_START_ITEMS=0` turns it off)
+  starts the item manager with every Play on This PC and ends it with the game, as on Windows, without opening the page (F10 > Tester does). Advanced: the game and update folders and the developer options. There is no key-binding page on
   Linux yet.
 - **Setup** has the game folder, the tester key and the checks (tools, folders, servers, game files, network, emulator settings, ports, key), each
   with a Run button, and **Set up everything**.
@@ -296,7 +296,7 @@ where a new Guardian starts is up to the game and the servers), the "What works 
   On our servers the button works while a session runs and the server offers items: the launcher picks a free port on `127.0.0.1` and gives it to
   `d1-linux.sh hosted` as `D1_LAUNCHER_ITEMS_PORT`, which passes it to the relay client (`--items-port`) and writes the relay's answer to
   `relay-items.txt` in the run folder (the port, `none` or `cannot-bind`). The button opens `http://127.0.0.1:<port>` only when the answer is the chosen port;
-  otherwise it is greyed out and its tooltip says why. The settings panel's "Open item manager" gets `D1_ITEMS_URL` under the same condition, decided once at the start.
+  otherwise it is greyed out and its tooltip says why. The settings panel's "Open item manager" gets `D1_ITEMS_URL` under the same condition, decided once at the start; on This PC it gets the address of the one that came with the game.
 
 An AppImage is unpacked once and started through its own `AppRun`, which execs the emulator, so closing the game or pressing
 Ctrl-C ends the emulator itself. A Linux emulator is built against the glibc of the machine that built it: use the AppImage
@@ -339,7 +339,7 @@ The keys of the **Keys** page are kept in `~/.config/ProjectTiger/input/` (`d1-p
 The page's **Shortcuts** group moves the emulator's hotkeys the same way on Linux and macOS: the test teleport (F1 by default), the settings panel (F10), fullscreen (F11), the screenshot (F12),
 mouse as stick (F7) and reloading the key file (F8). Only a changed one is written, and an emulator build that does not read a name ignores it.
 
-Test-only features (the session picker, Missions && strikes, F10 teleport, the item manager) work only after a Test server Play (`test` or `test-this-pc`, the latter being This PC's servers with its own Guardian in the store folder plus `-test`); Our servers and This PC refuse them. Setup, Settings, Diagnostics and the
+Test-only features (the session picker, Missions && strikes, F10 teleport) work only after a Test server Play (`test` or `test-this-pc`, the latter being This PC's servers with its own Guardian in the store folder plus `-test`); Our servers and This PC refuse them. Setup, Settings, Diagnostics and the
 report screens stay Qt pages: reach them from the **Launcher** menu. Offline checks: `tests/test_launcher_web_ui.py`. The macOS launcher is this same file
 (`macos/d1-launcher.py` in the macOS zip), driving `d1-mac.sh`.
 

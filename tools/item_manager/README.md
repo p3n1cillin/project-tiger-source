@@ -7,7 +7,7 @@ the private server. It runs on this PC only (it answers `127.0.0.1` / `localhost
 and live responder detection uses `tasklist` on Windows and `/proc` on Linux; elsewhere it assumes the servers are stopped), uses only the Python standard
 library, and reads the game's own item data through `d1-oracle`.
 
-In a tester release nothing needs installing: the home screen's **Items (This PC)** button starts it with the
+In a tester release nothing needs installing: it starts with every Play on This PC (F10 > Tester opens it), and the home screen's **Items (This PC)** button starts it with the
 release's own Python (`bin/python`: the official python.org embeddable package, which has the standard library this
 tool needs), hidden, opens the page, and ends it when the launcher exits. The button is greyed out on Our servers,
 where the Guardian is stored on the VPS and editing it from here is not supported. On Linux the launcher's **Items (This PC)** button starts it with the launcher's own `python3` (see `linux/README.md`). In a checkout:
@@ -44,8 +44,7 @@ them those three buttons get "unknown command" from the responder; everything el
 - **Item list.** Every item in the game's content table (about 7,000), from
   `ps4/fixtures/56578/items/item-content-index.tsv`, enriched with public item names, descriptions,
   stats and icons from DIM's public Destiny 1 manifest archive (`d1-manifest-base.json.gz` and
-  `d1-manifest-strings-en.json.gz`). On the first start the tool downloads those two files once, with a
-  message, into `D1_DIM_MANIFEST_DIR` (default `<data>/manifest`): `manifest_fetch.py` takes them from a
+  `d1-manifest-strings-en.json.gz`). On the first start the tool downloads those two files once, while the page is already up, into `D1_DIM_MANIFEST_DIR` (default `<data>/manifest`): `manifest_fetch.py` takes them from a
   pinned commit of the Destiny Item Manager repository (MIT) and keeps only files whose SHA-256 matches the
   pin. They are Bungie's data and never part of the repository or a release (see `THIRD_PARTY.md`). Without
   internet the page still runs and lists items by content index, type and slot with letters for icons, and

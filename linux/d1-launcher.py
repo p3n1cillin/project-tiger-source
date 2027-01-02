@@ -3229,6 +3229,7 @@ class Launcher(QMainWindow):
         self.player_name = ""      # this Play's Guardian name on the project's servers ("" = D1Guardian)
         self.items_proc = None     # the item manager (tools/item_manager), started by the Items button
         self.items_url = ""
+        self.items_quiet = False
         self.sandbox_procs = []    # the mission sandbox (tools/open-sandbox)
         self.hosted_items_port = 0     # Our servers: the local port chosen for this session's item manager (the relay client's --items-port)
         self.hosted_run = ""           # and the run folder whose relay-items.txt answers it
@@ -3359,8 +3360,6 @@ class Launcher(QMainWindow):
         self.stage_timer.setSingleShot(True)
         self.stage_timer.timeout.connect(self.stage_in_background)
         self.start_background_work()
-        if self.web is None and read_env().get("D1_LAUNCHER_START_ITEMS") == "1" and self.rb_local.isChecked():     # (with the web UI: ui_home_play)
-            QTimer.singleShot(1500, lambda: self.start_items(quiet=True) if not self.items_running() else None)
 
     # ---------------------------------------------------------------- basics
     @staticmethod
@@ -3767,9 +3766,6 @@ class Launcher(QMainWindow):
         for i in range(self.session.count()):
             if self.session.itemData(i) == session:
                 self.session.setCurrentIndex(i)
-        # "Start the item manager by itself", as on Windows: with a Test server Play on This PC, so it opens that server's own Guardian (D1_STORE_SUFFIX)
-        if mode == "test-this-pc" and read_env().get("D1_LAUNCHER_START_ITEMS") == "1" and not self.items_running():
-            self.start_items(quiet=True)
         if session == "test-together":                # a button of the Test server's card, never an entry of the session list
             self.on_play(shared=session)
         else:
@@ -4247,8 +4243,7 @@ class Launcher(QMainWindow):
             self.f["D1_LAUNCHER_DIRECT"] = Switch()
             cl.addWidget(toggle_row("Connect straight to other players", "Your game talks to the PCs of the players you play with, not only through Our servers: less delay. Your PC and theirs then see each other's internet address. On by default.", self.f["D1_LAUNCHER_DIRECT"]))
             self.f["D1_LAUNCHER_START_ITEMS"] = Switch()
-            cl.addWidget(toggle_row("Start the item manager with the launcher", "With a Test server Play on This PC, starts the item manager too "
-                                    "(in this older window without the web screen: when the launcher starts). It ends when the launcher closes. Off by default.", self.f["D1_LAUNCHER_START_ITEMS"]))
+            cl.addWidget(toggle_row("Start the item manager with the game", "On This PC the item manager is there while you play: F10 > Tester opens it. On by default.", self.f["D1_LAUNCHER_START_ITEMS"]))
             if native_folder(read_env()) is not None:
                 self.f["D1_LAUNCHER_NATIVE"] = Switch()
                 cl.addWidget(toggle_row("Run without the emulator (experimental)", "Plays with d1native. The Linux release brings it ready-built; a source "
@@ -4620,7 +4615,7 @@ class Launcher(QMainWindow):
             elif isinstance(w, QComboBox):
                 w.setCurrentText(val)
             elif isinstance(w, QCheckBox):
-                w.setChecked(val != "0" if k in ("D1_PC_LAYOUT", "D1_LAUNCHER_TOWER_NPCS", "D1_LAUNCHER_DIRECT") else val == "1")
+                w.setChecked(val != "0" if k in ("D1_PC_LAYOUT", "D1_LAUNCHER_TOWER_NPCS", "D1_LAUNCHER_DIRECT", "D1_LAUNCHER_START_ITEMS") else val == "1")
         self.size_choice.set_value(f"{env.get('D1_LAUNCHER_WIDTH') or '1920'}x{env.get('D1_LAUNCHER_HEIGHT') or '1080'}")
         self.guard_changed()
         if not REL and (not self.f["D1_SRC"].text() or not self.f["D1_EMU"].text()):
@@ -4689,7 +4684,7 @@ class Launcher(QMainWindow):
             elif isinstance(w, QComboBox):
                 upd[k] = w.currentText().strip()
             elif isinstance(w, QCheckBox):
-                if k in ("D1_PC_LAYOUT", "D1_LAUNCHER_TOWER_NPCS", "D1_LAUNCHER_DIRECT"):
+                if k in ("D1_PC_LAYOUT", "D1_LAUNCHER_TOWER_NPCS", "D1_LAUNCHER_DIRECT", "D1_LAUNCHER_START_ITEMS"):
                     upd[k] = "" if w.isChecked() else "0"
                 else:
                     upd[k] = "1" if w.isChecked() else ""
@@ -4930,6 +4925,11 @@ class Launcher(QMainWindow):
         env.remove("D1_LINK_CODE")
         if label == "Play: with friends, joining":
             env.insert("D1_LINK_CODE", self.link_code)
+        env.remove("D1_ITEMS_URL")
+        if label.startswith("Play: local servers"):
+            self.auto_items()
+            if self.items_running():
+                env.insert("D1_ITEMS_URL", self.items_url.rstrip("/"))      # F10 > Tester > Open item manager
         env.remove("D1_LAUNCHER_ITEMS_PORT")
         if label.startswith("Play: project's servers"):
             self.hosted_run = ""                  # relay-items.txt of this start's run folder, once it says which one
@@ -5002,6 +5002,8 @@ class Launcher(QMainWindow):
         self.say(f"--- finished (exit {code})")
         label = self.current_label
         self.proc = None
+        if self.items_running() and self.items_quiet:      # it came with the game, and an update or Start over waits for it to end
+            self.stop_items()
         if self.stopping:
             self.queue = []
             self.set_banner("Stopped.", "info")
@@ -5105,13 +5107,20 @@ class Launcher(QMainWindow):
             return
         self.start_items(quiet=False)
 
+    def auto_items(self):
+        """The item manager starts with a Play on This PC, unless Settings say no ("0"; an empty value is an older version's default)."""
+        if read_env().get("D1_LAUNCHER_START_ITEMS") != "0" and not self.items_running():
+            self.start_items(quiet=True)
+
     def start_items(self, quiet):
-        """Start the This PC item manager. quiet: no message boxes, and the page is not opened (the launcher's "Start the item manager with the launcher")."""
+        """Start the This PC item manager. quiet: no message boxes, and the page is not opened (it came with the game)."""
         env = read_env()
         tool = Path(env.get("D1_SRC", "")) / "tools" / "item_manager" / "item_manager.py"
         if self.script is None or not tool.is_file():
             if not quiet:
                 QMessageBox.information(self, "Items", "This release has no item manager (tools/item_manager).")
+            else:
+                self.say("items: not started by itself (this release has no tools/item_manager)")
             return
         try:
             r = subprocess.run(self.script_cmd("items-env"), capture_output=True, text=True, timeout=30)
@@ -5130,6 +5139,11 @@ class Launcher(QMainWindow):
                 penv.insert(k, v)
         port = penv.value("D1_ITEM_MANAGER_PORT", "")
         port = int(port) if port.isdigit() and 1024 <= int(port) <= 65535 else ITEMS_PORT
+        try:                                   # taken by another program: any free one, the game is told which
+            socket.create_connection(("127.0.0.1", port), 0.3).close()
+            port = free_local_port() or port
+        except OSError:
+            pass
         penv.insert("D1_ITEM_MANAGER_PORT", str(port))
         self.items_url = f"http://127.0.0.1:{port}/"
         p = QProcess(self)
@@ -5148,6 +5162,8 @@ class Launcher(QMainWindow):
         self.items_timer.start(500)
 
     def items_output(self):
+        if self.items_proc is None:
+            return
         for line in bytes(self.items_proc.readAllStandardOutput()).decode("utf-8", "replace").splitlines():
             if line.strip():
                 self.say("items: " + scrub(line.strip()))
@@ -5166,8 +5182,8 @@ class Launcher(QMainWindow):
                 self.set_banner("The item manager is taking long. See the log for what it says.", "warn")
             return
         self.items_timer.stop()
-        if getattr(self, "items_quiet", False):
-            self.say("items: the item manager is up (started by itself, Settings)")
+        if self.items_quiet:
+            self.say("items: the item manager is up (started with the game)")
             return
         QDesktopServices.openUrl(QUrl(self.items_url))
         self.set_banner("Item manager opened in your browser. It ends when this launcher closes.", "ok")
@@ -5176,14 +5192,16 @@ class Launcher(QMainWindow):
         if self.items_timer.isActive():
             self.items_timer.stop()
             self.set_banner("The item manager stopped (exit %d). See the log." % code, "bad")
+        self.items_proc = None
         self.say(f"items: the item manager ended (exit {code})")
 
     def stop_items(self):
         self.items_timer.stop()
         if self.items_running():
-            self.items_proc.terminate()
-            if not self.items_proc.waitForFinished(3000):
-                self.items_proc.kill()
+            p = self.items_proc
+            p.terminate()
+            if not p.waitForFinished(3000):
+                p.kill()
 
     # ---------------------------------------------------------------- the Guardian name
     def update_guardian_label(self):

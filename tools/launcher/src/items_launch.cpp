@@ -24,6 +24,8 @@ struct Running {
     HANDLE process = nullptr;  // the item manager; ended by its process id
     HANDLE job = nullptr;      // kill-on-close: whatever the item manager started goes with it
     DWORD pid = 0;
+    std::wstring port;         // where it serves
+    bool quiet = false;        // it came with a Play on This PC, and ends with it
 } running;
 
 std::wstring pythonExe() {
@@ -34,7 +36,7 @@ std::wstring pythonExe() {
 
 std::wstring script() { return d1l::itemManagerScript(d1lw::ownExeDir()); }
 
-std::wstring port() { return d1l::itemManagerPort(d1lw::envVar(L"D1_ITEM_MANAGER_PORT")); }
+std::wstring port() { return !running.port.empty() ? running.port : d1l::itemManagerPort(d1lw::envVar(L"D1_ITEM_MANAGER_PORT")); }
 
 bool alive() {
     return running.process && WaitForSingleObject(running.process, 0) == WAIT_TIMEOUT;
@@ -195,24 +197,31 @@ void stop() {
 }
 
 static bool start(bool quiet) {  // true: running or answering afterwards
+    if (running.process && !alive()) forget();
     if (answering()) {  // already up (started earlier, or by hand): just show it
         if (!quiet) openPage();
-        return true;
+        if (!quiet || alive()) return true;
     }
     if (alive()) {
-        if (!quiet) problem(L"The item manager is still starting. The first start downloads the item names (about 3 MB), "
-                L"so give it a minute: the page opens by itself when it is ready.");
+        if (!quiet) problem(L"The item manager is still starting. Try again in a moment.");
         return true;
     }
-    forget();
+    std::wstring at = port();
+    if (answering()) {  // another program has the port: any free one, the game is told which
+        if (const int other = probePort()) at = std::to_wstring(other);
+    }
     const std::wstring py = pythonExe(), root = d1lw::ownExeDir();
-    std::wstring line = d1l::itemManagerCommandLine(py, script());
+    std::wstring line = d1l::itemManagerCommandLine(py, script()) + (quiet ? L" --no-browser" : L"");
     STARTUPINFOW si{};
     si.cb = sizeof si;
     PROCESS_INFORMATION pi{};
     // Suspended until it is in the job, so nothing it starts can slip out. No console: pythonw.exe has none.
-    if (!CreateProcessW(nullptr, line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW | CREATE_SUSPENDED, nullptr,
-                        root.empty() ? nullptr : root.c_str(), &si, &pi)) {
+    const std::wstring before = d1lw::envVar(L"D1_ITEM_MANAGER_PORT");
+    SetEnvironmentVariableW(L"D1_ITEM_MANAGER_PORT", at.c_str());
+    const BOOL created = CreateProcessW(nullptr, line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW | CREATE_SUSPENDED, nullptr,
+                        root.empty() ? nullptr : root.c_str(), &si, &pi);
+    SetEnvironmentVariableW(L"D1_ITEM_MANAGER_PORT", before.empty() ? nullptr : before.c_str());  // the game's own environment stays as it was
+    if (!created) {
         if (!quiet) problem(L"The item manager could not be started (the bundled Python did not run).");
         return false;
     }
@@ -229,6 +238,8 @@ static bool start(bool quiet) {  // true: running or answering afterwards
     running.process = pi.hProcess;
     running.job = job;
     running.pid = pi.dwProcessId;
+    running.port = at;
+    running.quiet = quiet;
     ResumeThread(pi.hThread);
     CloseHandle(pi.hThread);
     static const bool registered = (std::atexit(stop), true);  // the launcher closing ends it, once
@@ -255,5 +266,11 @@ void open() {
 bool isUp() { return alive() || answering(); }
 
 bool autoStart() { return start(true); }
+
+std::string localUrl() { return alive() ? d1l::hostedItemsUrl(static_cast<int>(std::wcstol(port().c_str(), nullptr, 10))) : std::string(); }
+
+void endWithGame() {
+    if (running.quiet) stop();
+}
 
 }  // namespace d1items

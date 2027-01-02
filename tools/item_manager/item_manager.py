@@ -851,6 +851,27 @@ def ensure_names(say=print):
     return True
 
 
+def load_behind():
+    """This PC, behind a page that is already up: the item list, then the names when they are not downloaded yet."""
+    global LOAD_ERROR
+    import manifest_fetch
+    try:
+        first = bool(manifest_fetch.missing(MANIFEST)) and not NO_FETCH()
+        NAMES_STATUS.update(busy=first, message="Downloading the item names (about 3 MB, once)..." if first else "")
+        reload_items()
+        LOADED.set()
+        if first or NO_FETCH():
+            ensure_names()
+        if first:
+            reload_items()
+    except Exception as e:
+        LOAD_ERROR = f"The item list could not be read ({type(e).__name__}: {e})."
+        print(f"D1 item manager: {LOAD_ERROR}")
+    finally:
+        NAMES_STATUS["busy"] = False
+        LOADED.set()
+
+
 def reload_items():
     """Read the item list again (after the names were downloaded)."""
     global ITEMS, _ITEMS_GZIP
@@ -1022,6 +1043,9 @@ def load_items():
 
 
 ITEMS = {}
+LOADED = threading.Event()  # cleared by main() until the item list is read: the page is up before that, and its requests wait here
+LOADED.set()
+LOAD_ERROR = ""
 _ITEMS_GZIP = None
 _ITEMS_LOCK = threading.Lock()
 
@@ -2483,6 +2507,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self._local():
             return self._send(403, {"error": "local only"})
+        if self.path.startswith("/api/"):
+            LOADED.wait()
         try:
             if self.path in ("/", "/index.html"):
                 with open(os.path.join(HERE, "index.html"), "rb") as f:
@@ -2508,6 +2534,8 @@ class Handler(BaseHTTPRequestHandler):
                     out = d1_platform.get(sys.modules[__name__], self.path)
                 return self._send(200, out)
             if self.path == "/api/items":
+                if LOAD_ERROR:
+                    raise Refused(LOAD_ERROR)
                 try:
                     return self._send_items()
                 except (ConnectionError, TimeoutError):
@@ -2572,6 +2600,7 @@ class Handler(BaseHTTPRequestHandler):
                 body = json.loads(raw)
             except ValueError:
                 return self._send(400, {"ok": False, "error": "bad request"})
+            LOADED.wait()
             with LOCK:
                 out = d1_platform.post(sys.modules[__name__], self.path, body) if d1_platform.handles(self.path) else self._route(body)
             if out is None:
@@ -2673,17 +2702,24 @@ def main():
         _harden_children()
     os.makedirs(W(WORK), exist_ok=True)
     # Names and descriptions are downloaded once, on the first start (--check only with --fetch).
-    if "--check" not in sys.argv or "--fetch" in sys.argv:
-        ensure_names()
-    loaded = reload_items()
-    if "--check" not in sys.argv:
+    behind = not HOSTED and "--check" not in sys.argv
+    if not behind:
+        if "--check" not in sys.argv or "--fetch" in sys.argv:
+            ensure_names()
+        loaded = reload_items()
+    if HOSTED and "--check" not in sys.argv:
         print(f"{loaded['items']} items, {loaded['named']} named")
     if "--check" in sys.argv:
         check_report()
         return
+    if behind:
+        LOADED.clear()
     server = ThreadingHTTPServer((bind, PORT), Handler)
+    if behind:
+        threading.Thread(target=load_behind, daemon=True).start()
 
     def warm():  # the first read of the Guardian decodes every item once
+        LOADED.wait()
         try:
             with LOCK:
                 guardian()
@@ -2692,6 +2728,7 @@ def main():
     threading.Thread(target=warm, daemon=True).start()
 
     def watch():  # a saved clan reaches the Guardian once the servers are stopped
+        LOADED.wait()
         while True:
             try:
                 with LOCK:

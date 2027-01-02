@@ -33,7 +33,7 @@ constexpr const char* kLauncherServersEnv = "D1_LAUNCHER_SERVERS";  // "ours", "
 constexpr const char* kMarkFileEnv = "D1_MARK_FILE";
 constexpr const char* kReportRequestEnv = "D1_REPORT_REQUEST";  // the F10 panel's "Report a problem" request (report-request.json)
 constexpr const char* kReportResultEnv = "D1_REPORT_RESULT";    // the launcher's answer to it (report-result.json)
-constexpr const char* kItemsUrlEnv = "D1_ITEMS_URL";  // hosted sessions: http://127.0.0.1:<port> of the relay client's items listener
+constexpr const char* kItemsUrlEnv = "D1_ITEMS_URL";  // http://127.0.0.1:<port> of the relay client's items listener (hosted) or of this PC's item manager
 constexpr int kNoticeTimeoutMs = 3000;
 constexpr int kNoticePollSeconds = 60;
 constexpr long long kNoticeStartMax = 99999999999LL;  // 11 digits: far beyond any real date, and the local-time arithmetic cannot overflow
@@ -79,7 +79,7 @@ std::string newestMarkFile(const std::vector<std::string>& names);
 
 // What the launcher adds to the session environment for the emulator, as name/value pairs in order. An empty value means "remove the variable
 // from the block" (never set it empty): D1_NOTICE_FILE is dropped when the feature is off or `noticeFile` is unknown, D1_MARK_FILE when `markFile`
-// is unknown; D1_REPORT_REQUEST and D1_REPORT_RESULT follow it, dropped the same way when `reportRequest` / `reportResult` is empty. D1_ITEMS_URL is always there: `itemsUrl` when given and `testServer` (the item manager is a Test server feature), else removed (a value of the shell is not passed on).
+// is unknown; D1_REPORT_REQUEST and D1_REPORT_RESULT follow it, dropped the same way when `reportRequest` / `reportResult` is empty. D1_ITEMS_URL is always there: `itemsUrl` when given and not on Our servers, else removed (a value of the shell is not passed on).
 // D1_LAUNCHER_SERVERS ("ours", "this-pc", or "test" / "test-this-pc" when `testServer`) is always there and last.
 std::vector<std::pair<std::string, std::string>> sessionEnvAdditions(bool hosted, bool noticeOff, std::string_view noticeFile, std::string_view markFile,
                                                                           std::string_view itemsUrl = {}, std::string_view reportRequest = {},

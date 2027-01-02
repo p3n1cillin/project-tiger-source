@@ -413,14 +413,14 @@ def game_message(env, discord, has_native, saved=False, error=""):
     gone = ([] if has_native else ["native"]) + ["noIdleKick", "ascendToLight"]
     return message("state/game", {"discord": bool(discord), "direct": env.get("D1_LAUNCHER_DIRECT") != "0", "native": env.get("D1_LAUNCHER_NATIVE") == "1", "towerNpcs": env.get("D1_LAUNCHER_TOWER_NPCS") != "0",
                                   "noIdleKick": env.get("D1_LAUNCHER_NO_IDLE_KICK") == "1",
-                                  "ascendToLight": env.get("D1_LAUNCHER_ASCEND_TO_LIGHT") == "1", "startItems": env.get("D1_LAUNCHER_START_ITEMS") == "1", "unsupported": gone, "saved": bool(saved), "error": sanitize(error)})
+                                  "ascendToLight": env.get("D1_LAUNCHER_ASCEND_TO_LIGHT") == "1", "startItems": env.get("D1_LAUNCHER_START_ITEMS") != "0", "unsupported": gone, "saved": bool(saved), "error": sanitize(error)})
 
 
 def game_to_env(p):
     """The settings file lines for a checked settings/save-game payload, less Discord's (discord_lines in d1-launcher.py); "" removes the line."""
     return {"D1_LAUNCHER_DIRECT": "" if p["direct"] else "0", "D1_LAUNCHER_NATIVE": "1" if p["native"] else "", "D1_LAUNCHER_TOWER_NPCS": "" if p["towerNpcs"] else "0",
             "D1_LAUNCHER_NO_IDLE_KICK": "1" if p["noIdleKick"] else "",
-            "D1_LAUNCHER_ASCEND_TO_LIGHT": "1" if p["ascendToLight"] else "", "D1_LAUNCHER_START_ITEMS": "1" if p["startItems"] else ""}
+            "D1_LAUNCHER_ASCEND_TO_LIGHT": "1" if p["ascendToLight"] else "", "D1_LAUNCHER_START_ITEMS": "" if p["startItems"] else "0"}
 
 
 # The key bindings: the launcher keeps them in <its folder>/input/ (KEY_FILES) and a start lends them to the emulator (lend_keys below). The

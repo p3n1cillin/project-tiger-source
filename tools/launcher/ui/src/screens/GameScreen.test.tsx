@@ -35,7 +35,7 @@ describe("GameScreen", () => {
     const onAction = vi.fn();
     render(<GameScreen state={{ ...saved, native: true, unsupported: ["native", "towerNpcs", "noIdleKick", "ascendToLight"] }} onAction={onAction} nav={nav} />);
     expect([NATIVE, TOWER, IDLE, YEAR_ONE].map((name) => screen.queryByLabelText(name))).toEqual([null, null, null, null]);
-    fireEvent.click(screen.getByLabelText("Start the item manager by itself (Test server only)"));
+    fireEvent.click(screen.getByLabelText("Start the item manager with the game (This PC)"));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onAction.mock.calls[0][0].payload).toEqual({ discord: true, direct: true, native: true, towerNpcs: true, noIdleKick: false, ascendToLight: false, startItems: true });
   });

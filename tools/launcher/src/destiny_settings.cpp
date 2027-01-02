@@ -394,8 +394,8 @@ float displayPage(ImDrawList* dl, ImVec2 min, ImVec2 max) {
                               {"##native", "Run without the emulator (experimental)",
                                "Plays with Project Tiger's own game runner instead of the emulator. It uses the 60 Hz game clock, as Frame rate above 30 does (the rate is set in the game's settings panel). Needs this release's native files; without them Play uses the emulator.",
                                &s.native},
-                              {"##startitems", "Start the item manager with the launcher (Test server only)",
-                               "On a Test server Play on This PC, the item manager starts and opens in your browser when you press Play.",
+                              {"##startitems", "Start the item manager with the game (This PC servers)",
+                               "The item manager is there while you play: F10 > Tester opens it in your browser.",
                                &s.startItems},
                               {"##teleport", teleportLabel.c_str(),
                                "Adds a Teleport forward button to the in-game settings panel (F10 unless you changed it), for getting past stuck doors and checking load zones. It works on the Test server only; Our servers and This PC ignore it.", &s.teleport}};

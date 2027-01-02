@@ -6,7 +6,10 @@ from pathlib import Path
 import struct
 import sys
 import tempfile
+import threading
+import time
 import unittest
+import urllib.request
 from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parents[1]
@@ -20,6 +23,68 @@ def load_tool(name: str):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+class StartTests(unittest.TestCase):
+    """The page is up before the item list is read and before the names are downloaded."""
+
+    def test_the_page_answers_first_and_says_what_it_waits_for(self):
+        m = load_tool("item_manager")
+        listed, named, up = threading.Event(), threading.Event(), threading.Event()
+        servers = []
+
+        class Server(m.ThreadingHTTPServer):
+            def __init__(self, at, handler):
+                super().__init__(("127.0.0.1", 0), handler)
+                m.PORT = self.server_address[1]
+                servers.append(self)
+                up.set()
+
+        def items():
+            listed.wait(10)
+            return {1: {"content": 1, "name": "", "icon_file": "", "bucket": 2, "tier": 5}}
+
+        def get(path):
+            with urllib.request.urlopen(f"http://127.0.0.1:{m.PORT}{path}", timeout=10) as r:
+                return r.read()
+
+        import manifest_fetch
+        with tempfile.TemporaryDirectory() as tmp, patch.object(m, "ThreadingHTTPServer", Server), patch.object(m, "load_items", items), \
+                patch.object(m, "WORK", tmp), patch.object(m, "HOSTED", False), patch.object(m, "NO_FETCH", lambda: False), \
+                patch.object(m, "guardian", lambda: {}), patch.object(m, "watch_clan", lambda: None), \
+                patch.object(manifest_fetch, "missing", lambda folder: ["x"]), \
+                patch.object(m, "ensure_names", lambda say=print: named.wait(10)), patch.object(sys, "argv", ["item_manager.py", "--no-browser"]):
+            main = threading.Thread(target=m.main, daemon=True)
+            main.start()
+            try:
+                self.assertTrue(up.wait(5), "the page waits for the list")
+                self.assertIn(b"Starting", get("/"))
+                listed.set()
+                self.assertEqual(json.loads(get("/api/items"))[0]["content"], 1)
+                status = json.loads(get("/api/status"))
+                self.assertTrue(status["busy"])
+                self.assertIn("Downloading", status["message"])
+                named.set()
+                for _ in range(100):
+                    if not json.loads(get("/api/status"))["busy"]:
+                        break
+                    time.sleep(0.05)
+                self.assertFalse(json.loads(get("/api/status"))["busy"])
+            finally:
+                listed.set()
+                named.set()
+                for s in servers:
+                    s.shutdown()
+                    s.server_close()
+                main.join(5)
+
+    def test_a_list_that_cannot_be_read_is_said_on_the_page(self):
+        m = load_tool("item_manager")
+        with patch.object(m, "load_items", side_effect=OSError("gone")), patch.object(m, "NO_FETCH", lambda: True), patch("builtins.print"):
+            m.LOADED.clear()
+            m.load_behind()
+        self.assertTrue(m.LOADED.is_set())
+        self.assertIn("gone", m.LOAD_ERROR)
 
 
 class CompanionToolsTests(unittest.TestCase):

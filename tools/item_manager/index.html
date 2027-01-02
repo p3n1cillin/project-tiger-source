@@ -496,7 +496,7 @@
 
     <div id="gridwrap">
       <div id="countbar">
-        <div id="count"></div>
+        <div id="count">Starting: reading the game's items…</div>
         <div class="countactions">
           <button id="resetfilters" class="linkbtn">Reset filters</button>
           <button id="advancedToggle" class="linkbtn">Advanced search ▾</button>
@@ -1495,6 +1495,7 @@ document.addEventListener("keydown", e => {
 (async () => {
   try {
     items = await (await fetch("/api/items")).json();
+    if (items.error) { $("count").textContent = items.error; return; }
   } catch (e) {
     $("count").textContent = "Could not load the item list. Is the item manager running?";
     return;
@@ -1564,6 +1565,17 @@ document.addEventListener("keydown", e => {
       return;
     }
     if (st.names) return;
+    if (st.busy) {  // the first start: they are on their way
+      $("namesText").textContent = st.message + " Items show as numbers until then.";
+      $("namesFetch").style.display = "none";
+      $("namesBanner").hidden = false;
+      const again = setInterval(async () => {
+        try {
+          if (!(await (await fetch("/api/status")).json()).busy) { clearInterval(again); location.reload(); }
+        } catch (e) { /* asked again */ }
+      }, 2000);
+      return;
+    }
     $("namesText").textContent = (st.message || "The item names and descriptions are not downloaded yet.") +
       " Items show as numbers until they are.";
     $("namesBanner").hidden = false;

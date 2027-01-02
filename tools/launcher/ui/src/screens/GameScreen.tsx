@@ -69,8 +69,8 @@ export function GameScreen({ state, onAction, nav }: GameScreenProps) {
             />
           ) : null}
           <Toggle
-            title="Start the item manager by itself (Test server only)"
-            hint="On a Test server Play on This PC, the item manager starts when you press Play."
+            title="Start the item manager with the game (This PC)"
+            hint="It is there while you play: F10 > Tester opens it in your browser."
             checked={draft.startItems}
             onChange={(startItems) => change({ startItems })}
           />
