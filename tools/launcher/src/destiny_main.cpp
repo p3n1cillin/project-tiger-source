@@ -837,7 +837,7 @@ std::wstring sessionEnvironment(bool hosted, const std::string& relayUrl, const 
         current = d1l::withEnvEntry(current, d1l::kPlayerNameEnv, d1l::accountNameOk(playerName) ? widen(playerName) : std::wstring());
         current = d1l::withEnvEntry(current, d1l::kRelayUrlEnv, widen(relayUrl));
         // the relay client asks there again when the address is dead; never for an address set by hand
-        current = d1l::withEnvEntry(current, L"D1_LAUNCHER_RELAY_API", app.localPlay || app.testPlay ? L"" : widen(d1l::kRelayEndpoint));
+        current = d1l::withEnvEntry(current, L"D1_LAUNCHER_RELAY_API", app.localPlay ? std::wstring() : widen(d1l::kRelayEndpoint));
     }
     if (!g_nativeDir.empty()) {
         current = d1l::withEnvEntry(current, L"D1_SHADPS4", g_nativeDir);
