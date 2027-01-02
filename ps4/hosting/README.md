@@ -67,6 +67,7 @@ Each tester gets their own set on their own pair of loopback addresses `127.77.<
 | `d1-canary` | the headless check a staged release passes |
 | `d1-retention`, `systemd/`, `install-systemd` | the hosted server's units, retention timer and sudoers rule |
 | `d1-keys-pull`, `d1-recycle-idle` (+ `systemd/` timers) | hosted server only: the tester keys from the website into the relay's keys file every minute (a failed fetch keeps the last good file); sets still on an older release restart once empty (after 04:00Z: a 10-minute notice in #tester-chat first). Not installed by `install-systemd` and not used by `up`. |
+| `setup-machine`, `move`, `d1-world`, `d1-guardians-copy` (+ `systemd/` timers) | hosted server only: a second machine and which of the two is Our servers ("Two machines") |
 | `sessions/*.env`, `activities.allow` | the session templates and the activity allowlist |
 | `d1h-common.sh`, `hosting.env.example` | the settings (`D1H_*`) every script reads |
 | `Containerfile`, `compose.yaml` | the container route (not yet run) |
@@ -448,6 +449,47 @@ no `d1set@` unit is an error, never a quiet fall back to plain processes.
 6. The deploy job (`deploy/d1-autodeploy`) stays on the host and should call `d1-release` (with `D1H_RELEASE_STAGE=1`) and
    `d1-canary <staged release>`. The tester-key feed puller (`d1-keys-pull` and its timer) also stays host-side: `up` writes one
    fixed key instead.
+
+## Two machines
+
+One machine is Our servers, the other one is the standby with a copy of the Guardians. Why it can't be both:
+[docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md), "When something fails". Run the two commands as root on the machine that is open now
+(it is the one that can reach the other by ssh, and stays so after the move).
+
+```sh
+ps4/hosting/setup-machine root@<machine> --name <its public name>   # again at any time; --check only looks
+ps4/hosting/move         # says what it would do
+ps4/hosting/move --go    # does it; the same again moves back
+```
+
+`setup-machine` needs an empty Debian machine with your ssh key for root, and the public name pointing at it. It makes the accounts and folders,
+opens ssh and port 443 only, turns on security updates and ssh by key alone, puts a front with its own certificate (Debian's `caddy`) before the
+relay, and copies the release, scripts, units, private files, settings and keys from here. Nobody can play there until the move. The
+release and scripts always follow this machine, so after a build here run it again; flags and settings already there are left alone. A new relay
+counts from its next restart.
+
+**The record** (`website/worker/world.mjs`) says which machine is Our servers, with a number that goes up at each change. `d1-world` looks
+at it every 30 s: the machine in charge renews it for 3 minutes, as long as its relay answers. The standby takes it only when it ran out, the
+other machine's address did not answer three times, and its own copy is recent (10 minutes before the record ran out at most). A machine that
+finds a higher number closes, moves its store to `/srv/d1-relay/store-aside/<time>` (kept 30 days) and becomes the standby. If the website doesn't
+answer, nothing changes. After a restart the relay starts only once `d1-world` says so, so never `systemctl start d1-relay` on the standby. To work on
+the relay without the two reacting: `touch /run/d1-world.hold`, and remove it after.
+
+Switched on by the Worker var `WORLD_RECORD` = `1` and the secret `RELAY_URLS`, `{"first":"wss://…","second":"wss://…"}` (the names are
+`--here-as` and `--as`). Without a record, or with the var at `0`, launchers get `RELAY_URL` as before.
+
+**The copies** are in `/srv/d1-copies/<time>/` on the standby, at most a minute old: the last three, one an hour for a day and one a day for two
+weeks, sharing what did not change. The key for it (`/etc/d1-relay/copy.key`) can only ask for, send and compare copies.
+To get one Guardian back, take its `account-<id>.json` from `files/together/` of a copy, with no set running.
+
+**A move** copies while people play, closes, copies the rest, compares both sides, changes the record and opens the other machine: about two
+minutes, in which nobody's PC takes over. Players press Play again, because a game that runs keeps the old address. If anything fails before the
+record changes, the old machine opens again. If the new one does not open, the record runs out after 3 minutes and the old one takes over.
+
+Not moved: whatever else runs beside the servers and is not in this folder (a dashboard, the status push, report intake). `d1-friends-sync`
+reads who is playing from the dashboard's database, so without one there, friends and the player count show nobody.
+
+Not yet seen: any of this on a real second machine. The tests (`tests/test_hosting_machines.py`) use folders as machines.
 
 ## Left out on purpose
 

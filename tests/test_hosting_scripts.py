@@ -24,9 +24,9 @@ import unittest
 REPO = Path(__file__).resolve().parents[1]
 HOSTING = REPO / 'ps4' / 'hosting'
 SHELL = ['d1-slot', 'd1-set-run', 'd1-release', 'd1-retention', 'd1-tower-areas', 'd1-canary', 'install-systemd',
-         'd1h-common.sh', 'up']
+         'd1h-common.sh', 'up', 'move', 'setup-machine']
 PYTHON = ['d1-render-env', 'd1-activity-env', 'd1-orbit-env', 'd1-pick-gate', 'd1-geared-profile', 'd1h_overlay.py',
-          'd1-store-unlock-sync', 'd1-together-players', 'd1-keys-pull', 'd1-recycle-idle', 'd1-guardians-sync']
+          'd1-store-unlock-sync', 'd1-together-players', 'd1-keys-pull', 'd1-recycle-idle', 'd1-guardians-sync', 'd1-guardians-copy', 'd1-world']
 
 
 def find_bash():
@@ -534,9 +534,9 @@ class Hygiene(unittest.TestCase):
                     found.append(f'{rel}: {m.group(0)!r}')
             for m in self.ADDRESS.finditer(text):
                 a = m.group(0)
-                if not (a.startswith(('127.', '10.77.0.')) or a == '0.0.0.0'):
+                if not (a.startswith(('127.', '10.77.0.', '192.0.2.')) or a == '0.0.0.0'):
                     found.append(f'{rel}: address {a}')
-            if re.search(r'https?://(?!127\.0\.0\.1|localhost|sh\.rustup\.rs|github\.com/Blam|api\.github\.com/repos/\$REPO/|d1reimagined\.com/api/internal/tester-keys)', text):
+            if re.search(r'https?://(?!127\.0\.0\.1|localhost|\$name|sh\.rustup\.rs|github\.com/Blam|api\.github\.com/repos/\$REPO/|d1reimagined\.com/api/internal/tester-keys)', text):
                 found.append(f'{rel}: a URL')
         self.assertEqual(found, [])
 

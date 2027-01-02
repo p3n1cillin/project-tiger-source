@@ -9,11 +9,12 @@
 //   429 {"error":"rate_limited"} with Retry-After (seconds)
 //   503 {"error":"paused"}       hosted play switched off, or the role can't be checked right now
 //   Any answer may carry "message" (plain text, at most 200 characters) for the launcher to show as it is.
-// The relay address is the Worker secret RELAY_URL: never in git, the site, logs or error text. The key itself is
+// The relay address is the Worker secret RELAY_URL, or with WORLD_RECORD that of the machine in charge (world.mjs): never in git, the site, logs or error text. The key itself is
 // never logged or stored; only its SHA-256 is compared. The role is checked live with Discord, cached 5 minutes; if
 // Discord can't be reached, a role confirmed in the last 24 hours is accepted.
 import {sha256} from './tester-keys.mjs';
 import {guildId} from './discord-automation.mjs';
+import {relayAddress,countStart} from './world.mjs';
 
 const MIN=60000,ROLE_FRESH=5*MIN,ROLE_GRACE=24*60*MIN,PER_KEY_HOUR=30,PER_IP_HOUR=120;
 const KEY_RE=/^d1t_[0-9A-HJKMNP-TV-Z]{32}$/;
@@ -84,9 +85,12 @@ export async function testerRelay(request,env,{now=Date.now(),load=fetch}={}){
  if(request.method!=='GET')return answer(405,{error:'method_not_allowed'},{Allow:'GET'});
  const {row,note,response}=await authorizeTester(request,env,{now,load});
  if(response)return response;
+ const relay=await relayAddress(env);
+ if(!relay){note('no_address');return answer(503,{error:'paused',message:'Hosted play is paused for now. Check the Project Tiger Discord for news.'});}
  note('ok');
+ await countStart(env,request,now).catch(()=>{});
  // Staff can match a report or a failed start to the tester by this time (/tester-info at:).
  await env.DB.prepare('INSERT INTO tester_key_uses(tester,at) VALUES(?,?)').bind(row.tester,new Date(now).toISOString()).run().catch(()=>{});
  // tester: the id only (never the Discord user); the launcher puts it in its bug reports.
- return answer(200,{relay_url:env.RELAY_URL,tester:row.tester});
+ return answer(200,{relay_url:relay,tester:row.tester});
 }
