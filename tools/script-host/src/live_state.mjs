@@ -10,6 +10,7 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { listRows, OBJECTIVE_STATES, rowKey } from "./sandbox_client.mjs";
+import { plainFailure } from "./scripts.mjs";
 
 const EVERY = 500; // ms
 // Windows refuses these while somebody has the file open: the next round does it.
@@ -68,6 +69,10 @@ export class LiveState {
     this.triggers = new Map();
     this.monitors = new Map();
     this.objectives = new Map();
+    this.mod = null; // the draft that is played in place of the mission's own scripts
+    this.draftStep = null; // the step of it that runs
+    this.answer = null; // what came of the last `sandbox` command: { at, text }
+    this.errors = []; // the script threads that broke off, with file and line
     this.since = new Map(); // "thread\nwait" -> unix seconds
     this.written = undefined; // the text last written, without t
     this.wrote = -Infinity;
@@ -107,7 +112,9 @@ export class LiveState {
           const key = rowKey(item.bundle, item.typeId, item.typeIndex);
           for (const map of [this.squads, this.objects, this.triggers, this.objectives]) map.delete(key);
         }
-      }
+      } else if (msg.type === "log" && msg.text?.startsWith("sandbox: ")) this.answer = { at: this.now(), text: msg.text.slice(9) };
+      else if (msg.type === "log" && msg.text?.includes("draft-step ")) this.draftStep = /draft-step (s\d+)/.exec(msg.text)?.[1] ?? null;
+      else if (msg.type === "log" && /^(lua )?thread .* failed: /.test(msg.text)) this.errors = [...this.errors, plainFailure(this.session.bs, this.session.scripts, msg.text)].slice(-10);
     });
   }
 
@@ -155,6 +162,10 @@ export class LiveState {
     return {
       activity: this.activity,
       world: this.world,
+      mod: this.mod,
+      draftStep: this.draftStep,
+      said: this.answer,
+      errors: this.errors,
       phase: { index: runtime.phaseIndex, name: this.session.activity.phases[runtime.phaseIndex]?.name ?? null },
       waits,
       squads: list(this.squads, (key, s) => this.named(key, { placed: s.placed, alive: s.alive, task: s.task })),

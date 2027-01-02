@@ -23,11 +23,12 @@ import { findBullshcript } from "../src/bullshcript.mjs";
 import { bossTest } from "./strike-gen/carry.mjs";
 import { listRows, SimClient, walkMap } from "../src/sandbox_client.mjs";
 import {
-  checkShape, compile, declarable, draftDir, encounterLines, exportMod, listDrafts, loadDraft, placeable, placements, readWorld, saveDraft, takeApart, threadsOf, usesOf, warnings,
+  checkShape, compile, declarable, draftDir, encounterLines, exportMod, listDrafts, loadDraft, placeable, placements, playedPhases, readWorld, saveDraft, takeApart, threadsOf, usesOf, warnings,
 } from "../src/sandbox_mission.mjs";
 import { NOT_CHECKED } from "../src/sandbox_check.mjs";
-import { newProblems, patch } from "../src/sandbox_edit.mjs";
-import { controlLine, readLive, STALE, whereLive, writeControl } from "../src/sandbox_live.mjs";
+import { draftFile, forProject, lookAt, newProblems, patch, readDraftFile } from "../src/sandbox_edit.mjs";
+import { controlLine, goTo, readLive, readMe, STALE, whereLive, writeControl } from "../src/sandbox_live.mjs";
+import { askStart, clearPlayed, played, putPlayed } from "../src/sandbox_play.mjs";
 import { Sidecar } from "../src/sidecar.mjs";
 import { bundlesPathFor, readBundlesFile } from "../src/session.mjs";
 
@@ -43,6 +44,7 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 const MAX_BODY = 4096;
 const MAX_DRAFT = 1 << 20;
 const MAX_ADVANCE = 600;
+const TAKE_OVER = 1000; // ms without another change before the running game gets it
 const PROFILE = join(REPO, "ps4/profiles/full-game.env");
 // The activity host's ROW_SETTINGS (row_encoders.rs): empty for an activity D1_AH_SCRIPTS_ROWS_ACTIVITIES does not name,
 // unless D1_AH_HARD_WIPE_EVERYWHERE is on.
@@ -116,6 +118,14 @@ export function listWorlds(maps) {
     });
 }
 
+// The activities that play in a world, and the one of them the launcher can start (its own list; undefined: none).
+export function activitiesOf(world) {
+  const pickable = new Set(table(join(REPO, "tools/launcher/activities.tsv")).map((l) => l.split("\t")[0]));
+  const bound = table(join(FIXTURES, "scripts/activities.txt")).map((l) => l.split(/\s+/)).filter(([, name, ...rest]) => (rest.find((c) => c.startsWith("world="))?.slice(6) ?? name) === world);
+  const start = bound.find(([index]) => pickable.has(index));
+  return { names: [...new Set([world, ...bound.map((b) => b[1])])], start: start && Number(start[0]) };
+}
+
 export function dataDir(env = process.env, platform = process.platform) {
   if (env.D1_SANDBOX_DATA) return resolve(env.D1_SANDBOX_DATA);
   const user = platform === "win32" ? (env.LOCALAPPDATA ?? join(homedir(), "AppData/Local"))
@@ -172,7 +182,7 @@ export async function openWorld({ world, index, phase, maps = mapsDir(), scripts
 
   const out = [];
   const env = { ...process.env, D1_SCRIPTS_DIR: scripts ?? join(SCRIPTS, world), D1_SCRIPTS_DIR_FOR: "" };
-  const sidecar = new Sidecar({ write: (m) => out.push(m), env, logLua: false });
+  const sidecar = new Sidecar({ write: (m) => out.push(m), env, logLua: false, limited: Boolean(scripts) });
   await sidecar.line(JSON.stringify({ type: "hello", activity, activity_hash: activityHash, seed }));
   const session = sidecar.session;
   if (!session) throw new Error(out.find((m) => m.type === "error")?.text ?? "the session did not start");
@@ -369,8 +379,39 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
     trial.close();
     const answer = mission(draft, info);
     for (const text of errors) answer.warnings.push({ text: `the scripts do not compile: ${text}` });
+    answer.broken = errors.length > 0;
     for (const name of unbound) answer.warnings.push({ text: `${name} binds to no row of this world` });
     return { ...answer, changed, reordered };
+  }
+
+  // ---- The draft in the real game (src/sandbox_play.mjs) ----
+
+  // The mission of `world` that runs on this PC and takes commands.
+  function gameOf(name) {
+    const run = running();
+    const id = run.state && run.control && readLive(run.state)?.instances.find((i) => i.world === name && i.age <= STALE)?.id;
+    return id ? { control: run.control, state: readLive(run.state, id)?.state } : undefined;
+  }
+  let takeOver; // a save's change goes to the game when no other follows at once
+
+  // Plays the draft from `phase` on, or from where the game is. False when its mission doesn't run.
+  function toGame(draft, phase) {
+    const game = gameOf(draft.world);
+    const index = Math.max(0, playedPhases(draft).indexOf(phase ?? game?.state?.phase.name));
+    putPlayed(data, draft, worldDir(draft.world), activitiesOf(draft.world).names, index);
+    if (game) writeControl(game.control, `sandbox reload ${index}`);
+    return Boolean(game);
+  }
+
+  async function playInGame({ draft: name, phase }) {
+    clearTimeout(takeOver);
+    const draft = loadDraft(data, String(name));
+    const { broken, warnings: notes } = await saveAndCheck(draft);
+    if (broken) throw new Error(`not played: ${notes.find((w) => w.text.startsWith("the scripts do not compile")).text}`);
+    if (toGame(draft, phase)) return { running: true };
+    const { start } = activitiesOf(draft.world);
+    if (setup && start !== undefined) askStart(data, start);
+    return { running: false, started: Boolean(setup && start !== undefined) };
   }
 
   // The command line's check, in processes of their own so the page stays answering: only what the draft brought.
@@ -444,7 +485,7 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
         if (pathname === "/api/live") {
           const run = running();
           if (!run.state) return reply(204, "");
-          return json(200, { ...readLive(run.state, searchParams.get("id")), stale: STALE, control: Boolean(run.control), token });
+          return json(200, { ...readLive(run.state, searchParams.get("id")), stale: STALE, control: Boolean(run.control), token, me: readMe(run.state) });
         }
         if (pathname === "/api/problems") {
           const name = searchParams.get("world");
@@ -452,6 +493,15 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
           // The list over all missions is made by `sandbox-cli.mjs check --all`.
           const path = join(data, "problems.json");
           return existsSync(path) ? reply(200, readFileSync(path)) : reply(204, "");
+        }
+        if (pathname === "/api/project") {
+          const draft = loadDraft(data, String(searchParams.get("draft")));
+          return json(200, forProject(draft, worldDir(draft.world)));
+        }
+        if (pathname === "/api/draftfile") {
+          const draft = loadDraft(data, String(searchParams.get("draft")));
+          res.setHeader("Content-Disposition", `attachment; filename="${draft.name}.tiger-mission.json"`);
+          return reply(200, draftFile(draft));
         }
         if (pathname === "/api/patch") {
           const draft = loadDraft(data, String(searchParams.get("draft")));
@@ -474,9 +524,9 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
           res.write(`data: ${JSON.stringify(state())}\n\n`);
           return undefined;
         }
-      } else if (req.method === "POST" && ["/api/open", "/api/do", "/api/draft", "/api/export", "/api/check", "/api/make", "/api/live/do"].includes(pathname)) {
+      } else if (req.method === "POST" && ["/api/open", "/api/do", "/api/draft", "/api/play", "/api/unplay", "/api/look", "/api/import", "/api/export", "/api/check", "/api/make", "/api/live/do"].includes(pathname)) {
         if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) return json(415, { error: "want application/json" });
-        const limit = pathname === "/api/draft" ? MAX_DRAFT : MAX_BODY;
+        const limit = ["/api/draft", "/api/look", "/api/import"].includes(pathname) ? MAX_DRAFT : MAX_BODY;
         const chunks = [];
         let size = 0;
         for await (const chunk of req) {
@@ -495,6 +545,11 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
           // the mission the page shows
           const live = readLive(run.state, typeof body.instance === "string" ? body.instance : undefined);
           if (!live || live.age > STALE) return json(409, { error: "no running mission is being read" });
+          if (body.do === "go") {
+            if (!readMe(run.state)) return json(409, { error: "the running game does not say where you are, so it can't move you" });
+            goTo(run.state, Array.isArray(body.p) && body.p.length === 2 ? [...body.p, readMe(run.state)[2]] : body.p);
+            return json(200, { ok: true, line: "go there" });
+          }
           const rows = client?.world === live.state.world ? listRows(client.session) : [];
           const said = [...live.state.squads ?? [], ...live.state.triggers ?? []];
           const line = controlLine(body, (key) => (rows.find((r) => r.key === key) ?? said.find((r) => r.key === key))?.name);
@@ -519,7 +574,30 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
             await saveAndCheck(draft);
             await openNow({ world: draft.world, draft: draft.name });
           } else await openNow({ world: String(body.world), index: integer(body.index), phase: integer(body.phase) });
-        } else if (pathname === "/api/draft") return json(200, await saveAndCheck(body.draft));
+        } else if (pathname === "/api/draft") {
+          const answer = await saveAndCheck(body.draft);
+          if (played(data) === body.draft.name && gameOf(body.draft.world)) {
+            clearTimeout(takeOver);
+            if (!answer.broken) takeOver = setTimeout(() => toGame(body.draft), TAKE_OVER).unref();
+            answer.game = answer.broken ? "the game goes on with the draft as it was" : "the game takes it over";
+          }
+          return json(200, answer);
+        } else if (pathname === "/api/look") return json(200, lookAt(readDraftFile(body, worldDir), worldDir));
+        else if (pathname === "/api/import") {
+          const draft = readDraftFile(body, worldDir);
+          const taken = new Set(listDrafts(data).map((d) => d.name));
+          const { name } = draft;
+          for (let n = 2; taken.has(draft.name); n++) draft.name = `${name.slice(0, 28)}-${n}`;
+          saveDraft(data, draft);
+          return json(200, { ok: true, name: draft.name });
+        } else if (pathname === "/api/play") return json(200, await playInGame(body));
+        else if (pathname === "/api/unplay") {
+          const game = gameOf(String(body.world));
+          clearTimeout(takeOver);
+          clearPlayed(data);
+          const index = game ? readWorld(worldDir(body.world), body.world).phases.findIndex((p) => p.phase === game.state?.phase.name) : -1;
+          if (game) writeControl(game.control, `sandbox reload ${Math.max(0, index)}`);
+        }
         else if (pathname === "/api/check") return json(200, await checkDraft(String(body.draft)));
         else if (pathname === "/api/export") {
           const draft = loadDraft(data, String(body.draft));
@@ -535,6 +613,7 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
   });
   server.on("close", () => {
     clearInterval(timer);
+    clearTimeout(takeOver);
     client?.close();
     for (const res of streams) res.end();
   });

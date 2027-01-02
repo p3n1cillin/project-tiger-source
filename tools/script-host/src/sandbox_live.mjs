@@ -4,7 +4,7 @@
 // The mission sandbox's live view (tools/sandbox.mjs --state DIR [--control FILE]): reads the state files the sidecar
 // writes (live_state.mjs) and turns the page's buttons into the activity host's `sandbox` control lines.
 
-import { appendFileSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { appendFileSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { WHERE } from "./live_state.mjs";
 import { MAX_COUNT } from "./sandbox.mjs";
@@ -22,6 +22,26 @@ export function whereLive(bundles) {
   } catch {
     return {};
   }
+}
+
+// Where the Guardian stands in the running game, which says so beside the state files (native/src/d1where.c); null when it
+// doesn't, or no longer does.
+export function readMe(dir, now = Date.now()) {
+  try {
+    const path = join(dir, "me.txt");
+    const p = readFileSync(path, "utf8").trim().split(" ").map(Number);
+    return now - statSync(path).mtimeMs < STALE && p.length === 3 && p.every(Number.isFinite) ? p : null;
+  } catch {
+    return null;
+  }
+}
+
+// Puts the Guardian there, in the world that is loaded.
+export function goTo(dir, p) {
+  if (!Array.isArray(p) || p.length !== 3 || !p.every((x) => Number.isFinite(x) && Math.abs(x) < 1e5)) throw new Error("go wants p: [x, y, z]");
+  const path = join(dir, "go.txt");
+  writeFileSync(`${path}.tmp`, `${p.map((x) => x.toFixed(2)).join(" ")}\n`);
+  renameSync(`${path}.tmp`, path);
 }
 
 // The state file asked for (`id`, its name; else the newest), with its age in ms and the missions running beside it;

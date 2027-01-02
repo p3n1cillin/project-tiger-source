@@ -47,20 +47,31 @@ export function scriptsDirFromEnv(env = process.env, activity = undefined) {
 
 // D1_SCRIPTS_MOD=<the folder of a mod the sandbox exported> (your own local or self-hosted server; hosted shared sets
 // force it empty, ps4/hosting/d1-render-env): for a world the mod holds, its missions/<world> folder replaces the
-// world's scripts. { dir }, or { problem } when the mod cannot be used, or undefined when it says nothing here.
+// world's scripts. { dir, name }, or { problem } when the mod cannot be used, or undefined when it says nothing here.
 export function modScripts(activity, env = process.env) {
   const mod = env.D1_SCRIPTS_MOD?.trim();
   if (!mod || !activity) return undefined;
   try {
-    const { missions } = JSON.parse(readFileSync(join(mod, "mod.json"), "utf8"));
-    if (!missions.some((m) => m.world === activity)) return undefined;
-    if (!/^[a-z0-9_]+$/i.test(activity)) return { problem: `${activity} is not a world name` };
-    const dir = join(mod, "missions", activity);
+    const { draft, id, missions } = JSON.parse(readFileSync(join(mod, "mod.json"), "utf8"));
+    const world = missions.find((m) => m.world === activity || m.activities?.includes(activity))?.world;
+    if (!world) return undefined;
+    if (!/^[a-z0-9_]+$/i.test(world)) return { problem: `${world} is not a world name` };
+    const dir = join(mod, "missions", world);
     if (!realpathSync(join(dir, "es")).startsWith(realpathSync(mod) + sep)) return { problem: `its scripts for ${activity} lie outside it` };
-    return { dir };
+    return { dir, name: String(draft ?? id ?? "") };
   } catch (error) {
     return { problem: error.code === "ENOENT" ? `${error.path} is missing` : error.message };
   }
+}
+
+// A thread's failure as `file:line: what (thread)`, from the place in the compiled chunk that BullShcript names.
+export function plainFailure(bs, scripts, text) {
+  const [, thread, what, chunk, offset, pc] = /thread (.+?) failed: (.*?) \[chunk (\w+), proto @(\d+), pc (\d+)/s.exec(text) ?? [];
+  const file = chunk && scripts.files.find((f) => bs.api.formatScriptTag(scripts.scriptTagOf(f.path)) === chunk);
+  const decl = file && scripts.classDecl(file.path);
+  const proto = decl?.chunk && [...bs.walkProtos(bs.api.readBytecode(decl.chunk, chunk).root)].find((p) => p.offset === Number(offset));
+  const line = proto?.lineInfo[Number(pc)];
+  return line ? `${file.path}:${bs.fileLineOf(decl.standInLines, line)}: ${what} (${thread})` : text;
 }
 
 // A compiled script folder. `files` are BullShcript ScriptFiles (or any

@@ -36,10 +36,18 @@
     <select id="drafts" aria-label="Drafts"></select>
     <button id="undo">Undo</button>
     <button id="redo">Redo</button>
-    <button id="playdraft">Play draft</button>
+    <button id="playdraft" title="In the simulation">Play draft</button>
+    <button id="playgame" title="On This PC, from the step picked. Each change goes to the running game.">Play in the game</button>
+    <button id="unplay" hidden>Stop the draft in the game</button>
     <button id="export">Export as mod</button>
     <button id="checkchange">Check my change</button>
     <button id="exportpatch">Export patch</button>
+    <button id="sharedraft" title="The draft as one file, for somebody else">Share</button>
+    <button id="toproject">Send to the project</button>
+  </span>
+  <span class="group">
+    <button id="openfile" title="A mission somebody shared">Open a shared mission</button>
+    <input type="file" id="file" accept=".json,application/json" hidden>
   </span>
   <output id="status" aria-live="polite">nothing open</output>
 </header>
@@ -89,6 +97,7 @@
     <ol id="timeline"></ol>
   </section>
 </main>
+<dialog id="dialog" aria-labelledby="dialogtitle"></dialog>
 <footer aria-label="Mission steps"><ol id="strip"></ol></footer>
 <script type="module" src="/main.js"></script>
 </body>

@@ -3,7 +3,7 @@
 //
 // The mission as steps along the bottom, and the settings of the step picked. A draft can be changed; the world's own
 // mission is read-only until it is taken apart.
-import { $, act, api, app, button, el, say, select } from "./common.js";
+import { $, act, api, app, button, el, place, say, select } from "./common.js";
 import * as ops from "./draft_ops.js";
 
 const TRACKS = [["goals", "Goal"], ["squads", "Enemies"], ["triggers", "Triggers"], ["objects", "Consoles, doors"], ["lines", "Talk, music"], ["films", "Films"]];
@@ -27,7 +27,7 @@ function save(draft) {
     const answer = await api("/api/draft", { draft });
     if (!answer || editor.mission.draft !== draft) return;
     editor.mission = answer;
-    say(answer.warnings.length ? `saved, ${answer.warnings.length} warnings` : "saved");
+    say([answer.warnings.length ? `saved, ${answer.warnings.length} warnings` : "saved", answer.game].filter(Boolean).join("; "));
     render();
   });
   return saving;
@@ -73,6 +73,19 @@ export async function exportPatch() {
   link.click();
   URL.revokeObjectURL(link.href);
   return say("patch saved to your downloads");
+}
+
+// This PC plays the draft from the phase of the step picked on. True when a game takes it or is started.
+export async function playInGame() {
+  await saving;
+  const { draft } = editor.mission;
+  const phase = ops.allSteps(draft).find((s) => s.step.id === editor.step)?.phase;
+  const answer = await api("/api/play", { draft: draft.name, phase });
+  if (!answer) return false;
+  say(answer.running ? "the running game takes the draft over"
+    : answer.started ? "starting the game in this mission; if it is open already, start the mission there: it plays your draft"
+      : "start this mission on This PC: it plays your draft");
+  return true;
 }
 
 export async function checkChange() {
@@ -309,6 +322,7 @@ function rowInfo(row) {
     el("b", { textContent: row.name }),
     el("div", { textContent: `${row.kind}, ${where}${row.declare?.reason ? `. Not usable in a step: ${row.declare.reason}` : ""}` }),
     button("Add to the step", () => dropRow(row.key), { disabled: !editor.editing }),
+    button("Go there", () => act("put", { p: place(row.key) }), { disabled: !place(row.key) }),
     button("Move", null, { disabled: true, title: "No script verb moves an object or a group: the game puts them at their own places." }));
 }
 
@@ -360,7 +374,7 @@ export function render() {
   renderStrip();
   renderInspector();
   $("draftname").textContent = editor.editing ? `draft ${editor.mission.draft.name}` : editor.mission ? "the world's own mission" : "";
-  for (const id of ["undo", "redo", "playdraft", "export", "checkchange", "exportpatch"]) $(id).disabled = !editor.editing;
+  for (const id of ["undo", "redo", "playdraft", "playgame", "export", "checkchange", "exportpatch", "sharedraft", "toproject"]) $(id).disabled = !editor.editing;
   $("undo").disabled ||= editor.past.length === 0;
   $("redo").disabled ||= editor.future.length === 0;
   $("takeapart").disabled = !editor.mission || editor.editing;

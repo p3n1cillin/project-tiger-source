@@ -274,6 +274,12 @@ class Host(unittest.TestCase):
             self.assertEqual([c.args for c in w.session.findData.call_args_list], [(session,)] if session else [])
             w.on_play.assert_called_once_with()
 
+    def test_the_sandbox_asks_once_for_a_mission(self):
+        with tempfile.TemporaryDirectory() as t:
+            for text, index in (("213\n", 213), ("213; rm\n", 0), ("-1\n", 0)):
+                (Path(t) / "start-mission").write_text(text)
+                self.assertEqual((L.take_start_mission(Path(t)), L.take_start_mission(Path(t))), (index, 0))
+
     def test_mission_sandbox_command(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

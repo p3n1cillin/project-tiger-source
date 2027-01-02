@@ -26,6 +26,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -95,6 +96,20 @@ def ready_made_guardian():
             'D1_LOOT_GRANT': f'0x827dbaf0=0xd100000000000401:{c}/grants/khvostov-3598.bin|{grant}'}
 
 
+def draft(bundles, activity):
+    """(folder, phase) of the draft the Mission sandbox plays in the game (tools/script-host/src/sandbox_play.mjs), always named so that a running
+    game can take one over. Only the start its "Play in the game" asked for, minutes ago and once, begins with one, at that phase."""
+    mod = Path(bundles).parent / 'play' / 'mod.json'
+    try:
+        now = json.loads(mod.read_text(encoding='utf-8'))
+        asked = activity and time.time() * 1000 - now.pop('asked', 0) < 600_000
+    except (OSError, ValueError, TypeError, AttributeError):
+        asked = False
+    mod.parent.mkdir(parents=True, exist_ok=True)
+    mod.write_text(json.dumps(now if asked else {'missions': []}), encoding='utf-8')
+    return str(mod.parent), int(now.get('phase') or 0) if asked else 0
+
+
 def knobs(node, run, got, activity=0):
     """{(section, key): value}: values may hold the profile's own ${PLACEHOLDERS}."""
     out = {(s, k): v for (s, k), v in full_game().items()
@@ -114,6 +129,9 @@ def knobs(node, run, got, activity=0):
     # The game's F10 > Tester shows where the mission is and moves it on. These servers are the player's own.
     out['server', 'D1_SANDBOX'] = '1'
     out['sidecar', 'D1_SCRIPTS_STATE'] = out['emulator', 'D1_MISSION_STATE'] = '${RUN}/mission-state'
+    out['sidecar', 'D1_SCRIPTS_MOD'], phase = draft(got['bundles'], activity)
+    if phase:
+        out['server', 'D1_AH_SCRIPTS_START_PHASE'] = f'{activity}:{phase}'
     out['emulator', 'D1_MISSION_CONTROL'] = '${RUN}/ah-control.txt'
     return out
 

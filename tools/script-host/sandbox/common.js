@@ -47,7 +47,7 @@ export async function api(path, body) {
 export async function act(verb, more = {}) {
   if (!app.live) return api("/api/do", { do: verb, ...more });
   // A running game: the same buttons, as far as the game takes them.
-  const word = { remove: "clear", fire: "trigger" }[verb] ?? verb;
+  const word = { remove: "clear", fire: "trigger", walk: "go", put: "go" }[verb] ?? verb;
   if (!app.live.control) return say("live: start the sandbox with --control FILE to act in the game");
   try {
     const res = await fetch("/api/live/do", { method: "POST", headers: { "Content-Type": "application/json", "X-D1-Token": app.live.token }, body: JSON.stringify({ do: word, ...more, instance: app.live.id }) });

@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { findBullshcript } from "../src/bullshcript.mjs";
 import { LiveState, sayWhere, WHERE } from "../src/live_state.mjs";
-import { controlLine, readLive, whereLive } from "../src/sandbox_live.mjs";
+import { controlLine, goTo, readLive, readMe, whereLive } from "../src/sandbox_live.mjs";
 import { SimClient } from "../src/sandbox_client.mjs";
 import { liveFirst } from "../sandbox/list.js";
 import { Sidecar } from "../src/sidecar.mjs";
@@ -60,8 +60,10 @@ describe("the state file", { skip }, () => {
       assert.ok(!game.includes("secret-key"));
       const text = readFileSync(join(dir, `test_cine.${process.pid}.json`), "utf8");
       const state = JSON.parse(text);
-      assert.deepEqual(Object.keys(state), ["v", "t", "activity", "world", "phase", "waits", "squads", "objects", "triggers", "monitors", "objectives", "players"]);
+      assert.deepEqual(Object.keys(state), ["v", "t", "activity", "world", "mod", "draftStep", "said", "errors", "phase", "waits", "squads", "objects", "triggers", "monitors", "objectives", "players"]);
       assert.deepEqual([state.v, state.activity, state.world, state.phase.index, state.phase.name], [1, null, "test_cine", 1, "test_phase_b"]);
+      assert.deepEqual([state.mod, state.draftStep, state.errors], [null, null, []]);
+      assert.match(state.said.text, /place/);
       assert.ok(Math.abs(state.t - Date.now()) < 60_000);
       assert.deepEqual(Object.keys(state.squads[0]), ["key", "name", "placed", "alive", "task"]);
       assert.deepEqual([state.squads[0].placed, state.squads[0].alive, state.squads[0].task], [3, 2, null]);
@@ -71,6 +73,23 @@ describe("the state file", { skip }, () => {
       assert.deepEqual(state.players, [{ member: 0, area: null, p: null }]);
       assert.ok(!text.includes("secret-key"));
     } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("names the file and line where a script broke off", async () => {
+    const dir = temp();
+    const own = writeSyntheticDir();
+    try {
+      const path = "es/testland/test_cine/test_cine_mission2.esp";
+      const text = readFileSync(join(own.dir, path), "utf8").replace("script main():\n", "script main():\n    nobody = nil\n    nobody.place()\n");
+      writeFileSync(join(own.dir, path), text);
+      const { car, send } = await sidecar({ D1_SCRIPTS_STATE: dir, D1_SCRIPTS_DIR: own.dir });
+      await send({ type: "tick", now: 1 });
+      const line = text.split("\n").indexOf("    nobody.place()") + 1;
+      assert.deepEqual(car.live.snapshot().errors, [`${path}:${line}: attempt to index a nil value (main)`]);
+    } finally {
+      own.cleanup();
       rmSync(dir, { recursive: true, force: true });
     }
   });
@@ -260,6 +279,21 @@ describe("the live routes", () => {
       rmSync(process.env.D1_BUNDLES_DIR, { recursive: true, force: true });
       if (before === undefined) delete process.env.D1_BUNDLES_DIR;
       else process.env.D1_BUNDLES_DIR = before;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("says where the Guardian stands while the game does, and asks it to go somewhere", () => {
+    const dir = temp();
+    try {
+      assert.equal(readMe(dir), null);
+      writeFileSync(join(dir, "me.txt"), "1.50 -2.00 3.25\n");
+      assert.deepEqual(readMe(dir), [1.5, -2, 3.25]);
+      assert.equal(readMe(dir, Date.now() + 60_000), null);
+      goTo(dir, [1, 2, 3.456]);
+      assert.equal(readFileSync(join(dir, "go.txt"), "utf8"), "1.00 2.00 3.46\n");
+      for (const bad of [undefined, [1, 2], [1, 2, "3\n"], [1, 2, NaN], [1, 2, 1e9]]) assert.throws(() => goTo(dir, bad));
+    } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });

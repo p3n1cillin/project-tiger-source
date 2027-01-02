@@ -107,6 +107,7 @@ constexpr wchar_t kClass[] = L"ProjectTigerLauncher";
 constexpr wchar_t kTitle[] = L"Destiny";
 constexpr int kIdOrbit = 101, kIdMission = 102, kIdTower = 105;  // WM_COMMAND ids of the --orbit / --mission1 / --tower starts
 constexpr UINT_PTR kTimer = 1;
+constexpr UINT_PTR kSandboxTimer = 2;  // runs from the first time the mission sandbox is opened
 constexpr UINT kMsgChecked = WM_APP + 1;  // the file check finished
 constexpr UINT kMsgRelay = WM_APP + 2;    // the request for the servers' address finished (wParam: which request)
 constexpr UINT kMsgFriends = WM_APP + 4;  // a friends or clan request of the web home finished (siteReplies)
@@ -2836,7 +2837,8 @@ void webUiMessage(const std::string& json) {
             if (game.empty()) game = d1_report::gameFolderFromPathsJson();
             const std::wstring why = d1sandbox::open(game);
             logEvent(why.empty() ? L"test tools: mission sandbox opened" : L"test tools: mission sandbox not started: " + why);
-            if (!why.empty()) {
+            if (why.empty()) SetTimer(app.window, kSandboxTimer, 1000, nullptr);
+            else {
                 d1ui::modalShow("The mission sandbox did not start", narrow(why), {{"OK", 1, true}});
                 invalidate();
             }
@@ -3357,6 +3359,15 @@ LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         if (LOWORD(wp) == kIdTower) start(d1l::Session::Tower, cliActivity);
         return 0;
     case WM_TIMER:
+        if (wp == kSandboxTimer) {
+            // Its "Play in the game". While a game is open nothing starts: the running one takes the draft over.
+            if (const int index = d1sandbox::takeStartMission(); index > 0 && app.phase == Phase::Choose) {
+                logEvent(L"mission sandbox: Play in the game, activity " + std::to_wstring(index));
+                start(d1l::Session::Mission1, index);
+                invalidate();
+            }
+            return 0;
+        }
         tick();
         return 0;
     case kMsgCleaning:

@@ -136,6 +136,7 @@ int d1_local_unit(u64* player, u64* unit);  // d1tele.c: where the local player'
 int d1_object(u32 handle, u64* at);  // d1tele.c: where the object with this handle lies
 void d1_tele_place(const float pos[3]);  // there, in this world, on the next tick
 const char* d1_local_body(u64* unit, u64* transform, u64* body);  // our Guardian's; NULL, or why there is none
+void d1_where_start(void);          // d1where.c: the Guardian's place for the Mission sandbox, on This PC
 void d1_tele_install(void);         // d1tele.c: Game:Main tick hook for queued teleports
 void d1_tele_note_tick_hook(void);  // d1tele.c: notes an existing Game:Main tick caller
 int d1_tele_tick(void);             // d1tele.c: applies any queued teleport on Game:Main

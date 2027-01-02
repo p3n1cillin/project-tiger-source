@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import { addItem, addPlacement, addStep, allSteps, movePlacement, moveItemTo, removeItem, removePlacement, setBlock } from "../sandbox/draft_ops.js";
 import { loadBullshcript } from "../src/bullshcript.mjs";
-import { editDraft, newProblems, outline, patch, undoDraft, unified } from "../src/sandbox_edit.mjs";
+import { draftFile, editDraft, forProject, lookAt, newProblems, outline, patch, readDraftFile, undoDraft, unified } from "../src/sandbox_edit.mjs";
 import {
   blockRange, changedFiles, encounterLines, linesOfBlock, loadDraft, placeable, placements, readWorld, saveDraft, takeApart, threadsOf,
 } from "../src/sandbox_mission.mjs";
@@ -269,5 +269,40 @@ describe("sandbox edits", () => {
     } finally {
       rmSync(data, { recursive: true, force: true });
     }
+  });
+});
+
+describe("a draft for somebody else", () => {
+  const dirOf = (world) => {
+    if (!/^strike_\w+$/.test(world)) throw new Error(`no scripts for world ${world}`);
+    return join(SCRIPTS, world);
+  };
+  const info = readWorld(dirOf("strike_pandora"), "strike_pandora");
+  const own = takeApart(info, "mine");
+
+  it("comes back from its file as it was, with its change in words and its own script lines", () => {
+    const step = own.phases[0].steps[0];
+    const odd = { ...addItem(own, step.id, { do: { verb: "complete" } }), secret: 1 };
+    odd.phases[0].steps[0].items.push({ id: "i9999", code: "sleep(7)\nsleep(8)\nsleep(9)\nsleep(10)" });
+    const back = readDraftFile(JSON.parse(draftFile(odd)), dirOf);
+    assert.deepEqual([back.name, back.world, back.phases, back.secret], ["mine", "strike_pandora", odd.phases, undefined]);
+    const about = lookAt(back, dirOf);
+    assert.match(about.changes.join("\n"), /added .*End the mission with its reward/);
+    assert.deepEqual(about.script, ["sleep(7)", "sleep(8)", "sleep(9)", "sleep(10)"]);
+    assert.deepEqual(lookAt(own, dirOf).script, []);
+  });
+
+  it("is refused when it is not one", () => {
+    for (const bad of [null, {}, { kind: "project-tiger-mission", v: 1 }, { kind: "project-tiger-mission", v: 1, draft: { ...own, world: "../x" } }, { kind: "project-tiger-mission", v: 1, draft: { ...own, name: "../x" } }]) {
+      assert.throws(() => readDraftFile(bad, dirOf));
+    }
+  });
+
+  it("goes to the project as a patch with its text, and an address GitHub takes", () => {
+    const it = forProject(addItem(own, own.phases[0].steps[0].id, { do: { verb: "complete" } }), dirOf("strike_pandora"));
+    assert.match(it.patch, /^\+ {4}set_activity_complete\(\)$/m);
+    assert.match(it.title, /^missions: .*strike_pandora/);
+    assert.ok(it.url.length <= 7000 && it.url.startsWith("https://github.com/p3n1cillin/project-tiger-source/issues/new?"));
+    assert.throws(() => forProject(own, dirOf("strike_pandora")));
   });
 });

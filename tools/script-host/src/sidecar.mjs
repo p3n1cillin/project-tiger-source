@@ -25,6 +25,7 @@ import { defaultTaskEnv, knownOrdersEnv, nearestOrdersEnv, readOrders } from "./
 import { killsFromAliveEnv, killsGateEnv } from "./kills_from_alive.mjs";
 import { earlyTriggersEnv } from "./early_triggers.mjs";
 import { recordedTempersEnv } from "./recorded_temperaments.mjs";
+import { limitScripts } from "./script_limits.mjs";
 import { guessAreaBundles, modScripts, ScriptSet, scriptsDirFromEnv, synthesiseLifetimeBinders } from "./scripts.mjs";
 import {
   ActivitySession,
@@ -38,10 +39,11 @@ import {
 // The sidecar's state machine over one input stream. `write` takes each
 // output message; `logLua` says whether Lua notes go out as `log` messages.
 export class Sidecar {
-  constructor({ write, env = process.env, logLua = true }) {
+  constructor({ write, env = process.env, logLua = true, limited = false }) {
     this.write = write;
     this.env = env;
     this.logLua = logLua;
+    this.limited = limited; // the scripts are a draft's: a mod's always are
     // OPT-IN (D1_SCRIPTS_TRACE_CALLS), read once: undefined when off, so nothing is picked or sent.
     this.trace = callTraceEnv(env) ? new CallTrace() : undefined;
     this.session = undefined;
@@ -148,7 +150,9 @@ export class Sidecar {
     }
     let scripts = await this.scriptSet(bs, dir, sharedDir);
     const mod = msg.scripts_dir ? undefined : modScripts(msg.activity, env);
+    const own = scripts;
     if (mod) scripts = await this.modSet(bs, mod, scripts, msg.activity, main);
+    const modded = scripts !== own;
     const incidents = IncidentTable.load(msg.incidents_path);
     const bundlesPath = msg.bundles_path ?? bundlesPathFor(msg.activity, env);
     const bundles = msg.bundles ?? (bundlesPath ? readBundlesFile(bundlesPath) : undefined);
@@ -214,6 +218,7 @@ export class Sidecar {
       tickHz: msg.tick_hz ?? DEFAULT_TICK_HZ,
       week: msg.week,
     });
+    if (modded || this.limited) limitScripts(this.session);
     const loaded = this.session.loaded();
     loaded.extra_bundles = extraBundles;
     loaded.incidents = incidents.source;
@@ -224,6 +229,7 @@ export class Sidecar {
       try {
         const { LiveState, sayWhere } = await import("./live_state.mjs");
         this.live = new LiveState(env.D1_SCRIPTS_STATE, this.session, msg.activity, (note) => this.write({ text: note, type: "log" }));
+        if (modded) this.live.mod = mod.name;
         sayWhere(env);
       } catch (error) {
         this.write({ text: `D1_SCRIPTS_STATE not used: ${error.message}`, type: "log" });
@@ -235,7 +241,12 @@ export class Sidecar {
   // the phase that runs), in the world as it is: nobody leaves, the server and the game stay. Scripts that can't be read or
   // don't compile change nothing; the ones that run go on.
   async reload(args) {
-    const say = (text) => this.send({ text: `sandbox: ${text}`, type: "log" });
+    const say = (text) => {
+      const msg = { text: `sandbox: ${text}`, type: "log" };
+      this.live?.output(msg);
+      this.live?.flush();
+      this.send(msg);
+    };
     const { live, session: old } = this;
     const count = old.activity.phases.length;
     const index = args.length === 0 ? old.runtime.phaseIndex : /^\d{1,9}$/.test(args[0]) ? Number(args[0]) : NaN;
@@ -249,7 +260,7 @@ export class Sidecar {
       await this.hello({ ...this.last.get("hello"), phase_index: index });
       const broken = said.find((m) => m.type === "loaded")?.compile_errors ?? [];
       const known = new Set(old.scripts.compileErrors(old.closure).map((e) => JSON.stringify(e)));
-      problem = said.find((m) => m.type === "error")?.text ?? broken.map((e) => JSON.stringify(e)).find((e) => !known.has(e));
+      problem = said.find((m) => m.type === "error" || m.text?.startsWith("D1_SCRIPTS_MOD not used"))?.text ?? broken.map((e) => JSON.stringify(e)).find((e) => !known.has(e));
       if (!problem && index >= this.session.activity.phases.length) problem = `the mission has ${this.session.activity.phases.length} phases`;
     } catch (error) {
       problem = error.message;

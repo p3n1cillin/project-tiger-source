@@ -6,6 +6,8 @@
 
 #include <windows.h>
 
+#include "bug_report.h"
+#include "d1l/activities.h"
 #include "d1l/items_path.h"
 #include "win_util.h"
 
@@ -43,6 +45,16 @@ std::wstring open(const std::wstring& game) {
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
     return std::wstring();
+}
+
+int takeStartMission() {
+    const std::wstring path = d1_report::launcherLogFolder() + L"\\sandbox\\start-mission";
+    if (!d1lw::exists(path)) return 0;
+    std::string text = d1lw::readFile(path);
+    DeleteFileW(path.c_str());
+    while (!text.empty() && (text.back() == '\n' || text.back() == '\r')) text.pop_back();
+    int index = 0;
+    return d1l::parseActivityIndex(text, index) ? index : 0;
 }
 
 }  // namespace d1sandbox
