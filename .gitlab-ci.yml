@@ -7,7 +7,7 @@
 #   - jobs tagged `windows`: a Windows shell runner with pwsh, Python 3.14, rustup (MSVC), protoc and LLVM
 #     preinstalled, and LIBCLANG_PATH set machine-wide. Nothing is installed at run time.
 # Job names are the required contexts of the merge request rule "pipelines must succeed", so rename them
-# only together with that setting. See docs/TESTING.md for running the same checks locally.
+# only together with that setting. See docs/CHECKS.md for running the same checks locally.
 
 stages:
   - test
