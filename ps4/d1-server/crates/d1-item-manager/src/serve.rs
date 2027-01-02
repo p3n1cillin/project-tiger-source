@@ -35,6 +35,7 @@ const MARK_PNG: &[u8] = include_bytes!("../../../../../tools/item_manager/mark.p
 #[derive(Clone)]
 pub struct App {
     tx: mpsc::Sender<Msg>,
+    hosted: bool,
 }
 
 pub struct Msg {
@@ -109,9 +110,9 @@ impl App {
 /// The two ends of the actor channel. The State is !Send (the codec's Unicorn state and the
 /// Rc-shared manifest), so it never leaves the thread that created it: `actor` runs the request
 /// loop on the caller's thread while axum forwards on a runtime thread.
-pub fn channel() -> (App, mpsc::Receiver<Msg>) {
+pub fn channel(hosted: bool) -> (App, mpsc::Receiver<Msg>) {
     let (tx, rx) = mpsc::channel::<Msg>();
-    (App { tx }, rx)
+    (App { tx, hosted }, rx)
 }
 
 /// The actor loop: owns the State and answers every request, one at a time — the same
@@ -128,6 +129,10 @@ pub fn actor(mut state: State, rx: mpsc::Receiver<Msg>) {
 
 // ── axum glue ────────────────────────────────────────────────────────────────────────────────
 async fn handle(AxumState(app): AxumState<App>, req: AxumRequest) -> Response<Body> {
+    inner(app, req).await
+}
+
+async fn inner(app: App, req: AxumRequest) -> Response<Body> {
     let (parts, body) = req.into_parts();
     let method = parts.method.to_string();
     let target = parts
@@ -143,7 +148,19 @@ async fn handle(AxumState(app): AxumState<App>, req: AxumRequest) -> Response<Bo
     // Only POST has a body the routes read; everything else is answered without it, as the
     // Python reads no body either. The cap is the Python's drain bound.
     let body = if method == "POST" {
-        match axum::body::to_bytes(body, 4 * MAX_BODY).await {
+        let read = axum::body::to_bytes(body, 4 * MAX_BODY);
+        let got = if app.hosted {
+            // Handler.timeout = 60 hosted covered a stalled upload; bound the whole read the
+            // same way (the Python's was per socket call - this is the total, stricter only for
+            // a body trickling bytes under the cap for over a minute).
+            match tokio::time::timeout(std::time::Duration::from_secs(60), read).await {
+                Ok(r) => r,
+                Err(_) => Err(axum::Error::new(std::io::Error::other("request body timed out"))),
+            }
+        } else {
+            read.await
+        };
+        match got {
             Ok(b) => b.to_vec(),
             Err(_) => Vec::new(), // the Content-Length check answers 413 before the body matters
         }
@@ -178,8 +195,29 @@ async fn handle(AxumState(app): AxumState<App>, req: AxumRequest) -> Response<Bo
 }
 
 pub async fn serve(app: App, listener: tokio::net::TcpListener) {
+    let hosted = app.hosted;
     let router = Router::new().fallback(any(handle)).with_state(app);
-    let _ = axum::serve(listener, router).await;
+    if !hosted {
+        let _ = axum::serve(listener, router).await;
+        return;
+    }
+    // Handler.timeout = 60 hosted: socketserver put it on every socket call, so a client that
+    // stalls is cut loose while a working handler is not. The two stalls that exist here are
+    // covered the same way - reading the request headers (header_read_timeout below) and the
+    // body (inner's bound); time spent answering stays unbounded, as the Python's did.
+    loop {
+        let Ok((stream, _)) = listener.accept().await else {
+            continue;
+        };
+        let svc = hyper_util::service::TowerToHyperService::new(router.clone());
+        tokio::spawn(async move {
+            let _ = hyper::server::conn::http1::Builder::new()
+                .timer(hyper_util::rt::TokioTimer::new())
+                .header_read_timeout(std::time::Duration::from_secs(60))
+                .serve_connection(hyper_util::rt::TokioIo::new(stream), svc)
+                .await;
+        });
+    }
 }
 
 // ── request routing (do_GET / do_POST and helpers) ───────────────────────────────────────────

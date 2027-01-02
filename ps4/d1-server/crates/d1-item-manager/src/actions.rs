@@ -22,7 +22,7 @@ use crate::state::{b64, b64e, State, ITEM_PROGRESS, ITEM_PROGRESS_INDEX, NODES_A
                    ITEM_XP, ITEM_STAT_KEYS, ITEM_STAT_VALUES, CLAN_CARD_BYTES,
                    CLAN_NAME_AT, CLAN_NAME_UNITS, CLAN_TAG_AT, CLAN_TAG_UNITS, CLAN_CARD_PREFIXES,
                    ru16, ru32, ri32, wu16, wu32, wi32, wu64,
-                   write_atomic_text, audit, local_now_stamp};
+                   audit, local_now_stamp};
 use crate::tables::{self, ItemDef, Manifest};
 
 const GRID_AT: usize = 0x58;
@@ -438,8 +438,11 @@ impl State {
         let keep: Vec<Value> = hist.into_iter().rev().take(200).collect::<Vec<_>>().into_iter().rev().collect();
         rec["history"] = Value::Array(keep);
         rec["revision"] = Value::from(rev);
-        // path + ".tmp" / path + ".prev", as the Python names them.
+        // path + ".tmp" / path + ".prev", as the Python names them; every write through W().
         let tmp = PathBuf::from(format!("{}.tmp", path.display()));
+        let Ok(tmp) = self.w(&tmp) else {
+            return Ok((false, "hosted: that path is outside this session's own files, nothing was written".into()));
+        };
         if std::fs::write(&tmp, serde_json::to_string_pretty(&rec).unwrap_or_default()).is_err() {
             return Ok((false, "the player store could not be written".into()));
         }
@@ -449,11 +452,19 @@ impl State {
             return Ok((false, "the servers started meanwhile".into()));
         }
         let prev = PathBuf::from(format!("{}.prev", path.display()));
+        let Ok(prev) = self.w(&prev) else {
+            let _ = std::fs::remove_file(&tmp);
+            return Ok((false, "hosted: that path is outside this session's own files, nothing was written".into()));
+        };
         if std::fs::copy(&path, &prev).is_err() {
             let _ = std::fs::remove_file(&tmp);
             return Ok((false, "the previous store could not be backed up".into()));
         }
-        if std::fs::rename(&tmp, &path).is_err() {
+        let Ok(path_w) = self.w(&path) else {
+            let _ = std::fs::remove_file(&tmp);
+            return Ok((false, "hosted: that path is outside this session's own files, nothing was written".into()));
+        };
+        if std::fs::rename(&tmp, &path_w).is_err() {
             let _ = std::fs::remove_file(&tmp);
             return Ok((false, "the player store could not be written".into()));
         }
@@ -491,8 +502,10 @@ impl State {
         let name = Self::clip_utf16(name.unwrap_or("").trim(), CLAN_NAME_UNITS - 1);
         let clan = Self::clip_utf16(clan.unwrap_or("").trim(), CLAN_TAG_UNITS - 1);
         let dir = self.store_dir();
-        let _ = std::fs::create_dir_all(&dir);
-        write_atomic_text(&self.name_file(), &serde_json::to_string(&json!({"name": name, "clan": clan})).unwrap())?;
+        if let Ok(dir) = self.w(&dir) {
+            let _ = std::fs::create_dir_all(&dir);
+        }
+        self.write_atomic_text(&self.name_file(), &serde_json::to_string(&json!({"name": name, "clan": clan})).unwrap())?;
         self.clan_seen = None;
         let what = format!(
             "Clan saved as {}{}",
@@ -572,7 +585,7 @@ impl State {
             let _ = std::fs::create_dir_all(parent);
         }
         let body = lines.join("\r\n") + "\r\n";
-        let tmp = path.with_extension("tmp");
+        let tmp = PathBuf::from(format!("{}.tmp", path.display()));
         if std::fs::write(&tmp, body).is_err() || std::fs::rename(&tmp, &path).is_err() {
             return Err(Refused::new("cannot write launcher.env").into());
         }
@@ -1015,7 +1028,7 @@ impl State {
                 return Err(Refused::new("no such saved Guardian").into());
             }
         }
-        write_atomic_text(&self.guardian_swap(), &serde_json::to_string(&json!({"file": name})).unwrap())?;
+        self.write_atomic_text(&self.guardian_swap(), &serde_json::to_string(&json!({"file": name})).unwrap())?;
         Ok(json!({"ok": true,
             "message": "That Guardian comes back at the next launch; the current one is kept in the saved list."}))
     }
@@ -1075,8 +1088,10 @@ impl State {
             return Err(Refused::new("no more item instance IDs are available; nothing was written"));
         }
         let soid = soid + 1;
-        let _ = std::fs::create_dir_all(&self.data);
-        write_atomic_text(&state_file, &serde_json::to_string(&json!({"last_soid": format!("{soid:#x}")})).unwrap())?;
+        if let Ok(d) = self.w(&self.data) {
+            let _ = std::fs::create_dir_all(d);
+        }
+        self.write_atomic_text(&state_file, &serde_json::to_string(&json!({"last_soid": format!("{soid:#x}")})).unwrap())?;
         Ok(soid)
     }
 
@@ -1376,13 +1391,17 @@ impl State {
         self.read_store()?;
         self.run_files.fresh();
         let parent = self.saved_dir.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| self.data.clone());
-        let _ = std::fs::create_dir_all(&parent);
+        if let Ok(parent) = self.w(&parent) {
+            let _ = std::fs::create_dir_all(&parent);
+        }
         // A staging folder a dead run left behind is swept; ours gets a unique name (the
         // Python's TemporaryDirectory) and is removed on every exit, error included.
         if let Ok(rd) = std::fs::read_dir(&parent) {
             for e in rd.flatten() {
                 if e.file_name().to_string_lossy().starts_with(".saving-") {
-                    let _ = std::fs::remove_dir_all(e.path());
+                    if let Ok(p) = self.w(&e.path()) {
+                        let _ = std::fs::remove_dir_all(p);
+                    }
                 }
             }
         }
@@ -1400,17 +1419,25 @@ impl State {
             } else {
                 None
             };
-            if let Err(e) = std::fs::rename(&copy, &self.saved_dir) {
+            let (copy, saved) = match (self.w(&copy), self.w(&self.saved_dir)) {
+                (Ok(c), Ok(s)) => (c, s),
+                _ => return Err(Refused::new("hosted: that path is outside this session's own files, nothing was written")),
+            };
+            if let Err(e) = std::fs::rename(&copy, &saved) {
                 if let Some(prev) = &previous {
-                    if !self.saved_dir.exists() {
-                        let _ = std::fs::rename(prev, &self.saved_dir);
+                    if !saved.exists() {
+                        if let (Ok(p), Ok(s)) = (self.w(prev), self.w(&self.saved_dir)) {
+                            let _ = std::fs::rename(p, s);
+                        }
                     }
                 }
                 return Err(Refused::new(format!("cannot keep the Guardian: {e}")));
             }
             Ok(())
         })();
-        let _ = std::fs::remove_dir_all(&stage);
+        if let Ok(stage) = self.w(&stage) {
+            let _ = std::fs::remove_dir_all(stage);
+        }
         result?;
         if self.hosted {
             self.prune_backups(State::BACKUP_KEEP_HOSTED_PUB);

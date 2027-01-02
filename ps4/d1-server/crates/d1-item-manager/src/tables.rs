@@ -320,9 +320,12 @@ impl Manifest {
         // ── talent grids from the manifest (+ English strings for names) ──
         // The scans below cost ~0.8 s; their result is a pure function of the two archives
         // and `hosted`, so it is cached beside them (cache.rs) and only rebuilt on change.
+        // Hosted mode skips the cache: the manifest folder may sit outside the folders W()
+        // lets this tool write, and the Python tool caches nothing there either.
         let fp = crate::cache::derived_fingerprint(manifest_dir, hosted);
+        let cached = if hosted { None } else { crate::cache::load_derived(manifest_dir, fp) };
         let (grids, choice_grids, grid_sets, default_active, item_grid, upgrade_nodes, random_options) =
-            match crate::cache::load_derived(manifest_dir, fp) {
+            match cached {
                 Some(d) => (
                     d.grids,
                     d.choice_grids,
@@ -500,19 +503,21 @@ impl Manifest {
             }
         });
 
-        crate::cache::save_derived(
-            manifest_dir,
-            &crate::cache::Derived {
-                fp,
-                grids: grids.clone(),
-                choice_grids: choice_grids.clone(),
-                item_grid: item_grid.clone(),
-                upgrade_nodes: upgrade_nodes.clone(),
-                random_options: random_options.clone(),
-                grid_sets: grid_sets.clone(),
-                default_active: default_active.clone(),
-            },
-        );
+        if !hosted {
+            crate::cache::save_derived(
+                manifest_dir,
+                &crate::cache::Derived {
+                    fp,
+                    grids: grids.clone(),
+                    choice_grids: choice_grids.clone(),
+                    item_grid: item_grid.clone(),
+                    upgrade_nodes: upgrade_nodes.clone(),
+                    random_options: random_options.clone(),
+                    grid_sets: grid_sets.clone(),
+                    default_active: default_active.clone(),
+                },
+            );
+        }
         (
             grids,
             choice_grids,

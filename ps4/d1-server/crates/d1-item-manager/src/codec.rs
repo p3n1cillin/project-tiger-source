@@ -7,8 +7,10 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use d1_oracle::object::ObjectOracle;
+use d1_oracle::OracleError;
 use sha2::{Digest, Sha256};
 
 use crate::error::{Refused, Result};
@@ -41,6 +43,9 @@ pub struct Codec {
     disk: HashMap<(u32, [u8; 32]), Vec<u8>>,
     disk_path: Option<PathBuf>,
     disk_dirty: usize,
+    /// `ORACLE_TIMEOUT` of item_manager.py: the wall-clock bound on one codec operation, set only
+    /// hosted. `None` emulates forever, like the Python tool off the hosted servers.
+    emu_timeout: Option<Duration>,
 }
 
 /// Rough bound on cached key+object bytes before the whole cache clears.
@@ -72,7 +77,15 @@ impl Codec {
             disk: HashMap::new(),
             disk_path: None,
             disk_dirty: 0,
+            emu_timeout: None,
         }
+    }
+
+    /// `ORACLE_TIMEOUT = 30 if HOSTED else None`: bound each decode/encode (and a lazily built
+    /// oracle's construction) to `timeout`. On expiry every oracle is dropped - the Python tool's
+    /// `proc.kill()` analogue, since a codec stopped mid-call cannot be trusted.
+    pub fn set_emu_timeout(&mut self, timeout: Option<Duration>) {
+        self.emu_timeout = timeout;
     }
 
     /// Load the persisted decode cache from `path` (missing/corrupt file = empty).
@@ -122,12 +135,28 @@ impl Codec {
     }
 
     fn oracle(&mut self, tag: u32) -> Result<&mut ObjectOracle> {
+        // One deadline covers construction *and* the call that follows it, the way the Python
+        // tool's per-request timer covers a `serve` spawn's first request.
+        let deadline = self.emu_timeout.map(|t| Instant::now() + t);
         if let std::collections::hash_map::Entry::Vacant(e) = self.oracles.entry(tag) {
-            let o = ObjectOracle::new(tag)
+            let o = ObjectOracle::new_with_deadline(tag, deadline)
                 .map_err(|e| Refused::new(format!("the game's codec could not start for {tag:#010x}: {e}")))?;
             e.insert(o);
         }
-        Ok(self.oracles.get_mut(&tag).unwrap())
+        let o = self.oracles.get_mut(&tag).unwrap();
+        o.set_emu_deadline(deadline);
+        Ok(o)
+    }
+
+    /// The Python tool's timeout answer, verbatim, plus the serve-process kill: a codec that
+    /// stopped mid-call is dropped so the next request rebuilds it clean. `detail` is the
+    /// caller's "could not read the profile"-style clause.
+    fn codec_error(&mut self, e: OracleError, detail: String) -> Refused {
+        if matches!(e, OracleError::TimedOut(_)) {
+            self.oracles.clear();
+            return Refused::new("the game's codec took too long");
+        }
+        Refused::new(format!("the game's codec {detail}: {e}"))
     }
 
     /// `decode(tag, payload, name, size)` of item_manager.py.
@@ -141,9 +170,11 @@ impl Codec {
         }
         self.make_room(key.1.len());
         let oracle = self.oracle(tag)?;
-        let d = oracle
-            .decode(payload)
-            .map_err(|e| Refused::new(format!("the game's codec could not read the {name}: {e}")))?;
+        let res = oracle.decode(payload);
+        let d = match res {
+            Ok(d) => d,
+            Err(e) => return Err(self.codec_error(e, format!("could not read the {name}"))),
+        };
         if d.object.len() != size {
             return Err(Refused::new(format!(
                 "the decoded {name} is {} bytes, expected {size}",
@@ -167,9 +198,11 @@ impl Codec {
         }
         self.make_room(key.1.len());
         let oracle = self.oracle(tag)?;
-        let d = oracle
-            .decode(payload)
-            .map_err(|e| Refused::new(format!("the game's codec could not read the {name}: {e}")))?;
+        let res = oracle.decode(payload);
+        let d = match res {
+            Ok(d) => d,
+            Err(e) => return Err(self.codec_error(e, format!("could not read the {name}"))),
+        };
         self.cache_bytes += key.1.len() + d.object.len();
         self.cache.insert(key, d.object.clone());
         self.remember(tag, payload, &d.object);
@@ -191,9 +224,10 @@ impl Codec {
         let mut body = vec![0u8; oracle.struct_size()];
         let n = object.len().min(body.len());
         body[..n].copy_from_slice(&object[..n]);
-        let (enc, _dec) = oracle
-            .round_trip(&body, CAPACITY)
-            .map_err(|e| Refused::new(format!("the game's codec refused the new {name}: {e}")))?;
+        let (enc, _dec) = match oracle.round_trip(&body, CAPACITY) {
+            Ok(r) => r,
+            Err(e) => return Err(self.codec_error(e, format!("refused the new {name}"))),
+        };
         Ok(enc.payload)
     }
 }

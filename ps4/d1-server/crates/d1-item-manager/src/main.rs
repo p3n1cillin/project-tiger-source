@@ -252,13 +252,6 @@ fn main() {
     let fetch = has("--fetch");
     let no_browser = has("--no-browser");
     let hosted = env("D1_ITEMS_HOSTED").as_deref() == Some("1");
-    // The Python tool's hosted hardening — the W() write limits, the store/link checks and the
-    // codec timeout — is not ported yet. Rather than run without it, this build refuses to
-    // start hosted; the checks above stay for when it is.
-    if hosted {
-        eprintln!("D1 item manager: hosted mode is not in this build yet");
-        std::process::exit(1);
-    }
 
     // PORT: hosted parses leniently (hosted_problem names a bad one); this PC's int() would
     // traceback on a bad value, so say so and stop.
@@ -331,7 +324,7 @@ fn main() {
     // The first-start downloads and the catalog build run as the actor's first jobs: the port
     // is bound and listening while they work, and requests queue behind them — the Python tool
     // loads all of this before it binds.
-    let (app, rx) = serve::channel();
+    let (app, rx) = serve::channel(hosted);
     app.init_ensure_names();
     app.init_reload();
 

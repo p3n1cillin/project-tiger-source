@@ -185,6 +185,10 @@ impl State {
         let eboot_self = paths::is_self(&eboot);
         let mut codec = Codec::new();
         codec.load_disk(&data.join("decode-cache.bin"));
+        if hosted {
+            // ORACLE_TIMEOUT = 30 if HOSTED else None: a codec call may take 30 seconds.
+            codec.set_emu_timeout(Some(std::time::Duration::from_secs(30)));
+        }
         Self {
             hosted,
             port,
@@ -672,12 +676,14 @@ impl State {
         Self::open_held_slots(&mut obj);
         let profile = self.encode(codec::PROFILE_TAG, &obj, "profile")?;
         let base = push_path.with_extension("");
+        // The Python's push writes share one temporary: push_path + ".tmp".
+        let tmp = PathBuf::from(format!("{}.tmp", push_path.display()));
         if let Some((soid, el)) = item {
             let item_bytes = self.encode(codec::ITEM_TAG, &el, "item")?;
-            write_atomic(&base.with_extension("item"), &item_bytes)?;
-            write_atomic_text(&base.with_extension("soid"), &format!("{soid:#x}"))?;
+            self.write_atomic_tmp(&base.with_extension("item"), &item_bytes, &tmp)?;
+            self.write_atomic_tmp(&base.with_extension("soid"), format!("{soid:#x}").as_bytes(), &tmp)?;
         }
-        write_atomic(&push_path, &profile)?;
+        self.write_atomic_tmp(&push_path, &profile, &tmp)?;
         for _ in 0..40 {
             std::thread::sleep(std::time::Duration::from_millis(500));
             if !push_path.exists() {
@@ -721,6 +727,7 @@ impl State {
         if self.hosted && ctrl.exists() && std::fs::metadata(&ctrl).map(|m| m.len()).unwrap_or(0) > 64 * 1024 {
             return Err(Busy("server busy".into()).into());
         }
+        let ctrl = self.w(&ctrl)?;
         let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&ctrl)
             .map_err(|e| Refused::new(format!("cannot write {}: {e}", ctrl.display())))?;
         writeln!(f, "{command}").map_err(|e| Refused::new(format!("cannot write {}: {e}", ctrl.display())))?;
@@ -739,13 +746,15 @@ impl State {
     pub fn withdraw(&self, command: &str) -> bool {
         let ctrl = self.control_path();
         let mine = ctrl.with_extension("back");
-        if std::fs::rename(&ctrl, &mine).is_err() {
+        // W(mine), as the Python wraps it; a refusal reads the same as a failed rename here.
+        let Ok(mine_w) = self.w(&mine) else { return false };
+        if std::fs::rename(&ctrl, &mine_w).is_err() {
             return false;
         }
         std::thread::sleep(std::time::Duration::from_millis(50));
-        let Ok(text) = std::fs::read_to_string(&mine) else {
+        let Ok(text) = std::fs::read_to_string(&mine_w) else {
             // Put the control file back rather than lose the server's pending lines.
-            let _ = std::fs::rename(&mine, &ctrl);
+            let _ = std::fs::rename(&mine_w, &ctrl);
             return false;
         };
         let mut lines: Vec<String> = text.lines().map(|s| s.to_string()).collect();
@@ -755,22 +764,46 @@ impl State {
             lines.remove(i);
         }
         if !lines.is_empty() {
-            let _ = std::fs::OpenOptions::new().create(true).append(true).open(&ctrl)
-                .and_then(|mut f| writeln!(f, "{}", lines.join("\n")));
+            // W(ctrl) on the rewrite; if it is refused, put the file back untouched.
+            match self.w(&ctrl).and_then(|c| {
+                std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(&c)
+                    .and_then(|mut f| writeln!(f, "{}", lines.join("\n")))
+                    .map_err(|e| Refused::new(format!("cannot write {}: {e}", c.display())))
+            }) {
+                Ok(()) => {}
+                Err(_) => {
+                    let _ = std::fs::rename(&mine_w, &ctrl);
+                    return false;
+                }
+            }
         }
-        let _ = std::fs::remove_file(&mine);
+        let _ = std::fs::remove_file(&mine_w);
         found
     }
 
     // ── backups ──
+    /// _store_jsons: hosted mode does not follow a link out of the store folder.
     fn store_jsons(&self, store_dir: &Path) -> Vec<String> {
         let mut names: Vec<String> = Vec::new();
         if let Ok(rd) = std::fs::read_dir(store_dir) {
             for e in rd.flatten() {
                 let n = e.file_name().to_string_lossy().to_string();
-                if n.ends_with(".json") {
-                    names.push(n);
+                if !n.ends_with(".json") {
+                    continue;
                 }
+                if self.hosted {
+                    // os.path.isfile && !os.path.islink: symlink_metadata sees the link itself.
+                    let ok = std::fs::symlink_metadata(e.path())
+                        .map(|m| m.file_type().is_file())
+                        .unwrap_or(false);
+                    if !ok {
+                        continue;
+                    }
+                }
+                names.push(n);
             }
         }
         names.sort();
@@ -778,15 +811,17 @@ impl State {
     }
 
     pub(crate) fn stage_store(&self, dest: &Path) -> Result<()> {
-        std::fs::create_dir_all(dest)
+        let dest = self.w(dest)?;
+        std::fs::create_dir_all(&dest)
             .map_err(|e| Refused::new(format!("cannot create {}: {e}", dest.display())))?;
         let source = self.store_dir();
         let names = self.store_jsons(&source);
         for name in &names {
-            std::fs::copy(source.join(name), dest.join(name))
+            let target = self.w(&dest.join(name))?;
+            std::fs::copy(source.join(name), &target)
                 .map_err(|e| Refused::new(format!("cannot copy {name}: {e}")))?;
         }
-        let mut got = self.store_jsons(dest);
+        let mut got = self.store_jsons(&dest);
         got.sort();
         if got != names || self.store_jsons(&source) != names {
             return Err(Refused::new("the store changed while it was being copied; try again"));
@@ -796,8 +831,9 @@ impl State {
 
     /// _move_to_backup: publish a generation after the newest same-second name.
     pub(crate) fn move_to_backup(&self, source: &Path, stamp: &str) -> Result<PathBuf> {
-        std::fs::create_dir_all(&self.backups)
-            .map_err(|e| Refused::new(format!("cannot create {}: {e}", self.backups.display())))?;
+        let backups = self.w(&self.backups)?;
+        std::fs::create_dir_all(&backups)
+            .map_err(|e| Refused::new(format!("cannot create {}: {e}", backups.display())))?;
         let mut newest: i64 = -1;
         if let Ok(rd) = std::fs::read_dir(&self.backups) {
             for e in rd.flatten() {
@@ -818,11 +854,13 @@ impl State {
         }
         let index = newest + 1;
         let name = if index == 0 { stamp.to_string() } else { format!("{stamp}-{index:08}") };
-        let dest = self.backups.join(&name);
+        let dest = backups.join(&name);
         if dest.exists() {
             return Err(Refused::new("backup generation already exists"));
         }
-        std::fs::rename(source, &dest)
+        let source = self.w(source)?;
+        let dest = self.w(&dest)?;
+        std::fs::rename(&source, &dest)
             .map_err(|e| Refused::new(format!("cannot move backup: {e}")))?;
         Ok(dest)
     }
@@ -832,14 +870,17 @@ impl State {
     /// backup_store(tag): a complete, distinct snapshot before pruning older generations.
     pub fn backup_store(&self, tag: &str) -> Result<PathBuf> {
         self.run_files.fresh();
-        std::fs::create_dir_all(&self.backups)
-            .map_err(|e| Refused::new(format!("cannot create {}: {e}", self.backups.display())))?;
+        let backups = self.w(&self.backups)?;
+        std::fs::create_dir_all(&backups)
+            .map_err(|e| Refused::new(format!("cannot create {}: {e}", backups.display())))?;
         // A staging folder a dead run left behind is swept; ours gets a unique name (the
         // Python's TemporaryDirectory) and is removed on every exit, error included.
-        if let Ok(rd) = std::fs::read_dir(&self.backups) {
+        if let Ok(rd) = std::fs::read_dir(&backups) {
             for e in rd.flatten() {
                 if e.file_name().to_string_lossy().starts_with(".staging-") {
-                    let _ = std::fs::remove_dir_all(e.path());
+                    if let Ok(p) = self.w(&e.path()) {
+                        let _ = std::fs::remove_dir_all(p);
+                    }
                 }
             }
         }
@@ -847,18 +888,20 @@ impl State {
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_nanos())
             .unwrap_or(0);
-        let stage = self.backups.join(format!(".staging-{}-{unique}", std::process::id()));
+        let stage = backups.join(format!(".staging-{}-{unique}", std::process::id()));
         let copy = stage.join("copy");
         let result = (|| {
             self.stage_store(&copy)?;
             let stamp = format!("{tag}-{}", local_now_stamp());
             self.move_to_backup(&copy, &stamp)
         })();
-        let _ = std::fs::remove_dir_all(&stage);
+        if let Ok(stage) = self.w(&stage) {
+            let _ = std::fs::remove_dir_all(stage);
+        }
         let dest = result?;
         // prune: of each tag kind, keep the newest BACKUP_KEEP (names starting "{tag}-", sorted)
         let mut old: Vec<String> = Vec::new();
-        if let Ok(rd) = std::fs::read_dir(&self.backups) {
+        if let Ok(rd) = std::fs::read_dir(&backups) {
             for e in rd.flatten() {
                 let n = e.file_name().to_string_lossy().to_string();
                 if n.starts_with(&format!("{tag}-")) {
@@ -868,7 +911,9 @@ impl State {
         }
         old.sort();
         for n in old.iter().take(old.len().saturating_sub(Self::BACKUP_KEEP)) {
-            let _ = std::fs::remove_dir_all(self.backups.join(n));
+            if let Ok(p) = self.w(&backups.join(n)) {
+                let _ = std::fs::remove_dir_all(p);
+            }
         }
         if self.hosted {
             self.prune_backups(Self::BACKUP_KEEP_HOSTED);
@@ -886,7 +931,10 @@ impl State {
         for e in rd.flatten() {
             let n = e.file_name().to_string_lossy().to_string();
             if let Some((kind, name)) = split_stamp(&n) {
-                if e.path().is_dir() {
+                // os.path.isdir and not os.path.islink, as _prune_backups checks.
+                let is_dir = e.path().is_dir()
+                    && !e.path().is_symlink();
+                if is_dir {
                     kinds.entry(kind).or_default().push(name);
                 }
             }
@@ -895,9 +943,90 @@ impl State {
             names.sort();
             let drop = names.len().saturating_sub(keep);
             for name in names.into_iter().take(drop) {
-                let _ = std::fs::remove_dir_all(self.backups.join(name));
+                let path = self.backups.join(name);
+                if let Ok(path) = self.w(&path) {
+                    let _ = std::fs::remove_dir_all(path);
+                }
             }
         }
+    }
+
+    // ── W(): the hosted write boundary ──────────────────────────────────────────────────────
+
+    /// W() of item_manager.py: hosted mode writes only inside the store folder or the data
+    /// folder (links resolved, so none lead out), or exactly the control/push file or a
+    /// sibling the push/control protocol writes beside it. Returns the path to use; `!hosted`
+    /// is the identity, like the Python.
+    pub(crate) fn w(&self, path: &Path) -> Result<PathBuf> {
+        if !self.hosted {
+            return Ok(path.to_path_buf());
+        }
+        let real = norm_case(&real_path(path));
+        let roots: Vec<String> = [self.store_dir(), self.data.clone()]
+            .iter()
+            .map(|r| norm_case(&real_path(r)))
+            .collect();
+        let exacts: Vec<String> = self
+            .exact_files()
+            .iter()
+            .map(|exact| {
+                norm_case(
+                    &exact
+                        .parent()
+                        .map(real_path)
+                        .unwrap_or_default()
+                        .join(exact.file_name().unwrap_or_default()),
+                )
+            })
+            .collect();
+        if w_allows(&real, &roots, &exacts) {
+            return Ok(path.to_path_buf());
+        }
+        Err(Refused::new(
+            "hosted: that path is outside this session's own files, nothing was written",
+        ))
+    }
+
+    /// _exact_files(): the files hosted mode may write outside its two folders — the control
+    /// file, the push file and the names written beside them, plus withdraw()'s `.back`.
+    fn exact_files(&self) -> Vec<PathBuf> {
+        let mut out = Vec::new();
+        let ctrl = self.control_path();
+        if !ctrl.as_os_str().is_empty() {
+            out.push(ctrl.clone());
+            out.push(ctrl.with_extension("back"));
+        }
+        let push = self.push_path();
+        if !push.as_os_str().is_empty() {
+            out.push(push.clone());
+            out.push(PathBuf::from(format!("{}.tmp", push.display())));
+            out.push(push.with_extension("item"));
+            out.push(push.with_extension("soid"));
+        }
+        out
+    }
+
+    /// _write_atomic(): a temporary file renamed over `path`, both ends through W(). The
+    /// temporary is `path + ".tmp"`, as the Python names it.
+    pub(crate) fn write_atomic(&self, path: &Path, data: &[u8]) -> Result<()> {
+        let tmp = PathBuf::from(format!("{}.tmp", path.display()));
+        self.write_atomic_tmp(path, data, &tmp)
+    }
+
+    /// _write_atomic(path, data, tmp=...): the push protocol names one temporary for the push
+    /// file and the item/SOID files written beside it.
+    pub(crate) fn write_atomic_tmp(&self, path: &Path, data: &[u8], tmp: &Path) -> Result<()> {
+        let tmp = self.w(tmp)?;
+        let path = self.w(path)?;
+        std::fs::write(&tmp, data)
+            .map_err(|e| Refused::new(format!("cannot write {}: {e}", tmp.display())))?;
+        std::fs::rename(&tmp, &path)
+            .map_err(|e| Refused::new(format!("cannot replace {}: {e}", path.display())))?;
+        Ok(())
+    }
+
+    pub(crate) fn write_atomic_text(&self, path: &Path, data: &str) -> Result<()> {
+        self.write_atomic(path, data.as_bytes())
     }
 }
 
@@ -932,17 +1061,52 @@ pub fn b64e(b: &[u8]) -> String {
     base64::engine::general_purpose::STANDARD.encode(b)
 }
 
-pub(crate) fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
-    let tmp = path.with_extension("tmp");
-    std::fs::write(&tmp, data)
-        .map_err(|e| Refused::new(format!("cannot write {}: {e}", tmp.display())))?;
-    std::fs::rename(&tmp, path)
-        .map_err(|e| Refused::new(format!("cannot replace {}: {e}", path.display())))?;
-    Ok(())
+/// `os.path.realpath` for a path that may not exist yet: canonicalize the deepest existing
+/// ancestor and re-append the rest, so a `.tmp` that was never created still resolves every
+/// link above it.
+fn real_path(path: &Path) -> PathBuf {
+    let mut tail: Vec<std::ffi::OsString> = Vec::new();
+    let mut cur = path.to_path_buf();
+    loop {
+        if let Ok(canon) = std::fs::canonicalize(&cur) {
+            let mut out = canon;
+            for part in tail.iter().rev() {
+                out.push(part);
+            }
+            return out;
+        }
+        let (Some(name), Some(parent)) = (cur.file_name(), cur.parent()) else {
+            return cur;
+        };
+        tail.push(name.to_os_string());
+        cur = parent.to_path_buf();
+    }
 }
 
-pub(crate) fn write_atomic_text(path: &Path, data: &str) -> Result<()> {
-    write_atomic(path, data.as_bytes())
+/// `os.path.normcase`: folded on Windows, the identity elsewhere.
+fn norm_case(path: &Path) -> String {
+    let s = path.to_string_lossy();
+    if cfg!(windows) {
+        s.to_lowercase()
+    } else {
+        s.into_owned()
+    }
+}
+
+/// The W() containment test on resolved, folded strings: the candidate equals a root or sits
+/// under it (never a mere prefix — `store-evil` is not inside `store`), or it is exactly one of
+/// the allowed files.
+fn w_allows(real: &str, roots: &[String], exacts: &[String]) -> bool {
+    for root in roots {
+        let base = root.trim_end_matches(std::path::MAIN_SEPARATOR);
+        if real == root
+            || real == base
+            || real.starts_with(&format!("{base}{}", std::path::MAIN_SEPARATOR))
+        {
+            return true;
+        }
+    }
+    exacts.iter().any(|e| real == e)
 }
 
 /// UTC timestamp in the strftime subset we use (%Y %m %d %H %M %S).
@@ -1118,5 +1282,61 @@ mod tests {
             assert_eq!(b64(&b64e(&raw)).unwrap(), raw);
         }
         assert!(b64("!!!not-base64!!!").is_err());
+    }
+
+    /// Test paths are written '/'-joined; real_path/norm_case produce the platform separator.
+    fn sep(s: &str) -> String {
+        s.replace('/', std::path::MAIN_SEPARATOR.to_string().as_str())
+    }
+
+    #[test]
+    fn w_allows_inside_a_root_but_never_a_prefix_sibling() {
+        let roots: Vec<String> = ["/data", "/store"].iter().map(|s| sep(s)).collect();
+        let exacts: Vec<String> = Vec::new();
+        assert!(w_allows(&sep("/data/x/y.json"), &roots, &exacts));
+        assert!(w_allows(&sep("/data"), &roots, &exacts)); // the root itself, as makedirs(W(root)) needs
+        assert!(w_allows(&sep("/store/a.json"), &roots, &exacts));
+        // A shared string prefix is not containment.
+        assert!(!w_allows(&sep("/database/evil"), &roots, &exacts));
+        assert!(!w_allows(&sep("/store-evil/x"), &roots, &exacts));
+        assert!(!w_allows(&sep("/etc/passwd"), &roots, &exacts));
+        assert!(!w_allows(&sep("/datax"), &roots, &exacts));
+    }
+
+    #[test]
+    fn w_allows_the_exact_protocol_files_only() {
+        let roots: Vec<String> = vec![sep("/data")];
+        let exacts: Vec<String> = ["/run/control", "/run/control.back", "/run/profile.push",
+            "/run/profile.push.tmp", "/run/profile.item", "/run/profile.soid"]
+            .iter().map(|s| sep(s)).collect();
+        for e in &exacts {
+            assert!(w_allows(e, &roots, &exacts), "{e}");
+        }
+        // Siblings that are not the protocol's names stay refused.
+        assert!(!w_allows(&sep("/run/profile.push.item.bak"), &roots, &exacts));
+        assert!(!w_allows(&sep("/run/other"), &roots, &exacts));
+        assert!(!w_allows(&sep("/run/control.state.json"), &roots, &exacts));
+    }
+
+    #[test]
+    fn real_path_resolves_links_and_missing_tails() {
+        let dir = std::env::temp_dir().join(format!("d1-w-real-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("real")).unwrap();
+        std::fs::write(dir.join("real").join("f.txt"), b"x").unwrap();
+        #[cfg(unix)]
+        {
+            let link = dir.join("link");
+            std::os::unix::fs::symlink(dir.join("real"), &link).unwrap();
+            // A not-yet-created file under a link resolves through it.
+            assert_eq!(
+                real_path(&link.join("new.tmp")),
+                std::fs::canonicalize(dir.join("real")).unwrap().join("new.tmp")
+            );
+            let _ = std::fs::remove_file(&link);
+        }
+        // The missing tail is re-appended after the canonical ancestor.
+        assert!(real_path(&dir.join("real").join("new.tmp")).ends_with("new.tmp"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

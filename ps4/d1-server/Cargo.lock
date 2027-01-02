@@ -1490,6 +1490,8 @@ dependencies = [
  "chrono",
  "d1-oracle",
  "flate2",
+ "hyper",
+ "hyper-util",
  "regex",
  "serde",
  "serde_json",
