@@ -100,6 +100,7 @@ typedef struct {
     int fsr;                      // FSR 1 when the window is larger than the picture
     int full_aa;                  // 1: a scene of the display's size goes through the temporal upscaler too, for its anti-aliasing (d1_scene_want)
     int upscale;                  // D1_UP_*: what makes the display's picture of a smaller scene (d1upscale.c); 3.1 and 4 count only where they run
+    int shadow_detail;            // 1: every object in the far shadow layers, as the original; 0: none under 12 texels (far_shadow.h)
     float fsr_sharp;              // RCAS stops: 0 sharpest
     float fov;                    // degrees, 0 = the game's own
     int mouse;                    // mouse look, buttons and menu cursor

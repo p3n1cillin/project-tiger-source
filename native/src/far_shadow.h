@@ -1,41 +1,31 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Part of draw.c, on Apple only: tiny objects are left out of the far shadow layers.
+// Part of draw.c: shadow draws that change nothing, or next to nothing, are left out before any work is done for them.
 //
-// The game redraws every object of the zone into its two farthest shadow layers, most of the shadow draws of a heavy
-// frame. An object whose whole box covers less than a few texels of such a layer (each hundreds of units wide) leaves a
-// blot of a shadow at best. D1_SHADOW_MIN_TEXELS: that size, 12 by default, 0 = draw everything.
+// The game draws every object of the zone into each of its shadow layers, most of the draws of a frame outdoors.
+// An object that touches no texel of a layer is always left out. F10 > Video > Distant shadows (or
+// D1_SHADOW_MIN_TEXELS=N; 0: none) also leaves out those under 12 texels in the far layers, each hundreds of units
+// wide: a blot of a shadow at best.
 //
 // Only the plain rigid mesh shader is judged: its positions are 16 bit normalized, so the mesh lies within the unit cube,
 // placed by the 3x4 matrix in its first constant buffer (64 bytes); the other (160 bytes) starts with the layer's
 // view-projection, one vector per column.
 #define RIGID_MESH_SHADER 0x4801a271624eb217ull
-#define FAR_LAYER_WIDTH 200.0f
+#include "settings.h"
+#include "shadow_box.h"
 
 static int g_far_turn = 1;
-static _Atomic u64 g_far_judged, g_far_left;
+static _Atomic u64 g_far_judged, g_far_missed, g_far_left;
 
 static float far_min_texels(void) {
-    static float v = -1;
-    if (v < 0) { const char* e = getenv("D1_SHADOW_MIN_TEXELS"); v = e && *e ? strtof(e, NULL) : 12; if (!(v >= 0)) v = 0; }
-    return g_far_turn ? v : 0;
-}
-// m: rows of the object's matrix; vp: columns of the layer's.
-static int far_too_small(const float m[12], const float vp[16], u32 pitch, float min) {
-    if (vp[3] != 0 || vp[7] != 0 || vp[11] != 0 || vp[15] != 1) return 0;  // not a parallel projection
-    float s2 = vp[0] * vp[0] + vp[4] * vp[4] + vp[8] * vp[8], half = 0;
-    if (!(s2 > 0) || s2 * FAR_LAYER_WIDTH * FAR_LAYER_WIDTH > 4) return 0;
-    for (int a = 0; a < 2; a++) {
-        float x = 0;
-        for (int e = 0; e < 3; e++) x += fabsf(vp[a] * m[e] + vp[4 + a] * m[4 + e] + vp[8 + a] * m[8 + e]);
-        if (!(x <= half)) half = x;  // (a matrix that is not a number stays one, and is drawn)
-    }
-    return half * (float)pitch < min;  // clip space is two units wide
+    static float v = -2;
+    if (v == -2) { const char* e = getenv("D1_SHADOW_MIN_TEXELS"); v = e && *e ? strtof(e, NULL) : -1; if (e && *e && !(v >= 0)) v = 0; }
+    return v >= 0 ? v : g_set.shadow_detail ? 0 : 12;
 }
 static const char* g_far_why;  // why the last one that couldn't be judged wasn't
 static int far_no(const char* why) { g_far_why = why; return 0; }
-static int far_shadow_skip(const u32* ctx, const u32* sh, const ShaderEnt* vs, const ShaderEnt* ps, const DrawInfo* di) {
-    float min = far_min_texels();
-    if (!(min > 0) || !vs || vs->hash != RIGID_MESH_SHADER || g_cap_on) return 0;
+// A plain rigid mesh drawn into a depth buffer alone: its matrix and the layer's. 0: not one, or not known to be.
+static int shadow_mesh(const u32* ctx, const u32* sh, const ShaderEnt* vs, const ShaderEnt* ps, const DrawInfo* di, float m[12], float vp[16]) {
+    if (!vs || vs->hash != RIGID_MESH_SHADER || g_cap_on) return 0;
     if ((ctx[0x202] >> 4 & 7) != 0)
         for (int i = 0; i < 8; i++)  // as draw_execute_inner finds the colour targets
             if ((ctx[0x08E] >> (i * 4) & 0xf) && (ctx[0x318 + i * 0xf + 4] >> 2 & 0x1f) && ctx[0x318 + i * 0xf]) return 0;
@@ -77,16 +67,20 @@ static int far_shadow_skip(const u32* ctx, const u32* sh, const ShaderEnt* vs, c
         if (!said++) d1_log("[draw] far shadows: object %d, layer %d, positions %d; %d descriptors in tables, user mask %x", !!object, !!layer, plain, vs->nvsh, vs->user_vsharp_mask);
         return far_no("its buffers aren't the ones known");
     }
+    table_read(object, m, 48);
+    table_read(layer, vp, 64);
+    return 1;
+}
+static int far_shadow_skip(const u32* ctx, const u32* sh, const ShaderEnt* vs, const ShaderEnt* ps, const DrawInfo* di) {
     float m[12], vp[16];
-    table_read(object, m, sizeof m);
-    table_read(layer, vp, sizeof vp);
-    int skip = far_too_small(m, vp, ((ctx[0x016] & 0x7ff) + 1) * 8, min);
-    atomic_fetch_add_explicit(&g_far_judged, 1, memory_order_relaxed);
-    if (skip) atomic_fetch_add_explicit(&g_far_left, 1, memory_order_relaxed);
-    return skip;
+    if (!g_far_turn || !shadow_mesh(ctx, sh, vs, ps, di, m, vp)) return 0;
+    int miss = (ctx[0x206] & 15) == 15 && shadow_misses(m, vp, (float[2]){f32(ctx[0x10F]), f32(ctx[0x111])}, (float[2]){f32(ctx[0x110]), f32(ctx[0x112])});
+    int tiny = !miss && far_too_small(m, vp, ((ctx[0x016] & 0x7ff) + 1) * 8, far_min_texels());
+    g_far_judged++; g_far_missed += miss; g_far_left += tiny;
+    return miss | tiny;
 }
 static void far_shadow_report(void) {
-    u64 j = atomic_exchange(&g_far_judged, 0), l = atomic_exchange(&g_far_left, 0);
-    if (j) d1_log("[draw] far shadows: %lu of %lu draws left out (under %.0f texels)", l, j, (double)far_min_texels());
-    else if (g_far_why) d1_log("[draw] far shadows: none judged: %s", g_far_why);
+    u64 j = atomic_exchange(&g_far_judged, 0), a = atomic_exchange(&g_far_missed, 0), l = atomic_exchange(&g_far_left, 0);
+    if (j) d1_log("[draw] shadows: of %lu plain meshes %lu would touch no texel and %lu were under %.0f texels of a far layer: left out", j, a, l, (double)far_min_texels());
+    else if (g_far_why) d1_log("[draw] shadows: no mesh judged: %s", g_far_why);
 }

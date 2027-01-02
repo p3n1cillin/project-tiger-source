@@ -1080,9 +1080,10 @@ static int label_batch(void) {
     }
     return on && g_lab_turn && label_defer();
 }
-// D1_AB=labels, compute or copies: that one on and off in turns, one stats period each, to compare them in one run (with
+// D1_AB=labels, compute, copies or shadows: that one on and off in turns, one stats period each, to compare them in one run (with
 // D1_GPU_PASSES set, a third turn, on, times the passes).
 static int g_turn_gp;
+static int g_far_turn;
 #ifdef __APPLE__
 static int g_cp_turn;
 #endif
@@ -1093,7 +1094,7 @@ static const char* ab_what(void) {
     return e;
 }
 #ifdef __APPLE__
-static int g_cp_turn, g_keep_turn = 1, g_far_turn;
+static int g_cp_turn, g_keep_turn = 1;
 // D1_OFF_FILE: a file read once a second. The names in it (labels copies compute keep shadows measure overlap) are off while they are there.
 static void live_off(void) {
     static const char* f;
@@ -1136,6 +1137,7 @@ static void ab_turn(void) {
     if (strstr(w, "labels")) g_lab_turn = on;
     if (strstr(w, "copies")) g_copy_turn = on;
     if (strstr(w, "measure")) g_meas_turn = on;
+    if (strstr(w, "shadows")) g_far_turn = on;
 #ifdef __APPLE__
     if (strstr(w, "compute")) g_cp_turn = on;
 #endif
@@ -6570,10 +6572,10 @@ static int up_reads(const ShaderEnt* vs, const ShaderEnt* ps, const DrawMsg* m, 
     }
     return 0;
 }
+#include "far_shadow.h"
 #ifdef __APPLE__
 static const char* cs_storage_usage(Target* tg);
 #include "../mac/compute_pass.h"
-#include "../mac/far_shadow.h"
 static u64 g_kept;
 static int keep_color(void) {  // D1_KEEP_COLOR=0: off
     static int on = -1;
@@ -7732,9 +7734,9 @@ void d1_draw_stats(void) {
         memset(g_dma_kinds, 0, sizeof g_dma_kinds);
         if (o) d1_log("[pass] DMA copies: %s", b);
     }
+    far_shadow_report();
 #ifdef __APPLE__
     cp_report();
-    far_shadow_report();
     {
         char b[400] = "";
         int o = 0;
@@ -7770,9 +7772,7 @@ void d1_draw_stats(void) {
 }
 
 void d1_draw_execute(const u32* ctx, const u32* sh, const u32* uc, ShaderEnt* vs, ShaderEnt* ps, const DrawInfo* di, const DrawImages* img) {
-#ifdef __APPLE__
     if (far_shadow_skip(ctx, sh, vs, ps, di)) return;
-#endif
     if (d1_split) { draw_send(ctx, sh, uc, vs, ps, di, img); return; }
     u64 t0 = now_ns();
     draw_execute_inner(ctx, sh, uc, vs, ps, di, img, NULL);

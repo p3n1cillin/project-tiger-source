@@ -728,6 +728,9 @@ static void tab_video(void) {
     }
     if (again) d1_scene_want(d1_settings_resolution(&fixed));
     if (g_set.fsr) slider("Sharpening (0 = sharpest)", &g_set.fsr_sharp, 0.0f, 2.0f, "%.2f");
+    static const char* const details[] = {"Without tiny objects (faster)", "As the original"};
+    if (getenv("D1_SHADOW_MIN_TEXELS")) label("Distant shadows: set by D1_SHADOW_MIN_TEXELS", COL_DIM);
+    else options("Distant shadows", details, 2, &g_set.shadow_detail);
     int fs = g_fullscreen;
     if (checkbox(with_key("Fullscreen", D1_KEY_FULLSCREEN), &fs)) { g_set.fullscreen = fs; g_fs_request = 1; }
     checkbox(with_key("Screenshots also go to the clipboard", D1_KEY_SCREENSHOT), &g_set.shot_copy);

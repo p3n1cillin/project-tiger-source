@@ -319,10 +319,14 @@ int main(void) {
     unsetenv("D1_ASPECT");
     assert(d1_settings_wide(&by_env) && !by_env && d1_settings_display() == 1080 && d1_settings_display_width() == 2560);
     d1_settings_save();
-    g_set.wide = 0;
+    assert(g_set.shadow_detail == 1);  // as the original until the player says otherwise
+    g_set.shadow_detail = 0;
+    d1_settings_save();
+    g_set.wide = 0; g_set.shadow_detail = 1;
     assert(!d1_settings_wide(NULL));
     d1_settings_load();
-    assert(g_set.wide == 1);
+    assert(g_set.wide == 1 && g_set.shadow_detail == 0);
+    g_set.shadow_detail = 1;
     g_set.wide = 0;
     d1_settings_save();
     d1_settings_load();

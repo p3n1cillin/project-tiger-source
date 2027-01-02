@@ -209,7 +209,6 @@ it runs (`code-seen.bin` in the user dir) are listed then, and ready from the ne
 | `D1_COMPUTE_PASSES=0` | draw the small full-screen passes instead of computing them |
 | `D1_RECT_VERTEX=0` | leave rectangles to the driver's geometry stage |
 | `D1_LABEL_BATCH=0` | write each fence label on its own instead of at the batch's end |
-| `D1_SHADOW_MIN_TEXELS=N` | leave objects under N texels out of the far shadows (0: keep all) |
 | `D1_METALFX=0` | no MetalFX upscaling |
 | `D1_JIT_LINK=0\|1\|2` | how translated regions reach each other: through the table, straight (default), or straight later too |
 | `D1_GPU_AWAKE=1` | keep the GPU's clock up with a small endless job (no gain measured) |
@@ -248,6 +247,8 @@ Useful environment variables:
 | `D1_GEO_CACHE=<MB>` | Windows: how much of the GPU's memory keeps the pages draws read vertices and constants from, instead of fetching them from system memory every draw (default a fifth of it, at most 1024; `0`: off). Index buffers are bound from it too (`D1_GEO_INDEX=0`: from system memory). `[geo]` in the log every 10 s |
 | `D1_GPU_MIRROR=1` / `0` | Keep the game's largest map (the 2 GB the levels stream into) in the GPU's own memory instead of sharing it: the pages draws read are copied there before each batch. By default on Windows PCs with less than 12 GB of RAM and more than 5 GB of GPU memory, where the game's 3.4 GB don't fit in what Windows lets the GPU share. `[mirror]` in the log every 10 s |
 | `D1_GPU_PASSES=1` | log which render passes take the GPU's time (`[gpupass]`, with the other stats); `2` adds each pass's indices drawn, input vertices, vertex shader runs, primitives after clipping and fragment shader runs; `3` sums the time per pixel shader instead (more marks, so the total is a little higher) |
+| `D1_SHADOW_MIN_TEXELS=N` | leave objects under N texels out of the far shadow layers, in place of F10 > Video > "Distant shadows" (which means 12, or 0: as the original) |
+| `D1_AB=shadows` | every 10 s in turn, leave shadow draws out (those that touch no texel, and the small ones if chosen) or draw them all, to compare: `[ab]` in the log |
 | `D1_GPU_PASSES_EVERY=N` | time only one batch of draws in N and scale the figures up to all of them, so that the measure can stay on while playing (default 1: every batch) |
 | `D1_PROF=1` | (Windows) sample what the recording thread runs (`d1 GPU draws`; `d1 GPU` with `D1_DRAW_SPLIT=0`) and log the busiest places (`[prof]`); `2` also writes every sample to `prof.txt` in the data folder: `python tools/prof_report.py prof.txt d1native.exe` sums them per function, `--lines` per source line, `--last N` for the last N windows of 10 s |
 | `D1_FRAME_TIMELINE=1` | log a per-frame timeline every 5 s (`[timeline]`): median and p95 of the game's flip calls, GPU-thread busy and idle time, queue submit to GPU done, present, the longest frame, and the stage that limits the frame interval; `2` leaves out the clocks inside each draw |
