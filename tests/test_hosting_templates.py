@@ -46,7 +46,7 @@ def fwd(path):
 def names_for(root):
     root = str(root)
     return {'RUN': root + '/run', 'STAGING': root + '/run/staging', 'LOGS': root + '/logs', 'STORE': root + '/store',
-            'REPO': root + '/repo', 'FIXTURES': root + '/repo/ps4/fixtures/56578', 'BIN': root + '/bin',
+            'REPO': fwd(str(REPO)), 'FIXTURES': root + '/repo/ps4/fixtures/56578', 'BIN': root + '/bin',
             'PRIVATE': root + '/private'}
 
 

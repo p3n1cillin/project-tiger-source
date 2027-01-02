@@ -231,7 +231,7 @@ class SharedDefaults(unittest.TestCase):
         section = (PROFILES / 'full-game.env').read_text(encoding='utf-8').split('\n[sidecar]\n')[1].split('\n[')[0]
         want = {line for line in section.splitlines() if re.fullmatch(r'D1_SCRIPTS_\w+=[^$]+', line)}
         self.assertIn('D1_SCRIPTS_KNOWN_ORDERS=1', want)
-        for name in ('mission1', 'orbit', 'tower'):       # the others are laid over one of these
+        for name in ('mission1', 'tower'):       # orbit and the shared set take the profile itself
             path = REPO / 'ps4' / 'hosting' / 'sessions' / f'{name}.env'
             with self.subTest(session=name):
                 self.assertEqual(want - set(path.read_text(encoding='utf-8').splitlines()), set())

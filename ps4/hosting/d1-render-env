@@ -2,12 +2,13 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """d1-render-env <session> NAME=value... -> the server environment on stdout (KEY=VALUE, empty = unset).
 
-base.env, then sessions/<session>.env, then the forced values. Unknown ${NAME}s, keys that are not
+base.env, then sessions/<session>.env, then the forced values. A line `@include ${REPO}/ps4/profiles/full-game.env` takes the
+[server] and [sidecar] lines of that launch profile, the one This PC plays on. Unknown ${NAME}s, keys that are not
 D1_*/D1R_AH_ARGS/D1R_POSTGAME, and values with control characters or a backslash are refused, so a template
 mistake stops the set instead of serving something else.
 
 Names the templates may use: RUN STAGING LOGS STORE REPO FIXTURES BIN PRIVATE (all required) and CACHE (the
-activity host's sensor-cache parent; default D1H_CACHE_ROOT, else D1H_ROOT/cache).
+activity host's sensor-cache parent; default D1H_CACHE_ROOT, else D1H_ROOT/cache); NODE and TIGER (D1H_NODE, D1H_TIGER).
 
 Forced last: D1_IP, D1_BAP_IP and D1_CLIENT_IP (what the client is told: its relay listens there; only bind
 addresses change), D1_MANIFEST_FILE and D1_EBOOT (your own derived inputs: D1H_MANIFEST and D1H_EBOOT), and
@@ -24,11 +25,23 @@ REQUIRED = ('RUN', 'STAGING', 'LOGS', 'STORE', 'REPO', 'FIXTURES', 'BIN', 'PRIVA
 
 
 def load(path, names, env):
+    profile = section = None   # a launch profile has [sections] and may mark a knob `?`; a template has neither
     with open(path, encoding='utf-8') as f:
         for n, raw in enumerate(f, 1):
             line = raw.rstrip('\n').rstrip('\r')
             if not line.strip() or line.lstrip().startswith('#'):
                 continue
+            if line.startswith('@include '):
+                there = VAR.sub(lambda m: names.get(m.group(1), m.group(0)), line.split(None, 1)[1].strip())
+                load(os.path.join(os.path.dirname(path), there), names, env)
+                continue
+            if line.startswith('['):
+                profile, section = True, line.strip()
+                continue
+            if profile:
+                if section not in ('[server]', '[sidecar]'):
+                    continue
+                line = line.removeprefix('?').removesuffix('.exe')
             if '=' not in line:
                 sys.exit(f'{path}:{n}: not KEY=VALUE')
             k, v = line.split('=', 1)
@@ -52,6 +65,8 @@ def render(session, names):
         sys.exit('bad session name')
     names = dict(names)
     names.setdefault('CACHE', os.environ.get('D1H_CACHE_ROOT') or ROOT + '/cache')
+    names.setdefault('NODE', os.environ.get('D1H_NODE') or ROOT + '/node22/bin/node')
+    names.setdefault('TIGER', os.environ.get('D1H_TIGER') or ROOT + '/third-party/tiger')
     env = {}
     load(os.path.join(SESSIONS, 'base.env'), names, env)
     load(os.path.join(SESSIONS, session + '.env'), names, env)

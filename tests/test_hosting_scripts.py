@@ -431,7 +431,7 @@ class Units(unittest.TestCase):
                     self.assertNotRegex(f.read_text(encoding='utf-8'), r'@[A-Z_]+@', f.name)
 
     @needs_bash
-    def test_the_relay_unit_carries_items_port_only_with_the_items_flag(self):
+    def test_the_relay_unit_carries_items_port_until_items_off(self):
         with tempfile.TemporaryDirectory() as t:
             flags = Path(t).as_posix() + '/flags'
             os.makedirs(flags)
@@ -446,15 +446,14 @@ class Units(unittest.TestCase):
                 if not p.exists():
                     self.skipTest('this bash writes to paths the test cannot see')
                 return p.read_text(encoding='utf-8')
-            self.assertNotIn('items', relay_unit(), 'flag off: the unit is the one that runs today')
-            Path(flags, 'items.on').write_text('', encoding='utf-8')
             self.assertIn('--activities /srv/d1/slots/activities.allow --items-port 8777\n', relay_unit())
             self.assertIn('--items-port 9123\n', relay_unit('9123'))
+            Path(flags, 'items.off').write_text('', encoding='utf-8')
+            self.assertNotIn('items', relay_unit(), 'the brake')
 
-    def test_up_turns_the_items_flag_on_and_gives_the_relay_the_port(self):
+    def test_up_gives_the_relay_the_items_port(self):
         up = (HOSTING / 'up').read_text(encoding='utf-8')
-        self.assertIn('touch "$flags/items.on"', up)
-        self.assertIn('[[ -e $flags/items.on ]] && items_args=(--items-port "$items_port")', up)
+        self.assertIn('[[ -e $flags/items.off ]] || items_args=(--items-port "$items_port")', up)
         self.assertIn('"D1H_ITEMS_PORT=$items_port"', up)
 
     def test_relay_flags_exist_in_the_relay_readme(self):

@@ -8,8 +8,7 @@ import unittest
 ROOT = Path(__file__).parents[1]
 FIXTURES = ROOT / 'ps4/fixtures/56578'
 MISSION = FIXTURES / 'mission'
-PROFILES = {name: ROOT / name for name in ('ps4/profiles/full-game.env', 'ps4/hosting/sessions/mission1.env',
-                                           'ps4/hosting/sessions/orbit.env', 'tools/launcher/session-base.env')}
+PROFILES = {name: ROOT / name for name in ('ps4/profiles/full-game.env', 'ps4/hosting/sessions/mission1.env', 'tools/launcher/session-base.env')}
 
 
 def rows(path):

@@ -596,6 +596,7 @@ EOF
         [[ -n "$kv" ]] || continue; k="${kv%%=*}"; v="${kv#*=}"
         if [[ -z "$v" ]]; then unset "$k"; else export "$k=$v"; fi
     done < "$out/profile/server.env"
+    [[ "$want" != orbit ]] || geared_profile "$bin"
     # What a perk costs is read from the game's packages through the oracle (and kept in the content cache), as d1-linux.sh sets both
     [[ -z "${D1_ORACLE:-}" ]] && export D1_ORACLE="$bin/d1-oracle"
     if [[ -z "${D1_PKGDIR:-}" ]]; then

@@ -575,7 +575,7 @@ class OrbitProfileParity(unittest.TestCase):
         'D1_GPU_WAIT_YIELD': 'emulator experimental knob',
     }
     # Full-game keys This PC sets to another value: the new-Guardian route, the local Lighthouse test access and Our servers' Guardian screen.
-    SESSION_OVERRIDES = ('D1_AH_MISSION_STEPS', 'D1_AH_SENSOR_AUTHORITY_ACTIVITIES', 'D1_UNLOCK_FLAGS', 'D1_CHARACTER_SELECT')
+    SESSION_OVERRIDES = ('D1_AH_MISSION_STEPS', 'D1_AH_SENSOR_AUTHORITY_ACTIVITIES')
     LAB_ONLY_PREFIXES = ('D1_AH_SCRIPTS',)   # the script bridge needs node, the tiger checkout and the bundle export
 
     def test_trials_on_our_servers_are_those_of_this_pc(self):
@@ -583,7 +583,7 @@ class OrbitProfileParity(unittest.TestCase):
             lines = (line.lstrip('?').split('=', 1) for line in path.read_text(encoding='utf-8').splitlines() if re.match(r'\??[A-Z]', line))
             return {k: v for k, v in lines if k.startswith(('D1_TRIALS_', 'D1_AH_LIGHTHOUSE_', 'D1_ITEM_LIGHT_BANDS'))}
         ours = trials(REPO / 'ps4' / 'hosting' / 'sessions' / 'base.env')
-        self.assertEqual(ours, trials(REPO / 'tools' / 'launcher' / 'session-base.env'))
+        self.assertEqual(ours, trials(self.FULL_GAME_PROFILE))    # both play on it; base.env is for a developer's own sets
         self.assertEqual(ours.get('D1_TRIALS_WEEKENDS'), '1')
 
     def resolve(self, lay, profile):
@@ -619,19 +619,15 @@ class OrbitProfileParity(unittest.TestCase):
                     self.assertEqual(orbit.get((section, key)), value,
                                      f'{key} (full-game.env) is neither inherited by session-base.env nor in LAB_ONLY')
 
-    def test_lighthouse_unlock_is_local_only(self):
-        tower_profile = REPO / 'tools' / 'launcher' / 'session-tower.env'
+    def test_the_lighthouse_is_earned_on_this_pc_as_on_our_servers(self):
         with tempfile.TemporaryDirectory() as tmp:
             lay = Layout(tmp)
-            hosted = self.resolve(lay, self.FULL_GAME_PROFILE)
             local = self.resolve(lay, SESSION_PROFILE)
 
-        hosted_flags = {int(flag) for flag in hosted['server', 'D1_UNLOCK_FLAGS'].split(',')}
-        local_flags = {int(flag) for flag in local['server', 'D1_UNLOCK_FLAGS'].split(',')}
-        self.assertNotIn(3914, hosted_flags, 'hosted/full-game profile keeps the flawless Trials gate')
-        self.assertIn(3914, local_flags, 'This PC may visit the Lighthouse without a Trials card')
-        self.assertIn(2161, local_flags, 'This PC may wear Heart of the Foundation without a code')
-        self.assertNotIn(2161, hosted_flags)
+        launcher = (REPO / 'tools' / 'launcher' / 'Start-D1Session.ps1').read_text(encoding='utf-8')
+        flags = local['server', 'D1_UNLOCK_FLAGS']
+        self.assertEqual(re.findall(r"server:D1_UNLOCK_FLAGS=([\d,]+)'", launcher), [flags])
+        self.assertFalse({'3914', '2161'} & set(flags.split(',')))
         self.assertIn(162, {int(activity) for activity in local['server', 'D1_AH_TEAM0_ACTIVITIES'].split(',')})
         self.assertEqual(local['server', 'D1_AH_WORLDS_ACTIVITIES'], 'all')
         activities = REPO / 'ps4' / 'fixtures' / '56578' / 'worlds' / 'activities.tsv'
@@ -639,22 +635,15 @@ class OrbitProfileParity(unittest.TestCase):
                           if line.startswith('162\t'))
         self.assertEqual(lighthouse[4:7], ['mercury_social', '8', 'native run'])
 
-        tower = tower_profile.read_text(encoding='utf-8')
-        self.assertRegex(tower, r'(?m)^\?D1_UNLOCK_FLAGS=[\d,]*\b3914(?:,|$)')
-        launcher = (REPO / 'tools' / 'launcher' / 'Start-D1Session.ps1').read_text(encoding='utf-8')
-        self.assertRegex(launcher, r"(?m)^.*server:D1_UNLOCK_FLAGS=[\d,]*\b3914\b[\d,]*'")
-
     def test_lighthouse_settings_are_named_in_the_servers(self):
         # The launcher drops a `?` knob whose name it cannot find in the built server.
         source = ''.join(p.read_text(encoding='utf-8')
                          for crate in ('d1-activity-host', 'd1-responder')
                          for p in (REPO / 'ps4' / 'd1-server' / 'crates' / crate / 'src').rglob('*.rs'))
-        for name in ('session-base.env', 'session-tower.env'):
-            profile = (REPO / 'tools' / 'launcher' / name).read_text(encoding='utf-8')
-            knobs = re.findall(r'(?m)^\?(D1_(?:AH_LIGHTHOUSE_\w+|ITEM_LIGHT_BANDS))=', profile)
-            self.assertTrue(knobs)
-            for knob in knobs:
-                self.assertIn(f'"{knob}"', source, f'{name}: {knob}')
+        knobs = re.findall(r'(?m)^(D1_(?:AH_LIGHTHOUSE_\w+|ITEM_LIGHT_BANDS))=', self.FULL_GAME_PROFILE.read_text(encoding='utf-8'))
+        self.assertTrue(knobs)
+        for knob in knobs:
+            self.assertIn(f'"{knob}"', source, knob)
 
     def test_orbit_gives_a_new_guardian_the_hosted_mission_values(self):
         hosting = REPO / 'ps4' / 'hosting'
