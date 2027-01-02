@@ -111,8 +111,8 @@ const LIVE = `    sleep_until(c_player_script_utilities.all_players_are_ready())
   const B = new Bundle(world, 0x3e36929d);
   const waves = [["", 2, "sq_warsat_cutter(_1)?"], ["fallen_", 3, "sq_warsat_skiff"], ["taken_"]].map(([kind, at, ship]) =>
     [1, 2, 3].map((n) => B.sq(`sq_${kind}warsat_wave${n}(_.*|a)?`, ...(n === at ? [ship] : []))));
-  for (const d of ["device_hive_shore_door", "device_door_rumble"]) B.one(d);
-  encounter(W, "enc_hive_shore_reliquary", "0x3E36929D", `The Hive shore: the encounter of warsat_hiveshore and goto_hiveshore, in the bundle whose group id is 0x3e36929d (slice set 120, region hive_shore; its name was not found, so the file name is ours and the bundle is written as its hash). The Warsat (pf_private_countdown_hive_shore) falls, its three waves come once a player reaches it, and it is done when they are dead and its bar is full; the war satellite's three waves (the squads named sq_warsat_wave1 to 3 with their anchors, with two cutters). The door's device stands at 1 while it is shut. Not written: the pod door object (o_pod_door) and the volume pt_door_entry. The unprefixed squads are Hive; the bundle holds a Fallen and a Taken variant of each wave (sq_fallen_warsat_*, sq_taken_warsat_*), and a run plays one of the three, as players of the original describe it. That each is as likely as the others, and which wave the ships come with (the cutters the Hive's, the skiff the Fallen's), is ours. Authored from the row names; the order inside a wave is ours. Not written: the countdown prefab's sequences, monitor and trigger, the blight prefabs, the Taken mines, the ammo crates and the fx object. The Hive shore door and its rumble are device rows, ordered at the moments one run of the live capture has them: the door at 1 (shut: seen in the lab game) from the way to the Hive shore on, at 0.45 and rumbling once it is opened, still 2.6 s later.`,
+  for (const d of ["device_hive_shore_door", "device_door_rumble", "pt_door_entry"]) B.one(d);
+  encounter(W, "enc_hive_shore_reliquary", "0x3E36929D", `The Hive shore: the encounter of warsat_hiveshore and goto_hiveshore, in the bundle whose group id is 0x3e36929d (slice set 120, region hive_shore; its name was not found, so the file name is ours and the bundle is written as its hash). The Warsat (pf_private_countdown_hive_shore) falls, its three waves come once a player reaches it, and it is done when they are dead and its bar is full; the war satellite's three waves (the squads named sq_warsat_wave1 to 3 with their anchors, with two cutters). The door's device stands at 1 while it is shut. Not written: the pod door object (o_pod_door). The unprefixed squads are Hive; the bundle holds a Fallen and a Taken variant of each wave (sq_fallen_warsat_*, sq_taken_warsat_*), and a run plays one of the three, as players of the original describe it. That each is as likely as the others, and which wave the ships come with (the cutters the Hive's, the skiff the Fallen's), is ours. Authored from the row names; the order inside a wave is ours. Not written: the countdown prefab's sequences, monitor and trigger, the blight prefabs, the Taken mines, the ammo crates and the fx object. The Hive shore door and its rumble are device rows, ordered at the moments one run of the live capture has them: the door at 1 (shut: seen in the lab game) from the way to the Hive shore on, at 0.45 and rumbling once it is opened, still 2.6 s later.`,
     B.decls().replace(/^/, "bool warsat_done = false\n") + `${W}_warsat pf_private_countdown_hive_shore\n`, `
 def begin_warsat():
     sc_warsat.wake()
@@ -132,6 +132,12 @@ def warsat_per_cent():
 
 def warsat_cleared():
     return warsat_done
+
+def watch_shore_door():
+    pt_door_entry.reset()
+
+def at_shore_door():
+    return pt_door_entry.is_triggered()
 
 ${deviceOrders({
   shut_shore_door: [["device_hive_shore_door", 1]],
@@ -393,12 +399,18 @@ interactable_incident_listener il_door_r
 interactable_incident_listener il_door_l
 encounter_handle enc_hive_shore_reliquary
 encounter_handle enc_mind_a_reliquary`, `
+def scanned():
+    return il_door_r.is_scanned() or il_door_l.is_scanned()
+
 script main():
     interactable_objective_hive_shore.announce()
     enc_hive_shore_reliquary.shut_shore_door()
     il_door_r.start_scan()
     il_door_l.start_scan()
-    sleep_until(il_door_r.is_scanned() or il_door_l.is_scanned() or enc_mind_a_reliquary.entered())
+    enc_hive_shore_reliquary.watch_shore_door()
+    sleep_until(scanned() or enc_hive_shore_reliquary.at_shore_door() or enc_mind_a_reliquary.entered())
+    # ours: after a wipe at the Warsat no Ghost has scanned it in five of five recorded games, so for somebody who stands there it opens by itself
+    sleep_until_timeout(scanned() or enc_mind_a_reliquary.entered(), 45)
     il_door_r.stop_scan()
     il_door_l.stop_scan()
     enc_hive_shore_reliquary.lower_shore_door()

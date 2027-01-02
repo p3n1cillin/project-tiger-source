@@ -83,7 +83,7 @@ The test also checks that every declared member (78 of them) is a row of its bun
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`). Open value, placeholder of ours.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
 - 3 s: the pause before the end. Open value, ours.
-- The order of the squads, which trigger each hall waits for, that the halls run while the party goes to the ledge and that the arena, the deck and the captain's chamber follow one another are ours.
+- The order of the squads, which trigger each hall waits for, that one cleared hall is enough when nobody went into the other, that the halls run while the party goes to the ledge and that the arena, the deck and the captain's chamber follow one another are ours.
 - That the skiff on the deck also takes a visit from before the wait began (`was_entered()`), so a party that ran ahead is not asked to come back: ours.
 
 ## Not observable (open)

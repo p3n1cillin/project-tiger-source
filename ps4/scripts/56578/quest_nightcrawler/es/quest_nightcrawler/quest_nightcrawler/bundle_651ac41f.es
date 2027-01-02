@@ -395,7 +395,10 @@ script sc_strength():
     strength_done = true
 
 def halls_cleared():
-    return wisdom_done and strength_done
+    # ours: a hall nobody went into does not hold the mission once the other is cleared; it still fills when entered
+    if not (wisdom_done or strength_done):
+        return false
+    return (wisdom_done or not pt_wisdom_hall.is_triggered()) and (strength_done or not pt_strength_hall.is_triggered())
 
 def begin_arena():
     sc_arena.wake()

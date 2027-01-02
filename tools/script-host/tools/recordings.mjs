@@ -8,7 +8,8 @@
 //   recordings.mjs FILE [--json]          where the original stood still, and whether these scripts get past it
 //   recordings.mjs all FOLDER [--json]    every recording: what stood still and goes on now, what went on and stands still now
 //   recordings.mjs keep FILE [NAME]       from now on a test: into D1_RECORDINGS_DIR, which test/recordings.test.mjs plays
-//   recordings.mjs from-log LOG FOLDER    recordings rebuilt from an activity-host.log (src/recording_from_log.mjs)
+//   recordings.mjs from-log LOG FOLDER [--stood]   recordings rebuilt from an activity-host.log (src/recording_from_log.mjs);
+//                                  --stood: only of runs that stood in their last step and never finished
 //
 // Needs the content export (D1_BUNDLES_DIR) and BullShcript (D1_TIGER_DIR or the built third_party/tiger).
 //
@@ -22,7 +23,7 @@ import { availableParallelism } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { hashOf, inputs, knobsOf, readRecording, Recorder } from "../src/recorder.mjs";
-import { eventsOf, missionsOf, parseHostLog, rebuild } from "../src/recording_from_log.mjs";
+import { eventsOf, missionsOf, parseHostLog, rebuild, stoodIn } from "../src/recording_from_log.mjs";
 import { SimClient } from "../src/sandbox_client.mjs";
 import { bundlesPathFor, readBundlesFile } from "../src/session.mjs";
 import { Sidecar } from "../src/sidecar.mjs";
@@ -70,7 +71,7 @@ class Course {
   }
 }
 
-export async function replay(path, { goOn = GO_ON } = {}) {
+export async function replay(path, { goOn = GO_ON, onLine = null } = {}) {
   const { head, lines } = readRecording(path);
   const [hello] = lines;
   const hz = hello.tick_hz ?? 10;
@@ -86,6 +87,12 @@ export async function replay(path, { goOn = GO_ON } = {}) {
   const client = new SimClient(session, { slices: readBundlesFile(bundlesPathFor(hello.activity, process.env)).slices });
   const now = new Course();
   const waits = () => client.threads().filter((x) => !x.waitingOn.startsWith("until time")).map((x) => `${x.name}: ${x.waitingOn}`);
+  // The enemies the scripts placed who have not fallen: how many the game last said stand, and whether they have seen anybody.
+  const standing = () => [...client.squads].filter(([, s]) => s.state === "alive" || s.state === "placed").map(([key, s]) => {
+    const { bundle, row } = client.rows.get(key);
+    const seen = session.squadEngaged.get(session.api.itemKey(bundle, row.typeIndex));
+    return `${client.name(key)}: ${s.state === "placed" ? `${s.want} placed, never reported` : `${s.alive} of ${s.want} alive`}${seen === false ? ", has noticed nobody" : ""}`;
+  });
   // The longest the scripts waited for the same things, cues of music and lines left out.
   const still = { seconds: 0 };
   let same = { text: "", from: 0 };
@@ -121,10 +128,11 @@ export async function replay(path, { goOn = GO_ON } = {}) {
       if (msg.type === "players") client.party = Math.max(1, msg.players.length);
       if (msg.type === "tick") client.tickNo++;
       client.input(msg);
+      onLine?.(msg, client, waits);
       now.at(client.t);
       if (msg.type === "tick") watch();
     }
-    atEnd = { step: now.steps.at(-1)?.name, steps: now.steps.length, end: now.end, t: client.t, waits: waits() };
+    atEnd = { step: now.steps.at(-1)?.name, steps: now.steps.length, end: now.end, t: client.t, waits: waits(), squads: standing() };
     if (now.end === null && goOn > 0) {
       recorded = false;
       Object.assign(client, { areas, later });
@@ -190,7 +198,8 @@ async function main([verb, a, b, ...rest]) {
     const log = parseHostLog(readFileSync(a, "utf8"));
     const knobs = knobsOf(Object.fromEntries(existsSync(join(a, "../server-environment.txt"))
       ? readFileSync(join(a, "../server-environment.txt"), "utf8").split("\n").map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]) : []));
-    for (const run of missionsOf(log)) {
+    const all = missionsOf(log);
+    for (const run of rest.includes("--stood") ? stoodIn(log, all, STOOD) : all) {
       try {
         const hello = { type: "hello", proto: 1, build: "56578", activity: run.world, tick_hz: 10 };
         const probe = await open(hello, knobs);
@@ -247,7 +256,7 @@ async function main([verb, a, b, ...rest]) {
       say(`  longest wait for the same: ${r.still.seconds} s from ${r.still.from} s on, in ${r.still.step}`);
       for (const w of r.still.waits) say(`    ${w}`);
     }
-    if (r.now !== "goes on" || r.then === "stood") for (const w of r.atEnd.waits) say(`  at the recording's end it waits: ${w}`);
+    if (r.now !== "goes on" || r.then === "stood") for (const w of [...r.atEnd.waits, ...r.atEnd.squads]) say(`  at the recording's end: ${w}`);
   }
   return undefined;
 }

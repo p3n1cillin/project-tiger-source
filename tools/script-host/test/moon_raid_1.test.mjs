@@ -153,6 +153,7 @@ async function phaseRun(phaseIndex) {
         if (c.kind === "squad" && c.state.placedAt != null) seen.placed.add(name);
         if (c.kind === "squad") seen.squads.set(name, c.state);
         if (c.kind === "object" && c.state.present) seen.present.add(name);
+        if (name === "o_health_chalice") seen.chalice = c.state;
         if (name === "ho_darkness_snare") seen.snare = names.get(`${c.state.filter?.bundle >>> 0}:${c.state.filter?.typeIndex}`);
         if (c.kind === "triggerGroup") seen.zones.push([name, c.state.state, names.get(`${c.state.volume?.bundle >>> 0}:${c.state.volume?.typeIndex}`)]);
         if (c.kind === "object" && c.state.device?.position === 1) seen.raised.add(name);
@@ -174,7 +175,7 @@ async function phaseRun(phaseIndex) {
   take(session.handle({ type: "start" }));
   take(session.handle({ key: "0", type: "player_spawned" }));
   wait(30); // past the objective's incoming line
-  return { seen, send, wait, session, row: (name) => rows.get(name) };
+  return { seen, send, wait, take, session, row: (name) => rows.get(name) };
 }
 
 const failures = (seen) => seen.logs.filter((t) => /thread \S+ failed|is not a row/.test(t) && !/lua feed is not a row/.test(t)); // the feed only speaks
@@ -305,6 +306,23 @@ describe("Crota's End's finale when the client does not count him", { skip: skip
       send("actor_state", "sq_ultra_knight__boss", { generation: 1, cookie: 0, pc: 0, failed: true });
       wait(5);
       assert.ok(seen.complete, "the fight is over");
+    });
+  });
+
+  it("the chalice stays the raid's while it is carried, and a wipe takes it away wherever it lies", async () => {
+    await crotaPlaced(async ({ seen, send, session, wait, take }) => {
+      wait(27);
+      assert.deepEqual(seen.chalice.commands.filter((c) => c.carry), [{ carry: true }]);
+      const { incarnation } = seen.chalice;
+      send("object_held", "o_health_chalice", { held: true, key: "0" });
+      send("object_held", "o_health_chalice", { held: false });
+      take(session.handle({ type: "hard_wipe" }));
+      wait(2);
+      assert.equal(seen.chalice.present, false);
+      send("player_monitor", "pm_start_encounter_glyph", { count: 0 });
+      send("player_monitor", "pm_start_encounter_glyph", { count: 1 });
+      for (let s = 0; s < 150 && !seen.chalice.present; s += 1) wait(1);
+      assert.ok(seen.chalice.present && seen.chalice.incarnation > incarnation, "a new one for the next try");
     });
   });
 

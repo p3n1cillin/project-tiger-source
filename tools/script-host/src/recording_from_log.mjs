@@ -6,6 +6,9 @@
 // kills and deeds on a patrol. tools/recordings.mjs says how far such a recording follows the original.
 
 const ROW = String.raw`0x([0-9a-f]+)\/0x([0-9a-f]+)\/(\d+)`;
+// Each is asked of every line of a log: made once.
+const made = new Map();
+const pattern = (source) => made.get(source) ?? made.set(source, new RegExp(source)).get(source);
 const LINE = /^(\S+Z)\s+\w+ (?:conn\{s=(\d+) [^}]*\}: )?d1_activity_host(?:::(\w+))?: (?:⭐ )?(.*)$/;
 const SPAWNED = new Set([566, 2014]);
 const DIED = 2079;
@@ -34,6 +37,26 @@ export function missionsOf(log) {
   return runs;
 }
 
+// Those of `runs` that never finished and were in their last step for `least` seconds or longer before everybody was gone.
+export function stoodIn(log, runs, least) {
+  const at = new Map(); // connection -> the run it plays
+  const begin = new Map(runs.map((r) => [r.line, { run: r }]));
+  const out = [];
+  log.forEach(({ at: t, conn, text }, line) => {
+    if (begin.has(line)) at.set(conn, begin.get(line));
+    const now = at.get(conn);
+    if (!now) return;
+    const step = /^script bridge: \w+ mission phase \d+ "(\w+)"/.exec(text)?.[1];
+    if (step && step !== now.step) Object.assign(now, { step, since: t });
+    else if (/^script bridge: \w+ (?:complete; host|ended \()/.test(text)) at.delete(conn);
+    else if (/closed by the client|^shared instance .*connection \d+ left/.test(text)) {
+      if (now.step && now.step !== "patrol" && (t - now.since) / 1000 >= least) out.push({ ...now.run, step: now.step, stood: Math.round((t - now.since) / 1000) });
+      at.delete(conn);
+    }
+  });
+  return out;
+}
+
 // What the host told the scripts of `run`, as [{ t (s since the scripts' start), msg | said | squad | incident | area }], in order.
 export function eventsOf(log, run, { bundles }) {
   const conns = new Set([run.conn]);
@@ -46,6 +69,7 @@ export function eventsOf(log, run, { bundles }) {
   let held = 0;
   let wiped = false;
   const lastOf = new Map();
+  const named = new Map(); // connection -> when its log last named a trigger
   for (let i = 0; i < log.length; i++) {
     const { at, conn, from, text } = log[i];
     let m;
@@ -57,7 +81,7 @@ export function eventsOf(log, run, { bundles }) {
       conns.add(conn);
       if (account.has(conn)) mine.add(account.get(conn));
     }
-    if (i < run.line) continue;
+    if (i < run.line || (!conns.has(conn) && !mine.has(account.get(conn)))) continue;
     if (conns.has(conn) && /closed by the client|^shared instance .*connection \d+ left/.test(text)) {
       left.add(conn);
       if ([...conns].every((c) => left.has(c))) break;
@@ -75,13 +99,17 @@ export function eventsOf(log, run, { bundles }) {
       lastOf.set(id, at);
       push({ msg });
     };
-    if (from === "sense" && party && (m = new RegExp(`^squad ${ROW} live members -?\\d+ -> (\\d+)`).exec(text))) {
+    if (from === "sense" && party && (m = pattern(`^squad ${ROW} live members -?\\d+ -> (\\d+)`).exec(text))) {
       if (bundles.has(Number.parseInt(m[1], 16))) push({ squad: row(), live: Number(m[4]) });
-    } else if (from === "state" && party && (m = new RegExp(`^player trigger ${ROW} reported`).exec(text))) {
+    } else if (from === "state" && party && (m = pattern(`^player trigger ${ROW} reported`).exec(text))) {
       if (bundles.has(Number.parseInt(m[1], 16))) once({ type: "trigger", ...row() });
-    } else if (from === "state" && mission && (m = /^incident (\d+) reported by the client/.exec(text))) push({ incident: Number(m[1]), conn });
+      // The log names a trigger the first time only; the report itself has a line of its own, before this one.
+      const report = out.findLast((e) => e.again === conn);
+      if (report?.t === t || (report && t - report.t < 0.05)) delete report.again;
+      named.set(conn, at);
+    } else if (from === "state" && mission && (m = /^incident (\d+) reported by the client/.exec(text))) push({ incident: Number(m[1]), conn, ...(Number(m[1]) === TRIGGER && { again: conn }) });
     else if (from === "state" && party && (m = /^public instance .*: incidents \[([\d, ]+)\] → mission/.exec(text))) {
-      for (const id of m[1].split(", ")) push({ incident: Number(id), conn });
+      for (const id of m[1].split(", ")) push({ incident: Number(id), conn, ...(Number(id) === TRIGGER && !(at - named.get(conn) < 50) && { again: conn }) });
     } else if (from === "state" && party && (m = /^public instance .*: interaction (0x[0-9a-f]+) → mission/.exec(text))) {
       push({ use: { type: "interaction", names: [Number(m[1])] }, conn });
     } else if (from === "state" && mission && (m = /^client is now in slice set (\d+)/.exec(text))) push({ area: Number(m[1]) });
@@ -100,18 +128,18 @@ export function eventsOf(log, run, { bundles }) {
       hold = undefined;
     } else if (/player-row sense .*: ready/.test(text)) push({ ready: true });
     else if ((m = /: random seed (\d+)$/.exec(text))) out.seed = Number(m[1]);
-    else if ((m = new RegExp(`^script bridge: player monitor ${ROW} count \\d+ -> (\\d+)`).exec(text))) push({ msg: { type: "player_monitor", ...row(), count: Number(m[4]) } });
-    else if ((m = new RegExp(`^squad ${ROW} sense state (\\d+)`).exec(text))) push({ msg: { type: "squad_state", ...row(), state: Number(m[4]) } });
-    else if ((m = new RegExp(`^squad ${ROW} generation \\d+: lost \\[([^\\]]*)\\], (-?\\d+) at its area, engaged (\\w+)`).exec(text))) {
+    else if ((m = pattern(`^script bridge: player monitor ${ROW} count \\d+ -> (\\d+)`).exec(text))) push({ msg: { type: "player_monitor", ...row(), count: Number(m[4]) } });
+    else if ((m = pattern(`^squad ${ROW} sense state (\\d+)`).exec(text))) push({ msg: { type: "squad_state", ...row(), state: Number(m[4]) } });
+    else if ((m = pattern(`^squad ${ROW} generation \\d+: lost \\[([^\\]]*)\\], (-?\\d+) at its area, engaged (\\w+)`).exec(text))) {
       push({ squad: row(), lost: m[4].split(",").filter(Boolean).map(Number), atArea: Math.max(0, Number(m[5])), engaged: m[6] === "true" });
-    } else if ((m = new RegExp(`^member ${ROW} state: incarnation (-?\\d+), script cookie (-?\\d+) at atom (-?\\d+), failed (\\w+)`).exec(text))) {
+    } else if ((m = pattern(`^member ${ROW} state: incarnation (-?\\d+), script cookie (-?\\d+) at atom (-?\\d+), failed (\\w+)`).exec(text))) {
       push({ msg: { type: "actor_state", ...row(), generation: Number(m[4]), cookie: Number(m[5]), pc: Number(m[6]), failed: m[7] === "true" } });
-    } else if ((m = new RegExp(`^member ${ROW} (second )?health ([\\d.]+)`).exec(text))) push({ msg: { type: m[4] ? "actor_shield" : "actor_health", ...row(), fraction: Number(m[5]) } });
-    else if ((m = new RegExp(`^member ${ROW} drop (\\d+) (taken|done)`).exec(text))) push({ msg: { type: "actor_drop_ack", ...row(), drop_id: Number(m[4]), in_progress: m[5] === "taken" } });
-    else if ((m = new RegExp(`^member ${ROW} events 0b([01]+) of \\[([^\\]]+)\\]`).exec(text))) push({ msg: { type: "actor_events", ...row(), counts: m[5].split(",").map(Number), fired: Number.parseInt(m[4], 2) } });
-    else if ((m = new RegExp(`^device ${ROW} (?:is at|goes to) ([\\d.]+), counter (-?\\d+)`).exec(text))) push({ msg: { type: "device", ...row(), position: Number(m[4]), position_stamp: Number(m[5]) } });
-    else if ((m = new RegExp(`^hop-on ${ROW} is on (something|nothing)`).exec(text))) push({ msg: { type: "hop_on", ...row(), active: m[4] === "something" } });
-    else if ((m = new RegExp(`^ghost link ${ROW} epoch (-?\\d+): (not )?scanned`).exec(text))) push({ msg: { type: "ghost_scan", ...row(), done: !m[5], epoch: Number(m[4]) } });
+    } else if ((m = pattern(`^member ${ROW} (second )?health ([\\d.]+)`).exec(text))) push({ msg: { type: m[4] ? "actor_shield" : "actor_health", ...row(), fraction: Number(m[5]) } });
+    else if ((m = pattern(`^member ${ROW} drop (\\d+) (taken|done)`).exec(text))) push({ msg: { type: "actor_drop_ack", ...row(), drop_id: Number(m[4]), in_progress: m[5] === "taken" } });
+    else if ((m = pattern(`^member ${ROW} events 0b([01]+) of \\[([^\\]]+)\\]`).exec(text))) push({ msg: { type: "actor_events", ...row(), counts: m[5].split(",").map(Number), fired: Number.parseInt(m[4], 2) } });
+    else if ((m = pattern(`^device ${ROW} (?:is at|goes to) ([\\d.]+), counter (-?\\d+)`).exec(text))) push({ msg: { type: "device", ...row(), position: Number(m[4]), position_stamp: Number(m[5]) } });
+    else if ((m = pattern(`^hop-on ${ROW} is on (something|nothing)`).exec(text))) push({ msg: { type: "hop_on", ...row(), active: m[4] === "something" } });
+    else if ((m = pattern(`^ghost link ${ROW} epoch (-?\\d+): (not )?scanned`).exec(text))) push({ msg: { type: "ghost_scan", ...row(), done: !m[5], epoch: Number(m[4]) } });
     else if ((m = /^object .*: Object(Alive|Held) \{ bundle: (\d+), type_index: (\d+), (?:alive|held): (\w+)/.exec(text))) {
       const on = m[4] === "true";
       push({ msg: { type: m[1] === "Alive" ? "object_alive" : "object_held", bundle: Number(m[2]), type_index: Number(m[3]), ...(m[1] === "Alive" ? { alive: on } : { held: on }) } });
@@ -131,14 +159,19 @@ const keyOf = ({ bundle, type_index }) => `${bundle}/${type_index}`;
 export function rebuild(events, { handle, record, slices, members }) {
   const roster = new Map(); // squad -> bodies as the scripts placed it last
   const films = new Map();
+  const armed = new Map(); // trigger -> when the scripts armed it last
+  const passed = new Map(); // trigger -> its report, of those the log named
   const told = new Set(); // squads whose losses are known: their own live count is not passed on
   const been = new Set();
+  const due = new Set(); // armed and not reported since
   let ticks = 0;
   const give = (msg) => {
+    if (msg.type === "trigger") passed.set(keyOf(msg), msg), due.delete(keyOf(msg));
     record.input(msg);
     for (const m of handle(msg)) {
       for (const { item, kind, state = {} } of m.type === "rows" ? m.changes : []) {
         const key = `${item.bundle}/${item.typeIndex}`;
+        if (kind === "playerTrigger" && armed.get(key) !== state.armedAt) armed.set(key, state.armedAt), due.add(key);
         if (kind === "squad") roster.set(key, state.roster ?? []);
         if (kind === "cinematic") state.playing ? films.set(key, { bundle: item.bundle, type_index: item.typeIndex }) : films.delete(key);
       }
@@ -174,7 +207,17 @@ export function rebuild(events, { handle, record, slices, members }) {
     else if (e.incident === DIED) give({ type: "player_died", key: label(e.conn) });
     else if (FILM.has(e.incident)) {
       if (films.size === 1) give({ type: FILM.get(e.incident), ...[...films.values()][0], key: label(e.conn) });
-    } else if (e.incident !== undefined && e.incident !== TRIGGER) give({ type: "incident", id: e.incident });
+    } else if (e.again) loose = ticks;
+    else if (e.incident !== undefined && e.incident !== TRIGGER) give({ type: "incident", id: e.incident });
+  };
+  // A trigger that was gone through before, the log does not say which: the first of those the scripts have armed again, or do
+  // within the 10 s their wait looks back (after a wipe the report comes before the step begins again).
+  let loose;
+  const settle = () => {
+    if (loose === undefined) return;
+    const again = [...passed].find(([key]) => due.has(key));
+    if (again) give(again[1]);
+    if (again || ticks - loose > 100) loose = undefined;
   };
   for (const e of events) {
     if (e.t <= 0) {
@@ -192,5 +235,6 @@ export function rebuild(events, { handle, record, slices, members }) {
     }
     for (; ticks < Math.floor(e.t * 10); ticks++) give({ type: "tick", now: ticks + 1 });
     each(e);
+    settle();
   }
 }

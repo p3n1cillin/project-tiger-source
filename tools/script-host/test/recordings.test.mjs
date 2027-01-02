@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import { inputs, knobsOf, readRecording, Recorder } from "../src/recorder.mjs";
-import { eventsOf, missionsOf, parseHostLog } from "../src/recording_from_log.mjs";
+import { eventsOf, missionsOf, parseHostLog, rebuild, stoodIn } from "../src/recording_from_log.mjs";
 import { replayAll, verdict } from "../tools/recordings.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "d1-recordings-"));
@@ -82,6 +82,30 @@ describe("recordings", () => {
       { t: 1, squad: { bundle: 255, type_index: 4 }, live: 2 },
       { t: 2, said: { type: "phase", index: 0, name: "a_phase" } },
     ]);
+  });
+
+  it("have the triggers gone through again, which the log does not name", () => {
+    const at = (s, from, text) => `2027-01-02T10:${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}.000000Z  INFO conn{s=1 p=?}: d1_activity_host::${from}: ⭐ ${text}`;
+    const log = parseHostLog([
+      at(0, "script_bridge", "script bridge: activity 5 is some_world (1 rows); starting its sidecar"),
+      at(0, "script_bridge", "script bridge: some_world scripts start (+1 s after the full list)"),
+      at(1, "script_bridge", 'script bridge: some_world mission phase 0 "a_phase" (region None)'),
+      at(2, "state", "incident 3403 reported by the client"),
+      at(2, "state", "player trigger 0x000000ff/0x1d/7 reported"),
+      at(30, "state", "incident 3403 reported by the client"),
+      at(60, "state", "incident 3403 reported by the client"),
+      at(400, "listener", "AH connection from there closed by the client"),
+    ].join("\n"));
+    const runs = missionsOf(log);
+    const arm = (armedAt) => [{ type: "rows", changes: [{ item: { bundle: 255, typeIndex: 7 }, kind: "playerTrigger", state: { armedAt } }] }];
+    const given = [];
+    // The scripts arm it at the start and once more at 35 s: the report of 30 s is that one, with nothing armed that of 60 s is none.
+    rebuild(eventsOf(log, runs[0], { bundles: new Set([255]) }), {
+      handle: (msg) => { given.push(msg); return msg.type === "start" ? arm(1) : msg.now === 350 ? arm(350) : []; },
+      record: { input() {}, output() {} }, slices: [], members: new Set([1]),
+    });
+    assert.deepEqual(given.filter((m) => m.type === "trigger"), Array(2).fill({ type: "trigger", bundle: 255, type_index: 7 }));
+    assert.deepEqual(stoodIn(log, runs, 300).map(({ step, stood }) => ({ step, stood })), [{ step: "a_phase", stood: 399 }]);
   });
 });
 
