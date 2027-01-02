@@ -233,6 +233,24 @@ class MacWithoutTheEmulator(unittest.TestCase):
         spec.loader.exec_module(teams)
         self.assertEqual(teams.team_byte(0x1000, 1), 0x1000 + 0xE8 + 0x1D08)
 
+    def test_on_windows_the_graphics_cards_memory_is_left_out(self):
+        rows = [(0x1000, 0x04), (0x2000, 0x404), (0x3000, 0x204), (0x4000, 0x104), (0x5000, 0x40)]        # as VirtualQueryEx has them: what protects each
+
+        def query(h, at, out, size):
+            row = next((r for r in rows if r[0] >= at), None)
+            if row:
+                m = out._obj
+                m.BaseAddress, m.RegionSize, m.State, m.Protect = row[0], 0x1000, 0x1000, row[1]
+            return bool(row)
+        p = guest.WinProc.__new__(guest.WinProc)
+        p.h, p.k = 1, mock.Mock(VirtualQueryEx=query)
+        self.assertEqual([r.start for r in p.regions()], [0x1000, 0x5000])
+
+    def test_windows_starts_them_for_shadps4_on_hosted_servers(self):
+        boot = (ROOT / 'tools/ps4_setup/Start-D1ContainedBoot.ps1').read_text(encoding='utf-8-sig')
+        self.assertLess(boot.index('$receipt.emulatorPid = $emu.Id'), boot.index("'server-fill') -WindowStyle Hidden"))
+        self.assertIn('if (($nativeRun -or $Hosted) -and $python)', (ROOT / 'tools/launcher/Start-D1Session.ps1').read_text(encoding='utf-8-sig'))
+
     def test_the_mac_script_offers_them_on_this_pc_and_plays_the_servers_elsewhere(self):
         text = (ROOT / 'macos' / 'd1-mac.sh').read_text(encoding='utf-8')
         own, hosted, fill = (text.index(x) for x in ('export D1_BOTS_PYTHON=', 'start_emulator_hosted() {', 'D1_BOTS_SERVER_FILL=1'))

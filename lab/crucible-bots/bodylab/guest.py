@@ -326,7 +326,8 @@ class WinProc(_Proc):
         m, at = _MBI(), lo
         while at < hi and self.k.VirtualQueryEx(self.h, at, ctypes.byref(m), ctypes.sizeof(m)):
             can = bool(m.Protect & 0xCC)
-            if m.State == 0x1000 and m.Protect & 0xEE and not m.Protect & 0x100 and (can or not writable):
+            # (0x600, no cache and write-combined: the graphics card's memory, which is none of the game's and very slow to read)
+            if m.State == 0x1000 and m.Protect & 0xEE and not m.Protect & 0x700 and (can or not writable):
                 yield Region(m.BaseAddress, m.RegionSize, can)
             at = m.BaseAddress + m.RegionSize
 

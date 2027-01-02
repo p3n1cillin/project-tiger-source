@@ -60,6 +60,18 @@ class Assignment(unittest.TestCase):
         app.past_team_pick.assert_called_once()
         self.assertEqual(app.team_pick_refused.call_count, 2)     # not asked in the first 30 s, nor once it is done
 
+    def test_a_game_that_refuses_is_said_once_and_what_the_server_said_outlives_a_new_start(self):
+        mode = next(m for m in self.modes if m['id'] == 'trials')
+        app = Mock(CRUCIBLE=ROOT / 'ps4/fixtures/56578/activities/crucible.json')
+        app.newest_watcher.side_effect = [True] * 3 + [False]
+        app.client.return_value = ('activity:in_world', 'pvp_factory')
+        app.py.return_value = (1, 'bots: not as expected')
+        with patch.object(fill.time, 'sleep'), patch.object(fill, 'current', return_value=(4, mode, 5, ())) as current:
+            fill.watch(app)
+        self.assertEqual([c.args[0] for c in app.say.call_args_list if 'not as expected' in c.args[0]],
+                         ['The game cannot take the bots of match 4 yet: bots: not as expected'])
+        self.assertEqual({c.args[1] for c in current.call_args_list}, {fill.BEGAN})
+
     def test_it_ends_with_the_game(self):
         app = Mock(CRUCIBLE=ROOT / 'ps4/fixtures/56578/activities/crucible.json')
         app.running.return_value = False
