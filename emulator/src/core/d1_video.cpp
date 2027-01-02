@@ -413,6 +413,7 @@ float OverrideRadians(float degrees) {
 }
 
 void PS4_SYSV_ABI ScaleFirstPersonFov(D1DetourRegisters* regs, u64) {
+    D1TesterPage::SeenCamera(reinterpret_cast<const u8*>(regs->r13));
     const float custom = fov_degrees;
     if (custom <= 0.0f) {
         return;
@@ -1569,6 +1570,7 @@ void Draw() {
     std::lock_guard lock{settings_mutex};
     SampleFrame();
     PollReport();
+    D1TesterPage::DrawOverlay();
     if (!mouse_applied) {
         // The saved mouse settings, unless the environment set them for this run.
         auto look = D1NativeMouse::GetLookSettings();

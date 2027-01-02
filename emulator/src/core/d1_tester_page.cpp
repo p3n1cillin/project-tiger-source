@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <mutex>
 #include <string>
 #include <imgui.h>
 
@@ -37,6 +38,9 @@ constexpr u8 HitFactorSpan[] = {0x48, 0x83, 0xC4, 0x10, 0x5B, 0x41, 0x5C};
 constexpr u64 SideKind = 0x22;
 constexpr s8 PlayerSide = 1, EnemySide = 2;
 std::atomic<bool> unhurt{false}, one_hit{false};
+
+std::mutex view_mutex;
+D1View view{}; // the game's camera, for the names over the picture
 
 void PS4_SYSV_ABI OnHitFactor(D1DetourRegisters* regs, u64) {
     const bool spared = unhurt.load(std::memory_order_relaxed);
@@ -234,6 +238,41 @@ bool Available() {
     return Setting("D1_MISSION_STATE") != nullptr;
 }
 
+// The same camera as native/src/d1camera.c reads. shortcut: its place before the last shift of a
+// few centimetres, which lies on the guest's stack; take that one if the names sit beside the enemy.
+void SeenCamera(const u8* camera) {
+    if (!d1_tester_overlay_on()) {
+        return;
+    }
+    std::scoped_lock lock{view_mutex};
+    std::memcpy(view.place, camera + 0x768, sizeof(view.place));
+    std::memcpy(view.ahead, camera + 0x494, sizeof(view.ahead));
+    std::memcpy(view.up, camera + 0x4A0, sizeof(view.up));
+    std::memcpy(&view.fov, camera + 0x794, sizeof(view.fov));
+}
+
+void DrawOverlay() {
+    if (!Available() || !d1_tester_overlay_on()) {
+        return;
+    }
+    D1View now;
+    {
+        std::scoped_lock lock{view_mutex};
+        now = view;
+    }
+    const ImVec2 size = ImGui::GetIO().DisplaySize;
+    d1_tester_overlay(
+        ReadGame, MemoryPatcher::g_eboot_address, Mission(), &now, size.x, size.y,
+        [](float x, float y, const char* s) {
+            const ImVec2 text = ImGui::CalcTextSize(s);
+            const ImVec2 at{x - text.x / 2, y - text.y};
+            auto* draw = ImGui::GetForegroundDrawList();
+            draw->AddRectFilled(ImVec2(at.x - 4, at.y - 2), ImVec2(at.x + text.x + 4, y + 2),
+                                IM_COL32(0, 0, 0, 160), 4.0f);
+            draw->AddText(at, IM_COL32_WHITE, s);
+        });
+}
+
 void Draw() {
     static const D1Tester page{
         .fold = Fold,
@@ -248,7 +287,7 @@ void Draw() {
         .missions = Missions,
         .ask = Ask,
         .file = Places,
-        .read = ReadGame,
+        .peek = ReadGame,
         .image = MemoryPatcher::g_eboot_address,
         .pos = Position,
         .go = D1Teleport::Go,
