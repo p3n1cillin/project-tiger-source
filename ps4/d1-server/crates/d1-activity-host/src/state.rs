@@ -2378,8 +2378,11 @@ impl ActivityInstance {
     /// The instance in which the run goes on that these players were cut off from, for their launch of `activity` ([`crate::goes_on::together`]).
     pub fn goes_on_at(&self, activity: u16, peers: &[crate::group::Identity]) -> Option<u64> {
         let dir = crate::goes_on::folder()?;
-        let playlist = self.launched_hashes.get(&activity).and_then(|h| self.strike_playlists.get(h));
-        let activities: Vec<u16> = playlist.into_iter().flatten().copied().chain([activity]).collect();
+        let hash = self.launched_hashes.get(&activity);
+        let served = hash.and_then(|h| self.activity_follow.as_ref()?.1.get(h)).copied().unwrap_or(activity);
+        let served = lab_start().filter(|l| l.from == served).map_or(served, |l| l.index);
+        let playlist = hash.and_then(|h| self.strike_playlists.get(h));
+        let activities: Vec<u16> = playlist.into_iter().flatten().copied().chain([served]).collect();
         let group = self.group.as_ref()?;
         crate::goes_on::together(&dir, &activities, peers, self.ah_id, |host| group.anybody_in(host))
     }
