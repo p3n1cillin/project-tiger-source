@@ -179,7 +179,7 @@ async fn the_player_sees_their_own_activity_then_orbit() {
     let _bap = TcpStream::connect(("127.0.0.61", BAP)).await.unwrap();
     let ah = TcpStream::connect(("127.0.0.61", AH)).await.unwrap();
     let v = shows(&file, "Dust Palace").await;
-    assert!(v["small_image"].as_str().unwrap().ends_with("badge_testing.png"), "{v}");
+    assert!(v["small_image"].as_str().unwrap().ends_with("badge_solo.png"), "{v}");
     drop(ah);
     assert_eq!(shows(&file, "Orbit").await["state"], "In orbit");
     h.abort();

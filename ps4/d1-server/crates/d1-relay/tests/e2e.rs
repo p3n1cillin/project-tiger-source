@@ -901,15 +901,15 @@ async fn public_rig() -> Rig {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn public_key_is_refused_outside_orbit_and_together() {
+async fn public_key_gets_the_shared_set_only_and_closed_servers_say_so() {
     let r = public_rig().await;
-    for session in ["mission1", "tower", "test-together"] {
+    for session in ["orbit", "mission1", "tower", "test-together", "modded"] {
         let (mut s, mut st) = raw_connect(&r.url).await;
         let a = raw_hello_as(&mut s, &mut st, KEY, session).await;
-        assert_eq!((a["ok"].clone(), a["error"].clone()), (false.into(), "not available on Our servers".into()), "{session}");
+        assert_eq!((a["ok"].clone(), a["error"].clone()), (false.into(), d1_relay::ws::CLOSED.into()), "{session}");
     }
     let (mut s, mut st) = raw_connect(&r.url).await;
-    assert_eq!(raw_hello(&mut s, &mut st, KEY).await["ok"], true, "orbit is allowed");
+    assert_eq!(raw_hello_as(&mut s, &mut st, KEY, "together").await["ok"], true);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -941,7 +941,7 @@ async fn a_pause_file_holds_off_our_servers_only() {
             raw_hello_as(&mut s, &mut st, key, session).await
         }
     };
-    assert_eq!(start("public-key", "orbit").await["error"], "server full");
+    assert_eq!(start("public-key", "together").await["error"], "server full");
     assert_eq!(start(KEY, "together").await["error"], "server full");
     // a game that only starts is told, and its launcher waits
     let cfg = ClientConfig { key: "public-key".into(), ..plain_client_cfg(&url, free_port()) };
@@ -950,9 +950,9 @@ async fn a_pause_file_holds_off_our_servers_only() {
     assert_eq!(start(KEY, "orbit").await["ok"], true, "a tester's own set still starts");
     std::fs::write(&p, "carol\nalice\n").unwrap();
     assert_eq!(start(KEY, "together").await["ok"], true, "a tester named in the file gets in");
-    assert_eq!(start("public-key", "orbit").await["error"], "server full");
+    assert_eq!(start("public-key", "together").await["error"], "server full");
     std::fs::remove_file(&p).unwrap();
-    assert_eq!(start("public-key", "orbit").await["ok"], true);
+    assert_eq!(start("public-key", "together").await["ok"], true);
     assert_eq!(start(KEY, "together").await["ok"], true);
 }
 
@@ -3301,36 +3301,11 @@ async fn serve_static(keys: std::path::PathBuf) -> String {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_two_shared_sets_keep_their_players_apart() {
-    // two testers: one key holds two sessions at most
-    let url = serve_static(write_keys(&[(KEY, "alice"), ("key-b", "bob")])).await;
-    let (mut sa, mut ra) = raw_connect(&url).await;
-    let a = raw_hello_full(&mut sa, &mut ra, KEY, "together", "ia").await;
-    let (mut sb, mut rb) = raw_connect(&url).await;
-    let b = raw_hello_full(&mut sb, &mut rb, KEY, "test-together", "ib").await;
-    let (mut sc, mut rc) = raw_connect(&url).await;
-    let c = raw_hello_full(&mut sc, &mut rc, "key-b", "test-together", "ic").await;
-    // each set numbers its own players
-    assert_eq!((a["peer"].clone(), b["peer"].clone(), c["peer"].clone()), (1.into(), 1.into(), 2.into()), "{a} {b} {c}");
-    // player 1 of `together` addresses number 2, which only the other set has: nothing arrives
-    raw_peer(&mut sa, 2, 2001, 2001, b"other set").await;
-    tokio::time::sleep(Duration::from_millis(300)).await;
-    raw_peer(&mut sb, 2, 2001, 2001, b"own set").await;
-    assert_eq!(raw_frame(&mut rc).await, Frame::Peer { peer: 1, sport: 2001, port: 2001, data: b"own set".to_vec() });
-    // and the other set's datagram does not turn up later either
-    let late = tokio::time::timeout(Duration::from_millis(300), raw_frame(&mut rc)).await;
-    assert!(late.is_err(), "a datagram crossed sets: {late:?}");
-}
-
-#[tokio::test(flavor = "multi_thread")]
 async fn a_tester_named_like_a_shared_set_is_refused() {
-    let keys = write_keys(&[("key-t", "together"), ("key-tt", "test-together")]);
-    let url = serve_static(keys).await;
-    for key in ["key-t", "key-tt"] {
-        for session in ["orbit", "together", "test-together"] {
-            let (mut s, mut st) = raw_connect(&url).await;
-            assert_eq!(raw_hello_as(&mut s, &mut st, key, session).await["error"], "unknown key", "{key} {session}");
-        }
+    let url = serve_static(write_keys(&[("key-t", "together")])).await;
+    for session in ["orbit", "together"] {
+        let (mut s, mut st) = raw_connect(&url).await;
+        assert_eq!(raw_hello_as(&mut s, &mut st, "key-t", session).await["error"], "unknown key", "{session}");
     }
 }
 
@@ -3468,14 +3443,15 @@ async fn reset_names_only_the_keys_own_guardians_and_is_limited() {
     list["keys"][0]["name"] = "Alice_A".into();
     std::fs::write(&keys, list.to_string()).unwrap();
     tokio::time::sleep(Duration::from_millis(1100)).await;
-    let test = r#"{"server":"test"}"#;
+    let ours = r#"{"server":"ours"}"#;
 
-    // no key, a wrong key, a request that says nothing, a public key asking for the Test server
+    // no key, a wrong key, a request that says nothing, servers that are gone
     for (key, body, status, result) in [
-        ("", test, 401, "key_refused"),
-        ("key-x", test, 401, "key_refused"),
+        ("", ours, 401, "key_refused"),
+        ("key-x", ours, 401, "key_refused"),
         ("key-a", r#"{"server":"elsewhere","account":"bob"}"#, 400, "bad_request"),
-        ("key-b", test, 403, "not_available"),
+        ("key-a", r#"{"server":"test"}"#, 403, "not_available"),
+        ("key-a", r#"{"server":"modded"}"#, 403, "not_available"),
     ] {
         let (s, v) = post_reset(&url, key, body).await;
         assert_eq!((s, v["result"].as_str()), (status, Some(result)), "{key} {body}");
@@ -3485,36 +3461,32 @@ async fn reset_names_only_the_keys_own_guardians_and_is_limited() {
     // an open session refuses it, and nothing is written
     let (mut sink, mut stream) = raw_connect(&url).await;
     assert_eq!(raw_hello(&mut sink, &mut stream, "key-a").await["ok"], true);
-    let (s, v) = post_reset(&url, "key-a", test).await;
+    let (s, v) = post_reset(&url, "key-a", ours).await;
     assert_eq!((s, v["result"].as_str()), (409, Some("session_open")));
     assert!(!root.join(".reset").exists());
     drop((sink, stream));
 
-    // after it ends: the Test server's two Guardians of this key, and nobody else's. A name in the body is ignored.
+    // after it ends: this key's Guardians, and nobody else's. A name in the body is ignored.
     let mut got = (409, serde_json::Value::Null);
     for _ in 0..50 {
-        got = post_reset(&url, "key-a", r#"{"server":"test","tester":"bob"}"#).await;
+        got = post_reset(&url, "key-a", r#"{"server":"ours","tester":"bob"}"#).await;
         if got.0 != 409 {
             break;
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
     assert_eq!((got.0, got.1["result"].as_str()), (200, Some("ok")));
-    let asked = at("a0123456789ab", "a0123456789ab").unwrap();
-    assert_eq!(at("test-together", "Alice_A"), Some(asked.clone()));
-    assert_eq!(at("together", "Alice_A"), None);
-    assert_eq!(std::fs::read_dir(root.join(".reset")).unwrap().count(), 2);
+    let asked = at("together", "Alice_A").unwrap();
+    assert_eq!(std::fs::read_dir(root.join(".reset/together")).unwrap().count(), 1);
 
-    // once a day, also after the relay restarts; the other server has its own limit
+    // once a day, also after the relay restarts
     let url = reset_relay(&keys, &root, ready_port).await;
-    let (s, v) = post_reset(&url, "key-a", test).await;
+    let (s, v) = post_reset(&url, "key-a", ours).await;
     assert_eq!((s, v["result"].as_str()), (429, Some("already_reset")));
     assert!(v["retry"].as_u64().is_some_and(|r| r > 86_000 && r <= 86_400), "{v}");
-    assert_eq!(at("a0123456789ab", "a0123456789ab"), Some(asked));
-    assert_eq!(post_reset(&url, "key-a", r#"{"server":"ours"}"#).await.0, 200);
-    assert!(at("together", "Alice_A").is_some());
+    assert_eq!(at("together", "Alice_A"), Some(asked));
     // a public key may reset on Our servers, under its tester id
-    assert_eq!(post_reset(&url, "key-b", r#"{"server":"ours"}"#).await.0, 200);
+    assert_eq!(post_reset(&url, "key-b", ours).await.0, 200);
     assert!(at("together", "bob").is_some());
 
     // another key of the same account in a game holds it too; a name another player could be filed under is left alone
@@ -3530,7 +3502,6 @@ async fn reset_names_only_the_keys_own_guardians_and_is_limited() {
     let url = reset_relay(&keys, &root, ready_port).await;
     let (mut sink, mut stream) = raw_connect(&url).await;
     assert_eq!(raw_hello(&mut sink, &mut stream, "key-a2").await["ok"], true);
-    let ours = r#"{"server":"ours"}"#;
     std::fs::remove_file(root.join(".reset-limit/ours-a0123456789ab")).unwrap();
     assert_eq!(post_reset(&url, "key-a", ours).await.0, 409);
     drop((sink, stream));
@@ -3543,14 +3514,10 @@ async fn reset_names_only_the_keys_own_guardians_and_is_limited() {
     assert_eq!(post_reset(&url, "key-c", ours).await.0, 200);
     assert!(at("together", "Zed").is_some_and(|t| t.trim().parse::<u64>().is_ok()));
 
-    // a marker that cannot be written: the answer says so and the other one is taken back
-    let limit = root.join(".reset-limit/test-a0123456789ab");
-    std::fs::write(&limit, "1\n").unwrap();
-    let shared = root.join(".reset/test-together/Alice_A");
-    std::fs::remove_file(&shared).unwrap();
-    std::fs::create_dir(root.join(".reset/test-together/.Alice_A.tmp")).unwrap();
-    let before = at("a0123456789ab", "a0123456789ab");
-    let (s, v) = post_reset(&url, "key-a", test).await;
+    // a limit that cannot be written: the answer says so and the request is taken back
+    std::fs::create_dir(root.join(".reset-limit/.ours-a0123456789ab.tmp")).unwrap();
+    let before = at("together", "Alice_A");
+    let (s, v) = post_reset(&url, "key-a", ours).await;
     assert_eq!((s, v["result"].as_str()), (500, Some("failed")));
-    assert_eq!(at("a0123456789ab", "a0123456789ab"), before);
+    assert_eq!(at("together", "Alice_A"), before);
 }

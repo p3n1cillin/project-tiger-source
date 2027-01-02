@@ -228,8 +228,8 @@ normal key behaves exactly as a hosted tester does. Set them in `<home>/hosting.
 | `D1H_RESPONDER_BIN`, `D1H_ACTIVITY_HOST_BIN` | run another build of the responder (both instances) or the activity host |
 | `D1H_ACTIVITY_HOST_ENV_FILE` | extra `D1_*` lines for the activity host only; `${RUN}` and `${LOGS}` expand to the set's folders |
 | `D1H_SCRIPTS_OVERRIDE_DIR` | `<world>/` folders that replace the release's scripts for that world (everyone, once `<world>/.testers` exists) |
-| `.lab-only` marker | a file `sessions/<name>.lab-only` makes that session start for dev keys only (exit 3, the relay reports it) |
-| `D1R_TIER` | `public` (a keyless Our servers key, `"tier":"public"` in keys.json) starts orbit or together only, one session per tester, no activity: anything else exits 3 and the relay answers "not available on Our servers". Missing or `tester` changes nothing d1-set-run logs the tier on its start line and refuses a public set with an activity or a session other than orbit or together, so no pick ever applies to public. The only non-orbit start a public key gets is the game's new-player flow: an orbit start with no finished Guardian in the store becomes mission1 (A Guardian Rises). The sudoers `env_keep` line must list every `D1R_*` name the relay sets (a test compares it with `sets.rs`) |
+| own sets | with `D1H_DEV_TESTERS` set, `orbit`, `mission1` and `tower` (a set of one's own) start for dev keys only: everybody else plays in `together`. A file `sessions/<name>.lab-only` does the same for any session. Exit 3; the relay tells the player that the Test and Modded servers have closed |
+| `D1R_TIER` | `public` (a keyless Our servers key, `"tier":"public"` in keys.json) starts together only, one session per tester, no activity: anything else exits 3. Missing or `tester` changes nothing. d1-set-run logs the tier on its start line and refuses a public set with an activity or another session, so no pick ever applies to public. The sudoers `env_keep` line must list every `D1R_*` name the relay sets (a test compares it with `sets.rs`) |
 
 ### Rollout flags
 
@@ -246,7 +246,7 @@ Files in `D1H_FLAGS_DIR` (the scripts' own folder on the hosted server; `<home>/
 | `pick-arm.off` | revert a store-off pick to the plain tutorial profile |
 | `mission-gear.off` | a store-off pick's shared Guardian wears the tutorial gear only, not a full set (#966) |
 | `items.on` | every set with a store also runs one hosted item manager (below); the relay is given `--items-port` (`up` passes it when the flag exists, `install-systemd` renders it into the relay unit when the flag exists at render time). Absent: nothing changes anywhere |
-| `chat.on` | the chat mod's server side in `together` and `test-together` (below). Absent: nothing changes |
+| `chat.on` | the chat mod's server side in `together` (below). Absent: nothing changes |
 
 ### The item manager of a set (`items.on`)
 
@@ -275,19 +275,18 @@ only where you accept that.
 ### Public events (off with `public-events.off`)
 
 Patrols run public events, enemies on the move and Taken invasions (`D1_AH_PUBLIC_AMBIENT=1` in `sessions/orbit.env`) in every
-set, unless the flag file is there. It counts from the set's next start. The older `public-events.on` and
-`public-events-test.on` do nothing any more.
+set, unless the flag file is there. It counts from the set's next start.
 
 Patrol beacons, chests and material nodes also need the patrols' own content export (`lab/script-runner/README.md`, "Patrols") in
 `<D1H_PRIVATE>/patrol-56578`. Without it the rest runs, and no beacon can be used.
 
-### Chat in the shared sets (`chat.on`, or `chat-test.on` for the Test servers' set alone)
+### Chat in the shared set (`chat.on`)
 
 Needs a release whose `shadnet-server`, `d1-responder` and `d1-relay` have it: restart the relay service with the new binary,
-which is what vouches for each player (port 31317, never opened for a client). With an older relay nobody can chat on these
-sets (`D1_CHAT_VOUCHED=1`): names could be faked and mutes walked around.
+which is what vouches for each player (port 31317, never opened for a client). With an older relay nobody can chat there
+(`D1_CHAT_VOUCHED=1`): names could be faked and mutes walked around.
 
-* Each set adds `shadnet-server --seat-bind <loopback>:31317 --mod-forward <loopback>:31318` and `D1_CHAT=1`, and serves
+* The set adds `shadnet-server --seat-bind <loopback>:31317 --mod-forward <loopback>:31318` and `D1_CHAT=1`, and serves
   the web API once more on `<loopback>:31319` for the relay. With `chat.on`, `d1-slot` (root) makes a new secret at
   each start of a shared set, `<D1H_ENV_DIR>/<slot>.seat`, owned by the relay's account (`D1H_RELAY_USER`, here
   `d1relay`; unset: the owner of `D1H_STORE_ROOT`), group `d1srv` (`D1H_SRV_GROUP`), mode 0640, so the relay (`--seat-dir`) and the set can both read
@@ -298,28 +297,25 @@ sets (`D1_CHAT_VOUCHED=1`): names could be faked and mutes walked around.
   `tester` is the key's tester id in `keys.json`. Readable by the set's user.
 * `<D1H_STORE_ROOT>/.chat/` must belong to `d1srv`, mode 0700, or mutes and reports are not saved. The set cannot make
   it in a store root owned by `d1relay`, and `d1-slot` does not make it as root (the relay could point the name
-  elsewhere), so make it once: `install -d -o d1srv -g d1srv -m 0700 <D1H_STORE_ROOT>/.chat`. In it: `state-together.json` and `state-test-together.json` (mutes),
-  `reports/` (`/report` files, at most 200: read and delete them) and `hub/` (the sets' sockets, through which global lines
-  and mutes cross). A set that is not running misses a mute made meanwhile.
+  elsewhere), so make it once: `install -d -o d1srv -g d1srv -m 0700 <D1H_STORE_ROOT>/.chat`. In it: `state-together.json` (mutes),
+  `reports/` (`/report` files, at most 200: read and delete them) and `hub/` (the socket of each set).
 * `/join` answers "Joining isn't open yet" for ordinary players unless `D1_CHAT_JOIN=1`; it is left off until a lab run
   shows what a closed fireteam does. Admins' `/pull` and `/goto` work either way, and they do **not** check whether the
   player moved is loading or in a raid fight: the server does not know either. Use them only when you know they are not.
 
 ### Reset my Guardian
 
-The launcher's "Start over" on Our servers or the Test server is `POST /relay/v1` on the relay's own address
-(`Authorization: Bearer <tester key>`, body `{"server":"ours"|"test"}`; the front must pass `POST` to the relay).
+The launcher's "Start over" on Our servers is `POST /relay/v1` on the relay's own address
+(`Authorization: Bearer <tester key>`, body `{"server":"ours"}`; the front must pass `POST` to the relay).
 `ok` means the request is recorded: the Guardian is set aside when a server next loads or saves that player. If that
 rename fails the old Guardian stays and the responder's log says `was NOT applied`; the player is not told.
 
-The launchers' Play on Our servers is always the shared `together` set, so "ours" resets only that set's Guardian; the
-pick gate is not run for it. A key is answered `not_available` where another player's name (a second PC's `name-2`, or a
+It resets the shared `together` set's Guardian. A key is answered `not_available` where another player's name (a second PC's `name-2`, or a
 tester id) is the same as its own, and `session_open` while any key of its account is in a game.
 
-Character creation at the next sign-in needs the flags that already give a new player one: `together-new.on` for Our
-servers; `store-lab.on` (and, for orbit sets, `new-guardian-orbit.on` with `pick-orbit.on`) for the Test server.
+Character creation at the next sign-in needs the flag that already gives a new player one, `together-new.on`.
 
-It is refused while that key has a session open, and once per account and server in 24 hours. The relay writes the
+It is refused while that key has a session open, and once per account in 24 hours. The relay writes the
 request to `<D1H_STORE_ROOT>/.reset/<store folder>/<player>` (the limit: `.reset-limit/`), so the store root must be
 writable by the relay's account and readable by the sets'. Where it is not owned by that account, make both once:
 `install -d -o d1relay -g d1srv -m 0755 <D1H_STORE_ROOT>/.reset <D1H_STORE_ROOT>/.reset-limit`.
@@ -353,19 +349,9 @@ Switch it on once: `systemctl daemon-reload && systemctl enable --now d1-guardia
 
 The relay's `together` session is one shared set for everybody who picks it (`sessions/together.env` makes it offered). `d1-set-run`
 runs it as an orbit set with its own store (`D1H_STORE_ROOT/together`), the shared-instance and social knobs, and ShadNet in
-per-client identity mode with invitations pushed to the games. At each start `d1-slot` lists every key's player name and store
-folder (`d1-together-players`, from the relay's `keys.json`; `D1H_KEYS_FILE` if it is not `<D1H_STORE_ROOT>/../keys.json`) and the
-set imports a copy of each Guardian; their own stores are only read. Accounts made while it runs join at its next start.
-
-`modded` (`sessions/modded.env`) is a third set like `test-together` below: the Modded servers, where players bring the mods that change how
-the game plays, with their own Guardians. `sessions/modded.lab-only` keeps it to the dev keys.
-
-`test-together` (`sessions/test-together.env`) is the same thing for the Test servers: a second set with its own players,
-store (`D1H_STORE_ROOT/test-together`) and logs, for tester keys only (`d1-slot` and `d1-set-run` refuse any other tier).
-It ignores `together-fresh.on` and `together-new.on`: each player starts from a copy of their own Test server Guardian,
-and makes a new one when they have none. Like `together` it takes one slot and runs no item manager, which edits one
-store per set and could not keep players out of each other's Guardians. `D1R_PAUSE_FILE` holds off starts of it too. While the file `D1R_DIRECT_FILE` names exists,
-its players' own UDP goes straight from PC to PC where that works (`crates/d1-relay/src/direct.rs`).
+per-client identity mode with invitations pushed to the games. No Guardian comes into that store from anywhere else. It runs no
+item manager, which edits one store per set and could not keep players out of each other's Guardians. `D1R_PAUSE_FILE` holds off
+its starts. While the file `D1R_DIRECT_FILE` names exists, its players' own UDP goes straight from PC to PC where that works (`crates/d1-relay/src/direct.rs`).
 While the file `D1R_TAKEOVER_FILE` names exists, the players of `together` can go on without us when we are gone
 ([docs/players-pcs-take-over.md](../../docs/players-pcs-take-over.md)). Before an update write the time it is over at the latest into it
 (`date -d '+10 minutes' +%s`): until then nobody takes over. Without the file nobody ever does.

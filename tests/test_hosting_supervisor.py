@@ -678,36 +678,25 @@ class SetRunDryRun(unittest.TestCase):
         text = (logs / 'server-environment.txt').read_text(encoding='utf-8')
         return dict(l.split('=', 1) for l in text.splitlines()), (logs / 'set.log').read_text(encoding='utf-8'), r.stdout
 
-    def test_together_imports_each_players_guardian_unless_fresh(self):
+    def test_no_guardian_comes_into_the_shared_set_from_elsewhere(self):
         env, _, _ = self.run_set('together')
-        self.assertEqual(env['D1_MP_ONE_PLAYER'], '0')   # or everyone would share one account
-        self.assertTrue(env['D1_STORE_IMPORT'].endswith('1.players.tsv'), env['D1_STORE_IMPORT'])
-        env, _, _ = self.run_set('together', flags=['together-fresh.on'])
-        self.assertEqual(env['D1_STORE_IMPORT'], '')   # Our servers' own Guardians: no copy of the Test server's
+        self.assertEqual((env['D1_MP_ONE_PLAYER'], env['D1_STORE_IMPORT']), ('0', ''))   # one player: everyone would share one account
 
-    def test_crucible_fill_can_be_limited_to_the_test_servers(self):
-        for session, flags, expected in (
-            ('together', [], None), ('test-together', ['pvp-bots-test.on'], '1'),
-            ('together', ['pvp-bots-test.on'], None), ('orbit', ['pvp-bots.on'], None),
-            ('together', ['pvp-bots.on'], '1'), ('test-together', ['pvp-bots.on'], '1'),
-        ):
+    def test_crucible_fill_is_in_the_shared_set_only_behind_its_flag(self):
+        for session, flags, expected in (('together', [], None), ('orbit', ['pvp-bots.on'], None), ('together', ['pvp-bots.on'], '1')):
             env, _, _ = self.run_set(session, tester=session, tier='tester', flags=flags)
             self.assertEqual(env.get('D1_PVP_BOT_FILL'), expected, (session, flags))
             self.assertEqual(env.get('D1_BOT_CARDS'), expected, (session, flags))
 
-    def test_chat_is_in_the_shared_sets_only_behind_its_flag(self):
-        for session in ('together', 'test-together'):
-            env, _, out = self.run_set(session, tester=session, tier='tester')
-            self.assertNotIn('D1_CHAT', env)
-            self.assertNotIn('--seat-bind', out)
-            env, _, out = self.run_set(session, tester=session, tier='tester', flags=['chat.on'])
-            self.assertEqual((env['D1_CHAT'], env['D1_CHAT_BIND']), ('1', '127.77.1.1:31318'))
-            self.assertIn('--seat-bind 127.77.1.1:31317 --mod-forward 127.77.1.1:31318 --seat-secret-file ', out)
-            self.assertEqual(env['D1_CHAT_SEAT_BIND'], '127.77.1.1:31319')
-            self.assertTrue(env['D1_CHAT_SECRET_FILE'].endswith('1.seat'), env['D1_CHAT_SECRET_FILE'])
-        for session, on in (('test-together', True), ('together', False)):
-            env, _, out = self.run_set(session, tester=session, tier='tester', flags=['chat-test.on'])
-            self.assertEqual(('D1_CHAT' in env, '--seat-bind' in out), (on, on), session)
+    def test_chat_is_in_the_shared_set_only_behind_its_flag(self):
+        env, _, out = self.run_set('together')
+        self.assertNotIn('D1_CHAT', env)
+        self.assertNotIn('--seat-bind', out)
+        env, _, out = self.run_set('together', flags=['chat.on'])
+        self.assertEqual((env['D1_CHAT'], env['D1_CHAT_BIND']), ('1', '127.77.1.1:31318'))
+        self.assertIn('--seat-bind 127.77.1.1:31317 --mod-forward 127.77.1.1:31318 --seat-secret-file ', out)
+        self.assertEqual(env['D1_CHAT_SEAT_BIND'], '127.77.1.1:31319')
+        self.assertTrue(env['D1_CHAT_SECRET_FILE'].endswith('1.seat'), env['D1_CHAT_SECRET_FILE'])
         env, _, out = self.run_set('orbit', flags=['chat.on'])
         self.assertNotIn('D1_CHAT', env)
         self.assertNotIn('--seat-bind', out)
@@ -717,7 +706,7 @@ class SetRunDryRun(unittest.TestCase):
         for made in (False, True):
             if made:
                 content.mkdir(parents=True)
-            for session in ('orbit', 'together', 'test-together'):
+            for session in ('orbit', 'together'):
                 env, _, _ = self.run_set(session, tester=session, tier='tester')
                 self.assertEqual((env.get('D1_AH_PUBLIC_AMBIENT'), env.get('D1_AH_PUBLIC_PATROL_CONTENT')),
                                  ('1', content.as_posix() if made else None), session)
@@ -725,35 +714,14 @@ class SetRunDryRun(unittest.TestCase):
                 self.assertEqual((env.get('D1_AH_PUBLIC_AMBIENT') or None, env.get('D1_AH_PUBLIC_PATROL_CONTENT')), (None, None), session)
                 self.assertIn('public events: off', log)
 
-    def test_test_together_is_the_shared_set_with_testers_own_guardians_and_no_item_manager(self):
-        ours, _, _ = self.run_set('together')
-        flags = ['together-fresh.on', 'items.on', 'store-lab.on']
-        env, log, out = self.run_set('test-together', tester='test-together', tier='tester', flags=flags)
-        self.assertEqual(env['D1_MP_ONE_PLAYER'], '0')
+    def test_the_shared_set_makes_a_new_guardian_with_its_flag_and_runs_no_item_manager(self):
+        env, _, _ = self.run_set('together')
+        self.assertNotIn('D1_CREATE_IF_NEW', env)
+        env, log, out = self.run_set('together', flags=['together-new.on', 'items.on', 'store-lab.on'])
         self.assertEqual(env['D1_STORE_DIR'], self.store.as_posix())   # the relay's own folder for this set
-        self.assertTrue(env['D1_STORE_IMPORT'].endswith('1.players.tsv'), env['D1_STORE_IMPORT'])   # not about together-fresh
         self.assertEqual((env['D1_CREATE_IF_NEW'], env['D1_CHARACTER_SELECT']), ('1', '1'))
-        self.assertIn('test-together: the shared set', log)
+        self.assertIn('together: the shared set', log)
         self.assertNotIn('item-manager:', out)
-        # together-new.on is Our servers' flag: test-together has it either way, and is otherwise the same server set
-        new, _, _ = self.run_set('together', flags=['together-new.on'])
-        same = lambda e: {k: v.replace('test-together', 'talice') for k, v in e.items() if '/logs/' not in v}
-        self.assertEqual(same(env), same(new))
-        self.assertNotIn('D1_CREATE_IF_NEW', ours)   # and together without its flag is as before
-        for tier in ('public', None):
-            with self.subTest(tier=tier):
-                err, _ = self.run_set('test-together', tester='test-together', tier=tier, refused=True)
-                self.assertIn('may not start', err)
-
-    def test_modded_is_set_up_as_test_together_is_with_guardians_of_its_own(self):
-        test, _, _ = self.run_set('test-together', tester='test-together', tier='tester')
-        env, log, _ = self.run_set('modded', tester='modded', tier='tester')
-        same = lambda e: {k: v.replace('test-together', 'talice').replace('modded', 'talice') for k, v in e.items() if '/logs/' not in v}
-        self.assertEqual(env['D1_STORE_IMPORT'], '')
-        self.assertEqual({**same(env), 'D1_STORE_IMPORT': ''}, {**same(test), 'D1_STORE_IMPORT': ''})
-        self.assertIn('modded: the shared set', log)
-        err, _ = self.run_set('modded', tester='modded', tier='public', refused=True)
-        self.assertIn('may not start', err)
 
     def test_mission1_with_the_store_flag_gets_the_full_store(self):
         env, log, out = self.run_set('mission1', flags=['store-lab.on'])
@@ -767,12 +735,12 @@ class SetRunDryRun(unittest.TestCase):
         self.assertNotIn('leak-from-your-shell', (self.t / 'logs' / 'talice' / 's1' / 'server-environment.txt').read_text(encoding='utf-8'))
 
     def test_a_public_set_logs_its_tier_and_never_takes_an_activity_or_a_pick(self):
-        _, log, _ = self.run_set('orbit', tier='public')
+        _, log, _ = self.run_set('together', tier='public')
         self.assertIn('tier=public', log)
         _, log, _ = self.run_set('orbit')
         self.assertIn('tier=tester', log)
         self.run_set('mission1', activity='168', tier='tester')   # a tester pick is unchanged
-        for what, kw in {'activity on orbit': dict(session='orbit', activity='168'),
+        for what, kw in {'orbit': dict(session='orbit'), 'activity on orbit': dict(session='orbit', activity='168'),
                          'pick on mission1': dict(session='mission1', activity='168'),
                          'mission1': dict(session='mission1'), 'tower': dict(session='tower')}.items():
             with self.subTest(what):
