@@ -823,6 +823,11 @@ std::string graphicsWaitDetail(std::string_view bootProgress) {
     return "The game is still preparing its graphics. This can take a few minutes.";
 }
 
+std::string nobodyAnswersDetail(std::string_view bootProgress) {
+    if (bootProgress.find("waiting for our servers or a player's PC") == std::string_view::npos) return "";
+    return "Our servers don't answer. You get in by yourself as soon as they, or another player's PC, can take you.";
+}
+
 std::string keyNewGaveUpText() {
     return "The servers still do not know your key. Check that you pasted it correctly, or get a new key: type /tester-key in our Discord.";
 }

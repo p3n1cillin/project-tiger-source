@@ -121,6 +121,7 @@ $D1RefusalStatus['Hosted servers: d1-relay: refused: unknown key'] = 'unknown-ke
 function Write-D1Status([string]$Text) {
     if (-not $statusFile) { return }
     try {
+        Remove-Item -LiteralPath "$statusFile.waiting" -Force -ErrorAction SilentlyContinue
         if (Test-Path -LiteralPath $statusFile) { return }
         $tmp = "$statusFile.$PID.tmp"
         [IO.File]::WriteAllText($tmp, $Text + "`n")
@@ -840,7 +841,7 @@ function Start-D1Relay([string]$Exe, [string]$Url, [string]$KeyFile, [string]$In
     function Stop-Relay { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; $p.WaitForExit(10000) | Out-Null } }
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     $reason = $null
-    $plainReason = $false
+    $plainReason = $waiting = $false
     do {
         $lines = Read-RelayLines
         $ready = @($lines | Where-Object { $_ -match '^d1-relay: ready session=(\S+) slot=\d+\s*$' }) | Select-Object -First 1
@@ -873,7 +874,14 @@ function Start-D1Relay([string]$Exe, [string]$Url, [string]$KeyFile, [string]$In
             $reason = if ($bad) { $bad.Trim() } else { "d1-relay exited with code $($p.ExitCode) before it was ready" }
             break
         }
-        if ((Get-Date) -gt $deadline) { $reason = "d1-relay was not ready after $TimeoutSeconds s"; break }
+        # Our servers don't answer (d1-relay goes on trying, and looks for a player's PC): no time limit while that is so, and one line about it.
+        if (-not $waiting -and $lines -contains 'd1-relay: waiting') {
+            $waiting = $true
+            Write-Host "Our servers don't answer. You get in by yourself as soon as they, or another player's PC, can take you."
+            if (Get-Command Write-D1BootProgress -ErrorAction SilentlyContinue) { Write-D1BootProgress 'waiting for our servers or a player''s PC' }
+            if ($statusFile) { New-Item -ItemType File -Force "$statusFile.waiting" | Out-Null }
+        }
+        if (-not $waiting -and (Get-Date) -gt $deadline) { $reason = "d1-relay was not ready after $TimeoutSeconds s"; break }
         Start-Sleep -Milliseconds 200
     } while ($true)
     if ($shared -and $reason -ceq 'd1-relay: refused: unknown session') { $reason = $D1TogetherUnsupported; $plainReason = $true }

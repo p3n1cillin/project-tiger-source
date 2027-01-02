@@ -50,6 +50,7 @@ if "%FAKE_MODE%"=="items" (echo d1-relay: ready session=s-4242 slot=3& echo d1-r
 if "%FAKE_MODE%"=="noitems" (echo d1-relay: ready session=s-4242 slot=3& echo d1-relay: items not offered& (for /L %%i in (1,1,60) do ping -n 2 127.0.0.1 >nul)& exit /b 0)
 if "%FAKE_MODE%"=="nobind" (echo d1-relay: ready session=s-4242 slot=3& echo d1-relay: items cannot bind& (for /L %%i in (1,1,60) do ping -n 2 127.0.0.1 >nul)& exit /b 0)
 if "%FAKE_MODE%"=="moved" (echo d1-relay: moved 80=20180& echo d1-relay: moved 8080=28180& echo d1-relay: ready session=s-4242 slot=3& (for /L %%i in (1,1,60) do ping -n 2 127.0.0.1 >nul)& exit /b 0)
+if "%FAKE_MODE%"=="waits" (echo d1-relay: waiting& ping -n 9 127.0.0.1 >nul& echo d1-relay: ready session=s-4242 slot=3& (for /L %%i in (1,1,60) do ping -n 2 127.0.0.1 >nul)& exit /b 0)
 if "%FAKE_MODE%"=="refused" (echo d1-relay: refused: tester key not accepted& exit /b 3)
 if "%FAKE_MODE%"=="bind" (echo d1-relay: cannot bind 10.77.0.2:443: address in use 1>&2& exit /b 2)
 if "%FAKE_MODE%"=="denied" (echo d1-relay: cannot bind 127.77.0.2:80: Access denied. ^(os error 10013^) 1>&2& exit /b 2)
@@ -196,6 +197,12 @@ class FakeRelay(unittest.TestCase):
         self.assertEqual(line, f'client --url wss://relay.example/ws --key-file {self.key} '
                                '--install-id 0b8f7a52-1111-4222-8333-444455556666 --release 0.1.4 --session orbit')
         self.assert_no_secret(out)
+
+    def test_servers_that_do_not_answer_are_waited_for_past_the_limit_with_one_line(self):
+        out = self.start('waits', timeout=3)
+        self.assertIn('OK session=s-4242', out)
+        self.assertEqual(out.count("Our servers don't answer."), 1, out)
+        self.assertIn('ERR ', self.start('silent', timeout=3))
 
     def test_the_low_port_offset_is_passed_to_the_relay_only_when_given(self):
         self.start('ready', release='0.1.4', more=" '127.77.0.2' 20000")

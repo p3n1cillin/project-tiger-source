@@ -2272,9 +2272,11 @@ void tick() {
         // The boot says in the run folder (or its boot\ folder) when the emulator takes long over its saved shaders. That
         // line goes before a notice: it is the one that explains the wait.
         std::string graphics;
-        if (!emulators.empty() && !app.runFolderLogged.empty()) {
+        if (!app.runFolderLogged.empty() && (app.hosted || !emulators.empty())) {
             for (const wchar_t* sub : {L"\\boot-progress.log", L"\\boot\\boot-progress.log"}) {
-                if (graphics.empty()) graphics = d1l::graphicsWaitDetail(readFile(widen(app.runFolderLogged) + sub));
+                if (!graphics.empty()) break;
+                const std::string log = readFile(widen(app.runFolderLogged) + sub);
+                graphics = emulators.empty() ? d1l::nobodyAnswersDetail(log) : d1l::graphicsWaitDetail(log);
             }
         }
         if (!app.hosted) {

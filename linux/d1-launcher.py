@@ -823,6 +823,7 @@ PROGRESS = [
     (r"d1native: checking the build", "Building the native game runner (the first time can take a minute)..."),
     (r"unpacking the emulator", "Unpacking the emulator (once)..."),
     (r"connecting to our servers", "Connecting to the project's servers..."),
+    (r"^Our servers don't answer", "Our servers don't answer. You get in by yourself as soon as they, or another player's PC, can take you."),
     (r"relay ready", "Connected. Starting the game..."),
     (r"^Mission scripts: (reading .*)", "Preparing the missions from your copy of the game (only the first time)..."),
     (r"waiting for the servers", "Starting the local servers (this can take a while the first time)..."),

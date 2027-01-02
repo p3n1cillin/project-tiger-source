@@ -1388,7 +1388,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together | modd
     env "${TAKEOVER[@]}" D1_DISCORD_STATUS_FILE="$statusfile" D1_DIRECT="$direct" "$bin/d1-relay" "${_d1_relay_args[@]}" </dev/null >"$out/relay.log" 2>"$out/relay.err.log" & local relay=$!; pids+=("$relay")
     unset _d1_relay_url _d1_relay_args
     say "connecting to our servers (the first start of a session can take a few minutes)..."
-    local t=0 line="" bad=""
+    local t=0 line="" bad="" waiting=""
     while (( t < 300 )); do
         line="$(grep -hE '^d1-relay: ready session=\S+ slot=[0-9]+[[:space:]]*$' "$out/relay.log" "$out/relay.err.log" 2>/dev/null | head -n 1 || true)"
         [[ -z "$line" ]] || break
@@ -1404,6 +1404,11 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together | modd
                 *"cannot bind"*) die "Hosted servers: $bad (a port below 1024 needs: d1-linux.sh net-up ports; or a build with the contained network)" ;;
                 *) die "Hosted servers: $bad (the relay's own lines are in $out/relay.log and relay.err.log; they may name our servers, so do not post them as they are)" ;;
             esac
+        fi
+        # Our servers don't answer: d1-relay goes on trying, and looks for a player's PC. No time limit while that is so, and one line about it.
+        if grep -qx 'd1-relay: waiting' "$out/relay.log" 2>/dev/null; then
+            [[ -n "$waiting" ]] || say "Our servers don't answer. You get in by yourself as soon as they, or another player's PC, can take you."
+            waiting=1; t=0
         fi
         sleep 1; t=$((t + 1))
     done
