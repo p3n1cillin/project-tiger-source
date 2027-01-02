@@ -2742,11 +2742,11 @@ void webUiMessage(const std::string& json) {
     case d1l::ActionType::StartOver: {
         if (app.phase != Phase::Choose || !webHomeShown()) break;
         if (!action.server.ends_with("this-pc")) {
-            resetRequest(action.server);
+            resetRequest();
             break;
         }
         std::string error;
-        const std::string done = startOverThisPc(action.server, error);
+        const std::string done = startOverThisPc(error);
         postServersPage(done, error);
         break;
     }
