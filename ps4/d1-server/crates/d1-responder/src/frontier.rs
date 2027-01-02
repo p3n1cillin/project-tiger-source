@@ -260,6 +260,14 @@ fn profile_unlocks(object: &[u8]) -> Vec<u16> {
         .map(|e| u16::from_le_bytes([e[0], e[1]])).collect()
 }
 
+/// What the Director itself asks for while an event runs: the Iron Banner's two that more than its vendor reads (the event and its
+/// match type), a season's Tower and its own Crucible playlist (Crimson Doubles, Sparrow Racing). Nothing but this list has them
+/// for it, so their places are kept free of finished missions.
+fn event_flags(now: u64) -> Vec<u16> {
+    let season = d1_bap::seasons::flags(now).into_iter().filter(|f| d1_bap::seasons::PLAYLISTS.contains(f));
+    d1_bap::iron_banner::flags(now).into_iter().take(2).chain(season).collect()
+}
+
 /// The served unlock list of `s`'s character; `list` unchanged with the knob off.
 pub fn serve_flags(s: &Store, mut list: Vec<u16>) -> Vec<u16> {
     if !enabled() {
@@ -275,7 +283,8 @@ pub fn serve_flags(s: &Store, mut list: Vec<u16>) -> Vec<u16> {
         }
     }
     let prison = s.chr().profile_object.as_deref().map(|p| prison_flags(p, d1_bap::modifier_weeks::now())).unwrap_or_default();
-    let (mut out, dropped) = open_flags(list, &Progress { spare: prison.len(), ..progress(s) });
+    let events = if crate::social_hooks::enabled() { event_flags(d1_bap::modifier_weeks::now().unsigned_abs()) } else { Vec::new() };
+    let (mut out, dropped) = open_flags(list, &Progress { spare: prison.len() + events.len(), ..progress(s) });
     if !dropped.is_empty() {
         tracing::warn!("      ⛔ {KNOB}: the unlock list is full ({LIST_MAX}); not yet open: {}", dropped.join(", "));
     }
@@ -287,12 +296,7 @@ pub fn serve_flags(s: &Store, mut list: Vec<u16>) -> Vec<u16> {
     // Last, so that no mission loses its place to a counter.
     let petra = s.chr().profile_object.as_deref().and_then(crate::investment::starter_quest::petras_bounties);
     let orders = crate::vendors::armsday::open(crate::tables::tables(), d1_bap::modifier_weeks::now());
-    // The Iron Banner's two that more than its vendor reads: the event and its match type.
-    let now = d1_bap::modifier_weeks::now().unsigned_abs();
-    let banner = d1_bap::iron_banner::flags(now).into_iter().take(2);
-    // What an event's Tower and its own Crucible playlist ask for: Crimson Doubles, Sparrow Racing.
-    let event = d1_bap::seasons::flags(now).into_iter().filter(|f| d1_bap::seasons::PLAYLISTS.contains(f));
-    for f in banner.chain(event).chain(petra).chain(orders).filter(|_| crate::social_hooks::enabled()) {
+    for f in events.into_iter().chain(petra).chain(orders).filter(|_| crate::social_hooks::enabled()) {
         if !hold(&mut out, &[f]) {
             tracing::warn!("      ⛔ {KNOB}: no room for the vendors' flag {f} ({LIST_MAX} taken)");
         }
@@ -606,6 +610,19 @@ mod tests {
         let p = Progress { done: [BLACK_GARDEN].into(), level: Some(25), class: Some(0), ..Default::default() };
         let served = open_flags(full.clone(), &p).0;
         assert!(served.iter().all(|f| full.contains(f) || matches!(f, 5701..=5704)), "{served:?}");
+    }
+
+    /// Who had finished nearly everything got the ordinary Tower in the Dawning (2 January 2027): "no room for 6516 (50 taken)".
+    #[test]
+    fn a_finished_guardian_has_room_for_the_running_event() {
+        let events = event_flags(1_798_858_000);
+        assert!(events.contains(&6516) && events.contains(&5777), "{events:?}");
+        for class in 0..3 {
+            let done: BTreeSet<u16> = rows().iter().flat_map(|r| r.done.iter().copied()).collect();
+            let p = Progress { done, level: Some(40), class: Some(class), spare: 5 + events.len(), ..Default::default() };
+            let served = open_flags(base(), &p).0;
+            assert!(served.len() + 5 + events.len() <= LIST_MAX, "{}", served.len());
+        }
     }
 
     /// The Sleeper Stirs needs The First Firewall, which many have finished before they held it (a tester's report, 1 January 2027).
