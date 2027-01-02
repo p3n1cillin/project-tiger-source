@@ -24,8 +24,9 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
+use std::time::Instant;
 
-use unicorn_engine::{Arch, Mode, Prot, RegisterX86, Unicorn};
+use unicorn_engine::{Arch, Mode, Prot, Query, RegisterX86, Unicorn};
 
 use d1_eboot::image::Image;
 use d1_eboot::reloc;
@@ -213,6 +214,10 @@ pub struct Harness {
     _window: window::Window,
     st: Rc<RefCell<State>>,
     scalar_float: Option<crate::scalar_float::ScalarFloat>,
+    /// Wall-clock deadline shared by every `call` until cleared: each `emu_start` gets only the
+    /// time left, and a call that runs past it fails with [`OracleError::TimedOut`]. `None` (the
+    /// default) is the historical unlimited behaviour.
+    emu_deadline: Option<Instant>,
 }
 
 fn uce(e: unicorn_engine::uc_error) -> OracleError {
@@ -436,7 +441,17 @@ impl Harness {
             _window,
             st,
             scalar_float: None,
+            emu_deadline: None,
         })
+    }
+
+    /// Bound every `call` until this deadline (wall clock, shared across the calls of one
+    /// operation): each `emu_start` receives only the microseconds left, so a codec call that
+    /// would hang fails with [`OracleError::TimedOut`] instead of running forever. `None`
+    /// restores the unlimited default. The hosted item manager uses this for the codec
+    /// timeout the Python tool got from killing its `d1-oracle` child.
+    pub fn set_emu_deadline(&mut self, deadline: Option<Instant>) {
+        self.emu_deadline = deadline;
     }
 
     /// Correct measured VEX scalar aliasing in explicitly identified RSAT ranges only.
@@ -606,7 +621,30 @@ impl Harness {
             s.steps = 0;
             s.fault = None;
         }
-        let run = self.uc.emu_start(addr, STOP, 0, 0);
+        let timeout = match self.emu_deadline {
+            Some(d) => {
+                let left = d.saturating_duration_since(Instant::now());
+                // emu_start's 0 means *no* timeout, so a sub-microsecond remainder must not
+                // round down to it - that would lift the bound exactly at the deadline.
+                if left < std::time::Duration::from_micros(1) {
+                    return Err(OracleError::TimedOut(format!("calling {addr:#x}")));
+                }
+                left.as_micros().min(u64::MAX as u128) as u64
+            }
+            None => 0,
+        };
+        let run = self.uc.emu_start(addr, STOP, timeout, 0);
+        // Unicorn reports a timeout as a clean stop at a non-STOP pc; UC_QUERY_TIMEOUT is the
+        // authoritative flag. The Instant check covers the boundary where the engine's own timer
+        // has not tripped yet but the caller's deadline already has. A call that still reached
+        // STOP is a success however long the wall clock took past the mark.
+        let timed_out = self.emu_deadline.is_some_and(|deadline| {
+            self.uc
+                .query(Query::TIMEOUT)
+                .map(|v| v != 0)
+                .unwrap_or(false)
+                || Instant::now() >= deadline
+        });
         if let Some(scalar) = &self.scalar_float {
             scalar.check()?;
         }
@@ -614,11 +652,17 @@ impl Harness {
             return Err(OracleError::Fault(format!("{f} (calling {addr:#x})")));
         }
         run.map_err(|e| {
+            if timed_out {
+                return OracleError::TimedOut(format!("calling {addr:#x}"));
+            }
             let rip = self.uc.pc_read().unwrap_or(0);
             OracleError::Unicorn(format!("{e:?} calling {addr:#x}, RIP {rip:#x}"))
         })?;
         let pc = self.uc.pc_read().map_err(uce)?;
         if pc != STOP {
+            if timed_out {
+                return Err(OracleError::TimedOut(format!("calling {addr:#x}")));
+            }
             return Err(OracleError::Fault(format!(
                 "emulation of {addr:#x} stopped at {pc:#x}, not the return trampoline"
             )));
@@ -802,6 +846,20 @@ mod tests {
         assert_eq!((a.read_u64(0x1000).unwrap(), b.read_u64(0x1000).unwrap()), (!before, before));
         drop(a);
         assert_eq!(Harness::open_default().unwrap().1.read_u64(0x1000).unwrap(), before);
+    }
+
+    /// The emulation deadline: a past one refuses before any guest code runs, with the dedicated
+    /// error - the shape the hosted item manager's codec timeout reports. Needs the owned eboot.
+    #[test]
+    fn a_past_emulation_deadline_refuses_the_call() {
+        let Ok((_, mut h)) = Harness::open_default() else {
+            eprintln!("SKIP a_past_emulation_deadline_refuses_the_call: needs the owned eboot (D1_EBOOT)");
+            return;
+        };
+        h.set_emu_deadline(Some(Instant::now() - std::time::Duration::from_secs(1)));
+        let err = h.call(0x1000, &[]).unwrap_err();
+        assert!(matches!(err, OracleError::TimedOut(_)), "got {err:?}");
+        h.set_emu_deadline(None);
     }
 
     /// The arena primitive, on its own, with both directions of the guard.

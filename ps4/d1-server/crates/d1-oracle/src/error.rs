@@ -30,6 +30,8 @@ pub enum OracleError {
     ControlFailed(String),
     /// A decode produced something other than the asserted shape.
     Shape(String),
+    /// The caller's emulation deadline passed ([`Harness::set_emu_deadline`](crate::Harness::set_emu_deadline)).
+    TimedOut(String),
 }
 
 impl fmt::Display for OracleError {
@@ -57,6 +59,7 @@ impl fmt::Display for OracleError {
                  passes"
             ),
             Self::Shape(m) => write!(f, "{m}"),
+            Self::TimedOut(m) => write!(f, "emulation deadline passed: {m}"),
         }
     }
 }

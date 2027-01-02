@@ -214,6 +214,15 @@ impl ObjectOracle {
         Self::new_unchecked(tag)
     }
 
+    /// [`Self::new`] under an emulation deadline: construction's registry walk and every codec
+    /// call through the returned oracle fail with [`OracleError::TimedOut`] once `deadline`
+    /// passes. The hosted item manager sets this to its 30-second codec limit; `None` callers
+    /// are unchanged.
+    pub fn new_with_deadline(tag: u32, deadline: Option<std::time::Instant>) -> Result<Self> {
+        control::require_object_control()?;
+        Self::finish(SchemaHarness::new_with_types_deadline(tag, 1, 0, &[], deadline)?)
+    }
+
     /// [`Self::new`] with typed-value types resolvable (see [`SchemaHarness::new_with_types`]).
     pub fn with_types(tag: u32, value_types: &[u32]) -> Result<Self> {
         control::require_object_control()?;
@@ -270,6 +279,12 @@ impl ObjectOracle {
     }
     pub fn harness(&mut self) -> &mut Harness {
         &mut self.s.h
+    }
+
+    /// Bound every emulation this oracle runs (registry walk already done) by `deadline`, or
+    /// clear the bound with `None`. See [`Harness::set_emu_deadline`].
+    pub fn set_emu_deadline(&mut self, deadline: Option<std::time::Instant>) {
+        self.s.h.set_emu_deadline(deadline);
     }
 
     // ── arena observability: the numbers a leak control watches ──────────────────────────────────

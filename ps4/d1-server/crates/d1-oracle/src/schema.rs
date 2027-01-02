@@ -70,13 +70,26 @@ impl SchemaHarness {
         request_tag: u32,
         value_types: &[u32],
     ) -> Result<Self> {
-        Self::new_inner(tag, msgid, request_tag, value_types, false)
+        Self::new_inner(tag, msgid, request_tag, value_types, false, None)
     }
 
     /// [`Self::new`] with **every** descriptor in the image resolvable ([`registry::build_all`]),
     /// for bodies whose typed-value types are chosen by the data (udt 6, #804).
     pub fn new_with_all_types(tag: u32, msgid: u16, request_tag: u32) -> Result<Self> {
-        Self::new_inner(tag, msgid, request_tag, &[], true)
+        Self::new_inner(tag, msgid, request_tag, &[], true, None)
+    }
+
+    /// [`Self::new_with_types`] under an emulation deadline ([`Harness::set_emu_deadline`]):
+    /// construction's registry walk is bounded the same way a codec call is, for callers that
+    /// cannot afford a wedged oracle (the hosted item manager's 30-second codec limit).
+    pub(crate) fn new_with_types_deadline(
+        tag: u32,
+        msgid: u16,
+        request_tag: u32,
+        value_types: &[u32],
+        deadline: Option<std::time::Instant>,
+    ) -> Result<Self> {
+        Self::new_inner(tag, msgid, request_tag, value_types, false, deadline)
     }
 
     fn new_inner(
@@ -85,6 +98,7 @@ impl SchemaHarness {
         request_tag: u32,
         value_types: &[u32],
         all_types: bool,
+        deadline: Option<std::time::Instant>,
     ) -> Result<Self> {
         let image = Image::open_default().map_err(|e| OracleError::Eboot(e.to_string()))?;
         let index = descriptors::index(&image).map_err(|e| OracleError::Eboot(e.to_string()))?;
@@ -98,6 +112,7 @@ impl SchemaHarness {
             ))
         })?;
         let mut h = Harness::new(&image)?;
+        h.set_emu_deadline(deadline);
 
         let definition = h.alloc(0x80)?;
         h.write_u16(definition + 0x10, msgid)?;
