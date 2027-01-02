@@ -716,7 +716,7 @@ class PatrolEnemies(unittest.TestCase):
         self.assertEqual([(s['present'], 'interactable' in s) for s in last.values()], [(True, False)] * 3, 'the posts of the three patrol beacons stand')
         first += run(3)  # a transport comes on a player or after 20 s
         self.assertEqual({c['item']['bundle'] for c in first}, {AREA}, "another area's enemies are another instance's")
-        self.assertEqual(len({c['item']['typeIndex'] for c in first}), 12)
+        self.assertEqual(len({c['item']['typeIndex'] for c in first}), 11, 'the last group would make more than 26 enemies: it waits for room')
         for c in first:
             self.assertEqual(c['state']['roster'], [1, 1])
             self.assertEqual(c['state']['objective']['bundle'], AREA)
@@ -729,8 +729,9 @@ class PatrolEnemies(unittest.TestCase):
                 send(type='squad_alive', bundle=AREA, type_index=c['item']['typeIndex'], count=count)
             self.assertEqual(run(1), [])
         self.assertEqual(run(7), [], 'not before they were dead for 10 s')
-        again = run(5)
-        self.assertEqual({(c['item']['typeIndex'], c['state']['wave']) for c in again}, {(c['item']['typeIndex'], 1) for c in first})
+        again = [c for c in run(5) if c['state'].get('bodies') != 0]  # each is taken away first
+        self.assertEqual({c['item']['typeIndex'] for c in again}, {c['item']['typeIndex'] for c in first})
+        self.assertGreater(min(c['state']['placedAt'] for c in again), max(c['state']['placedAt'] for c in first), 'placed anew')
 
     def test_the_order_tables_name_the_task_and_the_content_its_influencer(self):
         saved = {k: os.environ.get(k) for k in ('D1_SCRIPTS_KNOWN_ORDERS', 'D1_SCRIPTS_NEAREST_ORDERS')}
