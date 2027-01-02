@@ -49,7 +49,7 @@ use d1_bap::matchmaking::{
 };
 use d1_bap::matchmaking_sessions::{
     decode_advertisement, decode_delete, decode_search, delete_acknowledged, encode_search_results,
-    ProtoTree, SearchCandidate, SessionAttributes, SLOT_BUBBLE,
+    ProtoTree, SearchCandidate, SessionAttributes,
 };
 use d1_bap::XetrovDecodeError;
 
@@ -875,6 +875,7 @@ mod tests {
     }
 
     use super::*;
+    use d1_bap::matchmaking_sessions::SLOT_BUBBLE;
     use d1_bap::matchmaking::{MatchmakingCoreRequest, MatchmakingKey};
     use d1_bap::matchmaking_sessions::decode_search_results;
 
