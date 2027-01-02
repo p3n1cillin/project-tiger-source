@@ -276,6 +276,8 @@ class Squad(EventRow):
 
     def m_held_down(self, seconds=0):
         # One the script itself took away is down at once (tools/script-host, comeAndGo): no count of it comes any more.
+        if self.absent() and self.placed:   # not at once: a script that brings it back each time would never stop
+            return self.rt.tick - self.place_tick >= float(seconds) * self.rt.tick_hz
         if self.absent() or self.assumed_dead() or self.taken_at is not None:
             return True
         return self.zero_since is not None and self.rt.tick - self.zero_since >= float(seconds) * self.rt.tick_hz
