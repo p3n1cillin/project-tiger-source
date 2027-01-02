@@ -22,7 +22,7 @@ import {share,devBlogPost,shortPost,celebrate} from './social.mjs';
 import {githubFetch,GITHUB_OWNER} from './github.mjs';
 import {refreshLiveData} from './live-data.mjs';
 import {handleReport,pruneReportLimits,pruneReportUploads} from './reports.mjs';
-import {keysFeed,pruneTesterKeys} from './tester-keys.mjs';
+import {keysFeed,pruneTesterKeys,testerNew} from './tester-keys.mjs';
 import {testerRelay,pruneRelayLimits} from './tester-relay.mjs';
 import {testerAccount,pruneTesterAccounts} from './tester-account.mjs';
 import {serveDoc} from './source-docs.mjs';
@@ -241,6 +241,7 @@ async function route(request,env,ctx){
   if(path.startsWith('/api/internal/releases/')){if(!await authorised(request,env.RELEASES_TOKEN))throw new Rejection('unauthorised',401);const rest=path.slice(23);if(rest==='publish'&&request.method==='POST')return json(await releasePublish(request,env));if(rest==='retention'&&request.method==='POST')return json(await releaseRetention(env));const m=rest.match(/^upload\/([^/]+)$/);if(m)return json(await releaseUpload(request,env,m[1]));throw new Rejection('not_found',404);}
   if(path==='/api/reports')return secure(await handleReport(request,env,ctx));
   if(path==='/api/tester/relay')return secure(await testerRelay(request,env));
+  if(path==='/api/tester/new')return secure(await testerNew(request,env));
   if(path==='/api/tester/account')return secure(await testerAccount(request,env));
   if(['/api/roadmap','/api/status','/api/todo'].includes(path)&&request.method==='GET')return secure(await serveDoc(env,path.slice(5)));
   if(path==='/api/friends'||path.startsWith('/api/friends/'))return secure(await testerFriends(request,env));
@@ -257,7 +258,7 @@ async function route(request,env,ctx){
   if(path==='/api/tester/link/callback'&&isWebState(url.searchParams.get('state')))return secure(await webCallback(request,env));
   if(isCompanion(path))return secure(await companion(request,env));
   if(path.startsWith('/api/tester/link'))return secure(await testerLink(request,env));
-  // The VPS pulls the active tester keys (hashes and tester ids only) every minute.
+  // The VPS pulls the active tester keys (hashes and tester ids only) every minute, and when somebody it does not know connects.
   if(path==='/api/internal/tester-keys'){if(!await authorised(request,env.TESTER_KEYS_TOKEN))throw new Rejection('unauthorised',401);if(request.headers.get('origin'))throw new Rejection('browser_write_forbidden',403);if(request.method!=='GET')throw new Rejection('method_not_allowed',405);return json(await keysFeed(env));}
   if(path==='/api/internal/mail'){if(!await authorised(request,env.PUBLISH_TOKEN))throw new Rejection('unauthorised',401);return json(await queue(request,env));}
   if(path==='/api/internal/discord-announce')return await reannounce(request,env);

@@ -315,6 +315,9 @@ async fn real_main(cli: Cli) -> anyhow::Result<i32> {
             if let Some(p) = std::env::var_os("D1R_TAKEOVER_FILE").filter(|v| !v.is_empty()) {
                 state = state.with_takeover_file(p.into());
             }
+            if let Some(p) = std::env::var_os("D1R_KEYS_PULL").filter(|v| !v.is_empty()) {
+                state = state.with_keys_pull(p.into());
+            }
             if let Some(p) = std::env::var_os("D1R_PAUSE_FILE").filter(|v| !v.is_empty()) {
                 state = state.with_pause_file(p.into());
             }

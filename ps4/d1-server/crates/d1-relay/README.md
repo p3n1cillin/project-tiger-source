@@ -154,6 +154,12 @@ On a valid handshake the server reuses the tester's running set or starts one in
 | `D1R_STORE_DIR` | `<store-root>/<tester>`, or `<store-root>/<account>` for a key with an account (created) |
 | `D1R_LOG_DIR` | `<log-root>/<tester>/<session>` (created; the session that started the set) |
 
+### A new player's first start (`D1R_KEYS_PULL`)
+
+A launcher makes its own key at the first Play. `D1R_KEYS_PULL` names a program (the VPS: `/srv/d1/slots/d1-keys-pull`) that writes the
+newest `keys.json`; the relay runs it, at most every 2 s, when a key is not in the file or has no Guardian name there yet, and looks again.
+Without it such a player is refused with `unknown key` until the next regular pull, and the launcher tries again by itself.
+
 ### Maintenance (`D1R_PAUSE_FILE`)
 
 While the file named by the `D1R_PAUSE_FILE` environment variable exists, new starts on Our servers
