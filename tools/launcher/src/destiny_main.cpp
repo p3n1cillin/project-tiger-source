@@ -209,8 +209,7 @@ struct App {
     bool signInForPlay = false;    // ... and the Play that asked goes on when it is done
     bool startNewAsked = false, signInAsked = false;  // pressed: done after the frame
     bool pageRename = false;       // the PUT under way is the Servers page's: its answer goes there, not to the ImGui dialog
-    bool startOverAsked = false;   // the "Start over on This PC?" confirm is on screen (button 3 sets the Guardian aside)
-    int resetAsked = 0;            // the confirm for a hosted server is on screen (2 Our servers, 3 the Test server; button 5 asks them)
+    std::string startOverAsked;    // the "Start over on ...?" confirm is on screen, for this Guardian (button 5 does it)
     bool accountRetryOffered = false;  // the first-run "Can't check your Guardian name" dialog is on screen (button 4: Retry)
     bool retryPlayAsked = false;       // Retry was pressed: Play again (run after the frame)
     d1l::RetryKind retryKind = d1l::RetryKind::None;
@@ -461,9 +460,9 @@ d1l::Command commandFor(d1l::Session s, bool dryRun) {
                                exists(settings) ? narrow(settings) : std::string(), dryRun, app.activity, termsInForce(), app.itemsPort, playTogetherNow(), !app.hosted ? "" : app.testTogether ? "test-together" : app.moddedPlay ? "modded" : "");
 }
 
-// "Start over on This PC", after the player said yes: the player store of This PC's own Guardian (the responder's default folder; the Test server
-// on This PC has another one and keeps it) is renamed aside. Returns what to tell the player, or "" with `error` set and nothing changed.
-std::string startOverThisPc(std::string& error);
+// "Start over on This PC", after the player said yes: the player store of This PC's own Guardian (the responder's default folder; those of test
+// and modded play on This PC have their own) is renamed aside. Returns what to tell the player, or "" with `error` set and nothing changed.
+std::string startOverThisPc(const std::string& server, std::string& error);
 
 struct ProcessEntry {
     DWORD id;
@@ -1676,7 +1675,7 @@ void start(d1l::Session s, int activity = 0) {
     facts.mode = app.testPlay ? (app.hosted ? "test server" : "test server on This PC") : app.moddedPlay ? (app.hosted ? "modded servers" : "modded on This PC") : app.hosted ? "our servers" : "This PC";
     facts.session = d1l::sessionWithActivity(s, app.activity);
     facts.lastOutcome = "the start was requested";
-    app.startOverAsked = false;
+    app.startOverAsked.clear();
     app.account = {};      // nor the account: this Play asks for it again (a failed answer leaves it empty: D1Guardian)
     app.accountStage = false;
     app.testerId.clear();  // a new Play: the id of an earlier one does not carry over
@@ -1820,7 +1819,7 @@ void showReset(const d1l::ResetResult& r) {
 }
 
 // Ask Our servers or the Test server to start the Guardian over, on a worker thread; the answer comes back as kMsgReset.
-void resetRequest(bool test) {
+void resetRequest(const std::string& server) {
     std::string key = d1_hosted::loadKey();
     if (app.phase != Phase::Choose || key.empty()) {
         d1_hosted::wipe(key);
@@ -1829,8 +1828,8 @@ void resetRequest(bool test) {
     }
     const HWND window = app.window;
     try {
-        std::thread([window, test, key = std::move(key)]() mutable {
-            d1l::ResetResult r = d1_hosted::resetGuardian(key, test);
+        std::thread([window, server, key = std::move(key)]() mutable {
+            d1l::ResetResult r = d1_hosted::resetGuardian(key, server);
             d1_hosted::wipe(key);
             {
                 std::lock_guard<std::mutex> g(resetLock);
@@ -2216,7 +2215,7 @@ std::wstring lastLogLine() {
     return line;
 }
 
-std::string startOverThisPc(std::string& error) {
+std::string startOverThisPc(const std::string& server, std::string& error) {
     if (app.phase != Phase::Choose || d1items::isUp()) {
         error = "Close the game first. If you opened the item manager, close Destiny and open it again.";
         return {};
@@ -2236,14 +2235,14 @@ std::string startOverThisPc(std::string& error) {
     }
     const std::filesystem::path folder = d1l::userFolder(local);
     std::filesystem::path aside;
-    switch (d1l::setFolderAside(folder / L"player-store", nowName().substr(5), aside)) {  // "play-<date>-<time>"
-    case d1l::SetAside::Nothing: error = "No Guardian has been saved on This PC yet, so there is nothing to set aside."; return {};
+    switch (d1l::setFolderAside(folder / (server == "test-this-pc" ? L"player-store-test" : server == "modded-this-pc" ? L"player-store-modded" : L"player-store"), nowName().substr(5), aside)) {  // "play-<date>-<time>"
+    case d1l::SetAside::Nothing: error = "No Guardian has been saved there yet, so there is nothing to set aside."; return {};
     case d1l::SetAside::Failed: error = "The Guardian's folder could not be moved, so nothing was changed. Close every program that uses it and try again."; return {};
     case d1l::SetAside::Done: break;
     }
     const std::string name = narrow(aside.filename().wstring());
     logEvent(L"This PC Guardian set aside: " + aside.filename().wstring());
-    return "Done. Your Guardian is kept in %LOCALAPPDATA%\\" + narrow(folder.filename().wstring()) + "\\" + name + ". The next Play on This PC opens character creation.";
+    return "Done. Your Guardian is kept in %LOCALAPPDATA%\\" + narrow(folder.filename().wstring()) + "\\" + name + ". The next Play there opens character creation.";
 }
 
 void tick() {
@@ -2801,12 +2800,12 @@ void webUiMessage(const std::string& json) {
         break;
     case d1l::ActionType::StartOver: {
         if (app.phase != Phase::Choose || !webHomeShown()) break;
-        if (action.server != "this-pc") {
-            resetRequest(action.server == "test");
+        if (!action.server.ends_with("this-pc")) {
+            resetRequest(action.server);
             break;
         }
         std::string error;
-        const std::string done = startOverThisPc(error);
+        const std::string done = startOverThisPc(action.server, error);
         postServersPage(done, error);
         break;
     }
@@ -3112,6 +3111,10 @@ void renderFrame() {
             model.hosted = model.tester && hosted;
             model.firstRun = firstRun;
         }
+        {
+            std::lock_guard<std::mutex> g(infoBoard().m);
+            if (!infoBoard().modded) model.moddedWhy = "Not open yet.";
+        }
         model.releaseLabel = app.releaseLabel;
         model.canUpdate = app.update.has_value();
         model.updateReady = d1_update::state().ready;
@@ -3162,19 +3165,18 @@ void renderFrame() {
         if (app.whoDialog && (pressed == 6 || pressed == 7)) (pressed == 6 ? app.signInAsked : app.startNewAsked) = true;
         if (app.signInDialog) d1_hosted::cancelSignIn();
         app.whoDialog = app.signInDialog = false;
-        if (pressed == 3 && app.startOverAsked) {  // "Start over on This PC?" confirmed
-            app.startOverAsked = false;
+        if (pressed == 5 && app.startOverAsked.ends_with("this-pc")) {  // "Start over on ...?" confirmed
             std::string error;
-            const std::string done = startOverThisPc(error);
-            d1ui::modalShow(error.empty() ? "Your Guardian is set aside" : "Start over on This PC", error.empty() ? done : error, {{"OK", 1, true}});
+            const std::string done = startOverThisPc(app.startOverAsked, error);
+            d1ui::modalShow(error.empty() ? "Your Guardian is set aside" : "Start over", error.empty() ? done : error, {{"OK", 1, true}});
+        } else if (pressed == 5 && !app.startOverAsked.empty()) {
+            resetRequest(app.startOverAsked);
         }
         if (pressed == 3 && app.withdrawAsked) declineTerms(true);  // "Withdraw" confirmed: recording and automatic reports stop from the next Play
-        if (pressed == 5 && app.resetAsked) resetRequest(app.resetAsked == 3);  // "Start over on Our servers / the Test server?" confirmed
-        app.resetAsked = 0;
         if (pressed == 4 && app.accountRetryOffered) app.retryPlayAsked = true;
         app.accountRetryOffered = false;
         app.withdrawAsked = false;
-        app.startOverAsked = false;
+        app.startOverAsked.clear();
         app.crashOffered = false;
         invalidate();
     }
@@ -3276,18 +3278,10 @@ void runPending() {
         if (app.accountForPlay) cancelToHome();  // no Play
         invalidate();
     }
-    const int startOver = d1l_settings::takeStartOverRequest();  // Options > Servers > "Start over": 1 This PC, 2 Our servers, 3 the Test server
-    if (startOver > 1) {
-        app.resetAsked = startOver;
-        d1ui::modalShow(startOver == 3 ? "Start over on the Test server?" : "Start over on Our servers?", d1l::guardianResetAsk(startOver == 3),
+    if (const std::string server = d1l_settings::takeStartOverRequest(); !server.empty()) {  // Settings > Servers > "Start over": asks first
+        app.startOverAsked = server;
+        d1ui::modalShow("Start over on " + d1l::guardianWhere(server) + "?", d1l::guardianResetAsk(server),
                         {{"Keep my Guardian", 1, true}, {"Start over", 5, false}});
-        invalidate();
-    }
-    if (startOver == 1) {  // asks first, in plain words
-        app.startOverAsked = true;
-        d1ui::modalShow("Start over on This PC?",
-                        "Every Guardian you have on This PC, with the vault, is set aside, and the next Play on This PC opens character creation. Nothing is deleted, and what you have on our servers stays as it is.",
-                        {{"Keep my Guardian", 1, true}, {"Start over", 3, false}});
         invalidate();
     }
     if (app.retryPlayAsked) {  // "Retry" on the first-run name dialog
@@ -3337,7 +3331,8 @@ void runPending() {
         app.picker.reveal = true;
         break;
     case d1ui::HomeKind::Play:
-        app.togetherRequested = act.together;
+        app.togetherRequested = act.test;  // with everybody, as the web home starts there
+        app.moddedRequested = act.modded;
         act.test ? startTest(act.session) : start(act.session);
         break;
     case d1ui::HomeKind::OpenSetup: d1l_wizard::open(app.window, app.root, app.pwsh, false, act.step); break;

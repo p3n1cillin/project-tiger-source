@@ -13,6 +13,7 @@
 
 #include "d1l/account.h"
 #include "d1l/bindings.h"
+#include "d1l/hosted.h"
 #include "d1l/json.h"
 #include "d1l/session.h"
 #include "update.h"
@@ -785,8 +786,8 @@ BridgeAction parseClientAction(std::string_view jsonText) {
         }
         const Json* server = payload->find("server");
         const std::string to = server && server->isString() ? server->asString() : "";
-        if (to != "this-pc" && to != "ours" && to != "test") {
-            act.error = "settings/start-over requires payload.server of this-pc, ours or test";
+        if (guardianWhere(to).empty()) {
+            act.error = "settings/start-over requires payload.server, one of the Guardians";
             return act;
         }
         act.server = to;

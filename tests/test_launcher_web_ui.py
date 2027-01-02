@@ -576,10 +576,15 @@ class Host(unittest.TestCase):
                     L.Launcher.ui_start_over(w, act)
                 self.assertEqual(store.exists(), not moved)
                 self.assertEqual(bool(self.shown(w)["error"]), not moved)
-            where.assert_called_once_with(w.script, "orbit")
+            where.assert_called_once_with(w.script, "orbit", "")
+            with patch.object(L, "local_session_running", return_value=False), patch.object(L, "local_store_dir", return_value=None) as where:
+                other = self.servers_window()
+                other.items_proc = None
+                L.Launcher.ui_start_over(other, {"server": "modded-this-pc"})
+            self.assertEqual(where.call_args.args[1:], ("orbit", "-modded"))
             (aside,) = store.parent.glob("player-store.*")
             self.assertTrue((aside / "account-1.json").is_file() and (other / "account-1.json").is_file())
-            self.assertEqual(self.shown(w)["notice"], f"Done. Your Guardian is kept in ~/.project-tiger/{aside.name}. The next Play on This PC opens character creation.")
+            self.assertEqual(self.shown(w)["notice"], f"Done. Your Guardian is kept in ~/.project-tiger/{aside.name}. The next Play there opens character creation.")
             self.assertNotIn(tmp, str(w.say.call_args_list))
 
     def test_start_over_asks_the_same_question_everywhere(self):
@@ -587,15 +592,14 @@ class Host(unittest.TestCase):
         for words in (L.RESET_OLD_SERVER, L.RESET_FAILED, "Your name and friends stay. An operator can undo this.",
                       "Check your internet connection and try again.", "Close it, wait a minute and try again.", "in the last 24 hours. Try again in "):
             self.assertIn(words, cpp)
-        for server in ("ours", "test"):
+        for server in ("ours", "test", "modded"):
             page = " ".join((ROOT / "tools/launcher/ui/src/screens/ServersScreen.tsx").read_text(encoding="utf-8").split())
             self.assertIn(" ".join(L.hosted_start_over_ask(server).replace(L.GUARDIAN_SERVERS[server], "{where}").split()), page)
-        words = " ".join(L.START_OVER_ASK.split())
-        for path in ("tools/launcher/src/destiny_main.cpp", "tools/launcher/ui/src/screens/ServersScreen.tsx"):
-            self.assertIn(words, " ".join((ROOT / path).read_text(encoding="utf-8").split()), path)
+        self.assertIn(L.START_OVER_ASK.format("{where}"), page)
+        self.assertIn(L.START_OVER_ASK.format('" + where + "'), cpp)
 
     def test_start_over_on_a_hosted_server_asks_that_server_and_shows_its_answer(self):
-        for server in ("ours", "test"):
+        for server in ("ours", "test", "modded"):
             w = self.servers_window()
             w.proc, w.queue = None, []
             w.reset_blocked = lambda: L.Launcher.reset_blocked(w)
@@ -631,10 +635,11 @@ class Host(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, patch.object(L, "CONF_DIR", Path(tmp)), patch.object(L, "HERE", Path(tmp) / "x"), \
                 patch.object(L, "key_request", side_effect=answer), patch.dict(L.os.environ, {}, clear=True):
             (Path(tmp) / "launcher.env").write_text("D1_TEST_RELAY_URL=wss://test.example/relay/v1\n", encoding="utf-8")
-            for server in ("ours", "test"):
+            for server in ("ours", "test", "modded"):
                 self.assertTrue(L.reset_hosted_guardian("d1t_x", server, "")[0], server)
         self.assertEqual(calls, [(L.RELAY_API, None), ("https://ours.example/relay/v1", b'{"server": "ours"}'),
-                                 ("https://test.example/relay/v1", b'{"server": "test"}')])
+                                 ("https://test.example/relay/v1", b'{"server": "test"}'), (L.RELAY_API, None),
+                                 ("https://ours.example/relay/v1", b'{"server": "modded"}')])
 
     GAME = {"discord": True, "direct": False, "native": True, "towerNpcs": False, "noIdleKick": True, "ascendToLight": True, "startItems": True}
 

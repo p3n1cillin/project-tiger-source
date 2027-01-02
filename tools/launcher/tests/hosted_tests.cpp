@@ -587,20 +587,22 @@ int main() {
     }
 
     {  // "Start over" on a hosted server
-        EXPECT(guardianResetBody(false) == "{\"server\":\"ours\"}" && guardianResetBody(true) == "{\"server\":\"test\"}");
-        EXPECT(guardianResetAsk(true).find("on the Test server start again") != std::string::npos);
-        const ResetResult ok = guardianResetAnswer(false, 200, "{\"result\":\"ok\"}");
+        EXPECT(guardianResetBody("ours") == "{\"server\":\"ours\"}" && guardianResetBody("test") == "{\"server\":\"test\"}");
+        EXPECT(guardianResetAsk("test").find("on the Test servers start again") != std::string::npos);
+        EXPECT(guardianResetBody("modded") == "{\"server\":\"modded\"}" && guardianWhere("elsewhere").empty());
+        EXPECT(guardianResetAsk("modded-this-pc").find("Every Guardian you have on This PC, Modded, with the vault") == 0);
+        const ResetResult ok = guardianResetAnswer("ours", 200, "{\"result\":\"ok\"}");
         EXPECT(ok.done && ok.text.find("Our servers") != std::string::npos);
         for (const int status : {200, 403, 404, 405, 426}) {
-            const ResetResult r = guardianResetAnswer(false, status, "Method Not Allowed");
+            const ResetResult r = guardianResetAnswer("ours", status, "Method Not Allowed");
             EXPECT(!r.done && r.text == "Starting over is not available on this server yet.");
         }
-        EXPECT(guardianResetAnswer(true, 0, "").text.find("Can't reach the Test server") == 0);
-        EXPECT(guardianResetAnswer(true, 409, "{\"result\":\"session_open\"}").text.find("still connected") != std::string::npos);
-        EXPECT(guardianResetAnswer(false, 429, "{\"result\":\"already_reset\",\"retry\":3601}").text.find("Try again in 2 hours.") != std::string::npos);
-        EXPECT(guardianResetAnswer(false, 401, "{\"result\":\"key_refused\"}").text == kUnknownGuardianText);
-        EXPECT(guardianResetAnswer(false, 500, "{\"result\":\"failed\"}").text.find("unchanged") != std::string::npos);
-        EXPECT(guardianResetAnswer(false, 502, "").text.find("status 502") != std::string::npos);
+        EXPECT(guardianResetAnswer("test", 0, "").text.find("Can't reach the Test servers") == 0);
+        EXPECT(guardianResetAnswer("test", 409, "{\"result\":\"session_open\"}").text.find("still connected") != std::string::npos);
+        EXPECT(guardianResetAnswer("ours", 429, "{\"result\":\"already_reset\",\"retry\":3601}").text.find("Try again in 2 hours.") != std::string::npos);
+        EXPECT(guardianResetAnswer("ours", 401, "{\"result\":\"key_refused\"}").text == kUnknownGuardianText);
+        EXPECT(guardianResetAnswer("ours", 500, "{\"result\":\"failed\"}").text.find("unchanged") != std::string::npos);
+        EXPECT(guardianResetAnswer("ours", 502, "").text.find("status 502") != std::string::npos);
     }
 
     if (failures) {

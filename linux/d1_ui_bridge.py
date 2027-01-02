@@ -54,7 +54,7 @@ TEST_MODES = ("test", "test-this-pc")      # every test feature (session picker,
 LOCAL_MODES = ("this-pc", "test-this-pc", "modded-this-pc")
 PLAY_KEY = "D1_LAUNCHER_PLAY"      # where the last Play of the home was (its mode): the home opens with it, as on Windows (kKnobPlay)
 SESSIONS = ("orbit", "mission1", "tower")
-GUARDIANS = ("this-pc", "ours", "test")      # whose Guardian "Start over" can set aside
+GUARDIANS = MODES      # each has a Guardian of its own, which "Start over" can set aside
 FRIEND_OPS = ("refresh", "request", "accept", "decline", "remove")
 CLAN_OPS = ("refresh", "create", "join", "leave", "invite", "kick", "open", "close")
 EXTERNAL = ("discord", "logs-folder", "data-folder")
@@ -125,7 +125,7 @@ def parse_action(text):
     if kind == "settings/start-over" and p.get("confirmed") is not True:
         return None, "settings/start-over requires payload.confirmed"
     if kind == "settings/start-over" and p.get("server") not in GUARDIANS:
-        return None, "settings/start-over requires payload.server of this-pc, ours or test"
+        return None, "settings/start-over requires payload.server, one of the Guardians"
     if kind == "settings/rename-guardian" and not name_ok(p.get("name")):
         return None, "settings/rename-guardian requires a valid payload.name"
     if kind == "tools/teleport" and not isinstance(p.get("enabled"), bool):

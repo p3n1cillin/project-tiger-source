@@ -280,18 +280,18 @@ d1l::RelayAnswer fetchRelay(const std::string& key) {
     return answer;
 }
 
-d1l::ResetResult resetGuardian(const std::string& key, bool test) {
-    if (!test && localServersChosen()) return d1l::guardianResetAnswer(test, 404, {});  // a local relay has no such call
-    std::string url = test ? testRelay() : std::string();
+d1l::ResetResult resetGuardian(const std::string& key, const std::string& server) {
+    if (server != "test" && localServersChosen()) return d1l::guardianResetAnswer(server, 404, {});  // a local relay has no such call
+    std::string url = server == "test" ? testRelay() : std::string();
     if (url.empty()) {
         d1l::RelayAnswer answer = fetchRelay(key);
         if (answer.result != d1l::RelayResult::Ok) return {false, d1l::relayDialog(answer).text};
         url = std::move(answer.url);
     }
-    if (url.rfind("wss://", 0) != 0) return d1l::guardianResetAnswer(test, 0, {});
-    HttpAnswer a = siteRequest(L"POST", ("https://" + url.substr(6)).c_str(), key, d1l::guardianResetBody(test));
+    if (url.rfind("wss://", 0) != 0) return d1l::guardianResetAnswer(server, 0, {});
+    HttpAnswer a = siteRequest(L"POST", ("https://" + url.substr(6)).c_str(), key, d1l::guardianResetBody(server));
     wipe(url);
-    return d1l::guardianResetAnswer(test, a.status, a.body);
+    return d1l::guardianResetAnswer(server, a.status, a.body);
 }
 
 d1l::RelayAnswer ownKey(std::string& key) {

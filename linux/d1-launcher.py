@@ -1078,32 +1078,37 @@ def version_text(v):
     return ".".join(str(x) for x in v)
 
 
-def local_store_dir(script, session):
-    """The This PC servers' player store for a session (orbit or mission1), asked of d1-linux.sh store-dir so it is the folder the run
+# The widget home's "Where to play": the web home's choices (tools/launcher/ui HomeScreen.tsx).
+HOME_MODES = (("ours", "Our servers"), ("test", "Test servers"), ("modded", "Modded servers"), ("this-pc", "This PC"),
+              ("test-this-pc", "This PC, Test"), ("modded-this-pc", "This PC, Modded"))
+
+
+def local_store_dir(script, session, suffix=""):
+    """The This PC servers' player store for a session (orbit or mission1; `suffix`: test and modded play's own), asked of d1-linux.sh store-dir so it is the folder the run
     will use: the session's profile may set its own (the full-game profile does), else D1_STORE_DIR, else the responder's default.
     None when the script cannot say."""
     try:
         r = subprocess.run(["bash", str(script), "store-dir", session], capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL,
-                           env={k: v for k, v in os.environ.items() if k != "D1_STORE_SUFFIX"})      # This PC's own, not the Test server's on This PC
+                           env={**os.environ, "D1_STORE_SUFFIX": suffix})
     except (OSError, subprocess.SubprocessError):
         return None
     out = r.stdout.strip().splitlines()
     return Path(out[-1]) if r.returncode == 0 and out else None
 
 
-START_OVER_ASK = ("Every Guardian you have on This PC, with the vault, is set aside, and the next Play on This PC opens character creation. "
-                  "Nothing is deleted, and what you have on our servers stays as it is.")
+START_OVER_ASK = ("Every Guardian you have on {}, with the vault, is set aside, and the next Play there opens character creation. "
+                  "Nothing is deleted, and your other Guardians stay as they are.")
 
 
-def start_over_store(w):
-    """(the player store of This PC's own Guardian, "", False) for "Start over on This PC", else (None, why not, whether that is a fault)."""
+def start_over_store(w, server="this-pc"):
+    """(the player store of that This PC Guardian, "", False) for "Start over on This PC", else (None, why not, whether that is a fault)."""
     if w.proc is not None or (w.items_proc is not None and w.items_proc.state() != QProcess.ProcessState.NotRunning):
         return None, "Close the game first. If you opened the item manager, close Destiny and open it again.", False
     if w.script is None:
         return None, f"The {SCRIPT_NAME} script was not found, so the This PC Guardian cannot be located.", False
     if local_session_running(w.script):
         return None, "A This PC session is running (the game or its servers, started here or from a terminal). Close it first.", False
-    store = local_store_dir(w.script, "orbit")
+    store = local_store_dir(w.script, "orbit", "" if server == "this-pc" else "-" + server.removesuffix("-this-pc"))
     if store is None:
         return None, "Could not find where This PC keeps the Guardian. Set your game and source folders in Setup first.", True
     try:
@@ -1111,7 +1116,7 @@ def start_over_store(w):
     except OSError:
         return None, "The Guardian's folder could not be read, so nothing was changed.", True
     if empty:
-        return None, "No Guardian has been saved on This PC yet, so there is nothing to set aside.", False
+        return None, "No Guardian has been saved there yet, so there is nothing to set aside.", False
     return store, "", False
 
 
@@ -1129,12 +1134,13 @@ def put_guardian_aside(store):
 
 def start_over_done(aside):
     where = "~/" + aside.relative_to(Path.home()).as_posix() if aside.is_relative_to(Path.home()) else str(aside)
-    return f"Done. Your Guardian is kept in {where}. The next Play on This PC opens character creation."
+    return f"Done. Your Guardian is kept in {where}. The next Play there opens character creation."
 
 
 # "Start over" on a hosted server: the relay that holds the Guardian sets it aside (POST on its own address, this PC's secret as the
 # Bearer token). The same words as the Windows launcher (tools/launcher/src/hosted.cpp) and the Servers page.
-GUARDIAN_SERVERS = {"this-pc": "This PC", "ours": "Our servers", "test": "the Test server"}
+GUARDIAN_SERVERS = {"ours": "Our servers", "test": "the Test servers", "modded": "the Modded servers",
+                    "this-pc": "This PC", "test-this-pc": "This PC, Test", "modded-this-pc": "This PC, Modded"}
 RELAY_API = "https://d1reimagined.com/api/tester/relay"
 RESET_DONE = ("Done. At your next sign-in on {} the game opens character creation, and your old Guardian is set aside then. "
               "An operator can undo this.")
@@ -1220,7 +1226,7 @@ def reset_relay_url(server, key, src):
 
 
 def reset_hosted_guardian(key, server, src):
-    """(notice, error) after asking the server `server` ("ours" or "test") to start the key's Guardian over. Blocking."""
+    """(notice, error) after asking the server `server` ("ours", "test" or "modded") to start the key's Guardian over. Blocking."""
     url, why = reset_relay_url(server, key, src)
     if not url:
         return "", why
@@ -3346,7 +3352,23 @@ class Launcher(QMainWindow, d1_identity.Window):
     def on_enter(self):
         """Enter plays from the home screen, as in the Windows launcher."""
         if self.web is None and self.tabs.currentIndex() == 0 and self.play_btn.isEnabled() and not isinstance(QApplication.focusWidget(), QLineEdit):
-            self.on_play()
+            self.on_home_play()
+
+    def on_home_play(self, _checked=False):
+        """Play on the widget home: what the web home sends for the same choice."""
+        mode, at = self.where_box.currentData(), self.session.currentData()
+        act = {"mode": mode}
+        if mode in bridge.TEST_MODES:
+            act["session"] = at if at != "auto" else "test-together" if mode == "test" else "orbit"
+        self.ui_home_play(act)
+
+    def show_modded(self, open_now):
+        """The Modded servers in the widget home's list: greyed, with the reason, until the site says they are open."""
+        i = self.where_box.findData("modded")
+        self.where_box.model().item(i).setEnabled(open_now)
+        self.where_box.setItemText(i, dict(HOME_MODES)["modded"] + ("" if open_now else " (not open yet)"))
+        if not open_now and self.where_box.currentIndex() == i:
+            self.where_box.setCurrentIndex(0)
 
     def on_escape(self):
         """Esc goes back to the home screen (Settings: as Cancel)."""
@@ -3420,7 +3442,14 @@ class Launcher(QMainWindow, d1_identity.Window):
         self.play_btn = QPushButton("▶  Play")
         self.play_btn.setObjectName("primary")
         self.play_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.play_btn.clicked.connect(self.on_play)
+        self.play_btn.clicked.connect(self.on_home_play)
+        self.where_box = QComboBox()
+        self.where_box.setAccessibleName("Where to play")
+        for mode, name in HOME_MODES:
+            self.where_box.addItem(name, mode)
+        self.where_box.setCurrentIndex(max(0, self.where_box.findData(read_env().get(bridge.PLAY_KEY, ""))))
+        self.show_modded(False)
+        row.addWidget(self.where_box)
         self.stop_btn = QPushButton("Stop")
         self.stop_btn.setEnabled(False)
         self.stop_btn.clicked.connect(self.on_stop)
@@ -3510,6 +3539,10 @@ class Launcher(QMainWindow, d1_identity.Window):
         self.languages_scanning = False
         self.ui_mode = None        # the last Play's mode
         self.ui_info = {"players": "", "rotation": "", "status": "", "notice": None, "modded": False}
+        self.info_timer = QTimer(self)
+        self.info_timer.timeout.connect(self.ui_poll_info)
+        self.info_timer.start(60000)
+        QTimer.singleShot(1000, self.ui_poll_info)
         if QWebEngineView is None:
             self.web_note = WEB_MISSING
             return
@@ -3537,10 +3570,6 @@ class Launcher(QMainWindow, d1_identity.Window):
         self.web.setPage(page)
         self.web.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
         self.web.load(QUrl(f"http://127.0.0.1:{port}/"))
-        self.info_timer = QTimer(self)
-        self.info_timer.timeout.connect(self.ui_poll_info)
-        self.info_timer.start(60000)
-        QTimer.singleShot(1000, self.ui_poll_info)
 
     def build_menu(self):
         """The Windows home has no buttons for the other screens (they open by themselves when Play needs them); here a menu reaches them."""
@@ -3626,6 +3655,7 @@ class Launcher(QMainWindow, d1_identity.Window):
         return bridge.update_message(**self.ui_update["args"])
 
     def ui_push(self):
+        self.show_modded(self.ui_info["modded"])
         self.ui_send(self.ui_update_message() if self.ui_update else self.ui_info_message())
 
     def ui_poll_info(self):
@@ -3793,10 +3823,10 @@ class Launcher(QMainWindow, d1_identity.Window):
         self.ui_call(account_request, ("PUT", key, act["name"]), answered)
 
     def ui_start_over(self, act):           # settings/start-over: the page has asked "are you sure" (parse_action requires it)
-        if act["server"] != "this-pc":
+        if act["server"] not in bridge.LOCAL_MODES:
             self.start_over_hosted(act["server"], lambda notice, error: self.ui_get_servers(notice=notice, error=error))
             return
-        store, why, _bad = start_over_store(self)
+        store, why, _bad = start_over_store(self, act["server"])
         done = None
         if store is not None:
             done, why = put_guardian_aside(store)
@@ -3809,7 +3839,7 @@ class Launcher(QMainWindow, d1_identity.Window):
         return "Close the game first." if self.proc is not None or self.queue else ""
 
     def start_over_hosted(self, server, done):
-        """Ask Our servers or the Test server to start the Guardian over; done(notice, error) with the answer."""
+        """Ask a hosted server to start the Guardian over; done(notice, error) with the answer."""
         key = read_key()
         why = self.reset_blocked() or ("" if key else RESET_NO_GUARDIAN)
         if why:
@@ -5124,14 +5154,14 @@ class Launcher(QMainWindow, d1_identity.Window):
         """The Guardians that can start over."""
         keep = self.guardian_choice.currentData()
         self.guardian_choice.clear()
-        for server, name in (("this-pc", "This PC"), ("ours", "Our servers"), ("test", "Test server")):
-            self.guardian_choice.addItem(name, server)
+        for server, name in GUARDIAN_SERVERS.items():
+            self.guardian_choice.addItem(name[0].upper() + name[1:], server)
         self.guardian_choice.setCurrentIndex(max(0, self.guardian_choice.findData(keep)))
 
     def on_start_over(self):
         server = self.guardian_choice.currentData()
-        if server == "this-pc":
-            self.on_start_over_local()
+        if server in bridge.LOCAL_MODES:
+            self.on_start_over_local(server)
             return
         title = f"Start over on {GUARDIAN_SERVERS[server]}"
         why = self.reset_blocked()
@@ -5149,15 +5179,15 @@ class Launcher(QMainWindow, d1_identity.Window):
                 self.set_banner(notice, "ok")
         self.start_over_hosted(server, done)
 
-    def on_start_over_local(self):
+    def on_start_over_local(self, server="this-pc"):
         """The Settings window's button: the same steps as the Servers page (ui_start_over), with its question in a message box."""
-        title = "Start over on This PC"
-        store, why, bad = start_over_store(self)
+        title = f"Start over on {GUARDIAN_SERVERS[server]}"
+        store, why, bad = start_over_store(self, server)
         if store is None:
             (QMessageBox.warning if bad else QMessageBox.information)(self, title, why)
             return
         yes, no = QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.No
-        if QMessageBox.question(self, title + "?", START_OVER_ASK, yes | no, no) != yes:          # Enter keeps the Guardian, as on the page
+        if QMessageBox.question(self, title + "?", START_OVER_ASK.format(GUARDIAN_SERVERS[server]), yes | no, no) != yes:          # Enter keeps the Guardian, as on the page
             return
         done, why = put_guardian_aside(store)
         if not done:

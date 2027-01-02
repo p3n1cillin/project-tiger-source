@@ -33,7 +33,7 @@ bool takeRenameRequest();
 // The name now shown (account.json), for the dialog's box; "" when there is none.
 std::string guardianName();
 // True once after "Start over on This PC": the caller asks to confirm, then sets the saved Guardian aside.
-int takeStartOverRequest();  // 0 none, 1 This PC, 2 Our servers, 3 the Test server
+std::string takeStartOverRequest();  // whose (d1l::guardianWhere), "" none
 // The Guardian name the servers gave this PC (account.json cache); "" when none is saved. Settings need not be open.
 std::string savedGuardianName();
 // The key bindings (action id -> key name) in the launcher's own files, and keeping them there; false when they could not be written.

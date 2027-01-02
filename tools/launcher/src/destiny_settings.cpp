@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "d1l/account.h"
@@ -68,7 +69,7 @@ struct State {
     bool signInRequest = false;  // "Sign in with Discord" was pressed
     std::string guardian, started;  // the saved account as shown (account.json): the name and "Started: fresh" ("" when none)
     bool renameRequest = false;     // "Change name..." was pressed
-    int startOverRequest = 0;  // "Start over" was pressed for 1 This PC, 2 Our servers, 3 the Test server (the caller confirms first)
+    std::string startOverRequest;  // "Start over" was pressed for this Guardian (the caller confirms first)
     int resolution = 0, mode = 0, rate = 0, guard = 0;
     // The mouse values as loaded: a change here beats what the F10 panel kept (d1video.json) for that value.
     std::string loadedLook, loadedAim;
@@ -499,15 +500,22 @@ float serversPage(ImDrawList* dl, ImVec2 min, ImVec2) {
         const float scy = y + h * 0.5f, bw = S(200), bh = S(ds::medium), by = scy - bh * 0.5f;
         drawTextMid(dl, fonts.inter600, ds::body - 1, x, scy, colour::text, "New Guardian");
         float bx = fx;
-        const auto offer = [&](const char* id, const char* label, bool shown, int which) {
+        float oy = by;
+        const auto offer = [&](const char* id, const char* label, bool shown, const char* which) {
             if (!shown) return;
-            if (button(id, ImVec2(bx, by), ImVec2(bw, bh), label, ButtonKind::Outline).pressed && !s.preview) s.startOverRequest = which;
+            if (button(id, ImVec2(bx, oy), ImVec2(bw, bh), label, ButtonKind::Outline).pressed && !s.preview) s.startOverRequest = which;
             bx += bw + S(12);
         };
-        offer("##startover", "On This PC\xE2\x80\xA6", !wine, 1);
-        offer("##startoverours", "On Our servers\xE2\x80\xA6", true, 2);
-        offer("##startovertest", "On the Test server\xE2\x80\xA6", true, 3);
-        drawTextMid(dl, fonts.inter400, ds::caption, fx, scy + S(36), colour::muted, "Start over: sets that Guardian aside; the next Play there opens character creation. Nothing is deleted.");
+        offer("##startover", "On This PC\xE2\x80\xA6", !wine, "this-pc");
+        offer("##startoverours", "On Our servers\xE2\x80\xA6", true, "ours");
+        offer("##startovertest", "On Test servers\xE2\x80\xA6", true, "test");
+        bx = fx;  // a second row
+        oy += bh + S(12);
+        offer("##startoverthistest", "This PC, Test\xE2\x80\xA6", !wine, "test-this-pc");
+        offer("##startoverthismodded", "This PC, Modded\xE2\x80\xA6", !wine, "modded-this-pc");
+        offer("##startovermodded", "On Modded servers\xE2\x80\xA6", true, "modded");
+        y += bh + S(12);
+        drawTextMid(dl, fonts.inter400, ds::caption, fx, oy + bh * 0.5f + S(36), colour::muted, "Start over: sets that Guardian aside; the next Play there opens character creation. Nothing is deleted.");
         y += S(kRowH) + S(16);
     }
     // The tester terms: accepting them turns on the play trace and the automatic reports; withdrawing turns both off (Play is never locked).
@@ -534,10 +542,8 @@ float serversPage(ImDrawList* dl, ImVec2 min, ImVec2) {
 
 }  // namespace
 
-int takeStartOverRequest() {
-    const int asked = s.startOverRequest;
-    s.startOverRequest = 0;
-    return asked;
+std::string takeStartOverRequest() {
+    return std::exchange(s.startOverRequest, {});
 }
 
 std::map<std::string, std::string> loadKeys() {
