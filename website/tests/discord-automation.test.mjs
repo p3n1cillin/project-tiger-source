@@ -16,7 +16,7 @@ test('new commands answer ephemerally with real channel mentions, and fall back 
  assert.ok(reply('known').content.includes('<#555555555555555555>'));
  assert.ok(reply('rules').content.includes('bring your own game'));
  const setup=reply('setup');
- assert.ok(setup.content.includes('update 01.33 (build 56578)')&&setup.content.includes('Orbit and part of Mission 1')&&setup.content.includes('with no key')&&!setup.content.includes('/tester-key')&&setup.content.includes('Set up everything'));
+ assert.ok(setup.content.includes('update 01.33 (build 56578)')&&setup.content.includes('mission-status')&&setup.content.includes('with no key')&&!setup.content.includes('/tester-key')&&setup.content.includes('Set up everything'));
  assert.equal(setup.components[0].components[0].url,'https://github.com/p3n1cillin/project-tiger-source/releases/latest');
  assert.ok(commandReply('known',[],[]).data.content.includes('#known-issues'));
  assert.deepEqual(reply('known').allowed_mentions,{parse:[]});
@@ -174,6 +174,7 @@ test('needs-info decision',()=>{
  assert.equal(needsInfo(thread(24*10),plain,forum,NOW),false,'old posts are left alone');
  assert.equal(needsInfo(thread(3),[{content:'x',attachments:[{id:'1'}]}],forum,NOW),false);
  assert.equal(needsInfo(thread(3),[{content:'zip attached below',attachments:[]}],forum,NOW),false);
+ assert.equal(needsInfo(thread(3),[{content:'my report: R-7K2M9QXA',attachments:[]}],forum,NOW),false);
  assert.equal(needsInfo(thread(3,{applied_tags:['t1']}),plain,forum,NOW),false,'already tagged');
  assert.equal(needsInfo(thread(3,{applied_tags:['t2']}),plain,forum,NOW),false,'fixed');
 });
@@ -195,7 +196,7 @@ test('bug hygiene tags and asks, reminds once 24 h later, then stays silent; sta
  assert.deepEqual(r.decisions.map(d=>[d.thread,d.action]),[[a.id,'needs-info'],[b.id,'archive']]);
  const writes=f.calls.filter(c=>c.method!=='GET');
  assert.deepEqual(writes[0].body,{applied_tags:['t1']});
- assert.ok(writes[1].body.content.includes('Save bug report'));
+ assert.ok(writes[1].body.content.includes('Send report'));
  assert.deepEqual(writes[2].body,{archived:true,locked:true});
  assert.ok(writes.every(w=>w.headers['X-Audit-Log-Reason']));
  assert.deepEqual(store(st,a.id),{asked_at:NOW,reminded:false,tagged:true});

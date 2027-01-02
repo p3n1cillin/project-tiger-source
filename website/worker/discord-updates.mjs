@@ -344,7 +344,7 @@ upd?'Updating? The launcher updates itself to each new build when it starts; you
 '**What to expect**',
 `An early test: most story missions and many strikes can be finished, others stop on the way. ${ch('mission-status')} shows which, and ${ch('known-issues')} what is known to go wrong.`,'',
 '**Found a bug?**',
-`Crashes and failed starts send a report by themselves while the tester terms are accepted. For anything else press **Save bug report** and post the zip in ${ch('bug-reports')}, one post per bug: what you did, what you expected, what happened. Never share game files, keys or the prepared game data.`,'',
+`Crashes and failed starts send a report by themselves while the tester terms are accepted. For anything else press **Send report** and post the report id in ${ch('bug-reports')}, one post per bug: what you did, what you expected, what happened. Never share game files, keys or the prepared game data.`,'',
 `Full guide: <${TESTING_URL}>`,
 'Quick help in any channel: `/setup`, `/known`, `/report` (only you see the reply).'].join('\n');
 }

@@ -48,8 +48,8 @@ const faq={
  playable:(blogs,counts)=>'Partly, and only for testers so far. '+stageLine(counts)+' See where it stands today at <'+origin+'/progress?ref=discord>. Testers play on our servers. There is no public release or release date yet.',
  version:'The project targets PS4 patch 1.33 (build 56578), the final update Destiny 1 received, so it’s the version most worth preserving. Earlier work on 1.29 is kept as a reference.',
  files:'Project Tiger never distributes game files, firmware or keys, and they can’t be shared here. You need your own copy of the game.',
- modes:'Launcher → **Settings → Servers**: **Our servers** is hosted; **This PC** (Windows) runs on your computer. Linux: Our servers only. If one fails, try the other.',
- stuck:'Close the game, press **Send report…** in the launcher and post the report id in #bug-reports with where you were and whether you used Our servers or This PC.',
+ modes:'**Our servers**: everybody plays together in one world. **Test servers**: start any mission and give yourself items. **This PC**: the servers run on your own computer, for you alone. You pick in the launcher, the same on Windows, Linux and Mac. Your Guardians are kept apart on each.',
+ stuck:'Close the game, press **Send report** in the launcher and post the report id in #bug-reports with the mission and spot, and where you played (Our servers, Test servers or This PC).',
  help:'Anyone who wants to help is welcome: testing, research, documentation and code, including work you started in your own project. The getting-started guide takes about 15 minutes and needs no game files: <'+repo+'/blob/main/docs/GETTING-STARTED.md>. Then pick a good first issue <'+repo+'/labels/good%20first%20issue> and say hello in #contributing. More at <'+origin+'/collaborate?ref=discord>.'
 };
 
@@ -60,8 +60,8 @@ const site=path=>origin+path+(path.includes('?')?'&':'?')+'ref=discord';
 const releaseUrl=repo+'/releases/latest';// GitHub sends this to the newest release
 const where={
  setup:['tester-chat','Setting up the tester release? Ask the other testers here.'],
- bug:['bug-reports','Report a bug here, one post per bug, with the report id from **Send report…**.'],
- crash:['bug-reports','Crashes go here too, one post per crash, with the report id from **Send report…**.'],
+ bug:['bug-reports','Report a bug here, one post per bug, with the report id from **Send report**.'],
+ crash:['bug-reports','Crashes go here too, one post per crash, with the report id from **Send report**.'],
  idea:['ideas','Share feature ideas here so they don’t get lost.'],
  code:['contributing','Talk code, pull requests and good first issues here.'],
  research:['contributing','Reverse engineering, file formats and findings go here too, never game files.'],
@@ -96,9 +96,9 @@ export function commandReply(name,options,blogs,{issues=null,live=[],channels={}
  }else if(name==='where'&&where[option('topic')]){
   const [channel,line]=where[option('topic')];content=`${ch(channel)}: ${line.replace(/#off-topic/,ch('off-topic'))}`;
  }else if(name==='report'){
-  content=`Found a bug? Close the game, press **Send report…** in the launcher and post the report id in ${ch('bug-reports')}: one post per bug, with what you did, what happened and the exact spot (mission, area, what was on screen), and whether you were on Our servers or This PC. If the launcher can't send it, attach the zip from **Save bug report** instead. Never attach game files. Check ${ch('known-issues')} first.`;
+  content=`Found a bug? Close the game, press **Send report** in the launcher and post the report id in ${ch('bug-reports')}: one post per bug, with what you did, what happened and the exact spot (mission, area, what was on screen), and where you played (Our servers, Test servers or This PC). If the launcher can't send it, save the report as a zip and attach that. Never attach game files. Check ${ch('known-issues')} first.`;
  }else if(name==='setup'){
-  content=`Tester setup: download the newest tester build, unzip it to a new folder with a short path, run Destiny.exe and press **Set up everything**. Then press **Play**: you play on our servers, with no key, no network setup and no administrator prompt. You need your own dump of Destiny for PS4 at update 01.33 (build 56578): US copies are confirmed, and Europe and Japan copies work when their executable is the supported build (Setup checks). The project never distributes game files, and you must not share them. It runs Orbit and part of Mission 1 for now. The steps are pinned in ${ch('tester-chat')}, and that's the place to ask.`;
+  content=`Tester setup: download the newest tester build, unzip it to a new folder with a short path, run Destiny.exe and press **Set up everything**. Then press **Play**: you play on our servers, with no key, no network setup and no administrator prompt. You need your own dump of Destiny for PS4 at update 01.33 (build 56578): US copies are confirmed, and Europe and Japan copies work when their executable is the supported build (Setup checks). The project never distributes game files, and you must not share them. Most story missions and many strikes can be finished; ${ch('mission-status')} shows which. The steps are pinned in ${ch('tester-chat')}, and that's the place to ask.`;
   buttons=[button('Newest tester build',releaseUrl)];
  }else if(name==='known'){
   content=`Known issues are listed in ${ch('known-issues')} (read-only). Check there before reporting a bug in ${ch('bug-reports')}.`;

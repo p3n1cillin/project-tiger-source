@@ -204,7 +204,7 @@ export const SIGNATURES=[
  ...ENDED.map(([word,text,staff])=>({id:'session-ended-'+word,tag:'launcher',staff,over:['weasel'],
   test:f=>new RegExp('the servers ended the session: '+word+'\\b','i').test(f.lastSession),text})),
  {id:'weasel',tag:'launcher',test:f=>/\bweasel\b/i.test(f.text+'\n'+f.post),
-  text:'"Weasel" is the game\'s error for a lost connection to the servers. On our servers that can mean the session was ended or the connection dropped. Press Play to start again; if it happens again, please attach the zip from **Save bug report** made straight after it.'},
+  text:'"Weasel" is the game\'s error for a lost connection to the servers. On our servers that can mean the session was ended or the connection dropped. Press Play to start again; if it happens again, please press **Send report** straight after it and post the report id.'},
  {id:'no-window-onedrive',tag:'launcher',over:['no-window'],test:f=>/No shadPS4 window/i.test(f.text+'\n'+f.post)&&f.onedrive,
   text:'The emulator closed before opening its window, and the release folder is inside OneDrive. Try moving the whole folder out of OneDrive, for example to `C:\\ProjectTiger`, and start it from there.'},
  {id:'no-window',tag:'launcher',test:f=>/No shadPS4 window/i.test(f.text+'\n'+f.post),
@@ -221,7 +221,7 @@ export const SIGNATURES=[
    return `The network setup stopped with code ${n}: ${NET_CODES[n]} ${ask}`;}},
  // Known issues of 0.1.6, matched in the poster's words only.
  {id:'known-fan-corridor',tag:'crash',test:f=>/\bfans?\b/i.test(f.post)&&/crash|closed|froze|freez/i.test(f.post),
-  text:'One tester reported a crash in the fan corridor of Mission 1, before 0.1.6 came out. We don\'t have a log of it yet. If it happens to you in 0.1.6, please add the report id from **Send report…** in the launcher, or tell us which build you use, so the developers can match it.'},
+  text:'One tester reported a crash in the fan corridor of Mission 1, before 0.1.6 came out. We don\'t have a log of it yet. If it happens to you in 0.1.6, please add the report id from **Send report** in the launcher, or tell us which build you use, so the developers can match it.'},
  {id:'known-moon-map',tag:'in-game',test:f=>/\b(patrol|director)\b/i.test(f.post)&&/\bmoon\b/i.test(f.post),
   text:'Reported before 0.1.6, and not changed in 0.1.6: patrol and most other Director picks open one Moon map for now.'},
  // emulator_config is rewritten at every start (Update-D1EmulatorConfig), so the check fails before a session: not a setup failure.
@@ -244,7 +244,7 @@ export function matchSignatures(f){
  return hit.filter(s=>!hidden.has(s.id));
 }
 
-const ASK_ZIP='Please attach the zip from **Save bug report** in the launcher: it has the logs needed to look into this. Never attach game files.';
+const ASK_ZIP='Please press **Send report** in the launcher and post the report id here: it has the logs needed to look into this. Never attach game files.';
 // The reply: fixed text and checked values only.
 const UNREAD='Your report is attached, but it is too big or damaged for the automatic check. A developer will look at it.';
 export const HEAD='**First look (automatic)**';
