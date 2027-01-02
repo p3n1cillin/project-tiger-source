@@ -5,6 +5,7 @@
     "author": "Project Tiger contributors",
     "description": "Mark the place you stand at with one key and be back there with another: for jumping puzzles and for looking around.",
     "group": "Movement",
+    "untried": true,
     "licence": "GPL-2.0-or-later",
     "game": "56578",
     "api": 1,

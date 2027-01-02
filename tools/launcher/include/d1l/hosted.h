@@ -180,10 +180,12 @@ struct ResetResult {
     bool done = false;
     std::string text;  // what worked, or why not
 };
-std::string guardianResetBody(bool test);  // {"server":"test"|"ours"}
+// A Guardian's server: this-pc, ours, test, modded, test-this-pc or modded-this-pc. Its name in a sentence, "" for anything else.
+std::string guardianWhere(std::string_view server);
+std::string guardianResetBody(std::string_view server);  // {"server":"ours"|"test"|"modded"}
 // `status` 0 = no answer. A server that does not know the call gives "not available on this server yet" and nothing else.
-ResetResult guardianResetAnswer(bool test, int status, std::string_view body);
-std::string guardianResetAsk(bool test);  // the question before it
+ResetResult guardianResetAnswer(std::string_view server, int status, std::string_view body);
+std::string guardianResetAsk(std::string_view server);  // the question before it, for This PC's too
 
 // --- exit codes 75 and 76 of the session script ------------------------------------------------------------------------------
 constexpr unsigned long kExitServersFull = 75;  // the relay said "refused: server full" (also while Our servers are paused for an update)

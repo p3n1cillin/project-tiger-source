@@ -30,7 +30,7 @@ def catalogue():
             "servers": [w for s in m["servers"] for w in SERVERS[s]],
             "native": True, "emulator": False,
             "settings": [{"label": s["label"], "default": value(s), "key": s["type"] == "key"} for s in m.get("settings", [])],
-            "note": m.get("note", ""),
+            "note": " ".join(filter(None, [m.get("note"), "New, not tried in the game yet." if m.get("untried") else ""])),
         })
     return sorted(mods, key=lambda m: (GROUPS.index(m["group"]), m["name"]))
 

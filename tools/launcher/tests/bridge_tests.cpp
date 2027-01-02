@@ -118,17 +118,12 @@ int main() {
         EXPECT(a.type == ActionType::Play && a.target == "test" && a.session == "test-together" && a.activity == 0);
         EXPECT(parseClientAction(R"({"type":"home/play","payload":{"mode":"test-this-pc","session":"test-together"}})").type == ActionType::Invalid);
         EXPECT(parseClientAction(R"({"type":"home/play","payload":{"mode":"test","session":"test-together","activity":5}})").type == ActionType::Invalid);
+        for (const char* mode : {"modded", "modded-this-pc"}) {  // no session choice: the shared set, or This PC's Orbit
+            a = parseClientAction(std::string(R"({"type":"home/play","payload":{"mode":")") + mode + R"(","session":"tower"}})");
+            EXPECT(a.type == ActionType::Play && a.target == mode && a.session.empty());
+        }
         EXPECT(parseClientAction(R"({"type":"home/play","payload":{"mode":"x"}})").type == ActionType::Invalid);
         EXPECT(parseClientAction(R"({"type":"home/play"})").type == ActionType::Invalid);
-        // on a player's own PC: joining needs a whole code, and nothing else gets through (it goes into a script's environment)
-        EXPECT(parseClientAction(R"({"type":"home/play","payload":{"mode":"friends-host"}})").target == "friends-host");
-        const std::string code = "tiger-" + std::string(96, 'a');
-        a = parseClientAction(R"({"type":"home/play","payload":{"mode":"friends-join","code":")" + code + "\"}}");
-        EXPECT(a.type == ActionType::Play && a.key == code);
-        for (const std::string& bad : {code + "a", code.substr(1), "tiger-" + std::string(95, 'a') + "$", std::string()}) {
-            EXPECT(parseClientAction(R"({"type":"home/play","payload":{"mode":"friends-join","code":")" + bad + "\"}}").type == ActionType::Invalid);
-        }
-
         const std::string info = encodeInfoMessage({"", "", "", "Servers restart soon wss://h.example/x"});
         EXPECT(has(info, "state/info") && has(info, "[redacted]") && !has(info, "wss://"));
 
@@ -265,9 +260,9 @@ int main() {
         EXPECT(parseClientAction(R"({"type":"home/open","payload":{"target":5}})").type == ActionType::Invalid);
         EXPECT(parseClientAction(R"({"type":"home/open"})").type == ActionType::Invalid);
         EXPECT(has(encodeInfoMessage({"", "", "", "", false, 17}), R"("language":17)"));
-        const std::string setupInfo = encodeInfoMessage({"", "", "", "", false, 1, "Setup 3 of 5", "Setup needed", "Find the game", "hint", "Our servers only."});
+        const std::string setupInfo = encodeInfoMessage({"", "", "", "", false, 1, "Setup 3 of 5", "Setup needed", "Find the game", "hint", "test", "Not open yet."});
         EXPECT(has(setupInfo, R"("setup":"Setup 3 of 5")") && has(setupInfo, R"("setupState":"Setup needed")") && has(setupInfo, R"("setupNext":"Find the game")") &&
-               has(setupInfo, R"("setupHint":"hint")") && has(setupInfo, R"("activitiesWhy":"Our servers only.")"));
+               has(setupInfo, R"("setupHint":"hint")") && has(setupInfo, R"("playMode":"test")") && has(setupInfo, R"("moddedWhy":"Not open yet.")"));
         a = parseClientAction(R"({"type":"friends/action","payload":{"op":"request","name":"Ada"}})");
         EXPECT(a.type == ActionType::Friends && a.target == "request" && a.name == "Ada");
         EXPECT(parseClientAction(R"({"type":"friends/action","payload":{"op":"refresh"}})").type == ActionType::Friends);
@@ -298,6 +293,7 @@ int main() {
         EXPECT(siteApiUrl("https://d1reimagined.com/api/releases/latest", kPlayersOnlinePath) == "https://d1reimagined.com/api/players-online");
         EXPECT(siteApiUrl("nonsense", kRotationPath).empty());
         EXPECT(playersOnlineText(R"({"online":3,"in_activity":null})") == "3 players online");
+        EXPECT(moddedOpen(R"({"online":3,"modded":true})") && !moddedOpen(R"({"online":3})") && !moddedOpen(R"({"modded":"yes"})") && !moddedOpen("nope"));
         EXPECT(playersOnlineText(R"({"online":1})") == "1 player online");
         EXPECT(playersOnlineText(R"({"online":"3"})").empty() && playersOnlineText("nope").empty() && playersOnlineText(R"({"online":-1})").empty());
         EXPECT(rotationText(R"({"week_start":"2026-12-15T09:00:00Z","items":[{"kind":"Weekly","name":"Nightfall X"},{"kind":"","name":"Y"}]})") == "Weekly: Nightfall X; Y");

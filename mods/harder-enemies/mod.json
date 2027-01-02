@@ -5,6 +5,7 @@
     "author": "Project Tiger contributors",
     "description": "For when the game has become too easy: enemies hit harder and take more. Or it gets worse with every minute you stay.",
     "group": "Combat",
+    "untried": true,
     "licence": "GPL-2.0-or-later",
     "game": "56578",
     "api": 1,

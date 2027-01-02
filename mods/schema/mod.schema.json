@@ -12,6 +12,7 @@
         "description": { "type": "string", "minLength": 1, "maxLength": 255 },
         "group": { "enum": ["Camera and picture", "Controls and comfort", "HUD and information", "Sounds", "Movement", "Combat", "Tower and patrol", "Fun"], "description": "Where F10 and the catalogue show it." },
         "note": { "type": "string", "maxLength": 255, "description": "For the catalogue: what is different on some systems or cards." },
+        "untried": { "type": "boolean", "description": "Nobody has seen it work in the game yet: the catalogue says so." },
         "licence": { "type": "string", "minLength": 1, "maxLength": 63 },
         "game": { "const": "56578" },
         "api": { "const": 1 },

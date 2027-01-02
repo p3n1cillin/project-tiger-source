@@ -36,7 +36,7 @@
      "key": false
     }
    ],
-   "note": ""
+   "note": "New, not tried in the game yet."
   },
   {
    "id": "colour-filter",
@@ -69,7 +69,7 @@
      "key": false
     }
    ],
-   "note": ""
+   "note": "New, not tried in the game yet."
   },
   {
    "id": "film-look",
@@ -97,7 +97,7 @@
      "key": false
     }
    ],
-   "note": ""
+   "note": "New, not tried in the game yet."
   },
   {
    "id": "free-camera",
@@ -221,7 +221,7 @@
      "key": false
     }
    ],
-   "note": ""
+   "note": "New, not tried in the game yet."
   },
   {
    "id": "auto-run",
@@ -248,7 +248,7 @@
      "key": false
     }
    ],
-   "note": ""
+   "note": "New, not tried in the game yet."
   },
   {
    "id": "rapid-trigger",
@@ -275,7 +275,7 @@
      "key": true
     }
    ],
-   "note": ""
+   "note": "New, not tried in the game yet."
   },
   {
    "id": "ability-colours",
@@ -386,7 +386,7 @@
      "key": false
     }
    ],
-   "note": ""
+   "note": "New, not tried in the game yet."
   },
   {
    "id": "compass",
@@ -409,7 +409,7 @@
      "key": false
     }
    ],
-   "note": ""
+   "note": "New, not tried in the game yet."
   },
   {
    "id": "crosshair",
@@ -446,7 +446,7 @@
      "key": false
     }
    ],
-   "note": ""
+   "note": "New, not tried in the game yet."
   },
   {
    "id": "frame-graph",
@@ -469,7 +469,7 @@
      "key": false
     }
    ],
-   "note": ""
+   "note": "New, not tried in the game yet."
   },
   {
    "id": "notepad",
@@ -527,7 +527,7 @@
      "key": false
     }
    ],
-   "note": ""
+   "note": "New, not tried in the game yet."
   },
   {
    "id": "speedometer",
@@ -555,7 +555,7 @@
      "key": false
     }
    ],
-   "note": ""
+   "note": "New, not tried in the game yet."
   },
   {
    "id": "stopwatch",
@@ -583,7 +583,7 @@
      "key": false
     }
    ],
-   "note": ""
+   "note": "New, not tried in the game yet."
   },
   {
    "id": "where-am-i",
@@ -606,7 +606,7 @@
      "key": true
     }
    ],
-   "note": ""
+   "note": "New, not tried in the game yet."
   },
   {
    "id": "quiet-key",
@@ -639,7 +639,7 @@
      "key": false
     }
    ],
-   "note": ""
+   "note": "New, not tried in the game yet."
   },
   {
    "id": "ready-chime",
@@ -672,7 +672,7 @@
      "key": false
     }
    ],
-   "note": ""
+   "note": "New, not tried in the game yet."
   },
   {
    "id": "bouncy-landing",
@@ -694,7 +694,7 @@
      "key": false
     }
    ],
-   "note": ""
+   "note": "New, not tried in the game yet."
   },
   {
    "id": "climbing",
@@ -716,7 +716,7 @@
      "key": false
     }
    ],
-   "note": ""
+   "note": "New, not tried in the game yet."
   },
   {
    "id": "dash",
@@ -748,7 +748,7 @@
      "key": false
     }
    ],
-   "note": ""
+   "note": "New, not tried in the game yet."
   },
   {
    "id": "instant-sparrow",
@@ -786,7 +786,7 @@
      "key": false
     }
    ],
-   "note": ""
+   "note": "New, not tried in the game yet."
   },
   {
    "id": "no-sprint-cooldown",
@@ -829,7 +829,7 @@
      "key": false
     }
    ],
-   "note": ""
+   "note": "New, not tried in the game yet."
   },
   {
    "id": "way-back",
@@ -856,7 +856,7 @@
      "key": true
     }
    ],
-   "note": ""
+   "note": "New, not tried in the game yet."
   },
   {
    "id": "easier-enemies",
@@ -905,7 +905,7 @@
      "key": false
     }
    ],
-   "note": ""
+   "note": "New, not tried in the game yet."
   },
   {
    "id": "harder-enemies",
@@ -927,7 +927,7 @@
      "key": false
     }
    ],
-   "note": ""
+   "note": "New, not tried in the game yet."
   },
   {
    "id": "lightless",
@@ -954,7 +954,7 @@
      "key": false
     }
    ],
-   "note": ""
+   "note": "New, not tried in the game yet."
   },
   {
    "id": "surprise-me",
@@ -991,7 +991,7 @@
      "key": false
     }
    ],
-   "note": ""
+   "note": "New, not tried in the game yet."
   },
   {
    "id": "time-trial",
@@ -1023,7 +1023,7 @@
      "key": false
     }
    ],
-   "note": ""
+   "note": "New, not tried in the game yet."
   },
   {
    "id": "tower-travel",
@@ -1087,7 +1087,7 @@
      "key": false
     }
    ],
-   "note": ""
+   "note": "New, not tried in the game yet."
   },
   {
    "id": "rainbow-abilities",
@@ -1110,7 +1110,7 @@
      "key": false
     }
    ],
-   "note": ""
+   "note": "New, not tried in the game yet."
   }
  ]
 }

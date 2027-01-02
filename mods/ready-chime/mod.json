@@ -5,6 +5,7 @@
     "author": "Project Tiger contributors",
     "description": "Three notes tell you that the loading is over, so you can look away, stretch or make tea until then.",
     "group": "Sounds",
+    "untried": true,
     "licence": "GPL-2.0-or-later",
     "game": "56578",
     "api": 1,

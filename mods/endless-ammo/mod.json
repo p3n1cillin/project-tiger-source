@@ -5,6 +5,7 @@
     "author": "Project Tiger contributors",
     "description": "Your weapons never run dry: special and heavy too. You still reload.",
     "group": "Combat",
+    "untried": true,
     "licence": "GPL-2.0-or-later",
     "game": "56578",
     "api": 1,

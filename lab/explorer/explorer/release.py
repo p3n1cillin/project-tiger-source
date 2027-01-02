@@ -19,7 +19,7 @@ NEEDED = {
 
 # The launcher's ways to play whose servers run on this PC. Each has a Guardian of its own, in a folder of its own.
 # short name: (what the launcher calls it, the word its start script gets for it in D1_LAUNCHER_SERVERS, the ending of its folder)
-WAYS = {'test': ('Test server on This PC', 'test-this-pc', '-test'), 'this-pc': ('Our servers, hosted on this PC', 'this-pc', '')}
+WAYS = {'test': ('This PC, Test', 'test-this-pc', '-test'), 'this-pc': ('This PC', 'this-pc', '')}
 
 
 class ReleaseError(Exception):
@@ -206,7 +206,7 @@ class Release:
         return False
 
     def copy_guardian(self):
-        """The Guardian of "Our servers, hosted on this PC" once more, for the test server on this PC. The original is only read."""
+        """The Guardian of "This PC" once more, for the test server on this PC. The original is only read."""
         old, new = self.store('this-pc'), self.store('test')
         os.makedirs(new, exist_ok=True)
         for n in os.listdir(old):

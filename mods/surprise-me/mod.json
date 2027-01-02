@@ -5,6 +5,7 @@
     "author": "Project Tiger contributors",
     "description": "Can't decide? In the Tower or on patrol a key picks a patrol, strike or story mission for you; press it again and you are on your way.",
     "group": "Tower and patrol",
+    "untried": true,
     "licence": "GPL-2.0-or-later",
     "game": "56578",
     "api": 1,

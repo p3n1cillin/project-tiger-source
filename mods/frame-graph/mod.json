@@ -5,6 +5,7 @@
     "author": "Project Tiger contributors",
     "description": "Draws every frame as a line: even lines are smooth play, high ones a hitch. With the average and the slowest one in a hundred.",
     "group": "HUD and information",
+    "untried": true,
     "licence": "GPL-2.0-or-later",
     "game": "56578",
     "api": 1,

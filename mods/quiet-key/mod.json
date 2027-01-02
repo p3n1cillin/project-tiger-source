@@ -5,6 +5,7 @@
     "author": "Project Tiger contributors",
     "description": "The phone rings: one key turns the game down, and the same key turns it up again. It can also be quieter in orbit and menus.",
     "group": "Sounds",
+    "untried": true,
     "licence": "GPL-2.0-or-later",
     "game": "56578",
     "api": 1,

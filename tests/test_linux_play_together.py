@@ -6,6 +6,7 @@ choice of session is the extracted Python function (macOS runs the same launcher
 """
 import ast
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -40,10 +41,17 @@ class PeerLine(unittest.TestCase):
         self.assertEqual(peer("d1-relay: peer address=10.78.0.1 player=Emerald_9\nd1-relay: ready session=s-1 slot=1\n"), "10.78.0.1 Emerald_9")
 
     def test_every_number_of_the_set_is_accepted_and_no_other(self):
-        for n in range(1, 13):
+        for n in range(1, 33):
             self.assertEqual(peer(f"d1-relay: peer address=10.78.0.{n} player=abc\n"), f"10.78.0.{n} abc")
-        for bad in ("0", "13", "01", "100", "255"):
+        for bad in ("0", "33", "01", "100", "255"):
             self.assertEqual(peer(f"d1-relay: peer address=10.78.0.{bad} player=abc\n"), "", bad)
+
+    def test_every_launcher_takes_every_number_the_relay_gives(self):
+        most = int(re.search(r"MAX_PEERS: u8 = (\d+)", (REPO / "ps4/d1-server/crates/d1-relay/src/peer.rs").read_text(encoding="utf-8"))[1])
+        for name in ("linux/d1-linux.sh", "macos/d1-mac.sh", "native/launcher/d1-native-launcher.py", "tools/ps4_setup/Start-D1ContainedBoot.ps1"):
+            found = re.findall(r"peer.{1,2}address=\(?10\\\.78\\\.0\\\.(\((?:\?:)?[^()]+\))", (REPO / name).read_text(encoding="utf-8"))
+            self.assertEqual(len(found), 1, name)
+            self.assertEqual([n for n in range(256) if re.fullmatch(found[0], str(n))], list(range(1, most + 1)), name)
 
     def test_the_line_is_read_from_either_log_and_with_a_windows_line_end(self):
         self.assertEqual(peer("d1-relay: peer address=10.78.0.2 player=Guardian-2\r\n", "relay.err.log"), "10.78.0.2 Guardian-2")
@@ -107,9 +115,9 @@ class HostedTogether(unittest.TestCase):
         cls.hosted = cls.sh[cls.sh.index("\ncmd_hosted() {"):]
 
     def test_together_is_a_hosted_session_with_the_relays_own_session_name(self):
-        self.assertIn("orbit|mission1|tower|together|test-together) ;;", self.hosted)
+        self.assertIn("orbit|mission1|tower|together|test-together|modded) ;;", self.hosted)
         self.assertIn('--session "$session"', self.hosted)
-        self.assertIn("d1-linux.sh hosted [orbit|mission1 [ACTIVITY]|tower|together|test-together]", self.sh)
+        self.assertIn("d1-linux.sh hosted [orbit|mission1 [ACTIVITY]|tower|together|test-together|modded]", self.sh)
 
     def test_an_ambient_address_never_reaches_the_emulator(self):
         self.assertIn("D1_RELAY_KEY D1_SERVERS D1_NET_SELF", self.hosted)
@@ -127,9 +135,9 @@ class HostedTogether(unittest.TestCase):
     def test_one_check_names_both_shared_sets_on_linux_and_macos(self):
         for path in (LINUX_SH, MAC_SH):
             fn = next(l for l in path.read_text(encoding="utf-8").splitlines() if l.startswith("shared_session() {"))
-            script = fn + '\nfor s in together test-together orbit tower test; do ! shared_session "$s" || printf "%s " "$s"; done'
+            script = fn + '\nfor s in together test-together modded orbit tower test; do ! shared_session "$s" || printf "%s " "$s"; done'
             r = subprocess.run([BASH, "-c", script], capture_output=True, text=True, timeout=30)
-            self.assertEqual(r.stdout.split(), ["together", "test-together"], path.name + r.stderr)
+            self.assertEqual(r.stdout.split(), ["together", "test-together", "modded"], path.name + r.stderr)
 
     def test_the_address_is_not_printed(self):
         for line in self.hosted.splitlines():
@@ -210,7 +218,7 @@ class MacTogether(unittest.TestCase):
         mac, linux = MAC_SH.read_text(encoding="utf-8"), LINUX_SH.read_text(encoding="utf-8")
         self.assertEqual(_func(mac, "relay_peer_now"), _func(linux, "relay_peer_now"))
         hosted = _func(mac, "cmd_hosted")
-        self.assertIn("orbit|mission1|tower|together|test-together) ;;", hosted)
+        self.assertIn("orbit|mission1|tower|together|test-together|modded) ;;", hosted)
         self.assertIn('export D1_NET_SELF="${peer%% *}" D1_PLAYER_NAME="${peer#* }"', hosted)
         self.assertIn("D1_RELAY_KEY D1_SERVERS D1_NET_SELF", hosted)
         self.assertIn('die "$TOGETHER_UNSUPPORTED"', hosted)

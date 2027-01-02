@@ -177,7 +177,7 @@ class StartOverTests(unittest.TestCase):
         self.saved = (L.QMessageBox, L.local_store_dir, L.local_session_running)
         L.QMessageBox = Box
         self.store = Path(self.tmp.name) / "player-store"
-        L.local_store_dir = lambda script, session: self.store
+        L.local_store_dir = lambda script, session, suffix="": self.store
         L.local_session_running = lambda script: False
         self.win = types.SimpleNamespace(proc=None, items_proc=None, script=Path("d1-linux.sh"), say=lambda *_: None,
                                          set_banner=lambda *_: None, session=types.SimpleNamespace(currentData=lambda: "auto"),
@@ -243,7 +243,7 @@ class StartOverTests(unittest.TestCase):
                 self.assertIn(f" {home}2", L.start_over_done(kind(home + "2") / "s"))          # a name that only begins like it is not inside
 
     def test_unknown_store_is_reported_not_guessed(self):
-        L.local_store_dir = lambda script, session: None
+        L.local_store_dir = lambda script, session, suffix="": None
         self.start_over()
         self.assertEqual([k for k, _ in self.shown], ["warn"])
 

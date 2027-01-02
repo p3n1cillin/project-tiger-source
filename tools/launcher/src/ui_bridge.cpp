@@ -13,6 +13,7 @@
 
 #include "d1l/account.h"
 #include "d1l/bindings.h"
+#include "d1l/hosted.h"
 #include "d1l/json.h"
 #include "d1l/session.h"
 #include "update.h"
@@ -207,6 +208,14 @@ std::string playersOnlineText(std::string_view body) {
     return std::to_string(n) + (n == 1 ? " player online" : " players online");
 }
 
+bool moddedOpen(std::string_view body) {
+    Json doc;
+    std::string err;
+    if (body.size() > kInfoMaxBytes || !Json::parse(body, doc, err) || !doc.isObject()) return false;
+    const Json* modded = doc.find("modded");
+    return modded && modded->type() == Json::Type::Bool && modded->asBool();
+}
+
 std::string rotationText(std::string_view body) {
     Json doc;
     std::string err;
@@ -314,7 +323,8 @@ std::string encodeInfoMessage(const InfoSnapshot& info) {
     payload["setupState"] = Json::string(sanitizeBridgeText(info.setupState));
     payload["setupNext"] = Json::string(sanitizeBridgeText(info.setupNext));
     payload["setupHint"] = Json::string(sanitizeBridgeText(info.setupHint));
-    payload["activitiesWhy"] = Json::string(sanitizeBridgeText(info.activitiesWhy));
+    payload["playMode"] = Json::string(sanitizeBridgeText(info.playMode));
+    payload["moddedWhy"] = Json::string(sanitizeBridgeText(info.moddedWhy));
     if (info.languages) {
         std::string list = "[";
         for (const int id : *info.languages) {
@@ -633,22 +643,8 @@ BridgeAction parseClientAction(std::string_view jsonText) {
     if (kind == "home/play") {
         const Json* payload = doc.find("payload");
         const Json* mode = payload ? payload->find("mode") : nullptr;
-        if (mode && mode->isString() && (mode->asString() == "friends-host" || mode->asString() == "friends-join")) {
-            act.target = mode->asString();
-            if (act.target == "friends-join") {  // it goes into the start script's environment: nothing but what d1-link prints
-                const Json* code = payload->find("code");
-                const std::string c = code && code->isString() ? code->asString() : std::string();
-                if (c.size() != 102 || c.compare(0, 6, "tiger-") != 0 || c.find_first_not_of("0123456789abcdef", 6) != std::string::npos) {
-                    act.error = "friends-join requires a whole join code";
-                    return act;
-                }
-                act.key = c;
-            }
-            act.type = ActionType::Play;
-            return act;
-        }
-        if (!mode || !mode->isString() || (mode->asString() != "ours" && mode->asString() != "this-pc" && mode->asString() != "test" && mode->asString() != "test-this-pc")) {
-            act.error = "home/play requires payload.mode of ours, this-pc, test or test-this-pc";
+        if (!mode || !mode->isString() || (mode->asString() != "ours" && mode->asString() != "this-pc" && mode->asString() != "test" && mode->asString() != "test-this-pc" && mode->asString() != "modded" && mode->asString() != "modded-this-pc")) {
+            act.error = "home/play requires payload.mode of ours, test, modded, this-pc, test-this-pc or modded-this-pc";
             return act;
         }
         act.type = ActionType::Play;
@@ -798,8 +794,8 @@ BridgeAction parseClientAction(std::string_view jsonText) {
         }
         const Json* server = payload->find("server");
         const std::string to = server && server->isString() ? server->asString() : "";
-        if (to != "this-pc" && to != "ours" && to != "test") {
-            act.error = "settings/start-over requires payload.server of this-pc, ours or test";
+        if (guardianWhere(to).empty()) {
+            act.error = "settings/start-over requires payload.server, one of the Guardians";
             return act;
         }
         act.server = to;

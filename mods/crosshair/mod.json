@@ -5,6 +5,7 @@
     "author": "Project Tiger contributors",
     "description": "Your own mark in the middle of the screen: a dot or a cross. Made for third person and for eyes that lose the game's.",
     "group": "HUD and information",
+    "untried": true,
     "licence": "GPL-2.0-or-later",
     "game": "56578",
     "api": 1,

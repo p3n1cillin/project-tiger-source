@@ -5,6 +5,7 @@
     "author": "Project Tiger contributors",
     "description": "Shows the exact place you stand at. A bug report with it is found in a minute; a key writes it into the game's log too.",
     "group": "HUD and information",
+    "untried": true,
     "licence": "GPL-2.0-or-later",
     "game": "56578",
     "api": 1,

@@ -2,7 +2,7 @@
 <!-- Shown pinned in Discord's #contributing as it is: keep it under 1,850 characters, no tables, first line starts with "# Help wanted". -->
 
 **1. Play and report** (no coding)
-Missions, strikes and raids played to the end by a person are what we need most. In #mission-status, everything marked 🟡 or 🧪 still needs that. You need your own PS4 copy of Destiny; for our servers, a tester key (`/tester-key` in #tester-chat).
+Missions, strikes and raids played to the end by a person are what we need most. In #mission-status, everything marked 🟡 or 🧪 still needs that. You need your own PS4 copy of Destiny.
 
 **2. Show us the original**
 Recordings of the original game show which enemies came when, and what a chest gave. Prison of Elders above level 28, King's Fall and Wrath of the Machine help most.

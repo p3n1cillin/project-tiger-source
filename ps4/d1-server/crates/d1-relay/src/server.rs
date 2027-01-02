@@ -11,7 +11,7 @@ use crate::ports::Allowlist;
 use crate::sets::{SessionEnder, Sets};
 use crate::ws::{
     pump, shared_set, Ack, BoxSink, BoxStream, Hello, WsIn, WsOut, MAX_HANDSHAKE, MAX_MESSAGE, PATH, SESSIONS,
-    SHARED_SESSION, SUBPROTOCOL, TEST_SHARED_SESSION,
+    MODDED_SESSION, SHARED_SESSION, SUBPROTOCOL, TEST_SHARED_SESSION,
 };
 use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{DefaultBodyLimit, State};
@@ -65,6 +65,8 @@ pub struct ServerState {
     peers: Arc<PeerHub>,
     /// Those of the Test servers' `test-together` set: a hub of its own, so no datagram crosses sets.
     test_peers: Arc<PeerHub>,
+    /// And those of the Modded servers' `modded` set.
+    modded_peers: Arc<PeerHub>,
     shutdown: watch::Sender<bool>,
     active: AtomicUsize,
     /// Folder for the session map files (`--session-map`); nothing is written when unset.
@@ -190,7 +192,7 @@ impl ServerState {
         for h in self.keys.hits() {
             for nth in 1..=self.limits.max_sessions_per_tester.max(1) {
                 let name = shared_name(&h.tester, h.account.as_ref(), nth);
-                for set in [SHARED_SESSION, TEST_SHARED_SESSION] {
+                for set in [SHARED_SESSION, TEST_SHARED_SESSION, MODDED_SESSION] {
                     own_name(root, set, &h.tester, &name, nth);
                 }
             }
@@ -293,6 +295,7 @@ impl ServerState {
             sessions,
             peers: PeerHub::new(),
             test_peers: PeerHub::new(),
+            modded_peers: PeerHub::new(),
             shutdown: watch::channel(false).0,
             active: AtomicUsize::new(0),
             session_map: None,
@@ -552,7 +555,7 @@ async fn keep_ready(s: Arc<ServerState>, hub: Arc<PeerHub>, out: OutQueue, playe
     }
 }
 
-/// "Reset my Guardian": `POST /relay/v1`, `Authorization: Bearer <tester key>`, body `{"server":"ours"|"test"}`. The
+/// "Reset my Guardian": `POST /relay/v1`, `Authorization: Bearer <tester key>`, body `{"server":"ours"|"test"|"modded"}`. The
 /// answer is `{"result":..}`: 200 ok, 400 bad_request, 401 key_refused, 403/404 not_available, 409 session_open,
 /// 429 already_reset (with `retry`, seconds), 500 failed. Only the key's own Guardians are named.
 async fn reset(State(s): State<Arc<ServerState>>, headers: HeaderMap, body: axum::body::Bytes) -> Response {
@@ -571,7 +574,8 @@ async fn reset(State(s): State<Arc<ServerState>>, headers: HeaderMap, body: axum
     let server = match server.as_ref().and_then(|v| v.get("server")).and_then(|v| v.as_str()) {
         Some("ours") => "ours",
         Some("test") if !hit.public => "test",
-        Some("test") => return answer(StatusCode::FORBIDDEN, "not_available", 0),
+        Some("modded") if !hit.public => "modded",
+        Some("test" | "modded") => return answer(StatusCode::FORBIDDEN, "not_available", 0),
         _ => return answer(StatusCode::BAD_REQUEST, "bad_request", 0),
     };
     let Some(root) = s.sets.store_root() else { return answer(StatusCode::NOT_FOUND, "not_available", 0) };
@@ -591,6 +595,7 @@ async fn reset(State(s): State<Arc<ServerState>>, headers: HeaderMap, body: axum
     let testers: Vec<String> = same.into_iter().map(|h| h.tester).chain([hit.tester.clone()]).collect();
     let targets = match server {
         "ours" => vec![d1_status::reset::marker(&root.join(SHARED_SESSION), &name)],
+        "modded" => vec![d1_status::reset::marker(&root.join(MODDED_SESSION), &name)],
         _ => vec![d1_status::reset::marker(&root.join(&leaf), &leaf), d1_status::reset::marker(&root.join(TEST_SHARED_SESSION), &name)],
     };
     let limit = root.join(".reset-limit").join(format!("{server}-{leaf}"));
@@ -960,6 +965,7 @@ mod tier_tests {
             ("orbit", None, false),
             ("together", None, false),
             ("test-together", None, true),
+            ("modded", None, true),
             ("mission1", None, true),
             ("tower", None, true),
             ("orbit", Some(164), true),
@@ -1062,8 +1068,14 @@ pub async fn session_on(s: Arc<ServerState>, mut sink: BoxSink, mut stream: BoxS
     let (out, out_rx) = out_queue();
     // A number in the shared set, before its (maybe slow) start; kept until the session is gone.
     let seat = if let Some(set) = shared {
-        let hub = if set == TEST_SHARED_SESSION { &s.test_peers } else { &s.peers };
-        match hub.join_as(hello.number, hello.peers.unwrap_or(crate::peer::OLD_PEERS), &tester, &hello.install_id, out.clone()) {
+        let hub = match set {
+            TEST_SHARED_SESSION => &s.test_peers,
+            MODDED_SESSION => &s.modded_peers,
+            _ => &s.peers,
+        };
+        // 0.1.49 says 32, but its start script refuses a number above 12.
+        let most = hello.peers.filter(|_| hello.release != "0.1.49").unwrap_or(crate::peer::OLD_PEERS);
+        match hub.join_as(hello.number, most, &tester, &hello.install_id, out.clone()) {
             Some(seat) => Some(seat),
             None => {
                 tracing::warn!(%tester, %install, players = hub.held(), "handshake refused: the shared set is full");

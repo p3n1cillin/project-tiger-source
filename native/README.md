@@ -415,7 +415,7 @@ into it and the game gets no keys or mouse; F10 still opens the panel and a cont
 The game takes the mods in the `mods` folder beside the program (every release has it there; a build in this
 checkout takes `../mods`). The files there are not checked for changes. Switches and settings are saved in
 `mods.json` in the game's user folder, beside `settings.ini`, so updates keep them. Some mods only run on some
-servers. Which these are the launchers say in `D1_LAUNCHER_SERVERS` (`this-pc` and `test-this-pc`: This PC, `test`: the Test
+servers. Which these are the launchers say in `D1_LAUNCHER_SERVERS` (`this-pc`, `test-this-pc` and `modded-this-pc`: This PC, `test` and `modded`: the Test
 server, anything else or nothing: Our servers); `D1_MODS_SERVER` (`our`, `test` or `this-pc`) goes before it. Only a build made
 with `-DD1MOD_DEV` (the tests) also takes `D1_MODS_DIR` and `D1_MODS_STATE`.
 

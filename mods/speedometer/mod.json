@@ -5,6 +5,7 @@
     "author": "Project Tiger contributors",
     "description": "Shows how fast you are going, and the fastest of this trip. Find out what your Sparrow really does.",
     "group": "HUD and information",
+    "untried": true,
     "licence": "GPL-2.0-or-later",
     "game": "56578",
     "api": 1,

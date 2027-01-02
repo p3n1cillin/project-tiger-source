@@ -5,6 +5,7 @@
     "author": "Project Tiger contributors",
     "description": "Jump as on the Moon, float like a feather, or feel twice as heavy.",
     "group": "Movement",
+    "untried": true,
     "licence": "GPL-2.0-or-later",
     "game": "56578",
     "api": 1,

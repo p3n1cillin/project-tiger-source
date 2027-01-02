@@ -1379,6 +1379,8 @@ fn with_wire_store<T>(st: &mut State, f: impl FnOnce(&mut crate::store::WireStor
 /// A 901 through `vendors::purchase::buy`: the sold item's element (an instance) is built from the
 /// item template as `apply` does.
 fn social_buy(st: &mut State, vendor: u8, sale: u16, stamp: u64) -> anyhow::Result<String> {
+    let waits = |s: &Sale| crate::investment::starter_quest::waits_at_kiosk(s.item);
+    anyhow::ensure!(vendor != crate::investment::starter_quest::KIOSK || st.sales.get(&(vendor, sale)).is_some_and(waits), "the step of sale {vendor}.{sale} was not abandoned");
     // The refund window of this sale's item (stream O2: per sale, as the manifest's refund
     // policy lists items, not per vendor; `refund_window_for_item`).
     let opts = crate::social_hooks::buy_options(sale_refund_window(st.sales.get(&(vendor, sale))));
