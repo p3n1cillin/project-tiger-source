@@ -2003,6 +2003,13 @@ impl RowEncoders {
         self.squads.iter().filter(|(_, w)| w.all_down()).map(|(k, _)| *k).collect()
     }
 
+    /// Whether the scripts hold this squad as placed and nobody of it has fallen.
+    pub fn stands_whole(&self, key: &RowKey) -> bool {
+        self.squads.get(key).is_some_and(|w| {
+            !w.empty && !w.gone && w.asked > 0 && w.fallen.iter().all(|n| *n == 0) && w.lost.iter().all(|n| *n == 0)
+        })
+    }
+
     /// The row of a squad that fell to the last: nobody is asked for until the scripts place more. A client that enters the
     /// area again has forgotten the losses and would make them all once more.
     // shortcut: a squad that lost only some comes back whole, until a row can leave the living of another player's game alone.
