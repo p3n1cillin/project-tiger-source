@@ -291,15 +291,16 @@ static void test_handle_owner(u8* code) {
     assert(code[0xBA7EA0] == 0xE9 && code[0xBA7F59] == 0xE9);
 }
 
-// A probe's own shape lies on the stack it is read from: answered without a count. Another bad address counts.
+// A probe's own shape is never looked at or counted; a body that is gone counts.
 static void test_stale_node(void) {
-    u64 r[17] = {0};
-    r[15] = (u64)d1_detour_stack(r) - 0x200;
-    on_stale_first(r, NULL);
-    assert(r[15] == (u64)g_node_sink && g_counts[5] == 0);
-    r[15] = 0x40;
-    on_stale_first(r, NULL);
-    assert(r[15] == (u64)g_node_sink && g_counts[5] == 1);
+    static u64 body[6];
+    u64 r[16] = {[1] = (u64)body, [15] = 0x40};
+    on_probe_shape(r, NULL);
+    on_stale_node(r, NULL);
+    assert(r[15] == (u64)g_node_sink && r[1] == (u64)body && g_counts[5] == 0);
+    r[1] = 0x40;
+    on_stale_node(r, NULL);
+    assert(r[1] == (u64)g_node_sink && g_counts[5] == 1);
 }
 
 // The game's own removal from a peer's list, for a view whose world has another number than when it joined.

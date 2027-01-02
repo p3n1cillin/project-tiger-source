@@ -22,10 +22,10 @@
 //                  skipped.
 //   stale node     0x935322 / 0x935341: the per-frame cull loop reads a flag byte (+0x28) of nodes that can
 //                  dangle after slice-set changes. 0x30 bytes unreadable: a zeroed node instead, so the
-//                  code takes its own "no node" path. The list is a ground probe's hits, and the first
-//                  node of each is the probe's own shape, which 0x4D2B40 builds on its stack: gone when it is read,
-//                  never a node, and nothing stale. It is answered the same way, but not looked up or counted
-//                  (it was counted hundreds of thousands of times in a session).
+//                  code takes its own "no node" path. The list is a ground probe's hits (only 0x4D2B40 fills it, only
+//                  0x4D2DD1 reads it), and the first node of each is the probe's own shape: its flag is always 0, and it
+//                  lay on the stack of the thread that cast, gone when it is read. So the first is always the zeroed
+//                  node, unasked and uncounted (it was counted about 100 times a second); only the second can be stale.
 //   handle unhook  0x7D6AA6 mov r11d,[rax+r10*8+0x14]: after a world change an object's id array can point
 //                  at nothing. Unreadable: the invalid handle 0xFFFFFFFF, and r8 (the loop's count) ends it.
 //   slice mask     0x3458D3 and rdi,[rsi+rax+8]: a slice set with no registered record gives a null page
@@ -97,7 +97,7 @@ static u64* g_counts;  // near the eboot (the stubs count with rip-relative incr
 static u64 g_seen[NGUARDS];
 static const char* k_names[NGUARDS] = {"entity bucket (eboot+0x4cd7ea)", "handle slot loop (eboot+0x336b67)",
                                        "handle slot object (eboot+0xd2348)", "ground-probe result store (eboot+0x20f34f)",
-                                       "render object lookup (eboot+0x833411)", "stale render node (eboot+0x935322)",
+                                       "render object lookup (eboot+0x833411)", "stale render node (eboot+0x935341)",
                                        "handle unhook (eboot+0x7d6aa6)", "slice mask (eboot+0x3458d3)", "stack walk (eboot+0x5d2ef)",
                                        "record of an absent entity (eboot+0xb579f6)", "physics pair without an object (eboot+0xff87c3)",
                                        "session result (eboot+0x2b6294)", "list count past its room (eboot+0x1022d00)",
@@ -139,14 +139,13 @@ static void count(int i) { __atomic_add_fetch(&g_counts[i], 1, __ATOMIC_RELAXED)
 static _Alignas(16) u8 g_node_sink[0x40];               // a node whose flag byte (+0x28) is not 1
 static _Alignas(16) u32 g_unhook_sink = 0xFFFFFFFF;     // the handle the function itself rejects
 // regs: rflags, r15 ... r8, rdi, rsi, rbp, rbx, rdx, rcx, rax (detour.c)
-static void stale_node(u64* regs, u64* reg) {
-    if (*reg - (u64)d1_detour_stack(regs) + 0x100000 < 0x200000) { *reg = (u64)g_node_sink; return; }  // on this stack: the probe's shape
-    if (d1_mem_valid(*reg, 0x30)) return;
-    *reg = (u64)g_node_sink;
+static void on_probe_shape(u64* r, float* x) { (void)x; r[15] = (u64)g_node_sink; }
+static void on_stale_node(u64* r, float* x) {
+    (void)x;
+    if (d1_mem_valid(r[1], 0x30)) return;
+    r[1] = (u64)g_node_sink;
     count(5);
 }
-static void on_stale_first(u64* r, float* x) { (void)x; stale_node(r, &r[15]); }  // rax
-static void on_stale_second(u64* r, float* x) { (void)x; stale_node(r, &r[1]); }  // r15
 static void on_unhook(u64* r, float* x) {
     (void)x;
     u64 r10 = r[6];
@@ -274,7 +273,7 @@ static int render_guards(void) {
         static const u8 b[5] = {0x41, 0x80, 0x7F, 0x28, 0x01}, bn[8] = {0x75, 0x08, 0x49, 0x0F, 0xBE, 0x5F, 0x20, 0x4C};
         if (!memcmp((void*)(D1_EBOOT + 0x935322), a, 5) && !memcmp((void*)(D1_EBOOT + 0x935327), an, 8) &&
             !memcmp((void*)(D1_EBOOT + 0x935341), b, 5) && !memcmp((void*)(D1_EBOOT + 0x935346), bn, 8) &&
-            d1_detour(0x935322, a, 5, on_stale_first) && d1_detour(0x935341, b, 5, on_stale_second))
+            d1_detour(0x935322, a, 5, on_probe_shape) && d1_detour(0x935341, b, 5, on_stale_node))
             ok |= 1;
     }
     {   // handle unhook
