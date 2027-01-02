@@ -129,7 +129,7 @@ class StoreDirAndRunningTests(unittest.TestCase):
         self.assertEqual(r.stdout.strip(), f"{self.data.as_posix()}/staging/player-store-own")
 
     def test_the_item_manager_is_left_to_find_the_guardian_of_the_session_that_runs(self):
-        # Naming a folder at its start tied it to This PC's Guardian; a Test server session on This PC started later has its own.
+        # Naming a folder at its start tied it to This PC's Guardian; a session started later may have its own.
         (self.home / ".project-tiger" / "player-store").mkdir(parents=True)
         for script in (LINUX_SH, MAC_SH):
             r = subprocess.run([BASH, str(script), "items-env"], capture_output=True, text=True, env=self.env, stdin=subprocess.DEVNULL, timeout=60)

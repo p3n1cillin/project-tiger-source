@@ -3363,7 +3363,7 @@ async fn a_shared_seat_is_vouched_on_shadnets_seat_port_only() {
 /// The items stream of a shared set begins with whose it is, in the relay's words; a tester's own set gets nothing in front.
 #[tokio::test(flavor = "multi_thread")]
 async fn an_items_stream_of_a_shared_set_says_whose_it_is() {
-    for (session, vouched) in [("together", true), ("test-together", true), ("modded", true), ("orbit", false)] {
+    for (session, vouched) in [("together", true), ("orbit", false)] {
         let port = items_free_port();
         let (url, _) = items_server(TARGET_LOOP, Some(port)).await;
         let items = TcpListener::bind((ip(TARGET_LOOP), port)).await.unwrap();

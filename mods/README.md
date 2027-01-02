@@ -49,8 +49,7 @@ artifact gives it and nothing else of the artifact. Switch it off and the game's
   with others. To work online it needs something on the server's side first, which allows it for everybody in that world or for nobody.
 
 Seen in the game on This PC (build 56578, native): after eight seconds of sprinting the next sprint began 0.2 seconds after the last one
-with the mod, and 1.9 seconds after it without. Not tried yet: beside a real Memory of Jolder, after a death or a change of gear, and on
-the Test server.
+with the mod, and 1.9 seconds after it without. Not tried yet: beside a real Memory of Jolder, and after a death or a change of gear.
 
 ### Instant Sparrow
 

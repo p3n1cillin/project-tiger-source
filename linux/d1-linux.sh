@@ -1217,7 +1217,6 @@ relay_peer_now() { # $1 = the run folder
     printf '%s %s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[3]}"
 }
 TOGETHER_UNSUPPORTED="Our servers can't do Play together yet. Try again later."
-# Play together, on Our servers' set or the Test servers' own.
 
 # Settings "Run without the emulator (experimental)" (D1_LAUNCHER_NATIVE=1), as on Windows: d1native (the native/ folder of the source) stands in for
 # the emulator, on the project's servers and on This PC alike. native/d1native-emu.sh takes the emulator's command line

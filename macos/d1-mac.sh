@@ -884,7 +884,6 @@ take_moved_ports() { # $1 = the run folder
     done
 }
 TOGETHER_UNSUPPORTED="Our servers can't do Play together yet. Try again later."
-# Play together, on Our servers' set or the Test servers' own.
 
 cmd_hosted() { # $1 = orbit | mission1 | tower | together, $2 = an activity index (mission1 only)
     set +x
