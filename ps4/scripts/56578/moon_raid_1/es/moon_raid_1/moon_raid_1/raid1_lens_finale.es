@@ -189,6 +189,8 @@ script sc_crota():
     # own report). The wait ends by itself (ours), so a party is never left in the shut room.
     sleep_until_timeout(sq_ultra_knight.was_reported_alive(), appear_seconds)
     sc_presence.wake()
+    # without it the client counts it as gone once somebody takes it, and what the bearer drops is nobody's: a wipe left it lying
+    o_health_chalice.make_carryable()
     o_health_chalice.create()
     o_health_chalice.set_device_position(1)
     sealed = false
