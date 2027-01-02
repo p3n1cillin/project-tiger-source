@@ -109,7 +109,7 @@ export function classify(content,channel){
 
 export function pointer(topic,ch){
  const m=name=>ch[name]?`<#${ch[name]}>`:'#'+name;
- if(topic==='bug')return `That sounds like a bug. Please post it in ${m('bug-reports')}, one post per bug, with the Save bug report zip attached. Never attach game files.`;
+ if(topic==='bug')return `That sounds like a bug. Please post it in ${m('bug-reports')}, one post per bug, with the report id from **Send report** in the launcher. Never attach game files.`;
  if(topic==='files')return `Game files, dumps and downloads can't be shared here. Please read ${m('rules')}: you bring your own game, and this project never distributes it.`;
  if(topic==='setup')return `Setup questions are best asked in ${m('tester-chat')}, where the testers are.`;
  return `Nice thought. Please post it in ${m('ideas')} so it doesn't get lost.`;
@@ -160,7 +160,7 @@ export async function channelHelper(env,{load=fetch,state=makeState(env.DB),now=
 
 // ---- Bug-report hygiene.
 export const tagId=(forum,name)=>(forum?.available_tags||[]).find(t=>plainName(t.name)===name)?.id;
-const hasAttachmentOrZip=messages=>messages.some(m=>(m.attachments||[]).length||/\bzip\b|\.zip\b/i.test(m.content||''));
+const hasAttachmentOrZip=messages=>messages.some(m=>(m.attachments||[]).length||/\bzip\b|\.zip\b|\bR-[0-9A-Z]{8}\b/i.test(m.content||''));
 
 // Needs info: 2 h to 3 days old, no attachment or zip mention in any message, not already tagged Needs info or Fixed.
 export function needsInfo(thread,messages,forum,now){
@@ -188,8 +188,8 @@ export async function activeBugPosts(env,load=fetch){
  return {forum,threads:(listed.data?.threads||[]).filter(t=>t.parent_id===forum.id).map(t=>own&&String(t.owner_id)===own?{...t,team:true}:t)};
 }
 
-const ASK='Thanks for the report. Could you attach the zip from Save bug report (in the launcher)? It has the logs needed to look into this. Please never attach game files.';
-const REMIND='A gentle reminder: the zip from Save bug report (in the launcher) would help a lot in looking into this. Please never attach game files.';
+const ASK='Thanks for the report. Could you press **Send report** in the launcher and post the report id here? It has the logs needed to look into this. Please never attach game files.';
+const REMIND='A gentle reminder: a report id from **Send report** in the launcher would help a lot in looking into this. Please never attach game files.';
 // State: needinfo:<id> = {asked_at, reminded, tagged}; asked_at null means tagged but the post failed (retry the post only).
 // check:<id> = {at, zip}: when the post was last read, so a post is re-read at most every 2 hours (never again once it has a zip).
 // Own switch (8 Dec): live only when DISCORD_HYGIENE_DRY_RUN is "0", apart from the older jobs' DISCORD_AUTOMATION_DRY_RUN.

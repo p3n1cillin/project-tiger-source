@@ -73,7 +73,8 @@ test('online comes from presence, and only while fresh',async()=>{
  assert.deepEqual(await writePresence(new Request('https://d1reimagined.com/x',{method:'PUT',body:JSON.stringify({accounts:[bob.account]})}),env,T0),{ok:true,online:1});
  assert.deepEqual((await call(ana,'',{now:T0+60000})).friends,[{name:'Bob_F',online:true}]);
  assert.deepEqual((await call(ana,'',{now:T0+200000})).friends,[{name:'Bob_F',online:false}]);
- assert.deepEqual(await (await playersOnline(env,T0+60000)).json(),{online:1,in_activity:null});
+ assert.deepEqual(await (await playersOnline(env,T0+60000)).json(),{online:1,in_activity:null,modded:false});
+ assert.equal((await (await playersOnline({...env,MODDED_SERVERS:'1'},T0+60000)).json()).modded,true);
  assert.deepEqual(await writePresence(new Request('https://d1reimagined.com/x',{method:'PUT',body:'{"accounts":["nope"]}'}),env,T0),{error:'bad_list'});
 });
 

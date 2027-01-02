@@ -2,8 +2,8 @@
 """Destiny explorer: load into any zone of the game, also the cut ones no activity leads to any more. README.md says how.
 
     explore.py --app FOLDER            the explorer (EXPLORE.bat starts this; on Linux EXPLORE-LINUX.sh, which finds the folder itself)
-    explore.py --app FOLDER test       the same, with the Guardian of the launcher's "Test server on This PC" from now on (this is the usual one)
-    explore.py --app FOLDER this-pc    the same, with the one of "Our servers, hosted on this PC" from now on
+    explore.py --app FOLDER test       the same, with the Guardian of the launcher's "This PC, Test" from now on (this is the usual one)
+    explore.py --app FOLDER this-pc    the same, with the one of "This PC" from now on
     explore.py --app FOLDER --check    try everything out except the game itself, and say what works on this PC
     explore.py --app FOLDER --tidy RUN  wait until the game is closed, then take that session's files away (runs by itself)
     --wayland                          Linux: leave the game's window to Wayland (then only typing works, no keys and no list)
@@ -434,7 +434,7 @@ def keep_way(session, way):
 
 
 def which_way(args, rel, session, log, ran=None):
-    """The start is one of the launcher's own: "Test server on This PC", or "Our servers, hosted on this PC" when you say so. `ran`: the way
+    """The start is one of the launcher's own: "This PC, Test", or "This PC" when you say so. `ran`: the way
     of the game that was closed for this. Each way has a Guardian of its own; where the test server has none yet you are asked once."""
     test, own = (release.WAYS[w][0] for w in ('test', 'this-pc'))
     kept = read_line(os.path.join(session.work, WAY_FILE))
@@ -551,8 +551,8 @@ HELP = '''
     maps         all maps                       Page Up    fly faster        Page Down  slower
     where        where you are now              End        jump to the next spot of this zone
     orbit        back to orbit                  Insert     remember this spot (End visits it too)
-    guardian     the other Guardian          (the one of "Test server on This PC" or the one of
-    quit         close the explorer            "Our servers, hosted on this PC", from the next start on)
+    guardian     the other Guardian          (the one of "This PC, Test" or the one of
+    quit         close the explorer            "This PC", from the next start on)
 
   Places load from orbit. If you are somewhere else already, the explorer takes you there through orbit.
 '''
@@ -1080,7 +1080,7 @@ def check(rel, log):
         patch = any('client-patch.xml' in l and 'd1-explorer' in l for l in text.splitlines())
         print('  uses the explorer\'s tables: ' + ('yes' if any('d1-explorer' in l for l in ours) else 'NO'))
         print('  uses the explorer\'s game patch: ' + ('yes' if patch else 'NO'))
-        print('  starts "Test server on This PC": ' + ('yes' if store else 'NO'))
+        print('  starts "This PC, Test": ' + ('yes' if store else 'NO'))
         good = fine and code == 0 and patch and store and any('d1-explorer' in l for l in ours)
         print(f'\nAll good: {START} can start the game.' if good else '\nNot ready yet, see above.')
         return good

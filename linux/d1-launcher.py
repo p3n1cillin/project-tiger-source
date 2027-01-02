@@ -1139,32 +1139,37 @@ def version_text(v):
     return ".".join(str(x) for x in v)
 
 
-def local_store_dir(script, session):
-    """The This PC servers' player store for a session (orbit or mission1), asked of d1-linux.sh store-dir so it is the folder the run
+# The widget home's "Where to play": the web home's choices (tools/launcher/ui HomeScreen.tsx).
+HOME_MODES = (("ours", "Our servers"), ("test", "Test servers"), ("modded", "Modded servers"), ("this-pc", "This PC"),
+              ("test-this-pc", "This PC, Test"), ("modded-this-pc", "This PC, Modded"))
+
+
+def local_store_dir(script, session, suffix=""):
+    """The This PC servers' player store for a session (orbit or mission1; `suffix`: test and modded play's own), asked of d1-linux.sh store-dir so it is the folder the run
     will use: the session's profile may set its own (the full-game profile does), else D1_STORE_DIR, else the responder's default.
     None when the script cannot say."""
     try:
         r = subprocess.run(["bash", str(script), "store-dir", session], capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL,
-                           env={k: v for k, v in os.environ.items() if k != "D1_STORE_SUFFIX"})      # This PC's own, not the Test server's on This PC
+                           env={**os.environ, "D1_STORE_SUFFIX": suffix})
     except (OSError, subprocess.SubprocessError):
         return None
     out = r.stdout.strip().splitlines()
     return Path(out[-1]) if r.returncode == 0 and out else None
 
 
-START_OVER_ASK = ("Every Guardian you have on This PC, with the vault, is set aside, and the next Play on This PC opens character creation. "
-                  "Nothing is deleted, and what you have on our servers stays as it is.")
+START_OVER_ASK = ("Every Guardian you have on {}, with the vault, is set aside, and the next Play there opens character creation. "
+                  "Nothing is deleted, and your other Guardians stay as they are.")
 
 
-def start_over_store(w):
-    """(the player store of This PC's own Guardian, "", False) for "Start over on This PC", else (None, why not, whether that is a fault)."""
+def start_over_store(w, server="this-pc"):
+    """(the player store of that This PC Guardian, "", False) for "Start over on This PC", else (None, why not, whether that is a fault)."""
     if w.proc is not None or (w.items_proc is not None and w.items_proc.state() != QProcess.ProcessState.NotRunning):
         return None, "Close the game first. If you opened the item manager, close Destiny and open it again.", False
     if w.script is None:
         return None, f"The {SCRIPT_NAME} script was not found, so the This PC Guardian cannot be located.", False
     if local_session_running(w.script):
         return None, "A This PC session is running (the game or its servers, started here or from a terminal). Close it first.", False
-    store = local_store_dir(w.script, "orbit")
+    store = local_store_dir(w.script, "orbit", "" if server == "this-pc" else "-" + server.removesuffix("-this-pc"))
     if store is None:
         return None, "Could not find where This PC keeps the Guardian. Set your game and source folders in Setup first.", True
     try:
@@ -1172,7 +1177,7 @@ def start_over_store(w):
     except OSError:
         return None, "The Guardian's folder could not be read, so nothing was changed.", True
     if empty:
-        return None, "No Guardian has been saved on This PC yet, so there is nothing to set aside.", False
+        return None, "No Guardian has been saved there yet, so there is nothing to set aside.", False
     return store, "", False
 
 
@@ -1190,12 +1195,13 @@ def put_guardian_aside(store):
 
 def start_over_done(aside):
     where = "~/" + aside.relative_to(Path.home()).as_posix() if aside.is_relative_to(Path.home()) else str(aside)
-    return f"Done. Your Guardian is kept in {where}. The next Play on This PC opens character creation."
+    return f"Done. Your Guardian is kept in {where}. The next Play there opens character creation."
 
 
 # "Start over" on a hosted server: the relay that holds the Guardian sets it aside (POST on its own address, the tester key as the
 # Bearer token). The same words as the Windows launcher (tools/launcher/src/hosted.cpp) and the Servers page.
-GUARDIAN_SERVERS = {"this-pc": "This PC", "ours": "Our servers", "test": "the Test server"}
+GUARDIAN_SERVERS = {"ours": "Our servers", "test": "the Test servers", "modded": "the Modded servers",
+                    "this-pc": "This PC", "test-this-pc": "This PC, Test", "modded-this-pc": "This PC, Modded"}
 RELAY_API = "https://d1reimagined.com/api/tester/relay"
 RESET_DONE = ("Done. At your next sign-in on {} the game opens character creation, and your old Guardian is set aside then. "
               "An operator can undo this.")
@@ -1280,7 +1286,7 @@ def reset_relay_url(server, key, src):
 
 
 def reset_hosted_guardian(key, server, src):
-    """(notice, error) after asking the server `server` ("ours" or "test") to start the key's Guardian over. Blocking."""
+    """(notice, error) after asking the server `server` ("ours", "test" or "modded") to start the key's Guardian over. Blocking."""
     url, why = reset_relay_url(server, key, src)
     if not url:
         return "", why
@@ -1558,7 +1564,7 @@ def fetch_latest_text():
 def fetch_info():
     """The home's public info panels (players online, this week's rotation) from the site of the releases address; "" is not available."""
     base = os.environ.get(UPDATE_ENV) or UPDATE_URL
-    out = {"players": "", "rotation": "", "status": "Unreachable", "notice": None}
+    out = {"players": "", "rotation": "", "status": "Unreachable", "notice": None, "modded": False}
 
     def get(path):
         url = bridge.site_api_url(base, path, url_allowed)
@@ -1567,7 +1573,8 @@ def fetch_info():
                 return r.read(bridge.INFO_MAX + 1).decode("utf-8", "replace")
         except (UpdateError, OSError, ValueError):
             return ""
-    out["players"] = bridge.players_text(get(bridge.PLAYERS_PATH))
+    players = get(bridge.PLAYERS_PATH)
+    out["players"], out["modded"] = bridge.players_text(players), bridge.modded_open(players)
     out["rotation"] = bridge.rotation_text(get(bridge.ROTATION_PATH))
     if os.environ.get("D1_NO_NOTICE") != "1":
         out["notice"] = bridge.parse_notice(get(bridge.NOTICE_PATH))
@@ -3182,7 +3189,7 @@ def read_activities(src):
 def play_session(session, hosted, test=False):
     """The session d1-linux.sh hosted starts. Our servers are multiplayer only, as in the Windows launcher: every start there is the shared
     set's `together` session, whatever was asked for. The Test server (`test`) and This PC keep the session."""
-    return "together" if hosted and not test else session
+    return "together" if hosted and not test and session != "modded" else session
 
 
 def activity_problem(activities, hosted, index):
@@ -3193,8 +3200,6 @@ def activity_problem(activities, hosted, index):
         return f"activity {index} is not in activities.tsv"
     return ""
 
-
-TEST_ONLY_MENU = ("Missions && strikes", "Mission sandbox")     # Launcher menu entries that belong to the Test server only
 
 # ---------------------------------------------------------------- the window
 class Launcher(QMainWindow):
@@ -3241,7 +3246,6 @@ class Launcher(QMainWindow):
         self.full_retries = 0
         self.drive_anyway = ""     # D1_DRIVE_ANYWAY: the full drives a Play was refused for; the next one starts anyway for them
         self.last_play = None
-        self.link_code, self.friends_code_file = "", None      # playing with friends (d1-link)
         self.scripts_off = ""      # why this start has no mission scripts, or its patrols no beacons yet (tools/ps4_setup/d1-this-pc-scripts.py)
         self.play_relay = ""      # the Test server address of the last Play ("" = not a Test server one)
         self.ask_cache = None
@@ -3406,7 +3410,23 @@ class Launcher(QMainWindow):
     def on_enter(self):
         """Enter plays from the home screen, as in the Windows launcher."""
         if self.web is None and self.tabs.currentIndex() == 0 and self.play_btn.isEnabled() and not isinstance(QApplication.focusWidget(), QLineEdit):
-            self.on_play()
+            self.on_home_play()
+
+    def on_home_play(self, _checked=False):
+        """Play on the widget home: what the web home sends for the same choice."""
+        mode, at = self.where_box.currentData(), self.session.currentData()
+        act = {"mode": mode}
+        if mode in bridge.TEST_MODES:
+            act["session"] = at if at != "auto" else "test-together" if mode == "test" else "orbit"
+        self.ui_home_play(act)
+
+    def show_modded(self, open_now):
+        """The Modded servers in the widget home's list: greyed, with the reason, until the site says they are open."""
+        i = self.where_box.findData("modded")
+        self.where_box.model().item(i).setEnabled(open_now)
+        self.where_box.setItemText(i, dict(HOME_MODES)["modded"] + ("" if open_now else " (not open yet)"))
+        if not open_now and self.where_box.currentIndex() == i:
+            self.where_box.setCurrentIndex(0)
 
     def on_escape(self):
         """Esc goes back to the home screen (Settings: as Cancel)."""
@@ -3480,7 +3500,14 @@ class Launcher(QMainWindow):
         self.play_btn = QPushButton("▶  Play")
         self.play_btn.setObjectName("primary")
         self.play_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.play_btn.clicked.connect(self.on_play)
+        self.play_btn.clicked.connect(self.on_home_play)
+        self.where_box = QComboBox()
+        self.where_box.setAccessibleName("Where to play")
+        for mode, name in HOME_MODES:
+            self.where_box.addItem(name, mode)
+        self.where_box.setCurrentIndex(max(0, self.where_box.findData(read_env().get(bridge.PLAY_KEY, ""))))
+        self.show_modded(False)
+        row.addWidget(self.where_box)
         self.stop_btn = QPushButton("Stop")
         self.stop_btn.setEnabled(False)
         self.stop_btn.clicked.connect(self.on_stop)
@@ -3568,8 +3595,12 @@ class Launcher(QMainWindow):
         PyQt6-WebEngine or the built UI is missing, and the widget home is used."""
         self.web, self.web_note, self.ui_up, self.ui_update, self.calls, self.test_relay = None, "", False, None, [], ""
         self.languages_scanning = False
-        self.ui_mode, self.test_actions = None, []        # the last Play's mode; the Launcher menu's test-only entries
-        self.ui_info = {"players": "", "rotation": "", "status": "", "notice": None}
+        self.ui_mode = None        # the last Play's mode
+        self.ui_info = {"players": "", "rotation": "", "status": "", "notice": None, "modded": False}
+        self.info_timer = QTimer(self)
+        self.info_timer.timeout.connect(self.ui_poll_info)
+        self.info_timer.start(60000)
+        QTimer.singleShot(1000, self.ui_poll_info)
         if QWebEngineView is None:
             self.web_note = WEB_MISSING
             return
@@ -3597,10 +3628,6 @@ class Launcher(QMainWindow):
         self.web.setPage(page)
         self.web.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
         self.web.load(QUrl(f"http://127.0.0.1:{port}/"))
-        self.info_timer = QTimer(self)
-        self.info_timer.timeout.connect(self.ui_poll_info)
-        self.info_timer.start(60000)
-        QTimer.singleShot(1000, self.ui_poll_info)
 
     def build_menu(self):
         """The Windows home has no buttons for the other screens (they open by themselves when Play needs them); here a menu reaches them."""
@@ -3612,28 +3639,18 @@ class Launcher(QMainWindow):
                          ("Copy report", self.copy_report), ("Check for updates", self.on_check_update), ("Mission sandbox", self.open_sandbox),
                          ("Known issues", lambda: QDesktopServices.openUrl(QUrl(KNOWN_ISSUES_URL)))):
             act = menu.addAction(text)
-            act.triggered.connect(lambda _checked=False, f=fn, t=text: f() if t not in TEST_ONLY_MENU or self.test_allowed() else None)
-            if text in TEST_ONLY_MENU:
-                self.test_actions.append(act)
-
-    def test_allowed(self):
-        """Test-only features (session picker, activities, teleport, item manager, lab toggles): not while a Play mode is the chosen one."""
-        if bridge.test_refused(self.ui_mode):
-            self.say("web UI refused a test-only action: it is for the Test server")
-            return False
-        return True
+            act.triggered.connect(lambda _checked=False, f=fn: f())
 
     def set_ui_mode(self, mode):
         self.ui_mode = mode
         os.environ["D1_NOTICE_FILE"] = str(NOTICE_FILE)
         os.environ["D1_LAUNCHER_INPUT_DIR"] = str(KEYS_DIR)
         self.write_notice()
-        self.ui_push()      # Missions & strikes is on or off with the mode
+        write_env({bridge.PLAY_KEY: mode})
+        self.ui_push()
         os.environ["D1_LAUNCHER_SERVERS"] = mode        # d1-linux.sh / d1-mac.sh keep D1_TELEPORT only for test and test-this-pc
-        for a in self.test_actions:
-            a.setVisible(not bridge.test_refused(mode))
-        if mode == "test-this-pc":          # its own Guardian: the This PC store folder with a suffix (d1-linux.sh reads it)
-            os.environ["D1_STORE_SUFFIX"] = "-test"
+        if mode in ("test-this-pc", "modded-this-pc"):          # a Guardian of its own: the This PC store folder with a suffix (d1-linux.sh reads it)
+            os.environ["D1_STORE_SUFFIX"] = "-" + mode.removesuffix("-this-pc")
         else:
             os.environ.pop("D1_STORE_SUFFIX", None)
 
@@ -3666,13 +3683,12 @@ class Launcher(QMainWindow):
         i = self.ui_info
         env = read_env()
         lang = env.get("D1_LAUNCHER_LANGUAGE", "")
-        why = "Missions & strikes belong to the Test server. Press Play on the Test server first." if bridge.test_refused(self.ui_mode) else ""
         notice = self.current_notice()
         at = time.localtime(notice[0]) if notice else None
         when = time.strftime("%H:%M" if at[:3] == time.localtime()[:3] else "%Y-%m-%d %H:%M", at) if at else ""
         return bridge.info_message(i["rotation"], i["players"], i["status"], bridge.notice_banner(notice, time.time(), when),
                                    env.get("D1_TELEPORT") == "1", int(lang) if lang.isdigit() else 1,
-                                   setup="Setup", activities_why=why, languages=self.ui_languages(env), teleport_key=teleport_key_label())
+                                   setup="Setup", play_mode=env.get(bridge.PLAY_KEY, ""), modded_why="" if i["modded"] else "Not open yet.", languages=self.ui_languages(env), teleport_key=teleport_key_label())
 
     def ui_languages(self, env):
         """The game languages this copy has, from the cache; None (all offered) while the scan runs. The first scan of a folder reads
@@ -3697,6 +3713,7 @@ class Launcher(QMainWindow):
         return bridge.update_message(**self.ui_update["args"])
 
     def ui_push(self):
+        self.show_modded(self.ui_info["modded"])
         self.ui_send(self.ui_update_message() if self.ui_update else self.ui_info_message())
 
     def ui_poll_info(self):
@@ -3706,11 +3723,11 @@ class Launcher(QMainWindow):
 
     def current_notice(self):
         """The server's maintenance notice; a session on this PC is not held up by it."""
-        return None if self.ui_mode in ("this-pc", "test-this-pc") else self.ui_info["notice"]
+        return None if self.ui_mode in bridge.LOCAL_MODES else self.ui_info["notice"]
 
     def write_notice(self):
         """The file the emulator shows the notice from (D1_NOTICE_FILE), kept current while the game runs."""
-        text = bridge.notice_file_text(self.current_notice(), time.time(), None if self.ui_mode in ("this-pc", "test-this-pc") else data_dir())
+        text = bridge.notice_file_text(self.current_notice(), time.time(), None if self.ui_mode in bridge.LOCAL_MODES else data_dir())
         try:
             if text:
                 NOTICE_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -3737,14 +3754,11 @@ class Launcher(QMainWindow):
         if self.ui_update and self.ui_update["args"]["phase"] == "failed":
             self.ui_update_start(self.ui_update["info"])
 
-    # home/play: ours and this-pc are one Play of Orbit on the two servers; test is the test server with its session
+    # home/play: one Play of Orbit wherever it is; only the test modes have a choice of session
     def ui_home_play(self, act):
         if self.proc is not None or self.ui_update:
             return
         mode = act["mode"]
-        if mode in bridge.FRIENDS_MODES:
-            self.play_with_friends(mode == "friends-host", act.get("code", ""))
-            return
         test = mode in bridge.TEST_MODES
         local = mode in bridge.LOCAL_MODES
         session, activity = (act.get("session", "orbit"), act.get("activity", 0)) if test else ("orbit", 0)
@@ -3766,40 +3780,10 @@ class Launcher(QMainWindow):
         for i in range(self.session.count()):
             if self.session.itemData(i) == session:
                 self.session.setCurrentIndex(i)
-        if session == "test-together":                # a button of the Test server's card, never an entry of the session list
-            self.on_play(shared=session)
+        if session == "test-together" or mode == "modded":      # a shared set, never an entry of the session list
+            self.on_play(shared=mode if mode == "modded" else session)
         else:
             self.on_play()
-
-    def play_with_friends(self, host, code):
-        """The servers on a player's own PC: this one (d1-linux.sh host) or the friend's the code is from (join). No key of ours."""
-        if MAC:
-            QMessageBox.information(self, "Not on a Mac yet", "Playing on a friend's PC works on Windows and Linux so far.")
-            return
-        bl = self.blockers(False)
-        if bl:
-            QMessageBox.information(self, "Before we start", "\n".join(bl))
-            self.tabs.setCurrentIndex(1)
-            return
-        self.set_ui_mode("this-pc" if host else "ours")
-        self.player_name, self.activity, self.full_retries, self.hosted_items_port, self.hosted_run = "", 0, 0, 0, ""
-        self.link_code = code
-        self.friends_code_file = data_dir() / "friends" / "code.txt" if host else None
-        items = [("Free space check", self.script_cmd("pre-start"))] + self.plan(not host)
-        items.append(("Play: with friends, hosting" if host else "Play: with friends, joining", self.script_cmd("host" if host else "join")))
-        self.enqueue(items)
-
-    def show_friends_code(self):
-        try:
-            code = self.friends_code_file.read_text().strip()
-        except OSError:
-            return
-        self.friends_code_file = None
-        QGuiApplication.clipboard().setText(code)
-        box = QMessageBox(QMessageBox.Icon.Information, "Your friends can join", "This code is on your clipboard. Send it to your friends: they put it in the box on "
-                          "their own launcher's home screen and press Join. It works as long as you play.\n\n" + code, parent=self)
-        box.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        box.open()
 
     # settings/set-language: D1_LAUNCHER_LANGUAGE, which d1-linux.sh / d1-mac.sh write to the emulator's config.json before each start
     def ui_set_language(self, act):
@@ -3900,10 +3884,10 @@ class Launcher(QMainWindow):
         self.ui_call(account_request, ("PUT", key, act["name"]), answered)
 
     def ui_start_over(self, act):           # settings/start-over: the page has asked "are you sure" (parse_action requires it)
-        if act["server"] != "this-pc":
+        if act["server"] not in bridge.LOCAL_MODES:
             self.start_over_hosted(act["server"], lambda notice, error: self.ui_get_servers(notice=notice, error=error))
             return
-        store, why, _bad = start_over_store(self)
+        store, why, _bad = start_over_store(self, act["server"])
         done = None
         if store is not None:
             done, why = put_guardian_aside(store)
@@ -3916,7 +3900,7 @@ class Launcher(QMainWindow):
         return "Close the game first." if self.proc is not None or self.queue else ""
 
     def start_over_hosted(self, server, done):
-        """Ask Our servers or the Test server to start the Guardian over; done(notice, error) with the answer."""
+        """Ask a hosted server to start the Guardian over; done(notice, error) with the answer."""
         key = read_key()
         why = self.reset_blocked() or ("" if key else RENAME_BLOCKED)
         if why:
@@ -3942,31 +3926,24 @@ class Launcher(QMainWindow):
 
     # tools/teleport: the Settings switch "Test teleport" (D1_TELEPORT)
     def ui_tools_teleport(self, act):
-        if not self.test_allowed():
-            return
         write_env({"D1_TELEPORT": "1" if act["enabled"] else "0"})
         if "D1_TELEPORT" in self.f:
             self.f["D1_TELEPORT"].setChecked(act["enabled"])
         self.ui_push()
 
-    # home/open: the screens the old home's buttons opened (the Launcher menu's entries); Missions & strikes is test-only
+    # home/open: the screens the old home's buttons opened (the Launcher menu's entries)
     def ui_home_open(self, act):
         target = act["target"]
-        if target == "activities" and not self.test_allowed():
-            return
         {"settings": lambda: self.go(2), "setup": lambda: self.go(1), "report-send": self.on_send_report, "report-save": self.copy_report,
          "activities": self.open_activities, "known-issues": lambda: QDesktopServices.openUrl(QUrl(KNOWN_ISSUES_URL))}[target]()
 
     # tools/open-items
     def ui_tools_open_items(self, act):
-        if not self.test_allowed():
-            return
         self.on_items()
 
     # tools/open-sandbox and the menu entry. A second start only opens the page of the running one.
     def ui_tools_open_sandbox(self, act):
-        if self.test_allowed():
-            self.open_sandbox()
+        self.open_sandbox()
 
     def open_sandbox(self):
         env = read_env()
@@ -4540,7 +4517,8 @@ class Launcher(QMainWindow):
     def play_activity(self, index):
         if index is None or self.proc is not None:
             return
-        problem = activity_problem(self.activities, self.rb_hosted.isChecked(), index)
+        self.rb_hosted.setChecked(True)      # the Test servers' list, whatever the last Play was on
+        problem = activity_problem(self.activities, True, index)
         if problem:
             QMessageBox.information(self, "This activity cannot start", problem[0].upper() + problem[1:] + ".")
             return
@@ -4922,9 +4900,6 @@ class Launcher(QMainWindow):
             self.play_relay, self.test_relay = self.test_relay, ""     # kept for a "server full" retry of this same Play
         if self.player_name and label.startswith("Play: project's servers"):
             env.insert("D1_PLAYER_NAME", self.player_name)
-        env.remove("D1_LINK_CODE")
-        if label == "Play: with friends, joining":
-            env.insert("D1_LINK_CODE", self.link_code)
         env.remove("D1_ITEMS_URL")
         if label.startswith("Play: local servers"):
             self.auto_items()
@@ -4988,8 +4963,6 @@ class Launcher(QMainWindow):
                 self.problem = fm
                 if "Waiting and retrying" in fm[1]:
                     self.set_banner(f"{fm[0]} {fm[1]}", "warn")
-            if line.startswith("The code your friends join with") and self.friends_code_file:
-                self.show_friends_code()
             if line.startswith(("Mission scripts: off", "Patrols: their")):
                 self.scripts_off += "  " + line        # stays beside every later step of this start
             pm = progress_for(line)
@@ -5290,18 +5263,18 @@ class Launcher(QMainWindow):
         self.set_banner("Ready.", "ok")
 
     def fill_guardian_choice(self):
-        """The Guardians that can start over: the Test server's only with a tester key."""
+        """The Guardians that can start over: those of testers' servers only with a tester key."""
         keep = self.guardian_choice.currentData()
         self.guardian_choice.clear()
-        for server, name in (("this-pc", "This PC"), ("ours", "Our servers"), ("test", "Test server")):
-            if server != "test" or read_key():
-                self.guardian_choice.addItem(name, server)
+        for server, name in GUARDIAN_SERVERS.items():
+            if server not in ("test", "modded") or read_key():
+                self.guardian_choice.addItem(name[0].upper() + name[1:], server)
         self.guardian_choice.setCurrentIndex(max(0, self.guardian_choice.findData(keep)))
 
     def on_start_over(self):
         server = self.guardian_choice.currentData()
-        if server == "this-pc":
-            self.on_start_over_local()
+        if server in bridge.LOCAL_MODES:
+            self.on_start_over_local(server)
             return
         title = f"Start over on {GUARDIAN_SERVERS[server]}"
         why = self.reset_blocked()
@@ -5319,15 +5292,15 @@ class Launcher(QMainWindow):
                 self.set_banner(notice, "ok")
         self.start_over_hosted(server, done)
 
-    def on_start_over_local(self):
+    def on_start_over_local(self, server="this-pc"):
         """The Settings window's button: the same steps as the Servers page (ui_start_over), with its question in a message box."""
-        title = "Start over on This PC"
-        store, why, bad = start_over_store(self)
+        title = f"Start over on {GUARDIAN_SERVERS[server]}"
+        store, why, bad = start_over_store(self, server)
         if store is None:
             (QMessageBox.warning if bad else QMessageBox.information)(self, title, why)
             return
         yes, no = QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.No
-        if QMessageBox.question(self, title + "?", START_OVER_ASK, yes | no, no) != yes:          # Enter keeps the Guardian, as on the page
+        if QMessageBox.question(self, title + "?", START_OVER_ASK.format(GUARDIAN_SERVERS[server]), yes | no, no) != yes:          # Enter keeps the Guardian, as on the page
             return
         done, why = put_guardian_aside(store)
         if not done:
@@ -5481,7 +5454,7 @@ class Launcher(QMainWindow):
         session = play_session(session, hosted, self.ui_mode in bridge.TEST_MODES)
         activity = self.activity if hosted and session == "mission1" else 0
         # the item manager on our servers (the relay client's --items-port); a shared set of testers has none
-        self.hosted_items_port = free_local_port() if hosted and session != "test-together" else 0
+        self.hosted_items_port = free_local_port() if hosted and session not in ("test-together", "modded") else 0
         self.hosted_run = ""
         items = self.plan(hosted)
         if items:

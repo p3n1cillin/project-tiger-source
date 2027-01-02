@@ -701,16 +701,30 @@ std::string linkStopText(const LinkPoll& p) {
     }
 }
 
-std::string guardianResetBody(bool test) { return test ? "{\"server\":\"test\"}" : "{\"server\":\"ours\"}"; }
+std::string guardianWhere(std::string_view server) {
+    if (server == "this-pc") return "This PC";
+    if (server == "test-this-pc") return "This PC, Test";
+    if (server == "modded-this-pc") return "This PC, Modded";
+    if (server == "ours") return "Our servers";
+    if (server == "test") return "the Test servers";
+    if (server == "modded") return "the Modded servers";
+    return {};
+}
 
-std::string guardianResetAsk(bool test) {
-    const std::string where = test ? "the Test server" : "Our servers";
+std::string guardianResetBody(std::string_view server) { return "{\"server\":\"" + std::string(server) + "\"}"; }
+
+std::string guardianResetAsk(std::string_view server) {
+    const std::string where = guardianWhere(server);
+    if (server.ends_with("this-pc")) {
+        return "Every Guardian you have on " + where + ", with the vault, is set aside, and the next Play there opens character creation. "
+               "Nothing is deleted, and your other Guardians stay as they are.";
+    }
     return "Your Guardians, their gear, progress and vault on " + where +
            " start again, and the next Play there opens character creation. Your name and friends stay. An operator can undo this.";
 }
 
-ResetResult guardianResetAnswer(bool test, int status, std::string_view body) {
-    const std::string where = test ? "the Test server" : "Our servers";
+ResetResult guardianResetAnswer(std::string_view server, int status, std::string_view body) {
+    const std::string where = guardianWhere(server);
     Json json;
     std::string err, result;
     long long retry = -1;
