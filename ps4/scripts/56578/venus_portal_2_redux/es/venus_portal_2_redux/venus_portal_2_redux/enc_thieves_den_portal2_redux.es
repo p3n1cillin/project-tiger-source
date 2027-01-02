@@ -9,10 +9,8 @@
 # the reworked world has each room in three faction variants (_fallen, _vex,
 # _taken; the base's plain sq_bottom01, sq_snipers, sq_bottom_hydra, sq_ledge_hydra
 # and sq_ledge_cloud are gone) and two new triggers (pt_big_bottom, pt_spawn_hall).
-# The phase rows name only Fallen and Taken objectives (pf_kill_fallen and
-# pf_kill_taken in the technogod phase), so the Fallen and the Taken variants are
-# played and the Vex ones are not written (open: whether the variant is chosen per
-# run). The order inside the room is ours. Not written: the AI objective, the squad
+# A run has the Fallen or the Taken here (enc_variants says which); the Vex ones are
+# not written. The order inside the room is ours. Not written: the AI objective, the squad
 # groups (the rows list no children), the props.
 
 @activity_bundle("enc_thieves_den_portal2_redux")

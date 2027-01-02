@@ -636,7 +636,8 @@ def penthouse_cleared():
 # The reworked phase05's two further kill objectives (pf_kill_taken_penthouse and
 # pf_kill_vex_penthouse, rows the base world does not have). The Taken squads (the
 # foyer, the third gate's Taken, its mini-bosses and turrets) go with the first,
-# the Vex squads (the foyer fight and the reactor room) with the second; that split
+# the Vex squads (the foyer fight and the reactor room) with the second; a run has
+# one of them, or the Cabal (enc_variants says which). That split
 # is read from the squad and AI objective names (obj_foyer_taken, obj_gate_taken,
 # obj_foyer_vex, obj_reactor_vex) and is inferred.
 def begin_taken():

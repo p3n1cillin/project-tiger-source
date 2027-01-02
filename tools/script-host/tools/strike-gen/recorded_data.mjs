@@ -61,7 +61,6 @@ export const SITES = [
   ["quest_helium", 1, 0x683d842a, "helium_ball_main_phase.o_gantry_arm"],
   ["quest_infidel", 2, 0x4e11ec55, "o_breach_control o_breach_gating_lights"],
   ["quest_nitrogen", 0, 0x12face9e, "o_door_lowergarden"],
-  ["quest_radium", 3, 0xc2348fd9, "o_core_lights"],
   ["quest_safari", 2, 0x726e51de, "vex_infinity_portal_gate"],
   ["strike_kingpin", 1, 0x43f9e8c3, "o_gate_blocker o_gate_exit o_gate_intro"],
   ["strike_overlord", 6, 0xfe74a4d7, "o_generator", "pf_disable_turrets.finish()"],
@@ -71,7 +70,6 @@ export const SITES = [
 // the recorded position, where it is not 1
 export const VALUES = {
   "act_mars_m05_warbase:specops_warbase_key.o_minotaur_eye": 0.9,
-  "quest_radium:o_core_lights": 0.5,
   // Dust Palace's first two shutters (#1939): held at 0 until the first console's fight is done, which open_door1() does by hand
   "mars_portal_1:o_dummy_door1": 0,
   "mars_portal_1:o_dummy_door2": 0,
@@ -965,7 +963,7 @@ export const LEFT_OUT = {
     "the boss room's centre piece, moved as the boss fight comes; no step of ours is that moment": "venus_portal_2_redux:d_centerpiece",
     "the state of a console while it is used, switched back afterwards": "act_moon_m1_launchtubes:o_device_invis_a act_moon_m1_launchtubes:o_device_invis_b",
     "raised between two objectives and set back to 0 at the next one; no step of ours is the first moment": "venus_portal_1:o_aperture venus_portal_1:o_rings venus_portal_1:o_steps",
-    "a console's state, set back to 0 later in the fight": "act_cosmo_m6_rasputin:o_rasputin_controls quest_radium:o_rasputin_controls",
+    "a console's state, set back to 0 later in the fight": "act_cosmo_m6_rasputin:o_rasputin_controls",
     "switched on and back to 0 some five minutes later": "act_mars_m05_warbase:specops_warbase_key.o_cable",
     "switched on mid-fight and off again 84 seconds later": "act_moon_m6_reactor:o_capacitor_b",
     "on it raises a wall across the way, lowered again 84 seconds later; no step of ours is either moment": "mars_portal_3_com01:d_door_x1",

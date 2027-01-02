@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\quest_radium\quest_radium_console.esu
+#
+# Rasputin's console as the bundle keeps it (row sp_placement_console._object): an object that the script moves. Our name for the class.
+
+object _object

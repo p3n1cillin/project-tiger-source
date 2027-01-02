@@ -6,10 +6,10 @@
 # The back of the dock: the encounter of phase_technogod_goto_redux, in the bundle
 # enc_baby_dock_portal2_redux. Structure and flow are our base world's (venus_portal_2:
 # the back at the ledge and the bottom, the mid squads); the rows differ: the
-# reworked world has the back in Fallen and Taken variants (and no Vex here), the
+# reworked world has the back in Fallen and Taken variants, the
 # mid squads in plain and Taken variants, and six hover bikes (sq_pike[0..5]) the base
-# lacks. The base's sq_center is gone. Both the plain (Fallen, as the base) and the
-# Taken squads are played; the order is ours. Not written: the AI objective, the
+# lacks. The base's sq_center is gone. A run has one of
+# the fights (enc_variants says which); the order is ours. Not written: the AI objective, the
 # squad group (the row lists no children), the props, the pikes (the rows give no
 # flow for them: placed with the mid squads).
 

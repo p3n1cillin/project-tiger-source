@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The First Firewall's console (sp_placement_console), replayed on the content export (D1_BUNDLES_DIR; skips without it) with no
-// lab assist: its use brings the fight, and neither a volume that is never reported, a console nobody uses nor a wipe stops the
-// mission. Offline: nothing here says a prompt shows in game.
+// lab assist: coming near it brings the fight, no prompt asks for a Ghost, it runs by itself, and the Hive Knights come 5 s after
+// their cloud. Neither a volume that is never reported nor a wipe stops the mission. Offline: nothing here is seen in game.
 import assert from "node:assert/strict";
 import { dirname, resolve } from "node:path";
 import { describe, it } from "node:test";
@@ -31,6 +31,7 @@ async function inTheHall() {
   const row = (name) => rows.find((r) => r.name === name) ?? assert.fail(`row ${name}`);
   const ident = row("sp_placement_console._object").importIdent >>> 0;
   const sent = [];
+  let wiped = 0;
   const take = (out) => sent.push(...out);
   take(s.handle({ type: "start" }));
   take(s.handle({ key: "0", type: "player_spawned" }));
@@ -50,6 +51,12 @@ async function inTheHall() {
       .filter((c) => c.item.bundle >>> 0 === bundle && c.item.typeId === typeId && c.item.typeIndex === typeIndex)
       .map((c) => (c.kind === "device" ? c.state.position : c.state.device?.position)).findLast((p) => p !== undefined);
   };
+  // placed since the last wipe
+  const placed = (name) => {
+    const { bundle, typeId, typeIndex } = row(name);
+    return sent.slice(wiped).some((m) => m.type === "rows" && m.changes.some((c) => c.kind === "squad" && c.state?.bodies > 0
+      && c.item.bundle >>> 0 === bundle && c.item.typeId === typeId && c.item.typeIndex === typeIndex));
+  };
   const cross = (name) => take(s.handle({ bundle: row(name).bundle, type: "trigger", type_index: row(name).typeIndex }));
   const t = {
     advance,
@@ -57,66 +64,59 @@ async function inTheHall() {
     fight: () => sent.some((m) => m.type === "phase" && m.name === "phase_radium_boss"),
     // the console's prompt: its activity flag, which has its object's identifier, is up
     offered: () => sent.findLast((m) => m.type === "activity_flag" && m.hash === ident)?.active === true,
+    placed,
     position,
     until,
-    use: () => take(s.handle({ names: [ident], type: "interaction" })),
-    wipe: () => take(s.handle({ type: "hard_wipe" })),
+    wipe: () => { wiped = sent.length; take(s.handle({ type: "hard_wipe" })); },
   };
   advance(20); // the first objective's line
   cross(ENTRANCE);
-  assert.ok(until(t.offered, LINES) !== undefined, "the console is offered");
+  advance(LINES);
   return t;
 }
 
 describe("The First Firewall's console", { skip: !file && `D1_BUNDLES_DIR is not set to the content export folder holding ${W}.json` }, () => {
-  for (const reported of [true, false]) {
-    it(`brings the fight once it is used, its volume ${reported ? "" : "never "}reported`, async () => {
-      const t = await inTheHall();
-      if (reported) t.cross(TERMINAL);
-      t.advance(60);
-      assert.ok(!t.fight(), "the fight waits for the console");
-      t.use();
-      assert.ok(t.until(t.fight, LINES) !== undefined, "the fight comes");
-      assert.ok(!t.offered(), "the prompt ends");
-      t.advance(1);
-      assert.equal(t.position("o_core_lights"), 0.5);
-    });
-  }
-
-  // [is the volume reported, the limits that hold]
-  for (const [reported, limit] of [[true, 180], [false, 480]]) {
-    it(`goes on by itself after ${limit} s, its volume ${reported ? "" : "never "}reported`, async () => {
-      const t = await inTheHall();
-      if (reported) t.cross(TERMINAL);
-      const waited = t.until(t.fight, limit + LINES);
-      assert.ok(waited !== undefined, "the fight comes");
-      assert.ok(waited >= limit - 1, `not before the limit (${waited} s)`);
-      assert.ok(!t.offered(), "the prompt ends");
-    });
-  }
-
-  it("is offered again after a wipe on the way, with the doors still open", async () => {
+  it("brings the fight as somebody comes near, and nobody is asked for a Ghost", async () => {
     const t = await inTheHall();
+    t.advance(60);
+    assert.ok(!t.fight(), "not before somebody is there");
     t.cross(TERMINAL);
+    assert.ok(t.until(t.fight, LINES) !== undefined, "the fight comes");
+    assert.ok(!t.offered(), "no prompt");
+    assert.ok(t.until(() => t.position("sp_placement_console._object") === 1, LINES) !== undefined, "the console runs by itself");
+    assert.equal(t.position("o_rasputin_controls"), 1);
+    assert.ok(t.until(() => t.position("o_spawn0") === 1, 10) !== undefined, "the first cloud");
+    assert.equal(t.position("o_core_lights"), 0.5);
+    assert.deepEqual(["sq_minions_a0", "sq_minions_a2", "sq_minions_a3", "sq_minions_a7"].map(t.placed), [false, false, false, false], "the cloud is first");
+    assert.ok(t.placed("sq_minions_a1"), "a Taken Knight needs none");
+    t.advance(6);
+    assert.deepEqual(["sq_minions_a0", "sq_minions_a2", "sq_minions_a3", "sq_minions_a7"].map(t.placed), [true, true, true, true]);
+  });
+
+  it("goes on by itself when its volume is never reported", async () => {
+    const t = await inTheHall();
+    const waited = t.until(t.fight, 300 + LINES);
+    assert.ok(waited !== undefined && waited >= 300 - LINES - 1, `the fight comes, not before the limit (${waited} s)`);
+  });
+
+  it("waits for somebody near it again after a wipe on the way, with the doors still open", async () => {
+    const t = await inTheHall();
     t.advance(100);
     t.wipe();
-    t.advance(LINES);
-    assert.ok(t.offered(), "offered again");
-    assert.deepEqual(DOORS.map(t.position), [1, 1, 1, 1], "nobody is shut out");
     t.advance(100);
-    assert.ok(!t.fight(), "the volume and the time of before the wipe do not count");
-    t.use();
+    assert.ok(!t.fight(), "the time of before the wipe does not count");
+    assert.deepEqual(DOORS.map(t.position), [1, 1, 1, 1], "nobody is shut out");
+    t.cross(TERMINAL);
     assert.ok(t.until(t.fight, LINES) !== undefined, "the fight comes");
   });
 
-  it("is not asked for again after a wipe in the fight", async () => {
+  it("starts the fight again after a wipe in it", async () => {
     const t = await inTheHall();
-    t.use();
+    t.cross(TERMINAL);
     assert.ok(t.until(t.fight, LINES) !== undefined, "the fight comes");
     t.advance(30);
     t.wipe();
-    t.advance(LINES);
-    assert.ok(!t.offered(), "no prompt");
+    assert.ok(t.until(() => t.placed("sq_minions_a0"), LINES) !== undefined, "the first wave");
     assert.equal(t.position("o_core_lights"), 0.5);
     assert.deepEqual(DOORS.map(t.position), [1, 1, 1, 1], "nobody is shut out");
   });

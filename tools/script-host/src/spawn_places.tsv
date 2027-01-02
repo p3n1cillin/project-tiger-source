@@ -145,7 +145,7 @@ c2348fd9	30	99	sq_minions_a3	spawner03
 c2348fd9	32	100	sq_minions_a4	spawner04
 c2348fd9	34	101	sq_minions_a5	spawner05
 c2348fd9	36	102	sq_minions_a6	spawner06
-c2348fd9	38	96	sq_minions_a7	spawner00
+c2348fd9	38	103	sq_minions_a7	spawner07a
 c2348fd9	40	104	sq_minions_a8	spawner08
 c2348fd9	42	96	sq_minions_b0	spawner00
 c2348fd9	44	97	sq_minions_b1	spawner01
@@ -154,7 +154,7 @@ c2348fd9	48	99	sq_minions_b3	spawner03
 c2348fd9	50	100	sq_minions_b4	spawner04
 c2348fd9	52	101	sq_minions_b5	spawner05
 c2348fd9	54	102	sq_minions_b6	spawner06
-c2348fd9	56	97	sq_minions_b7	spawner01
+c2348fd9	56	103	sq_minions_b7	spawner07a
 c2348fd9	58	96	sq_minions_c0	spawner00
 c2348fd9	60	97	sq_minions_c1	spawner01
 c2348fd9	62	98	sq_minions_c2	spawner02
@@ -172,8 +172,8 @@ c2348fd9	84	99	sq_minions_d3	spawner03
 c2348fd9	86	100	sq_minions_d4	spawner04
 c2348fd9	88	101	sq_minions_d5	spawner05
 c2348fd9	90	102	sq_minions_d6	spawner06
-c2348fd9	92	98	sq_minions_d7	spawner02
-c2348fd9	94	96	sq_minions_e0	spawner00
+c2348fd9	92	103	sq_minions_d7	spawner07a
+c2348fd9	94	100	sq_minions_e0	spawner04
 c9515940	3	10	encounter_a_primary_squads[0]	encounter_a_spawn_owner_squad
 c9515940	4	10	encounter_a_primary_squads[1]	encounter_a_spawn_owner_squad
 c9515940	5	10	encounter_a_primary_squads[2]	encounter_a_spawn_owner_squad

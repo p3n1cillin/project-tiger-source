@@ -6,13 +6,11 @@
 # Phase 2, phase_radium_intro: the way to Rasputin's console. One objective,
 # sp_objective_goto_terminal (an incoming and a completion line, a trigger with its volume and a
 # nav point). From the content: its nav point stands at the console (sp_placement_console of
-# bundle_c2348fd9) and its volume is the space around it. The console is there from the start of
-# the phase, and its use ends the objective and brings the fight. Recorded: its object goes from 0
-# to 1. Inferred: that it is used before the fight, as in Siege of the Warmind, whose console and
-# objective have the same places. Ours, so that nothing stops the mission: if the volume is never
-# reported, its wait ends with the console's use or 300 s after the objective comes up (longer
-# than the walk down the hall); the fight then comes without the console 180 s later. The phase's
-# volume tv_hive and nav point np_core are not written.
+# bundle_c2348fd9) and its volume is the space around it. Somebody in the volume ends the
+# objective and brings the fight; nobody uses the console and no Ghost is asked for: recorded, the
+# console runs by itself once the next objective is up. Ours, so that nothing stops the mission:
+# an unreported volume ends its wait 300 s after the objective comes up (longer than the walk down
+# the hall). The phase's volume tv_hive and nav point np_core are not written.
 
 quest_radium_goto_nav sp_objective_goto_terminal
 encounter_handle bundle_bc9a36c7
@@ -26,10 +24,8 @@ script complete(): pass
 script main():
     bundle_bc9a36c7.open_door()
     sp_objective_goto_terminal.announce()
-    bundle_c2348fd9.arm_console()
-    sleep_until_timeout(sp_objective_goto_terminal.reached() or bundle_c2348fd9.console_used(), 300)  # ours: an unreported volume never stops the mission
-    sleep_until_timeout(bundle_c2348fd9.console_used(), 180)  # ours: the mission goes on if nobody uses it
-    bundle_c2348fd9.console_disarm()
+    bundle_c2348fd9.place_console()
+    sleep_until_timeout(sp_objective_goto_terminal.reached(), 300)  # ours: an unreported volume never stops the mission
     sp_objective_goto_terminal.finish()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)

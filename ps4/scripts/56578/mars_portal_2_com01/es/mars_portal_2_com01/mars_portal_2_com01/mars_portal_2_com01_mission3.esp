@@ -7,7 +7,8 @@
 # and kill the phalanx squad. The phalanx volume (pt_phalanx_objective) comes
 # before the outpost volume (pt_cabal_outpost) in our reading of the names; we wait
 # for the first before the interact objective and the second before the loot. The
-# reworked phase adds a fourth objective (pf_obj_taken_outpost_kill_majors), run last. The
+# reworked phase adds a fourth objective (pf_obj_taken_outpost_kill_majors): with the Taken
+# here it comes in place of the loot and the kill (enc_variants says which). The
 # phalanx filter (of_phalanx) is not used. STAND-INS (ours), so that no step is a
 # dead end: a console not used within 180 s of being offered counts as used, and
 # the loot is waited on for 30 s after the squads of the drop are dead.

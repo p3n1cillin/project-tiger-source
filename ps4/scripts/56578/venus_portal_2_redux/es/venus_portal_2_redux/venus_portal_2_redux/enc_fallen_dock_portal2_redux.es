@@ -9,8 +9,7 @@
 # harpies), a second tier (hobgoblins and a hydra), four cloud squads (each with a
 # cloud member), the door terminal (pf_door_terminal) and the engagement monitor.
 # The reworked world adds Taken squads and Fallen faction variants (_taken, _fallen
-# names per wave); both are played with the base squads (rows still exist for the
-# base ones; which the rework dropped is not known). Vex tokens, skiffs and the
+# names per wave); a run has one of them or the base's Vex (enc_variants says which). Vex tokens, skiffs and the
 # cheese volume are not written. The order is ours. Not written: the AI objective,
 # the squad groups (the rows list no children), the engagement volume's use beyond
 # starting the waves, the two kill volumes and the twenty props.

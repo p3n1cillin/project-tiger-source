@@ -120,12 +120,12 @@ Replay (script seconds, from the test): `phase01` begins at 148 s, `phase02` 171
   `sq_outpost_drop_anchor1`, then `sq_outpost_push_anchor2`; which of the last two is second is our reading. The
   first guard's wait reads the squad's count (no member row), the other two the member or the squad's count.
 - The two ships fly in, let go of what they bring, fly off and are taken away. From the content: their ways, each way's
-  last marker, and the seat under the arena's ship (`harvester_passenger`). Inferred: the outpost's ship brings the four
+  last marker. Inferred: the outpost's ship brings the four
   `sq_outpost_drop_*` squads (their spawns are single points in one row, 2 m apart, where the other outpost squads have
-  a room, and it is the outpost's only ship), and the seat is the Goliath's (only he has his ship's own identifier, and
-  his spawn is right under the end of its way in). Ours: at most 40 s for a flight and 12 s for a drop; the Goliath is
-  placed anew at his own spawn, without the ship, if the ship is still on its way in after that or the game has not
-  reported him 10 s after he was let go. Not seen in the game.
+  a room, and it is the outpost's only ship). Ours: at most 40 s for a flight and 12 s for a drop, and that the Goliath
+  stands at his own spawn, right under the end of his ship's way in, as it gets there. The content has a seat for him under
+  the ship (`harvester_passenger`); hung in it he was ten times his size and whirled about (players, 31 December 2026 and
+  2 January 2027).
 - The bundle's interact and loot objectives of the outpost are not used: they are not part of the strike in
   gameplay of the original; the rows exist and may belong to another mode.
 - Orders: a squad whose spawn or room a task's area clearly is gets that objective and task as it is placed (ours;

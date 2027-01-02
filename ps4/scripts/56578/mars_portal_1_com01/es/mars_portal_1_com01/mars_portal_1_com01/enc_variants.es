@@ -5,14 +5,14 @@
 #
 # Which of its fights a room has in this run, the Cabal's, the Taken's or the Vex's: never two of them. Recorded: one run of the
 # original had the Cabal in the office and the penthouse and the Vex turrets in the atrium, and neither the Taken nor the Vex
-# objective of the penthouse. So the choice is made for each room. Ours: even odds. Kept in a file that writes no row: a team wipe
+# objective of the penthouse. So the choice is made for each room. Ours: even odds. Kept here, on a bundle without rows: a team wipe
 # builds every encounter anew that wrote one.
 
-@activity_bundle("mars_portal1_activity_com01")
-static_array<int, 3> drawn  # 0 not drawn yet, 1 Taken, 2 Cabal, 3 Vex
+@activity_bundle(0x96e0a5e5)
+static_array<int, 3> drawn  # none until drawn; 1 Taken, 2 Cabal, 3 Vex
 
 def draw(room, kinds):
-    if drawn[room] == 0:
+    if not drawn[room]:
         drawn[room] = mathlib.random_int_inclusive(1, kinds)
     return drawn[room]
 

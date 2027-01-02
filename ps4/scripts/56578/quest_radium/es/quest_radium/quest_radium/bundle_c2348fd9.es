@@ -3,21 +3,32 @@
 #
 # es\quest_radium\quest_radium\bundle_c2348fd9.es
 #
-# Rasputin: the bundle 0xc2348fd9 (slice set 136; no name found for it). Written: the console of
-# Rasputin's controls (sp_placement_console), the room's light (o_core_lights), the 36 minion
-# squads (waves a to e) and the doors o_door_minions01, o_door_minions02 and o_door_core (opened
-# from the first phase on: one run of the live capture creates them at position 1 in the run's
-# early part, and o_door in the door bundle too (capture); which of our phases that falls in is
-# inferred. The same run later shuts o_door_core again when nobody is in its monitor's volume; not
-# written, so that nobody is shut out). The waves and their order are ours (inferred from the
-# names). Not written: the squad members, the 14 spawner squads (spawner00 to spawner14), the 15
-# spawn objects, Rasputin's controls, the wizard and boss spawn objects, the ogre objects, the
-# Hive announce sequence, the control entrance and core door monitors, triggers and volumes, the
-# 14 nav points, the kill volumes, the AI objective and the squad groups.
+# Rasputin: the bundle 0xc2348fd9 (slice set 136; no name found for it). Written: Rasputin's
+# console (sp_placement_console) and controls (o_rasputin_controls), the room's light
+# (o_core_lights), the 36 minion squads (waves a to e), the green clouds the Hive Knights come
+# through (o_spawn0 to o_spawn14) and the doors o_door_minions01, o_door_minions02 and o_door_core
+# (opened from the first phase on: one run of the live capture creates them at position 1 in the
+# run's early part, and o_door in the door bundle too (capture); which of our phases that falls in
+# is inferred. The same run later shuts o_door_core again when nobody is in its monitor's volume;
+# not written, so that nobody is shut out). That a wave comes after the one before is dead is
+# ours. Each squad is one kind of Knight, and the game's own files say which: 15 squads and
+# another three are two kinds of Hive Knight (with what shield they have), 17 are Taken,
+# sq_minions_e0 is the boss; no row carries any of it. Not written: the wizard and boss spawn
+# objects, the ogre objects, the control entrance and core door monitors, triggers and volumes,
+# the 14 nav points and the kill volumes.
 
 @activity_bundle(0xc2348fd9)
 bool minions_done = false
 object o_core_lights
+object o_rasputin_controls
+object o_spawn0
+object o_spawn2
+object o_spawn3
+object o_spawn4
+object o_spawn6
+object o_spawn7
+object o_spawn13
+object o_spawn14
 squad sq_minions_a0
 squad sq_minions_a1
 squad sq_minions_a2
@@ -58,7 +69,7 @@ objective obj_rasputin_m6
 object o_door_minions02
 object o_door_minions01
 object o_door_core
-quest_radium_interact sp_placement_console
+quest_radium_console sp_placement_console
 quest_radium_squadwait cw_0
 quest_radium_squadwait cw_1
 quest_radium_squadwait cw_2
@@ -575,45 +586,58 @@ def open_doors():
     o_door_core.create()
     o_door_core.set_device_position(1)
 
-# the console the party uses before the fight
-def arm_console():
-    sp_placement_console.arm()
+# Recorded: the console stands at 0 on the way in and runs by itself once the kill objective is up. Nobody uses it.
+def place_console():
+    sp_placement_console._object.create()
 
-def console_used():
-    return sp_placement_console.used()
-
-def console_disarm():
-    sp_placement_console.disarm()
-
-# 0.5 during the fight (open_recorded_3), 1 after it: both recorded
+# 0.5 during the fight (sc_minions), 1 after it: both recorded
 def lights_on():
     o_core_lights.set_device_position(1)
 
 def begin_minions():
     sc_minions.wake()
 
+# The Hive Knights come out of a green cloud: recorded, o_spawn0 goes to 1 and sq_minions_a0 stands 5 s later, and every wave orders the
+# clouds of exactly those squads whose Knight is no Taken (content). Ours: a wave's clouds together (recorded: within 7 s).
+def through_clouds(clouds, squads):
+    for cloud in clouds:
+        cloud.set_device_position(1)
+    sleep(5)
+    place_group(squads)
+
 script sc_minions():
-    place_squads([sq_minions_a0, sq_minions_a1, sq_minions_a2, sq_minions_a3, sq_minions_a4, sq_minions_a5, sq_minions_a6, sq_minions_a7, sq_minions_a8], [])
+    for cloud in [o_spawn0, o_spawn2, o_spawn3, o_spawn4, o_spawn6, o_spawn7, o_spawn13, o_spawn14]:
+        cloud.create()
+    # recorded, from the kill objective on: the controls after 2.2 s, the console after 3.2 s, the light and the first cloud after 7.2 s
+    o_rasputin_controls.create()
+    o_core_lights.create()
+    place_console()
+    sleep(2.2)
+    o_rasputin_controls.set_device_position(1)
+    sleep(1)
+    sp_placement_console._object.set_device_position(1)
+    sleep(4)
+    o_core_lights.set_device_position(0.5)
+    place_group([sq_minions_a1, sq_minions_a4, sq_minions_a5, sq_minions_a6, sq_minions_a8])
+    through_clouds([o_spawn0, o_spawn2, o_spawn3, o_spawn7], [sq_minions_a0, sq_minions_a2, sq_minions_a3, sq_minions_a7])
     sleep_until(squads_low([sq_minions_a0, sq_minions_a1, sq_minions_a2, sq_minions_a3, sq_minions_a4, sq_minions_a5, sq_minions_a6, sq_minions_a7, sq_minions_a8], [], 2))
-    place_group([sq_minions_b0])
+    through_clouds([o_spawn0], [sq_minions_b0])
     sleep_until(squads_dead([sq_minions_a0, sq_minions_a1, sq_minions_a2, sq_minions_a3, sq_minions_a4, sq_minions_a5, sq_minions_a6, sq_minions_a7, sq_minions_a8], []))
-    place_group([sq_minions_b1, sq_minions_b2, sq_minions_b3, sq_minions_b4, sq_minions_b5, sq_minions_b6, sq_minions_b7])
+    place_group([sq_minions_b1, sq_minions_b4, sq_minions_b5])
+    through_clouds([o_spawn2, o_spawn3, o_spawn6, o_spawn7], [sq_minions_b2, sq_minions_b3, sq_minions_b6, sq_minions_b7])
     sleep_until(squads_dead([sq_minions_b0, sq_minions_b1, sq_minions_b2, sq_minions_b3, sq_minions_b4, sq_minions_b5, sq_minions_b6, sq_minions_b7], []))
-    place_squads([sq_minions_c0, sq_minions_c1, sq_minions_c2, sq_minions_c3, sq_minions_c4, sq_minions_c10, sq_minions_c11, sq_minions_c12, sq_minions_c13, sq_minions_c14], [])
+    place_group([sq_minions_c1, sq_minions_c2, sq_minions_c3, sq_minions_c10, sq_minions_c11, sq_minions_c12])
+    through_clouds([o_spawn0, o_spawn4, o_spawn13, o_spawn14], [sq_minions_c0, sq_minions_c4, sq_minions_c13, sq_minions_c14])
     sleep_until(squads_dead([sq_minions_c0, sq_minions_c1, sq_minions_c2, sq_minions_c3, sq_minions_c4, sq_minions_c10, sq_minions_c11, sq_minions_c12, sq_minions_c13, sq_minions_c14], []))
-    place_squads([sq_minions_d0, sq_minions_d1, sq_minions_d2, sq_minions_d3, sq_minions_d4, sq_minions_d5, sq_minions_d6, sq_minions_d7], [])
+    place_group([sq_minions_d1, sq_minions_d3, sq_minions_d5])
+    through_clouds([o_spawn0, o_spawn2, o_spawn4, o_spawn6, o_spawn7], [sq_minions_d0, sq_minions_d2, sq_minions_d4, sq_minions_d6, sq_minions_d7])
     sleep_until(squads_dead([sq_minions_d0, sq_minions_d1, sq_minions_d2, sq_minions_d3, sq_minions_d4, sq_minions_d5, sq_minions_d6, sq_minions_d7], []))
-    place_squads([sq_minions_e0], [])
+    through_clouds([o_spawn4], [sq_minions_e0])  # the boss: o_spawn4 is the cloud 5.7 s before it in the recording
     sleep_until(squads_dead([sq_minions_e0], []))
     minions_done = true
 
 def minions_cleared():
     return minions_done
-
-# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
-def open_recorded_3():
-    o_core_lights.create()
-    o_core_lights.set_device_position(0.5)
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()

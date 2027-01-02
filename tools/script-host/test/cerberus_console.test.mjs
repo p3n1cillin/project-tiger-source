@@ -217,33 +217,18 @@ describe("Cerberus Vae III's fights", { skip: !file && `D1_BUNDLES_DIR is not se
     assert.equal(t.changes(ship).at(-1).state.placed, false, "the ship has gone");
   });
 
-  // The seat's own changes: who hangs in it, then nobody.
-  const seat = (t) => t.changes("harvester_passenger").map((c) => Boolean(c.state.passenger));
-  const comes = (t) => new Set(t.changes("sq_arena_major").filter((c) => c.state.bodies > 0).map((c) => c.state.placedAt)).size;
-
-  it("has the Goliath hang under his ship until it lets go of him", async () => {
+  it("has the Goliath stand at his own spawn as his ship gets there, once, and never in its seat", async () => {
     const t = await start(3);
     t.advance(3);
-    assert.deepEqual(seat(t), [true]);
-    t.tell("squad_alive", "sq_arena_major", { count: 1 });
-    t.advance(FLIGHT);
-    assert.deepEqual(seat(t), [true, false]);
-    t.advance(120);
-    assert.equal(comes(t), 1, "he is not placed again");
+    assert.ok(!t.placed("sq_arena_major"), "not before his ship is there");
+    t.advance(FLIGHT + 120);
+    assert.equal(new Set(t.changes("sq_arena_major").filter((c) => c.state.bodies > 0).map((c) => c.state.placedAt)).size, 1, "he is placed once");
+    assert.deepEqual(t.changes("harvester_passenger").filter((c) => c.state.passenger), []);
     assert.equal(t.changes("sq_arena_dropship__harvester").at(-1).state.placed, false, "the ship has gone");
     assert.ok(!t.phases().includes("phase04_tank_goto"), "he stands");
     fell(t, "sq_arena_major");
     t.advance(40);
     assert.ok(t.phases().includes("phase04_tank_goto"), "his death ends the phase");
-  });
-
-  it("places the Goliath anew when nothing says his ship brought him", async () => {
-    const t = await start(3);
-    t.advance(FLIGHT + 15);
-    assert.equal(comes(t), 2);
-    assert.equal(t.changes("sq_arena_major").at(-1).state.bodies, 1);
-    t.advance(300);
-    assert.ok(!t.phases().includes("phase04_tank_goto"), "and nobody takes him for dead");
   });
 
   it("has Ta'aurc come once the bay's guards are dead and ends on his death with a wave alive", async () => {

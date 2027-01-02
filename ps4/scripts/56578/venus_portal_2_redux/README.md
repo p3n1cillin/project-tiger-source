@@ -31,10 +31,11 @@ renamed (reuse of our own script). The reworked world's rows differ from the bas
   `sq_ledge_*` hydra and cloud, `sq_center`, `sq_ledge01..03`, `sq_lower01`, `sq_drop01/02`, the tier-two servitor and
   captains, `tv_bottom_hydra`, `pt_bottom_hydra`): the three encounter files that named them are rewritten on the
   new rows. The dock encounter only gained rows, so its base fights stand and the new squads are added.
-- The phase rows name only Fallen and Taken objectives, so the **Fallen and the Taken variants are played and the Vex
-  variants are not written** (open: whether the variant is chosen per run, or the Vex are a third wave).
-- New objectives: `phase_technogod_objective_redux.pf_kill_taken` (after `pf_kill_fallen`) and
-  `phase_technogod_boss_redux.pf_summon_taken_boss` and `pf_kill_taken_boss` (after `pf_kill_archon`; the Taken boss
+- The phase rows name only Fallen and Taken objectives, but each room's squads also name the Vex. **A room has one of
+  its fights in a run, never two**: `enc_variants.es` draws which, once a run, for each room, and it is the same after a team wipe (read from a
+  recording of the original; even odds are ours).
+- New objectives: `phase_technogod_objective_redux.pf_kill_taken` (in place of `pf_kill_fallen`) and
+  `phase_technogod_boss_redux.pf_summon_taken_boss` and `pf_kill_taken_boss` (in place of `pf_kill_archon`; the Taken boss
   is `sq_boss_taken` with its ultra captain member; the rows have one soul coffin, so the same volume answers; inferred).
   New triggers `pt_big_bottom` and `pt_spawn_hall` gate the Thieves' Den. Six hover bikes (`sq_pike[0..5]`) are placed
   with the back of the dock.
@@ -70,12 +71,9 @@ Regions are the base world's: `baby_shat` (slice set 24), `dock` (48), `technogo
 Region per phase: the base world's reading, inferred. The start is `baby_shat`; the client's activity table gives this
 world a stand-in start (slice set 0), so the script's `@start_slice` is the base world's, inferred.
 
-A phase whose objective ends at a place (a player trigger row) ends when the party reaches that place and does not also wait for the fight beside it (the fight keeps running on its own thread); the rule is ours, inferred from the objective ending in a trigger row and from a tester's run of this strike. The figures below predate it (the goto phases now end earlier, so the later times are shorter) and are not recomputed.
+A phase whose objective ends at a place (a player trigger row) ends when the party reaches that place and does not also wait for the fight beside it (the fight keeps running on its own thread); the rule is ours, inferred from the objective ending in a trigger row and from a tester's run of this strike.
 
-Replay (script seconds, from the test): `phase_dock_goto_redux` begins at 23, `phase_dock_objective1_redux` 214,
-`phase_dock_defend_redux` 299, `phase_technogod_goto_redux` 544, `phase_technogod_objective_redux` 648,
-`phase_technogod_boss_redux` 854, `phase_technogod_outro_redux` 1026, `activity_complete` at about 1029 s with
-49 assists. 189 declared members all bind to a row of their bundle with the row's type; "is not a row" count: 0.
+How long a run takes depends on the fights it drew. 189 declared members all bind to a row of their bundle with the row's type; "is not a row" count: 0.
 
 ## Values that are not content rows
 

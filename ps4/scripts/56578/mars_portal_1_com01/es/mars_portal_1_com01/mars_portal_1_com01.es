@@ -18,7 +18,7 @@
 #   mars_portal_1_com01_mission3.esp  phase02  to the second door
 #   mars_portal_1_com01_mission4.esp  phase03  the second atrium fight, the Vex turrets and the second door
 #   mars_portal_1_com01_mission5.esp  phase04  the penthouse door
-#   mars_portal_1_com01_mission6.esp  phase05  the penthouse (plain, Taken and Vex kills)
+#   mars_portal_1_com01_mission6.esp  phase05  the penthouse (the Cabal, the Taken or the Vex)
 #   mars_portal_1_com01_mission7.esp  phase06  the courtyard entrance and the last door
 #   mars_portal_1_com01_mission8.esp  phase07  the courtyard
 #   mars_portal_1_com01_mission9.esp  phase08  the end of the palace

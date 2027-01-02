@@ -19,8 +19,8 @@
 #   venus_portal_2_redux_mission3.esp  phase_dock_objective1_redux         clear the dock
 #   venus_portal_2_redux_mission4.esp  phase_dock_defend_redux             open the door, defend the Ghost
 #   venus_portal_2_redux_mission5.esp  phase_technogod_goto_redux          to the Technogod
-#   venus_portal_2_redux_mission6.esp  phase_technogod_objective_redux     kill the Fallen, then the Taken
-#   venus_portal_2_redux_mission7.esp  phase_technogod_boss_redux          summon and kill the Archon, then the Taken one
+#   venus_portal_2_redux_mission6.esp  phase_technogod_objective_redux     kill the Fallen or the Taken
+#   venus_portal_2_redux_mission7.esp  phase_technogod_boss_redux          summon and kill the Archon or the Taken one
 #   venus_portal_2_redux_mission8.esp  phase_technogod_outro_redux         the end of the strike
 #
 # The encounters are enc_<region>_portal2_redux.es, each in the bundle whose group id is

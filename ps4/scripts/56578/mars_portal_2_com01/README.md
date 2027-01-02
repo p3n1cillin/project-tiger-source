@@ -29,13 +29,14 @@ rework only adds). So the root, the seven phases, the classes and the three enco
 
 | What the rows add | Where it is written |
 |---|---|
-| `phase02_..._com01.pf_obj_taken_outpost_kill_majors` (objective, nav point, `_squad`) | `mars_portal_2_com01_mission3.esp` runs it after the push; the outpost's Taken squads (garage, tower, platform, two waves with their majors, snipers) are its fight |
-| `phase03_..._com01.pf_obj_gatehouse_arena_scan` and `pf_obj_gatehouse_arena_boss`, nav point `np_obj_lure_first` | `mars_portal_2_com01_mission4.esp` runs scan then boss after the arena kill objective; the scan waits on the three lure triggers (`pt_lure_gatehouse_arena_1..3`) with a Taken stage after each (stage1..3), the boss is the Taken gate lord (`sq_taken_gatehouse_arena_boss`, actor member); reading of the names, inferred |
-| the Taken cave squads of `enc_gatehouse_portal2_com01` (top-level ones; not the blight prefabs' own) | played after the base's Cabal cave squads, in five fights (entrance and snipers, the pit, the platform, the back and beast, the exit with its two Vex squads) |
+| `phase02_..._com01.pf_obj_taken_outpost_kill_majors` (objective, nav point, `_squad`) | `mars_portal_2_com01_mission3.esp` runs it in place of the loot and the push; the outpost's Taken squads (garage, tower, platform, two waves with their majors, snipers) are its fight |
+| `phase03_..._com01.pf_obj_gatehouse_arena_scan` and `pf_obj_gatehouse_arena_boss`, nav point `np_obj_lure_first` | `mars_portal_2_com01_mission4.esp` runs scan then boss in place of the arena kill objective; the scan waits on the three lure triggers (`pt_lure_gatehouse_arena_1..3`) with a Taken stage after each (stage1..3), the boss is the Taken gate lord (`sq_taken_gatehouse_arena_boss`, actor member); reading of the names, inferred |
+| the Taken cave squads of `enc_gatehouse_portal2_com01` (top-level ones; not the blight prefabs' own) | played in place of the base's Cabal cave squads, in five fights (entrance and snipers, the pit, the platform, the back and beast, the exit with its two Vex squads) |
 | the tank's Taken squads in `enc_tank_portal2_com01` (and a Cabal boss-room defenders squad) | the staging and repair fights, ending with the boss room's squads before the commander is waited on |
 
-Both the Cabal squads of the base and the Taken ones are rows; which of the base's the rework dropped is not
-known, so both are played (open: the lab should show whether the rework replaced them).
+Both the Cabal squads of the base and the Taken ones are rows. The cave, the outpost and the tank's arena each have one of the
+two fights in a run, never both: `enc_variants.es` draws which, once a run, for each area, and it is the same after a team wipe (read from
+recordings of the original; even odds are ours).
 
 ## Bundle names
 
@@ -67,8 +68,7 @@ Regions are the base world's: `mesa` (slice set 112), `gatehouse_outer` (80), `t
 Region per phase: the base world's reading, inferred. The start is `mesa`; the client's activity table gives this
 world a stand-in start (slice set 0), so the script's `@start_slice` is the base world's, inferred.
 
-Replay (script seconds, from the test): `phase01` begins at 231, `phase02` 255, `phase03` 577, `phase04` 808,
-`phase05` 831, `phase06` 1102, `activity_complete` at about 1103 s with 52 assists. 191 declared members all bind
+How long a run takes depends on the fights it drew. 191 declared members all bind
 to a row of their bundle with the row's type; "is not a row" count: 0.
 
 ## Values that are not content rows
@@ -79,7 +79,7 @@ to a row of their bundle with the row's type; "is not a row" count: 0.
 - The order of squads within a phase and which squads go with which objective: ours (the rows say neither). That the
   scan's three lure triggers each bring one stage is inferred from the names.
 - The two ships fly as in the base world (its README says what is content, inferred and ours): the ways, their markers,
-  the seat, the four squads' row and the Goliath's identifier are the same in this bundle. That the drop's two supports
+  the four squads' row and the Goliath's spawn are the same in this bundle. That the drop's two supports
   come with its anchors, and the Goliath's ship with him, after the arena's other squads, is ours.
 - No hard wipe is armed (`@hard_wipe()` appears nowhere): retail's flags are unknown.
 

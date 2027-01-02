@@ -48,15 +48,13 @@ squad sq_arena_major
 squad_member sq_arena_major__goliath
 squad_member sq_outpost_drop_ship__harvester
 squad_member sq_arena_dropship__harvester
-passenger harvester_passenger
 control_point_set cps_outpost_enter
 control_point_set cps_outpost_exit
 control_point_set cps_tankdrop_enter
 control_point_set cps_tankdrop_exit
 c_command_script __cs
 bool outpost_dropped = false
-bool tank_let_go = false
-bool ship_late = false
+bool tank_placed = false
 mars_portal_2_squadwait cw_0
 mars_portal_2_squadwait cw_1
 mars_portal_2_squadwait cw_2
@@ -224,10 +222,11 @@ def wait_squad(sq):
     sleep_until(squad_gone(sq))
 
 # The two ships (tools/strike-gen/ships.mjs has their ways): in, let go of what they bring, off again, gone. From the content: the ways,
-# each way's last marker, and the seat under the arena's ship (harvester_passenger). That the outpost's ship brings the four drop squads is
+# each way's last marker. That the outpost's ship brings the four drop squads is
 # inferred: their spawns are single points in one row, 2 m apart, where every other squad there has a room, and it is the outpost's only
-# ship. That the seat is the Goliath's is inferred too: he has the ship's own identifier, which no other squad here has, and his spawn is
-# right under the end of its way in. The longest waits (40 s for a flight, 12 s for the drop) are ours; every wait has one.
+# ship. The Goliath's spawn is right under the end of the other ship's way in, and he stands there as it gets there. He hung under it, in the
+# content's seat (harvester_passenger), until players met a tank ten times his size: the seat took him, and he had it until he was placed
+# anew (log and clip, 2 January 2027). Inferred: who is seated while the ship comes out of its jump keeps the wrong size. The longest waits (40 s for a flight, 12 s for the drop) are ours; every wait has one.
 script sc_fly_sq_outpost_drop_ship():
     carry_mark(sq_outpost_drop_ship)
     sq_outpost_drop_ship__harvester.place()
@@ -262,7 +261,6 @@ script sc_fly_sq_outpost_drop_ship():
     sleep_until_timeout(sq_outpost_drop_ship__harvester.get_command_script_state() != e_command_script_state.executing, 40)
     sq_outpost_drop_ship__harvester.remove()
 
-# The Goliath hangs in the seat from the moment there are both, and falls when it lets go of him (as the patrols' Walker does).
 script sc_fly_sq_arena_dropship():
     carry_mark(sq_arena_dropship)
     sq_arena_dropship__harvester.place()
@@ -272,15 +270,11 @@ script sc_fly_sq_arena_dropship():
     __cs.move_to(cps_tankdrop_enter, 1, false)
     __cs.move_to(cps_tankdrop_enter, 2, true)
     sq_arena_dropship__harvester.execute(__cs)
-    order(sq_arena_major)
-    harvester_passenger.seat(sq_arena_major__goliath)
-    sq_arena_major.place()
     sleep(2)
     sleep_until_timeout(sq_arena_dropship__harvester.get_command_script_state() != e_command_script_state.executing, 40)
-    ship_late = sq_arena_dropship__harvester.get_command_script_state() == e_command_script_state.executing
-    sleep(1)
-    harvester_passenger.release()
-    tank_let_go = true
+    order(sq_arena_major)
+    sq_arena_major.place()
+    tank_placed = true
     sleep(3)
     __cs.clear()
     __cs.move_to(cps_tankdrop_exit, 0, false)
@@ -291,15 +285,6 @@ script sc_fly_sq_arena_dropship():
     sleep(2)
     sleep_until_timeout(sq_arena_dropship__harvester.get_command_script_state() != e_command_script_state.executing, 40)
     sq_arena_dropship__harvester.remove()
-
-# Ours: he comes without his ship if it never got there or the game has not reported him 10 s after it let go: placed anew, at his own spawn.
-def tank_lands():
-    sleep_until(tank_let_go)
-    sleep_until_timeout(sq_arena_major.was_reported_alive(), 10)
-    if not sq_arena_major.was_reported_alive() or (ship_late and sq_arena_major__goliath.is_alive()):
-        sq_arena_major.remove()
-        sleep(1)
-        sq_arena_major.place()
 
 def begin_garage():
     place_group([sq_garage_anchor, sq_garage_support1])
@@ -335,7 +320,7 @@ def begin_arena():
 script sc_arena():
     sc_fly_sq_arena_dropship.wake()
     place_group([sq_arena_anchor, sq_arena_support1, sq_arena_support2])
-    tank_lands()
+    sleep_until(tank_placed)
     wait_fall(sq_arena_major, sq_arena_major__goliath)
     arena_done = true
 

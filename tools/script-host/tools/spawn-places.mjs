@@ -16,6 +16,9 @@ const [gibbon, packages] = process.argv.slice(2);
 const g = loadGibbon(gibbon);
 const set = g.c_package_set.open_directory(packages);
 const reader = new eb.BundleReader(g, set);
+// By hand, [bundle, squad] -> place. The First Firewall: spawner07a is the place of the squads numbered 7, and the recording opens the
+// cloud of spawner04 5.7 s before the boss (sq_minions_e0) stands.
+const BY_HAND = new Map(Object.entries({ "c2348fd9 38": 103, "c2348fd9 56": 103, "c2348fd9 92": 103, "c2348fd9 94": 100 }));
 const seen = new Set();
 const lines = [];
 for (const world of eb.readScenarios(g, set)) {
@@ -44,9 +47,10 @@ for (const world of eb.readScenarios(g, set)) {
       const best = Math.max(...places.map((p) => shared(squad.name, p.name)));
       const fits = places.filter((p) => shared(squad.name, p.name) === best).sort((a, b) => a.index - b.index);
       const key = fits.map((p) => p.index).join();
-      const place = fits[(turns.get(key) ?? 0) % fits.length];
+      const id = (bundle.bundle >>> 0).toString(16).padStart(8, "0");
+      const place = places.find((p) => p.index === BY_HAND.get(`${id} ${squad.index}`)) ?? fits[(turns.get(key) ?? 0) % fits.length];
       turns.set(key, (turns.get(key) ?? 0) + 1);
-      lines.push({ id: bundle.bundle >>> 0, text: [(bundle.bundle >>> 0).toString(16).padStart(8, "0"), squad.index, place.index, squad.name, place.name].join("\t") });
+      lines.push({ id: bundle.bundle >>> 0, text: [id, squad.index, place.index, squad.name, place.name].join("\t") });
     }
   }
 }

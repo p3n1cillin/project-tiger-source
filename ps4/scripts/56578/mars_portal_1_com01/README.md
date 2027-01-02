@@ -30,8 +30,8 @@ is written on top of that (the objectives that have a `_nav_point` row use the `
 | What the rows add | Where it is written |
 |---|---|
 | `phase03.pf_atrium_kill_vex_turrets` (objective, nav point, `_squad`) | `mars_portal_1_com01_mission4.esp` runs it after the second kill objective; the encounter's `sq_atrium_turret_vex` (inferred from the name) is its fight |
-| `phase05.pf_kill_taken_penthouse`, `phase05.pf_kill_vex_penthouse` | `mars_portal_1_com01_mission6.esp`: the Taken squads of the foyer and third gate, then the Vex squads of the foyer and the reactor room (the split is inferred from the squad and AI objective names, `obj_foyer_taken`, `obj_gate_taken`, `obj_foyer_vex`, `obj_reactor_vex`) |
-| the Taken squads of the atrium, penthouse and courtyard encounters (their top-level squads; not the blight prefabs' own) | played in the fights of the existing objectives, next to the base's Cabal squads (both sets are rows; which of the base's squads the rework dropped is not known: open) |
+| `phase05.pf_kill_taken_penthouse`, `phase05.pf_kill_vex_penthouse` | `mars_portal_1_com01_mission6.esp`: the Taken squads of the foyer and third gate, or the Vex squads of the foyer and the reactor room (the split is inferred from the squad and AI objective names, `obj_foyer_taken`, `obj_gate_taken`, `obj_foyer_vex`, `obj_reactor_vex`) |
+| the Taken squads of the atrium, penthouse and courtyard encounters (their top-level squads; not the blight prefabs' own) | one room has the Cabal's fight, the Taken's or the Vex's, never two: `enc_variants.es` draws which, once a run, for each room, and it is the same after a team wipe (read from a recording of the original; even odds are ours) |
 
 ## Bundle names
 
@@ -56,9 +56,7 @@ Regions are the base world's: `downtown` (slice set 48), `penthouse` (136), `cou
 client's activity table gives this world a stand-in start (slice set 0), so the script's `@start_slice` is the
 base world's, inferred, and the lab should show it.
 
-Replay (script seconds, from the test): `phase01` begins at 84, `phase02` 257, `phase03` 277, `phase04` 505,
-`phase05` 588, `phase06` 857, `phase07` 1002, `phase08` 1067, `activity_complete` at about 1173 s with 56 assists
-(nearly all assist waits of 20 s where a player would be the real wait). 200 declared members all bind to a row of
+How long a run takes depends on the fights it drew. 200 declared members all bind to a row of
 their bundle with the row's type; "is not a row" count: 0.
 
 ## Values that are not content rows
@@ -76,7 +74,7 @@ their bundle with the row's type; "is not a row" count: 0.
   no children), the firing areas, the new triggers and volumes (`pt_office_start_faction_fight`,
   `pt_atrium_door_ambush`, `pt_atrium_taken_fallback`, `pt_atrium_vex_door_ambushers`), the kill volumes.
 - Of the Vex squads only `sq_atrium_turret_vex` and the penthouse and reactor ones are played; the rest (the
-  office and atrium Vex) are not, and whether the Taken and Vex are variants chosen per run or a second wave is open.
+  office and atrium Vex) are not.
 - Everything the base README lists as not written (the Cabal drop path, the psion AI's destruction, dialogue).
 - The atrium bundle sits in slice set 0 (region `atrium`), not in 48 (`downtown`), where the phases that use it
   begin: offline this does not matter; in game the lab should show whether the atrium's squads are served in 48.

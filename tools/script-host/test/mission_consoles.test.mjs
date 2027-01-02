@@ -30,7 +30,6 @@ const CONSOLES = [
   ["strike_dolphin_dlc03", "pf_strike_ghost02", 0xf4ebf7bc, 180, "pt_strike2_phase04"],
   ["cosmo_portal_2", "pf_strike_ghost01", 0x5485bb38, 180, "pt_dome_c_central01"],
   ["cosmo_portal_2", "pf_strike_ghost02", 0x74d68dd5, 180, "pt_strike2_phase04"],
-  ["quest_radium", "sp_placement_console", 0xc2348fd9],
   ["mission_mutt", "mutt_tomb_start_destruct_placement", 0xeff29b22],
   ["mission_pitbull", "pitbull_penthouse_terminal_placement", 0x88fb49f0],
   ["mission_pitbull", "pitbull_atrium_open_door_placement", 0xe45dbdc3, 5], // the replay also drops down the open shaft, which ends the wait

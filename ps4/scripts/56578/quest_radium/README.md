@@ -68,8 +68,8 @@ Order is inferred (above): the places of the objectives and the capture's slices
 | # | Phase row | Region (slice set) | Objectives (row group) | Encounter | The phase |
 |---|---|---|---|---|---|
 | 1 | `phase_radium_main` | `0xe9d33edc` (88, the start) | `sp_objective_goto` | `bundle_8cde803a` | ready; the gantry and staging squads, then the ball's; the trigger, the squads dead or somebody in the hall behind the entrance (ours) |
-| 2 | `phase_radium_intro` | `0xb909c7b2` (144) | `sp_objective_goto_terminal` | `bundle_c2348fd9` | Rasputin's console used (inferred), or 180 s (ours) after the objective's trigger, which is waited for 300 s at most (ours) |
-| 3 | `phase_radium_boss` | `rasputin` (136) | `sp_objective_kill` | `bundle_c2348fd9` | the room's light goes to 0.5; five waves of minions (ours); the light goes to 1; a 3 s wait (open value, ours); `set_activity_complete()` and the lifetime's `end_game(30)` |
+| 2 | `phase_radium_intro` | `0xb909c7b2` (144) | `sp_objective_goto_terminal` | `bundle_c2348fd9` | somebody near Rasputin's console, or 300 s (ours); nobody uses it |
+| 3 | `phase_radium_boss` | `rasputin` (136) | `sp_objective_kill` | `bundle_c2348fd9` | the console runs by itself and the room's light goes to 0.5 (recorded); five waves of Knights, the Hive ones out of a green cloud (recorded and content; that each wave waits for the one before is ours); the light goes to 1; a 3 s wait (open value, ours); `set_activity_complete()` and the lifetime's `end_game(30)` |
 
 Regions: the world has 22 slice sets; the phases use three of them.
 
@@ -83,9 +83,12 @@ The test also checks that every declared member (62 of them) is a row of its bun
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`). Open value, placeholder of ours.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
 - 3 s: the pause before the end. Open value, ours.
-- 180 s: how long the console is waited for once its volume is reached, and 300 s: how long the volume itself is waited for from the start of the objective, longer than the walk down the hall. Both ours, so that the mission cannot stop there. Its object is recorded going from 0 to 1; that its use brings the fight is inferred.
-- The room's light (`o_core_lights`) is recorded at 0, 0.5 and 1; that 0.5 comes as the fight starts is ours, and that 1 comes after it is read from Siege of the Warmind.
-- The order of the waves is ours.
+- 300 s: how long the console's volume is waited for from the start of the objective, longer than the walk down the hall. Ours, so that the mission cannot stop there.
+- 2.2, 1, 4 and 5 s: the controls, the console, the light with the first cloud, and the Knights after their cloud, counted from the kill objective on. Recorded once (51539).
+- The room's light (`o_core_lights`) is recorded at 0, 0.5 (with the first cloud) and 1; that 1 comes after the fight is read from Siege of the Warmind.
+- The order of the waves is recorded; that each waits for the one before is ours. Not written: in the recording waves a, b and c come once more while the boss stands.
+- Each squad is one Knight (in waves c and d some Taken squads are three) and the game's own files say which kind: 15 Hive squads of one kind (a file of this mission's own), three of another, 17 Taken, one boss. Their shields and bars are the client's from those files; no row of ours carries them.
+- The boss comes out of `o_spawn4`, as the recording opens it 5.7 s before. `o_spawn_boss` is the same effect at the same size, and no recording of this mission opens it.
 
 ## Not observable (open)
 

@@ -1,10 +1,10 @@
 # SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# Phase 1, phase_lowergarden. Once the party is ready the activity goes live. Six objectives, in the order of their names: the
-# first (pf_objective_lower) and the gate (pf_objective_lower_gate) with the Vex
-# and the harpies, then the Taken kill, the Taken polyps and the Taken blight
-# bosses, then the way to the upper garden (pf_objective_upper, a trigger with no
+# Phase 1, phase_lowergarden. Once the party is ready the activity goes live. The first objective
+# (pf_objective_lower), then the gate (pf_objective_lower_gate) with the Vex, or the
+# Taken kill, the Taken polyps and the Taken blight bosses (enc_variants says which),
+# then the way to the upper garden (pf_objective_upper, a trigger with no
 # volume of its own, bound to the phase's location uppergarden). Which squads go
 # with which objective is ours.
 mars_portal_3_com01_objective pf_objective_lower

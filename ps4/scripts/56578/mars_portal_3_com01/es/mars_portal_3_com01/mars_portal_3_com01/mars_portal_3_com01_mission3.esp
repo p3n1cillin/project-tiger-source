@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# Phase 3, phase_upper_uppergarden: four objectives. The kill (pf_objective_kill, with
+# Phase 3, phase_upper_uppergarden: with the Vex here the cyclops alone, with
+# the Taken the other three objectives (enc_variants says which). The kill (pf_objective_kill, with
 # an encounter binding row, _squad) is the exterior's Taken, Vex and blight; the
 # cyclops (pf_objective_cyclops) is the turret's cyclops; the Taken interior
 # (pf_objective_taken_int) is a walk to its own volume; the necromancer

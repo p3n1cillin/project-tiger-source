@@ -50,15 +50,14 @@ in the export (its name did not match a slice set's region in our name search); 
 | 6 | `phase_end` | `hypogeum` | no rows: `set_activity_complete()`; `end_game(30)` |
 
 Which squads go with which objective, the order inside a phase, and that the encounter's volumes (`pt_*`) gate the
-fights in the order of their names are **ours** (the rows give none). The Vex and Taken variants of each room are
-both played (the phase's objectives name the Taken ones, `*_taken_*`; the rest are plain). Start: the lower garden,
+fights in the order of their names are **ours** (the rows give none). Each area has the Vex's
+fight or the Taken's in a run, never both (the phase's objectives name the Taken ones, `*_taken_*`; the rest are plain):
+`enc_variants.es` draws which, once a run, for each area, and it is the same after a team wipe (read from a recording; even odds are ours). Start: the lower garden,
 where the base strike's recordings start.
 
 A phase whose objective ends at a place (a player trigger row) ends when the party reaches that place and does not also wait for the fight beside it (the fight keeps running on its own thread); the rule is ours, inferred from the objective ending in a trigger row and from a tester's run.
 
-Replay (script seconds, from the test): `phase_lowergarden` begins at 0, `phase_uppergarden` 406,
-`phase_upper_uppergarden` 428, `phase_hypogeum` 761, `phase_boss` 783, `phase_end` 1008, `activity_complete` at about
-1008 s with 59 assists. 250 declared members all bind to a row of their bundle with the row's type; "is not a row" count: 0.
+How long a run takes depends on the fights it drew. 250 declared members all bind to a row of their bundle with the row's type; "is not a row" count: 0.
 
 ## Values that are not content rows
 

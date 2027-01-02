@@ -5,13 +5,13 @@
 #
 # Which of its two fights an area has in this run, the Cabal's or the Taken's: never both. Recorded: the original's run with the
 # Taken has none of the Cabal objectives of those areas; content: one Taken area effect for each area's bundle, so the choice is
-# made for each area. Ours: even odds. Kept in a file that writes no row: a team wipe builds every encounter anew that wrote one.
+# made for each area. Ours: even odds. Kept here, on a bundle without rows: a team wipe builds every encounter anew that wrote one.
 
-@activity_bundle("mars_portal2_activity_com01")
-static_array<int, 3> drawn  # 0 not drawn yet, 1 Taken, 2 Cabal
+@activity_bundle(0x96e0a5e5)
+static_array<int, 3> drawn  # none until drawn; 1 Taken, 2 Cabal
 
 def taken(area):
-    if drawn[area] == 0:
+    if not drawn[area]:
         drawn[area] = mathlib.random_int_inclusive(1, 2)
     return drawn[area] == 1
 
