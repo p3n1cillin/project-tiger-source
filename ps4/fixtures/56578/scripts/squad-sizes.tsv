@@ -67,6 +67,8 @@ bundle	squad	counts
 0x288128f1	sq_mid_goblins	3
 0x288128f1	sq_mid_snipers	2
 0x288128f1	sq_right_ledge_sniper	1,2
+# Ours, from a player's picture of two Ogres in one spot: its one cell lists two Ogres to pick from, and one is a fight of its own.
+0x34e80eed	amb_ambush_underpad._squad[0]	1
 0x369a44dd	sq_foyer_goblin_a	2
 0x369a44dd	sq_foyer_goblin_b	2
 0x369a44dd	sq_foyer_hobgoblin	2

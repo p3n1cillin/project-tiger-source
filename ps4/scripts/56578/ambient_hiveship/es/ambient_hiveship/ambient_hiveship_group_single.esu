@@ -23,6 +23,7 @@ def reached():
 
 def start():
     away = false
+    _squad.remove()  # a dead squad asked for again as it was sends the game nothing
     _squad.place()
 
 def size():

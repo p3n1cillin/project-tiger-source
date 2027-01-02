@@ -299,6 +299,7 @@ ${trackers}`;
             returns_left = returns_left - 1
             sleep(5)
             if vandals_in and not ${ULTRA}_cleared:
+                ${squad}.remove()  # a dead squad asked for again as it was sends the game nothing
 ${placeTracked(squad, objective, "0x1CFA66C9", true).replace(/^/gm, "            ")}
         sleep_until(not ${squad}_cleared)`).join("\n\n");
         const trackers = [trackClear(e, [ULTRA], false), trackClear(e, VANDALS, true)].join("\n\n");

@@ -183,6 +183,7 @@ script return_sq_amb_fallen_vandal_1():
             returns_left = returns_left - 1
             sleep(5)
             if vandals_in and not sq_amb_fallen_ultra_cleared:
+                sq_amb_fallen_vandal_1.remove()  # a dead squad asked for again as it was sends the game nothing
                 sq_amb_fallen_vandal_1_cleared = false
                 never_sq_amb_fallen_vandal_1 = false
                 gen_sq_amb_fallen_vandal_1 = gen_sq_amb_fallen_vandal_1 + 1
@@ -202,6 +203,7 @@ script return_sq_amb_fallen_vandal_2():
             returns_left = returns_left - 1
             sleep(5)
             if vandals_in and not sq_amb_fallen_ultra_cleared:
+                sq_amb_fallen_vandal_2.remove()  # a dead squad asked for again as it was sends the game nothing
                 sq_amb_fallen_vandal_2_cleared = false
                 never_sq_amb_fallen_vandal_2 = false
                 gen_sq_amb_fallen_vandal_2 = gen_sq_amb_fallen_vandal_2 + 1
@@ -221,6 +223,7 @@ script return_sq_amb_fallen_vandal_3():
             returns_left = returns_left - 1
             sleep(5)
             if vandals_in and not sq_amb_fallen_ultra_cleared:
+                sq_amb_fallen_vandal_3.remove()  # a dead squad asked for again as it was sends the game nothing
                 sq_amb_fallen_vandal_3_cleared = false
                 never_sq_amb_fallen_vandal_3 = false
                 gen_sq_amb_fallen_vandal_3 = gen_sq_amb_fallen_vandal_3 + 1

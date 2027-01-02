@@ -86,7 +86,7 @@ it("places a region 48 group again only after the client reported it dead", { sk
   const bs = await loadBullshcript();
   const bundles = readBundlesFile(bundlesPathFor("ambient_cosmo"));
   const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, resolve(SCRIPTS, "ambient_cosmo")), bundles);
-  const { session, step } = await run("ambient_cosmo", bs, bundles, scripts, 0xa2f66e1a);
+  const { messages, session, step } = await run("ambient_cosmo", bs, bundles, scripts, 0xa2f66e1a);
   // A player stays by every group: that stops none.
   const monitors = (bundles.bundles ?? bundles).find((b) => b.bundle >>> 0 === 0xa2f66e1a).rows.filter((r) => r.name.endsWith("._player_monitor"));
   assert.ok(monitors.length > 0);
@@ -98,7 +98,11 @@ it("places a region 48 group again only after the client reported it dead", { sk
     assert.deepEqual(step(2), []);
   }
   assert.deepEqual(step(RETURN - 4), [], "not before the whole wait");
+  const before = messages.length;
   assert.deepEqual(ids(step(20)), ids(first));
+  // The same number again is no news to the game: each squad is taken away first, in the same breath.
+  const sent = messages.slice(before).filter((m) => m.type === "rows").flatMap((m) => m.changes).filter((c) => c.kind === "squad");
+  for (const i of ids(first)) assert.deepEqual(sent.filter((c) => c.item.typeIndex === i).map((c) => c.state.bodies > 0), [false, true]);
 });
 
 // The settings our servers have for a public area's run (ps4/hosting/sessions/base.env, ambient_sidecar_env).

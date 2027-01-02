@@ -190,7 +190,7 @@ function classText(world, g, room) {
   const ship = g.ship && shipText(g, room);
   const start = ship?.text ?? `
 def start():
-${room ? "    away = false\n" : ""}${each((s) => `${s}.place()`)}
+${room ? "    away = false\n" : ""}${each((s) => `${s}.remove()  # a dead squad asked for again as it was sends the game nothing\n${g.single ? "    " : "        "}${s}.place()`)}
 `;
   const what = ship ? ` Its transport brings it (._dropship_squad, its pilot${ship.rows.includes("_path") ? ", ._dropship_entry_path, ._dropship_exit_path" : ""}); which one it is and the markers of its ways are the content's, the seconds and the longest waits (${FLIGHT} s for a flight, ${DROP} s for the drop) are ours: open values.` : "";
   return `${HEAD(`es\\${world}\\${cls}.esu`)}${comment(`One ambient squad group (rows <group>._squad, ._objective${g.watched ? ", ._trigger_volume, ._player_monitor" : "; no monitor row"}).${what} ${LABELS}`)}
