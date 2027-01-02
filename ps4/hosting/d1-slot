@@ -157,16 +157,7 @@ touch "$D1R_STORE_DIR/.last-play"
 } > "$ENV_DIR/$slot.env.tmp"
 mv "$ENV_DIR/$slot.env.tmp" "$ENV_DIR/$slot.env"
 
-# test-together: who each player is and where their own Guardian is kept (names are the relay's: account name, else tester id).
-# Read only by this set; their own stores are only read. Accounts made while it runs get theirs at its next start.
-# Our servers and the Modded servers take nobody's Guardian from elsewhere, so they have no such list.
-rm -f "$ENV_DIR/$slot.players.tsv"
-if [[ $D1R_SESSION == test-together ]]; then
-  python3 -I "$D1H_SLOTS_DIR/d1-together-players" "$STORE_ROOT" "${D1H_KEYS_FILE:-$STORE_ROOT/../keys.json}" > "$ENV_DIR/$slot.players.tmp"
-  [[ $EUID -eq 0 ]] && chgrp "$D1H_SRV_GROUP" "$ENV_DIR/$slot.players.tmp"
-  chmod 640 "$ENV_DIR/$slot.players.tmp"
-  mv "$ENV_DIR/$slot.players.tmp" "$ENV_DIR/$slot.players.tsv"
-fi
+rm -f "$ENV_DIR/$slot.players.tsv"   # from before: no set takes a Guardian from another store
 if [[ $D1R_SESSION == @(together|test-together|modded) ]]; then
   # chat.on, chat-test.on, items.on (TIM): the secret this set and the relay share (a loopback port alone says nothing about who is
   # on it). One file

@@ -367,7 +367,7 @@ clearing it or giving its only key to another shortcut brings F10 back. Join and
   **F1** by default; for testing, it moves the physics body and both transform positions together; there only
   with `D1_TELEPORT=1`, which the Windows launcher and `linux/d1-linux.sh` pass on the Test servers alone; `Play-Native.sh`
   has no Test server, so it has no teleport); **Open
-  TIM** opens your items (`/tim/`) in the browser, and on the Test servers and This PC **Give items** opens the item manager, once something answers there:
+  TIM** opens your items (`/tim/`) in the browser, and on This PC **Give items** opens the item manager, once something answers there:
   - Our servers: the server answers TIM for the player (it moves, equips and locks; nothing is given) and the relay client carries it to
     `127.0.0.1:<D1_LAUNCHER_ITEMS_PORT>`. The launcher picks that port; from a terminal
     (`d1-linux.sh hosted orbit`) put `D1_LAUNCHER_ITEMS_PORT=8778` (any free port 1024-65535) in
@@ -415,7 +415,7 @@ into it and the game gets no keys or mouse; F10 still opens the panel and a cont
 The game takes the mods in the `mods` folder beside the program (every release has it there; a build in this
 checkout takes `../mods`). The files there are not checked for changes. Switches and settings are saved in
 `mods.json` in the game's user folder, beside `settings.ini`, so updates keep them. Some mods only run on some
-servers. Which these are the launchers say in `D1_LAUNCHER_SERVERS` (`this-pc` and `test-this-pc`: This PC, `test`: the Test
+servers. Which these are the launchers say in `D1_LAUNCHER_SERVERS` (`this-pc`, `test-this-pc` and `modded-this-pc`: This PC, `test` and `modded`: the Test
 server, anything else or nothing: Our servers); `D1_MODS_SERVER` (`our`, `test` or `this-pc`) goes before it. Only a build made
 with `-DD1MOD_DEV` (the tests) also takes `D1_MODS_DIR` and `D1_MODS_STATE`.
 

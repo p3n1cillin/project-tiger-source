@@ -6,6 +6,7 @@ choice of session is the extracted Python function (macOS runs the same launcher
 """
 import ast
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -40,10 +41,17 @@ class PeerLine(unittest.TestCase):
         self.assertEqual(peer("d1-relay: peer address=10.78.0.1 player=Emerald_9\nd1-relay: ready session=s-1 slot=1\n"), "10.78.0.1 Emerald_9")
 
     def test_every_number_of_the_set_is_accepted_and_no_other(self):
-        for n in range(1, 13):
+        for n in range(1, 33):
             self.assertEqual(peer(f"d1-relay: peer address=10.78.0.{n} player=abc\n"), f"10.78.0.{n} abc")
-        for bad in ("0", "13", "01", "100", "255"):
+        for bad in ("0", "33", "01", "100", "255"):
             self.assertEqual(peer(f"d1-relay: peer address=10.78.0.{bad} player=abc\n"), "", bad)
+
+    def test_every_launcher_takes_every_number_the_relay_gives(self):
+        most = int(re.search(r"MAX_PEERS: u8 = (\d+)", (REPO / "ps4/d1-server/crates/d1-relay/src/peer.rs").read_text(encoding="utf-8"))[1])
+        for name in ("linux/d1-linux.sh", "macos/d1-mac.sh", "native/launcher/d1-native-launcher.py", "tools/ps4_setup/Start-D1ContainedBoot.ps1"):
+            found = re.findall(r"peer.{1,2}address=\(?10\\\.78\\\.0\\\.(\((?:\?:)?[^()]+\))", (REPO / name).read_text(encoding="utf-8"))
+            self.assertEqual(len(found), 1, name)
+            self.assertEqual([n for n in range(256) if re.fullmatch(found[0], str(n))], list(range(1, most + 1)), name)
 
     def test_the_line_is_read_from_either_log_and_with_a_windows_line_end(self):
         self.assertEqual(peer("d1-relay: peer address=10.78.0.2 player=Guardian-2\r\n", "relay.err.log"), "10.78.0.2 Guardian-2")

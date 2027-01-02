@@ -130,6 +130,16 @@ pub(super) fn hand_in(s: &mut Snapshot, vendor: u8, a: i16) -> Option<Result<Str
     Some(Ok(what))
 }
 
+/// The Gunsmith offers the line while its value is 0, as it also is at the held first step: then the offer's own flag is down.
+pub(super) fn offer(s: &mut Snapshot) {
+    let want = if super::starter_quest::held_line(s, LINE).is_some_and(|h| h.1 == 0) { 0 } else { 2 };
+    let at = crate::progression::layout::COMPLETIONS + OFFER_SUB;
+    if RELICS.iter().all(|r| taken(s, r.0)) && s.profile.get(at).is_some_and(|b| *b != want) {
+        s.profile[at] = want;
+        s.touch(super::snapshot::Touch::Profile);
+    }
+}
+
 /// A relic the Guardian has neither held nor handed in, unless its quest is under way.
 fn relic(s: &Snapshot, rng: &mut crate::rewards::Rng) -> Option<u32> {
     if super::starter_quest::held_line(s, LINE).is_some() || super::starter_quest::is_done(s, LINE) {
@@ -366,6 +376,8 @@ mod tests {
         assert_eq!(finish(&mut s, "The First Firewall"), "", "only with the quest");
         let step = crate::investment::starter_quest::line_step(LINE, 0).unwrap();
         crate::investment::starter_quest::new_step(&mut s, step, &T).unwrap();
+        offer(&mut s);
+        assert!(!offered(&s), "held, it is not offered again");
         finish(&mut s, "The First Firewall");
         assert_eq!(finish(&mut s, "The First Firewall"), "", "one transceiver");
         for x in &SIGNALS {

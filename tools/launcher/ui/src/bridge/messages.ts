@@ -36,7 +36,8 @@ export interface InfoState {
   setupState: string;     // the Setup pill ("Setup needed", "Ready: our servers"...)
   setupNext: string;      // the Setup step Play runs first; "" when Play starts the game
   setupHint: string;
-  activitiesWhy: string;  // why Missions & strikes is off; "" when it is on
+  playMode: string;       // the last Play's PlayMode, kept by the host; "" before the first
+  moddedWhy: string;      // why the Modded servers cannot be chosen; "" when they can
   language: number;   // the game language (PS4 system language id) the launcher writes to the emulator for each session; 1 = English
   languages?: number[]; // the language ids this copy of the game has data for; absent when the host cannot tell (every shipped language is offered)
 }
@@ -95,7 +96,7 @@ export interface GameSettings {
   startItems: boolean;  // the item manager starts with a Play on This PC
 }
 // What this install or system does not have: the page leaves those switches out (native without its files; noIdleKick and ascendToLight on Linux and macOS, whose start scripts do not read them).
-export const GAME_UNSUPPORTED = ["native", "towerNpcs", "noIdleKick", "ascendToLight"] as const;
+export const GAME_UNSUPPORTED = ["native"] as const;
 export type GameUnsupported = (typeof GAME_UNSUPPORTED)[number];
 export interface GameState extends GameSettings {
   unsupported?: GameUnsupported[];  // absent: everything is there
@@ -113,7 +114,7 @@ export interface KeysState {
   error: string;
 }
 // The Servers page. Its actions apply at once; each is answered with this. It never carries the tester key, masked or not: only whether one is saved.
-export type GuardianServer = "this-pc" | "ours" | "test";  // whose Guardian starts over
+export type GuardianServer = "ours" | "test" | "modded" | "this-pc" | "test-this-pc" | "modded-this-pc";  // whose Guardian starts over
 export interface ServersState {
   servers: "hosted" | "local";  // what Setup prepares and the older screens use; each Play on the home chooses its own
   thisPcWhy: string;    // why This PC cannot be chosen; "" when it can
@@ -148,8 +149,9 @@ export interface ClanUpdate {
 }
 export type ClanOp = "refresh" | "create" | "join" | "leave" | "invite" | "kick" | "open" | "close";
 
-export type PlayMode = "ours" | "this-pc" | "test" | "test-this-pc";
-export const JOIN_CODE = /^tiger-[0-9a-f]{96}$/;  // what d1-link prints for a host
+// The last three play on this PC alone: the same kinds as the servers. Each kind but "ours" and "this-pc" has Guardians of its own.
+export const PLAY_MODES = ["ours", "test", "modded", "this-pc", "test-this-pc", "modded-this-pc"] as const;
+export type PlayMode = (typeof PLAY_MODES)[number];
 export type TestSession = "orbit" | "mission1" | "tower";
 export type FriendsOp = "refresh" | "request" | "accept" | "decline" | "remove";
 // The screens the old home's buttons opened. "activities" (Missions & strikes) is for the Test server only.
@@ -173,7 +175,6 @@ export type ClientAction =
   | { type: "ui/ready" }
   | { type: "update/retry" }
   | { type: "home/play"; payload: { mode: PlayMode; session?: TestSession | "test-together"; activity?: number } }
-  | { type: "home/play"; payload: { mode: "friends-host" } | { mode: "friends-join"; code: string } }  // servers on a player's own PC
   | { type: "home/open"; payload: { target: HomeTarget } }
   | { type: "home/open"; payload: { target: "playing" } }  // Back from that page
   | { type: "settings/set-language"; payload: { id: number } }
@@ -202,7 +203,7 @@ const phases = new Set<UpdatePhase>(["checking", "updating", "failed", "restarti
 const steps = new Set<UpdateStep>(["download", "verify", "unpack", "install", "restart"]);
 const stringFields = ["version", "releaseLabel"] as const;
 const updateStrings = ["target", "failure", "title", "detail"] as const;
-const infoStrings = ["rotation", "players", "status", "news", "setup", "setupState", "setupNext", "setupHint", "activitiesWhy"] as const;
+const infoStrings = ["rotation", "players", "status", "news", "setup", "setupState", "setupNext", "setupHint", "playMode", "moddedWhy"] as const;
 const updateNumbers = ["done", "total", "progressPct"] as const;
 
 function record(value: unknown): Record<string, unknown> | null {

@@ -1272,9 +1272,9 @@ void DrawTesterTab() {
     const char* items_url = EnvText("D1_ITEMS_URL");
     const bool items_ok = items_url != nullptr && IsLocalItemsUrl(items_url);
     const char* items_servers = EnvText("D1_LAUNCHER_SERVERS");
-    // The page that gives items is the Test servers' and This PC's (d1rules.h d1_gives_items).
+    // The page that gives items is This PC's only.
     const std::string_view at = items_servers ? items_servers : "";
-    const bool gives = at == "test" || at == "this-pc" || at == "test-this-pc" || at == "modded-this-pc";
+    const bool gives = at.ends_with("this-pc");
     if (!items_ok) {
         ImGui::BeginDisabled();
     }

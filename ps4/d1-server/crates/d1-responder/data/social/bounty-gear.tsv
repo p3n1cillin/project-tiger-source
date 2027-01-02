@@ -90,3 +90,20 @@ content	pick	chance	weight	min	max	items
 7569	2	100	1	1	1	5404,5405,5406,5407,5408,5478,5479,5480,5481,5482,5512,5513,5514,5515,5516
 7794	0	100	1	1	1	5945,5942,5943,5946,5944,5800,5797,5798,5801,5799,6090,6087,6088,6091,6089
 7795	0	100	1	1	1	6356,6351,6349,6354,6359,6358,6353
+# The Iron Banner's four, and the quest In Pursuit of Light (8525 "Legendary Gear", 8527 "Legendary Weapon"): one thing the Iron Banner's own
+# vendor sells in the final year. Which ones came is in no data: ours.
+7716	0	100	1	1	1	6330,6331,6332,6333,6334,6335,6336,6337,6338,6339
+7717	0	100	1	1	1	5769,5770,5771,5772,5773,5914,5915,5916,5917,5918,6059,6060,6061,6062,6063
+7718	0	100	1	1	1	6330,6331,6332,6333,6334,6335,6336,6337,6338,6339
+7719	0	100	1	1	1	5769,5770,5771,5772,5773,5914,5915,5916,5917,5918,6059,6060,6061,6062,6063
+8525	0	100	1	1	1	5769,5770,5771,5772,5773,5914,5915,5916,5917,5918,6059,6060,6061,6062,6063
+8527	0	100	1	1	1	6330,6331,6332,6333,6334,6335,6336,6337,6338,6339
+# Our Own Story, "Legendary Weapon": ours, the weapons of the Vanguard's bounties.
+8407	0	100	1	1	1	6307,6310,6308,6313,6309,6314,6315,6312,6311
+# SRL: Class S License, "Legendary Item": the Circuit helmet of the class (Destinypedia, Sparrow Racing).
+8417	0	100	1	1	1	5308,5314,5320
+8559	0	100	1	1	1	5308,5314,5320
+# Named by the step with the amount 0 and given nowhere else in its line: the shader Oasis (SRL: Class C License), and the Skeleton Key
+# that Variations on a Theme ends with.
+8556	0	100	1	1	1	6749
+8570	0	100	1	1	1	6465

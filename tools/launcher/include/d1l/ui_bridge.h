@@ -45,7 +45,7 @@ enum class ActionType { Invalid, UiReady, UpdateRetry, WindowClose, OpenExternal
 
 struct BridgeAction {
     ActionType type = ActionType::Invalid;
-    std::string target;  // OpenExternal: "discord" | "logs-folder" | "data-folder"; Play: "ours" | "this-pc" | "test" | "friends-host" | "friends-join" (key: the join code);
+    std::string target;  // OpenExternal: "discord" | "logs-folder" | "data-folder"; Play: "ours" | "this-pc" | "test";
                          // HomeOpen: "settings" | "setup" | "report-send" | "report-save" | "activities" | "known-issues";
                          // TestTool: "teleport" (D1_TELEPORT) | "items" (open the item manager); Friends: "refresh" | "request" | "accept" | "decline" | "remove";
                          // Clan: "refresh" | "create" | "join" | "leave" | "invite" | "kick" | "open" | "close"
@@ -60,7 +60,7 @@ struct BridgeAction {
     std::string name;    // RenameGuardian: a valid Guardian name. Friends (not refresh): a valid Guardian name (accountNameOk). Clan: a clan's or a Guardian's name, for the website to check
     std::string tag;     // Clan "create"
     std::string key;     // SaveKey: the text as pasted, not checked yet; a secret (wipe it after use, never log it)
-    std::string server;  // StartOver: "this-pc", "ours" or "test"
+    std::string server;  // StartOver: whose Guardian (guardianWhere)
     std::map<std::string, std::string> keys;  // SaveKeys: action id -> key name, one for every action, each a bindableKey
     std::string error;   // non-empty when Invalid; never the payload
 };
@@ -108,7 +108,8 @@ struct InfoSnapshot {
     std::string setupState;     // the Setup status pill's text ("Setup needed", "Ready: our servers"...); ""
     std::string setupNext;      // the Setup step Play runs first (d1l::nextStepLabel); "" when Play can start the game
     std::string setupHint;      // that step's hint
-    std::string activitiesWhy;  // why Missions & strikes is off, in a sentence; "" when it is on
+    std::string playMode;       // the last Play's mode (kKnobPlay); "" before the first
+    std::string moddedWhy;      // why the Modded servers cannot be chosen; "" when they can
     GameLanguages languages;    // left out of the message while unknown
     std::string teleportKey = "F1";  // the test teleport's key, as the Keys page labels it
 };
@@ -141,6 +142,8 @@ constexpr std::size_t kInfoMaxBytes = 16 * 1024;
 std::string siteApiUrl(std::string_view releaseUrl, std::string_view path);
 // {"online":N,"in_activity":null|N} -> "N players online"; "" when the answer is not that shape (a missing/invalid "online").
 std::string playersOnlineText(std::string_view json);
+// The same answer says whether the Modded servers take players ("modded": true).
+bool moddedOpen(std::string_view json);
 // {"week_start":"<iso>","items":[{"kind","name"}]} -> "Kind: Name; Kind: Name"; with no items "Rotation not published yet (week of YYYY-MM-DD)"
 // (the date part is left out when week_start has no leading date). "" when the answer is not that shape.
 std::string rotationText(std::string_view json);

@@ -22,6 +22,7 @@ enum class FirstRun { None, Name };
 struct HomeModel {
     bool tester = false;            // tester release: the Setup tile and pill show
     bool hosted = false;            // the session will run on our servers (Missions & strikes is playable only then)
+    std::string moddedWhy;          // why the Modded servers cannot be chosen; "" when they can
     std::string releaseLabel;       // "Tester release 0.1.0" or "Developer checkout"
     bool canUpdate = false;         // an installed release: "Check for updates" shows
     std::string updateReady;        // "0.1.9": downloaded already, the button installs it
@@ -46,8 +47,8 @@ enum class HomeKind { None, Play, OpenSetup, OpenSettings, BugReport, SendReport
 struct HomeAct {
     HomeKind kind = HomeKind::None;
     d1l::Session session = d1l::Session::Orbit;  // for Play
-    bool test = false;                           // for Play: on the Test server
-    bool together = false;                       // with test: its shared set ("Play together")
+    bool test = false;                           // for Play: on the Test servers, with everybody
+    bool modded = false;                         // for Play: on the Modded servers
     d1l::NextStep step = d1l::NextStep::None;    // for OpenSetup: the primary button's step, run at once (None: just open Setup)
 };
 

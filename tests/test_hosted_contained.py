@@ -835,7 +835,7 @@ class PlayTogether(BootBase):
         self.assertEqual(self.users(), 'Usual-Name')
 
     def test_a_missing_or_malformed_peer_line_stops_the_start(self):
-        for peer in ('', 'd1-relay: peer address=10.78.0.13 player=abc', 'd1-relay: peer address=10.78.0.3 player=bad name',
+        for peer in ('', 'd1-relay: peer address=10.78.0.33 player=abc', 'd1-relay: peer address=10.78.0.3 player=bad name',
                      'd1-relay: peer address=10.78.0.3 player=' + 'a' * 17, 'd1-relay: peer address=10.78.1.3 player=abc'):
             with self.subTest(peer=peer):
                 self.setUp()

@@ -1082,7 +1082,7 @@ static void tab_tester(void) {
     }
     heading("Items");
     static const char* const items[] = {"Open TIM", "Give items"};
-    hit = buttons(items, d1_gives_items(getenv("D1_LAUNCHER_SERVERS")) ? 2 : 1);
+    hit = buttons(items, !strcmp(d1_mods_server(NULL, getenv("D1_LAUNCHER_SERVERS")), "this-pc") ? 2 : 1);
     if (hit >= 0) {
         snprintf(g_url_request, sizeof g_url_request, hit ? "give" : "items");
         snprintf(g_items_status, sizeof g_items_status, "Looking for it ...");

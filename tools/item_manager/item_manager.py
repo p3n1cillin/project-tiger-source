@@ -2517,12 +2517,10 @@ class Handler(BaseHTTPRequestHandler):
                 with open(os.path.join(HERE, "mark.png"), "rb") as f:
                     return self._send(200, f.read(), "image/png")
             if self.path.startswith("/icon/"):
+                if HOSTED:  # no download, and nothing from a name in the request
+                    return self._send(403, NOT_AVAILABLE)
                 name = os.path.basename(self.path)
                 path = os.path.join(ICONS, name)
-                if HOSTED:  # no download: only what the operator put beside the definitions
-                    path = os.path.join(MANIFEST, "icons", name)
-                    if self.path != "/icon/" + name or not ICON_NAME.match(name) or not os.path.isfile(path):
-                        return self._send(403, NOT_AVAILABLE)
                 if not os.path.isfile(path) and not lazy_icon(name):
                     return self._send(404, {"error": "no icon"})
                 with open(path, "rb") as f:

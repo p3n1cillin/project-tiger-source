@@ -43,7 +43,7 @@ apart, change it, test it, and turn the change into a pull request.
    `D1_EBOOT=<eboot.elf> D1_REPO=<repo root> cargo test --locked --workspace --exclude d1-live`.
    For 56578 the oracle round trips use that executable. Only the reference image checks the exact 01.29 sizes.
    Run the optional d1-live process tests separately with matching `D1_GUEST_SYMBOLS` and permission for the
-   tracing helper to trace its sibling fixture. See [the CI split](docs/TESTING.md). CI has no game files, so those
+   tracing helper to trace its sibling fixture. See [the CI split](docs/CHECKS.md). CI has no game files, so those
    tests skip there.
 4. Run the conventions check against the branch your pull request targets. If `origin` is your fork and
    `upstream` is the project, run `git fetch upstream main`, then
@@ -72,7 +72,7 @@ GitHub is the main home. A mirror at [git.d1reimagined.com](https://git.d1reimag
    Rust tests on Linux and Windows, the Node checks, `inputs`, `conventions` and `lint`. Merging needs the
    pipeline to succeed. Open the failed job's log, push a fix, and the pipeline runs again; a new push
    cancels the older pipeline. `lint` only gives hints. To run the checks yourself first, see
-   [docs/TESTING.md](docs/TESTING.md#running-the-repositorys-checks-yourself).
+   [docs/CHECKS.md](docs/CHECKS.md#running-the-repositorys-checks-yourself).
    Editing the merge request's title or description does not start a pipeline: after fixing a title that
    `conventions` rejected, press "Run pipeline" on the merge request. The "a maintainer merges this by hand"
    notice is based on who started the pipeline (GitLab has no variable for the merge request's author), so

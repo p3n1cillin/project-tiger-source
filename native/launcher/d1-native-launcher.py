@@ -291,7 +291,7 @@ _T_BAD = '            case "$bad" in\n'
 _T_READY = '    [[ -n "$line" ]] || die "Hosted servers: d1-relay was not ready after ${t}s"\n'
 _T_BLOCK = r'''    if [[ "$session" == together ]]; then   # Project Tiger: Native: this tester's address and name among the players
         local peer
-        peer="$(grep -hE '^d1-relay: peer address=10\.78\.0\.([1-9]|1[0-2]) player=[A-Za-z0-9_-]{1,16}[[:space:]]*$' "$out/relay.log" "$out/relay.err.log" 2>/dev/null | head -n 1 || true)"
+        peer="$(grep -hE '^d1-relay: peer address=10\.78\.0\.([1-9]|[12][0-9]|3[0-2]) player=[A-Za-z0-9_-]{1,16}[[:space:]]*$' "$out/relay.log" "$out/relay.err.log" 2>/dev/null | head -n 1 || true)"
         [[ "$peer" =~ address=(10\.78\.0\.[0-9]+)\ player=([A-Za-z0-9_-]+) ]] || die "@NO@"
         export D1_NET_SELF="${BASH_REMATCH[1]}" D1_PLAYER_NAME="${BASH_REMATCH[2]}"
         export D1_USER_NAME="$D1_PLAYER_NAME" D1_USER_NAME_FROM="the relay (Play together)"

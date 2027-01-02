@@ -143,9 +143,11 @@ int main() {
     EXPECT(sessionCommand(Session::Tower, "pwsh.exe", "s.ps1", "n", "", false, 0, false, 0, true).line() == sessionCommand(Session::Tower, "pwsh.exe", "s.ps1", "n", "", false).line());
     EXPECT(sessionCommand(Session::Orbit, "pwsh.exe", "s.ps1", "n", "", false, 0, false, 0, false).line() == sessionCommand(Session::Orbit, "pwsh.exe", "s.ps1", "n", "", false).line());
     // The Test servers' shared set, likewise only the Orbit session.
-    EXPECT(sessionCommand(Session::Orbit, "pwsh.exe", "s.ps1", "n", "", false, 0, false, 0, false, true).line() ==
+    EXPECT(sessionCommand(Session::Orbit, "pwsh.exe", "s.ps1", "n", "", false, 0, false, 0, false, "test-together").line() ==
            "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File s.ps1 -Session test-together -Name n");
-    EXPECT(sessionCommand(Session::Tower, "pwsh.exe", "s.ps1", "n", "", false, 0, false, 0, false, true).line() == sessionCommand(Session::Tower, "pwsh.exe", "s.ps1", "n", "", false).line());
+    EXPECT(sessionCommand(Session::Tower, "pwsh.exe", "s.ps1", "n", "", false, 0, false, 0, false, "test-together").line() == sessionCommand(Session::Tower, "pwsh.exe", "s.ps1", "n", "", false).line());
+    EXPECT(sessionCommand(Session::Orbit, "pwsh.exe", "s.ps1", "n", "", false, 0, false, 0, true, "modded").line() ==
+           "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File s.ps1 -Session modded -Name n");
     EXPECT(runName(2026, 12, 3, 4, 5, 6) == "play-20261203-040506");
 
     // The settings file.

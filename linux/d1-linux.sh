@@ -1061,7 +1061,10 @@ EOF
     fi
     # The game's own character creation at sign-in (see the header), always: after the profile, so the profile's lines cannot turn it off
     export D1_CREATE_IF_NEW=1
-    # D1_STORE_SUFFIX (the launcher's "Test server on This PC"): a Guardian of its own, in the store folder with the suffix added
+    # Settings "Never kick for inactivity" and "Year 1 gear can reach your Light", as Start-D1Session.ps1 (This PC only)
+    if [[ -z "${SERVE:-}" && "${D1_LAUNCHER_NO_IDLE_KICK:-0}" != 0 ]]; then export D1_INACTIVITY_MS=2147483647 D1_SOCIAL_INACTIVITY_MS=2147483647; fi
+    if [[ -z "${SERVE:-}" && "${D1_LAUNCHER_ASCEND_TO_LIGHT:-0}" != 0 ]]; then export D1_ASCEND_TO_LIGHT=1; fi
+    # D1_STORE_SUFFIX (the launcher's test and modded play on This PC): a Guardian of its own, in the store folder with the suffix added
     [[ -n "${D1_STORE_SUFFIX:-}" ]] && export D1_STORE_DIR="${D1_STORE_DIR:-$(d1_folder "$HOME/.project-tiger" "$HOME/.d1reimagined")/player-store}$D1_STORE_SUFFIX"
     # The Mission 1 session has no player store (the ready-made tutorial Guardian is served from files); creation needs the store, so
     # that session gets the same store knobs as the Orbit session (ps4/profiles/full-game.env). Its tutorial files seed the store's
@@ -1204,7 +1207,7 @@ relay_peer_now() { # $1 = the run folder
     local l
     l="$(cat "$1/relay.log" "$1/relay.err.log" 2>/dev/null | grep -E '^d1-relay: peer address=' | head -n 1 || true)"
     l="${l%$'\r'}"; l="${l%"${l##*[![:space:]]}"}"
-    [[ "$l" =~ ^d1-relay:\ peer\ address=(10\.78\.0\.([1-9]|1[0-2]))\ player=([A-Za-z0-9_-]{1,16})$ ]] || return 0
+    [[ "$l" =~ ^d1-relay:\ peer\ address=(10\.78\.0\.([1-9]|[12][0-9]|3[0-2]))\ player=([A-Za-z0-9_-]{1,16})$ ]] || return 0
     printf '%s %s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[3]}"
 }
 TOGETHER_UNSUPPORTED="Our servers can't do Play together yet. Try again later."

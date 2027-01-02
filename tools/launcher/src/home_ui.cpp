@@ -310,18 +310,18 @@ HomeAct drawHome(HomeState& st, const HomeModel& m, ImVec2 size, float dt, bool&
             }
             bx += pw2 + bgap;
             if (m.hosted) {
-                if (next("Test server", "Test server", ButtonKind::Outline, false)) {
+                if (next("Test servers", "Test servers", ButtonKind::Outline, false)) {
                     play();  // a pending Setup step still runs first
-                    act.session = d1l::Session::Orbit;
                     act.test = true;
                 }
-                if (ImGui::IsItemHovered()) ImGui::SetTooltip("Start Orbit on the Test server: a solo session with its own Guardian. Experimental.");
-                if (next("Play together", "Play together", ButtonKind::Outline, false)) {
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("Try new things first, with a Guardian just for testing.");
+                const float mw = std::max(S(120), buttonWidth("Modded servers", mh));
+                if (button("Modded servers", ImVec2(bx, by), ImVec2(mw, mh), "Modded servers", ButtonKind::Outline, m.moddedWhy.empty()).pressed) {
                     play();
-                    act.session = d1l::Session::Orbit;
-                    act.test = act.together = true;
+                    act.modded = true;
                 }
-                if (ImGui::IsItemHovered()) ImGui::SetTooltip("Start Orbit on the Test server with the other testers there. Experimental.");
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", m.moddedWhy.empty() ? "The game online with mods, with a Guardian just for that." : m.moddedWhy.c_str());
+                bx += mw + bgap;
             }
         }
         if (next("Known issues", "Known issues", ButtonKind::Ghost, false)) act.kind = HomeKind::KnownIssues;

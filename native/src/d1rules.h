@@ -26,11 +26,6 @@ static inline const char* d1_mods_server(const char* own, const char* launcher) 
     return launcher && (!strcmp(launcher, "test") || !strcmp(launcher, "modded")) ? "test" : "our";
 }
 
-// Whether F10 shows the page that gives items: the Test servers and This PC. (The shared sets have no such page, whatever is asked there.)
-static inline int d1_gives_items(const char* launcher) {
-    return launcher && (!strcmp(launcher, "test") || !strcmp(launcher, "this-pc") || !strcmp(launcher, "test-this-pc") || !strcmp(launcher, "modded-this-pc"));
-}
-
 // Frame-rate rules that hold with and without interpolation.
 // Cloth: the game's fixed 1/30 s step, shortened to the tick when the simulation runs faster (fork #98).
 static inline float d1_cloth_step(float stock, float tick) { return tick > 0.001f && tick < stock ? tick : stock; }

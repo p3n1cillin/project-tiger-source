@@ -26,7 +26,7 @@ HOSTING = REPO / 'ps4' / 'hosting'
 SHELL = ['d1-slot', 'd1-set-run', 'd1-release', 'd1-retention', 'd1-tower-areas', 'd1-canary', 'install-systemd',
          'd1h-common.sh', 'up']
 PYTHON = ['d1-render-env', 'd1-activity-env', 'd1-orbit-env', 'd1-pick-gate', 'd1-geared-profile', 'd1h_overlay.py',
-          'd1-store-unlock-sync', 'd1-together-players', 'd1-keys-pull', 'd1-recycle-idle', 'd1-guardians-sync']
+          'd1-store-unlock-sync', 'd1-keys-pull', 'd1-recycle-idle', 'd1-guardians-sync']
 
 
 def find_bash():
@@ -543,21 +543,6 @@ class Hygiene(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
-
-
-class TogetherPlayers(unittest.TestCase):
-    def test_lists_name_and_store_folder_of_keys_with_a_store(self):
-        import json
-        with tempfile.TemporaryDirectory() as d:
-            (Path(d) / 'a1b2').mkdir()
-            (Path(d) / 'talice').mkdir()
-            keys = Path(d) / 'keys.json'
-            keys.write_text(json.dumps({'keys': [{'tester': 't1', 'account': 'a1b2', 'name': 'A' * 20},
-                                                 {'tester': 'talice'}, {'tester': 'nostore'}]}))
-            r = subprocess.run([sys.executable, '-I', str(HOSTING / 'd1-together-players'), d, str(keys)],
-                               capture_output=True, text=True, timeout=60)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual([l.split('\t')[0] for l in r.stdout.splitlines()], ['A' * 16, 'talice'])
 
 
 class KeysPull(unittest.TestCase):
