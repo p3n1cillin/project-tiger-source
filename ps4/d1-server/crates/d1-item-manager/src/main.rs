@@ -252,6 +252,13 @@ fn main() {
     let fetch = has("--fetch");
     let no_browser = has("--no-browser");
     let hosted = env("D1_ITEMS_HOSTED").as_deref() == Some("1");
+    // The Python tool's hosted hardening — the W() write limits, the store/link checks and the
+    // codec timeout — is not ported yet. Rather than run without it, this build refuses to
+    // start hosted; the checks above stay for when it is.
+    if hosted {
+        eprintln!("D1 item manager: hosted mode is not in this build yet");
+        std::process::exit(1);
+    }
 
     // PORT: hosted parses leniently (hosted_problem names a bad one); this PC's int() would
     // traceback on a bad value, so say so and stop.

@@ -596,8 +596,20 @@ impl State {
         v
     }
 
+    /// responder_running without the 5 s cache: the recheck right before a store write must
+    /// see a responder that started or stopped since the last poll.
+    pub fn responder_running_fresh(&mut self) -> bool {
+        self.responder_cache = None;
+        self.responder_running()
+    }
+
     pub fn servers_may_run(&mut self) -> bool {
         self.responder_running() || self.tasklist_failed
+    }
+
+    /// servers_may_run without the cache, for the same pre-write recheck.
+    pub fn servers_may_run_fresh(&mut self) -> bool {
+        self.responder_running_fresh() || self.tasklist_failed
     }
 
     // ── push / control ──
@@ -634,13 +646,14 @@ impl State {
 
     /// item_manager.push: encode and hand to the responder; wait for the game to take it.
     pub fn push(&mut self, profile_obj: &[u8], item: Option<(u64, Vec<u8>)>, what: &str) -> Result<Value> {
+        self.run_files.fresh();
         let push_path = self.push_path();
         if push_path.as_os_str().is_empty() {
             return Err(Refused::new(
                 "D1_PROFILE_PUSH_FILE is not set: launch the game with This PC servers or set D1_PROFILE_PUSH_FILE",
             ));
         }
-        if !self.responder_running() {
+        if !self.responder_running_fresh() {
             return Err(Refused::new("the game's servers are not running: launch the game first"));
         }
         if !self.session_has_store() {
@@ -694,6 +707,7 @@ impl State {
 
     /// control(): one store command to the responder; waits until it has taken it.
     pub fn control(&mut self, command: &str) -> RouteResult<Value> {
+        self.run_files.fresh();
         let ctrl = self.control_path();
         if ctrl.as_os_str().is_empty() {
             return Err(Refused::new(
@@ -701,7 +715,7 @@ impl State {
             )
             .into());
         }
-        if !self.responder_running() {
+        if !self.responder_running_fresh() {
             return Err(Refused::new("the game's servers are not running: launch the game first").into());
         }
         if self.hosted && ctrl.exists() && std::fs::metadata(&ctrl).map(|m| m.len()).unwrap_or(0) > 64 * 1024 {
@@ -817,14 +831,31 @@ impl State {
 
     /// backup_store(tag): a complete, distinct snapshot before pruning older generations.
     pub fn backup_store(&self, tag: &str) -> Result<PathBuf> {
+        self.run_files.fresh();
         std::fs::create_dir_all(&self.backups)
             .map_err(|e| Refused::new(format!("cannot create {}: {e}", self.backups.display())))?;
-        let stage = self.backups.join(format!(".staging-{}", std::process::id()));
+        // A staging folder a dead run left behind is swept; ours gets a unique name (the
+        // Python's TemporaryDirectory) and is removed on every exit, error included.
+        if let Ok(rd) = std::fs::read_dir(&self.backups) {
+            for e in rd.flatten() {
+                if e.file_name().to_string_lossy().starts_with(".staging-") {
+                    let _ = std::fs::remove_dir_all(e.path());
+                }
+            }
+        }
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let stage = self.backups.join(format!(".staging-{}-{unique}", std::process::id()));
         let copy = stage.join("copy");
-        self.stage_store(&copy)?;
-        let stamp = format!("{tag}-{}", utc_stamp("%Y%m%d-%H%M%S"));
-        let dest = self.move_to_backup(&copy, &stamp)?;
+        let result = (|| {
+            self.stage_store(&copy)?;
+            let stamp = format!("{tag}-{}", local_now_stamp());
+            self.move_to_backup(&copy, &stamp)
+        })();
         let _ = std::fs::remove_dir_all(&stage);
+        let dest = result?;
         // prune: of each tag kind, keep the newest BACKUP_KEEP (names starting "{tag}-", sorted)
         let mut old: Vec<String> = Vec::new();
         if let Ok(rd) = std::fs::read_dir(&self.backups) {
@@ -946,6 +977,11 @@ pub fn utc_stamp(fmt: &str) -> String {
         out = out.replace(k, &v);
     }
     out
+}
+
+/// time.strftime("%Y%m%d-%H%M%S") in local time: the Python's backup stamps are local, not UTC.
+pub fn local_now_stamp() -> String {
+    chrono::Local::now().format("%Y%m%d-%H%M%S").to_string()
 }
 
 /// responder_running's process check.

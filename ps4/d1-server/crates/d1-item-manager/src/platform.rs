@@ -752,9 +752,10 @@ fn transfer(state: &mut State, item_id: &str, body: &Value) -> RouteResult<()> {
     }
     let mut left = quantity;
     while left > 0 {
-        // one command moves from one stack at most
-        let first = left == quantity;
-        for _ in 0..if first { 20 } else { 1 } {
+        state.run_files.fresh();
+        // one command moves from one stack at most; after the first, our own move before this
+        // one reaches the game within seconds, so wait longer for the push file to clear.
+        for _ in 0..if left == quantity { 1 } else { 20 } {
             let waiting = state.push_path();
             if waiting.as_os_str().is_empty() || !waiting.exists() {
                 break;
@@ -820,6 +821,7 @@ pub fn post(state: &mut State, path: &str, body: &Value) -> Value {
         if !body.is_object() {
             return Err(BadRequest("body".into()).into());
         }
+        state.run_files.fresh();
         let key = text_field(body, "characterId").map_err(|_| Fail::from(BadRequest("characterId".into())))?;
         {
             let rec = state.read_store()?;

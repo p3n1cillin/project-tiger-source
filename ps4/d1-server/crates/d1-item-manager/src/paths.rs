@@ -447,6 +447,8 @@ struct RunCache {
     /// The first get() scans inline, as the Python's first _run_files() call does; later
     /// refreshes run on the scan thread so requests never stall on the staging walk.
     primed: bool,
+    /// Bumped by fresh(): a scan spawned before it must not overwrite the fresh answer.
+    gen: u64,
 }
 
 impl RunFiles {
@@ -457,6 +459,7 @@ impl RunFiles {
                 files: HashMap::new(),
                 scanning: false,
                 primed: false,
+                gen: 0,
             })),
             staging,
             hosted,
@@ -480,6 +483,7 @@ impl RunFiles {
         }
         if !guard.scanning {
             guard.scanning = true;
+            let gen = guard.gen;
             let cache = std::sync::Arc::clone(&self.cache);
             let staging = self.staging.clone();
             std::thread::Builder::new()
@@ -487,13 +491,30 @@ impl RunFiles {
                 .spawn(move || {
                     let files = discover_run_files(&staging);
                     let mut g = cache.lock().unwrap();
-                    g.at = Instant::now();
-                    g.files = files;
+                    if g.gen == gen {
+                        g.at = Instant::now();
+                        g.files = files;
+                    }
                     g.scanning = false;
                 })
                 .ok();
         }
         guard.files.clone()
+    }
+
+    /// A synchronous rescan for the paths a change is about to write through. Reads keep the
+    /// cached answer; a writer takes a fresh one so a just-started run is seen — the Python's
+    /// _run_files() walks the staging folder on every call.
+    pub fn fresh(&self) -> HashMap<String, String> {
+        if self.hosted {
+            return HashMap::new();
+        }
+        let files = discover_run_files(&self.staging);
+        let mut guard = self.cache.lock().unwrap();
+        guard.gen += 1;
+        guard.at = Instant::now();
+        guard.files = files.clone();
+        files
     }
 
     pub fn get_one(&self, key: &str) -> Option<String> {

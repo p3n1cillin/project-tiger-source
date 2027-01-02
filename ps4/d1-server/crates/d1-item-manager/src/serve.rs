@@ -309,8 +309,14 @@ fn get(state: &mut State, req: &Req) -> Resp {
             if state.hosted {
                 return Ok(Resp::json(403, &json!({"ok": false, "error": NOT_AVAILABLE})));
             }
-            // os.path.basename: the last component after '/' or '\', query included.
+            // os.path.basename: the last component after '/' or '\', query included. The name
+            // is checked before it touches the filesystem: on Windows a drive-prefixed or
+            // otherwise odd component must never reach Path::join (the Python's ICON_NAME
+            // check inside lazy_icon runs too late for the is_file() probe).
             let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
+            if !actions::icon_name_ok(name) {
+                return Ok(Resp::json(404, &json!({"error": "no icon"})));
+            }
             let icon_path = state.icons.join(name);
             if !icon_path.is_file() && !actions::lazy_icon(state, name) {
                 return Ok(Resp::json(404, &json!({"error": "no icon"})));

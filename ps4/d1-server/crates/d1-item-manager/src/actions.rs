@@ -22,7 +22,7 @@ use crate::state::{b64, b64e, State, ITEM_PROGRESS, ITEM_PROGRESS_INDEX, NODES_A
                    ITEM_XP, ITEM_STAT_KEYS, ITEM_STAT_VALUES, CLAN_CARD_BYTES,
                    CLAN_NAME_AT, CLAN_NAME_UNITS, CLAN_TAG_AT, CLAN_TAG_UNITS, CLAN_CARD_PREFIXES,
                    ru16, ru32, ri32, wu16, wu32, wi32, wu64,
-                   write_atomic_text, audit, utc_stamp};
+                   write_atomic_text, audit, local_now_stamp};
 use crate::tables::{self, ItemDef, Manifest};
 
 const GRID_AT: usize = 0x58;
@@ -106,7 +106,7 @@ const ICON_RETRY_SECONDS: i64 = 300;
 const ICON_OFFLINE_SECONDS: i64 = 60;
 const ICON_MAX_BYTES: u64 = 4 * 1024 * 1024;
 
-fn icon_name_ok(name: &str) -> bool {
+pub(crate) fn icon_name_ok(name: &str) -> bool {
     let re = regex::Regex::new(ICON_NAME_RE).unwrap();
     re.is_match(name)
 }
@@ -394,6 +394,7 @@ impl State {
         if self.hosted {
             return Ok((false, "not available on Our servers".into()));
         }
+        self.run_files.fresh();
         let want = self.get_name();
         let has = want.get("name").and_then(|x| x.as_str()).map(|s| !s.is_empty()).unwrap_or(false)
             || want.get("clan").and_then(|x| x.as_str()).map(|s| !s.is_empty()).unwrap_or(false);
@@ -442,12 +443,15 @@ impl State {
         if std::fs::write(&tmp, serde_json::to_string_pretty(&rec).unwrap_or_default()).is_err() {
             return Ok((false, "the player store could not be written".into()));
         }
-        if self.servers_may_run() {
+        // The responder check is uncached here: a game that started in the last seconds must stop the write.
+        if self.servers_may_run_fresh() {
             let _ = std::fs::remove_file(&tmp);
             return Ok((false, "the servers started meanwhile".into()));
         }
         let prev = PathBuf::from(format!("{}.prev", path.display()));
-        let _ = std::fs::copy(&path, &prev);
+        if std::fs::copy(&path, &prev).is_err() {
+            return Ok((false, "the previous store could not be backed up".into()));
+        }
         if std::fs::rename(&tmp, &path).is_err() {
             return Ok((false, "the player store could not be written".into()));
         }
@@ -481,6 +485,7 @@ impl State {
         if self.hosted {
             return Err(Refused::new("not available on Our servers").into());
         }
+        self.run_files.fresh();
         let name = Self::clip_utf16(name.unwrap_or("").trim(), CLAN_NAME_UNITS - 1);
         let clan = Self::clip_utf16(clan.unwrap_or("").trim(), CLAN_TAG_UNITS - 1);
         let dir = self.store_dir();
@@ -578,6 +583,7 @@ impl State {
 impl State {
     /// set_xp: guardian or subclass XP through the responder's store commands.
     pub fn set_xp(&mut self, kind: &str, value: i64) -> RouteResult<Value> {
+        self.run_files.fresh();
         if self.hosted && !(0..=u32::MAX as i64).contains(&value) {
             return Err(BadRequest("bad value".into()).into());
         }
@@ -979,6 +985,7 @@ impl State {
 
     /// choose_saved_guardian: pick the Guardian that comes back at the next launch.
     pub fn choose_saved_guardian(&mut self, name: Option<&Value>) -> RouteResult<Value> {
+        self.run_files.fresh();
         let dir = self.guardians_dir();
         let name = name.and_then(|v| v.as_str());
         if self.hosted && name.is_none() {
@@ -1200,6 +1207,7 @@ impl State {
 
     /// give: put `quantity` of `content` into the Guardian's inventory at `level`.
     pub fn give(&mut self, content: u32, quantity: i64, level: i32) -> RouteResult<Value> {
+        self.run_files.fresh();
         if !(1..=MAX_GIVE_QUANTITY).contains(&quantity) {
             return Err(Refused::new(format!("quantity must be between 1 and {MAX_GIVE_QUANTITY}")).into());
         }
@@ -1296,6 +1304,7 @@ impl State {
 
     /// remove: take the held item out of its slot.
     pub fn remove(&mut self, slot: usize) -> RouteResult<Value> {
+        self.run_files.fresh();
         let rec = self.read_store()?;
         self.require_signed_in(&rec)?;
         let mut obj = self.current_profile(&rec)?;
@@ -1327,6 +1336,7 @@ impl State {
 
     /// equip: point the item's equipped-array entry at it.
     pub fn equip(&mut self, slot: usize) -> RouteResult<Value> {
+        self.run_files.fresh();
         let rec = self.read_store()?;
         self.require_signed_in(&rec)?;
         let mut obj = self.current_profile(&rec)?;
@@ -1338,7 +1348,7 @@ impl State {
         if Self::equipped(&obj)[index] == inst {
             return Ok(json!({"ok": true, "message": format!("{label} is already equipped")}));
         }
-        if !self.responder_running() {
+        if !self.responder_running_fresh() {
             return Err(Refused::new("the game's servers are not running: launch the game first").into());
         }
         let push_path = self.push_path();
@@ -1362,27 +1372,44 @@ impl State {
             return Err(Refused::new("a change is still waiting for the game: keep it once it has been delivered").into());
         }
         self.read_store()?;
+        self.run_files.fresh();
         let parent = self.saved_dir.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| self.data.clone());
         let _ = std::fs::create_dir_all(&parent);
-        let stage = parent.join(format!(".saving-{}", std::process::id()));
-        let copy = stage.join("copy");
-        self.stage_store(&copy)?;
-        let stamp = utc_stamp("%Y%m%d-%H%M%S");
-        let previous = if self.saved_dir.is_dir() {
-            Some(self.move_to_backup(&self.saved_dir, &stamp)?)
-        } else {
-            None
-        };
-        if let Err(e) = std::fs::rename(&copy, &self.saved_dir) {
-            if let Some(prev) = &previous {
-                if !self.saved_dir.exists() {
-                    let _ = std::fs::rename(prev, &self.saved_dir);
+        // A staging folder a dead run left behind is swept; ours gets a unique name (the
+        // Python's TemporaryDirectory) and is removed on every exit, error included.
+        if let Ok(rd) = std::fs::read_dir(&parent) {
+            for e in rd.flatten() {
+                if e.file_name().to_string_lossy().starts_with(".saving-") {
+                    let _ = std::fs::remove_dir_all(e.path());
                 }
             }
-            let _ = std::fs::remove_dir_all(&stage);
-            return Err(Refused::new(format!("cannot keep the Guardian: {e}")).into());
         }
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let stage = parent.join(format!(".saving-{}-{unique}", std::process::id()));
+        let copy = stage.join("copy");
+        let result = (|| -> Result<()> {
+            self.stage_store(&copy)?;
+            let stamp = local_now_stamp();
+            let previous = if self.saved_dir.is_dir() {
+                Some(self.move_to_backup(&self.saved_dir, &stamp)?)
+            } else {
+                None
+            };
+            if let Err(e) = std::fs::rename(&copy, &self.saved_dir) {
+                if let Some(prev) = &previous {
+                    if !self.saved_dir.exists() {
+                        let _ = std::fs::rename(prev, &self.saved_dir);
+                    }
+                }
+                return Err(Refused::new(format!("cannot keep the Guardian: {e}")));
+            }
+            Ok(())
+        })();
         let _ = std::fs::remove_dir_all(&stage);
+        result?;
         if self.hosted {
             self.prune_backups(State::BACKUP_KEEP_HOSTED_PUB);
         }
@@ -1600,6 +1627,7 @@ impl State {
 
     /// choose_talent: pick a perk node through the responder's talent command.
     pub fn choose_talent(&mut self, slot: i64, node: i64) -> RouteResult<Value> {
+        self.run_files.fresh();
         if self.hosted && !(0..SLOT_COUNT as i64).contains(&slot) {
             return Err(Refused::new("no such slot").into());
         }
