@@ -19,12 +19,12 @@ const replace = (path, text) => {
   renameSync(`${path}.tmp`, path);
 };
 
-// `activities`: every activity that plays in the draft's world.
-export function putPlayed(data, draft, worldDir, activities, now = Date.now()) {
+// `activities`: every activity that plays in the draft's world; `phase`: where a start of the game begins, counted in the draft.
+export function putPlayed(data, draft, worldDir, activities, phase, now = Date.now()) {
   rmSync(join(data, PLAY), { recursive: true, force: true });
   exportMod(draft, worldDir, data, PLAY);
   const mod = JSON.parse(readFileSync(modPath(data), "utf8"));
-  replace(modPath(data), JSON.stringify({ ...mod, draft: draft.name, asked: now, missions: [{ ...mod.missions[0], activities }] }));
+  replace(modPath(data), JSON.stringify({ ...mod, draft: draft.name, phase, asked: now, missions: [{ ...mod.missions[0], activities }] }));
 }
 
 export function clearPlayed(data) {

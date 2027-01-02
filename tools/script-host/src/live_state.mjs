@@ -68,10 +68,9 @@ export class LiveState {
     this.triggers = new Map();
     this.monitors = new Map();
     this.objectives = new Map();
-    this.here = false; // somebody stands in the mission
     this.mod = null; // the draft that is played in place of the mission's own scripts
     this.draftStep = null; // the step of it that runs
-    this.said = null; // what came of the last `sandbox` command: { at, text }
+    this.answer = null; // what came of the last `sandbox` command: { at, text }
     this.errors = []; // the script threads that broke off, with file and line
     this.since = new Map(); // "thread\nwait" -> unix seconds
     this.written = undefined; // the text last written, without t
@@ -100,7 +99,6 @@ export class LiveState {
         const key = this.key(msg, "PlayerTrigger");
         this.triggers.set(key, { armed: false, ...this.triggers.get(key), fired: true });
       } else if (msg.type === "hard_wipe") this.monitors.clear();
-      else if (msg.type === "player_spawned") this.here = true;
     });
   }
 
@@ -113,7 +111,7 @@ export class LiveState {
           const key = rowKey(item.bundle, item.typeId, item.typeIndex);
           for (const map of [this.squads, this.objects, this.triggers, this.objectives]) map.delete(key);
         }
-      } else if (msg.type === "log" && msg.text?.startsWith("sandbox: ")) this.said = { at: this.now(), text: msg.text.slice(9) };
+      } else if (msg.type === "log" && msg.text?.startsWith("sandbox: ")) this.answer = { at: this.now(), text: msg.text.slice(9) };
       else if (msg.type === "log" && msg.text?.includes("draft-step ")) this.draftStep = /draft-step (s\d+)/.exec(msg.text)?.[1] ?? null;
       else if (msg.type === "log" && /^thread .* failed: /.test(msg.text)) this.errors = [...this.errors, msg.text].slice(-10);
     });
@@ -163,10 +161,9 @@ export class LiveState {
     return {
       activity: this.activity,
       world: this.world,
-      here: this.here,
       mod: this.mod,
       draftStep: this.draftStep,
-      said: this.said,
+      said: this.answer,
       errors: this.errors,
       phase: { index: runtime.phaseIndex, name: this.session.activity.phases[runtime.phaseIndex]?.name ?? null },
       waits,

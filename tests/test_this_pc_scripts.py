@@ -118,12 +118,14 @@ class ThisPcScripts(unittest.TestCase):
         self.assertEqual(self.tool(lambda *_: self.got, '--activity', '99999')[0], 3)
 
     def test_a_draft_is_played_by_the_one_start_that_was_asked_for(self):
-        mod, draft = self.tmp / 'play' / 'mod.json', {'missions': [{'world': 'w'}]}
+        mod, draft = self.tmp / 'play' / 'mod.json', {'missions': [{'world': 'w'}], 'phase': 3}
         mod.parent.mkdir()
         for asked, args, plays in ((time.time(), ['--activity', '213'], True), (None, ['--activity', '213'], False), (time.time(), [], False),
                                    (time.time() - 3600, ['--activity', '213'], False)):
             mod.write_text(json.dumps({**draft, 'asked': asked * 1000} if asked else draft), encoding='utf-8')
-            self.assertEqual(self.tool(lambda *_: self.got, *args)[0], 0)
+            code, _, out = self.tool(lambda *_: self.got, *args)
+            self.assertEqual(code, 0)
+            self.assertEqual(lines(out.read_text(encoding='utf-8')).get('D1_AH_SCRIPTS_START_PHASE', ''), '213:3' if plays else '')
             self.assertEqual(json.loads(mod.read_text(encoding='utf-8')), draft if plays else {'missions': []})
 
     def test_the_patrols_content_is_read_beside_the_game_and_no_start_waits_for_it(self):

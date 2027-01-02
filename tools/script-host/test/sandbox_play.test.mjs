@@ -37,7 +37,7 @@ test("a draft is started in the game, goes to its step, and each change follows"
     return { status: res.status, ...(await res.json()) };
   };
   const commands = () => (existsSync(control) ? readFileSync(control, "utf8") : "");
-  const game = (index, here = true) => writeFileSync(join(state, "w.json"), JSON.stringify({ v: 1, t: Date.now(), world: WORLD, here, phase: { index, name: phases[index] }, waits: [], squads: [], objects: [], triggers: [], monitors: [], objectives: [], players: [] }));
+  const game = (index) => writeFileSync(join(state, "w.json"), JSON.stringify({ v: 1, t: Date.now(), world: WORLD, phase: { index, name: phases[index] }, waits: [], squads: [], objects: [], triggers: [], monitors: [], objectives: [], players: [] }));
   const info = readWorld(join(SCRIPTS, WORLD), WORLD);
   const draft = takeApart(info, "mine");
   const phases = draft.phases.map((p) => p.phase);
@@ -50,17 +50,12 @@ test("a draft is started in the game, goes to its step, and each change follows"
     for (const name of activitiesOf(WORLD).names) assert.equal(modScripts(name, { D1_SCRIPTS_MOD: join(data, "play") }).name, "mine");
     assert.equal(modScripts("strike_vampire", { D1_SCRIPTS_MOD: join(data, "play") }), undefined);
 
-    game(0, false);
-    await new Promise((done) => setTimeout(done, 1500));
-    assert.equal(commands(), "", "nobody is there yet");
-    game(0);
-    await wait(() => commands() === "sandbox phase 2\n");
-
+    assert.equal(JSON.parse(readFileSync(join(data, "play", "mod.json"), "utf8")).phase, 2, "where the start begins");
     game(2);
     const changed = addItem(draft, draft.phases[2].steps[0].id, { wait: { mode: "all", conds: [{ type: "seconds", seconds: 3 }] } });
     const saved = await post("/api/draft", { draft: changed });
     assert.match(saved.game, /takes it over/);
-    await wait(() => commands() === "sandbox phase 2\nsandbox reload 2\n");
+    await wait(() => commands() === "sandbox reload 2\n");
 
     const [unit, { blocks }] = [...info.units].find(([, u]) => u.blocks.size > 0);
     const broken = setBlock(changed, unit, [...blocks.keys()][0], ["    ((("]);
@@ -72,7 +67,7 @@ test("a draft is started in the game, goes to its step, and each change follows"
     assert.match(refused.error, /not played: .*\.es:\d+/);
     game(2);
     assert.equal((await post("/api/unplay", { world: WORLD })).status, 200);
-    assert.equal(commands(), "sandbox phase 2\nsandbox reload 2\nsandbox reload 2\n");
+    assert.equal(commands(), "sandbox reload 2\nsandbox reload 2\n");
     assert.equal(played(data), undefined);
     assert.equal(modScripts(WORLD, { D1_SCRIPTS_MOD: join(data, "play") }), undefined);
   } finally {

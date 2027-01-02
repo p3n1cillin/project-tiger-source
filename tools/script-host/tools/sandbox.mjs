@@ -392,17 +392,15 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
     const id = run.state && run.control && readLive(run.state)?.instances.find((i) => i.world === name && i.age <= STALE)?.id;
     return id ? { control: run.control, state: readLive(run.state, id)?.state } : undefined;
   }
-  let wanted; // { world, index, until }: the phase to go to once the mission the launcher starts has its player
   let takeOver; // a save's change goes to the game when no other follows at once
 
-  // Plays the draft from `phase` on, or from where the game is. False when no game runs.
+  // Plays the draft from `phase` on, or from where the game is. False when its mission doesn't run.
   function toGame(draft, phase) {
-    putPlayed(data, draft, worldDir(draft.world), activitiesOf(draft.world).names);
     const game = gameOf(draft.world);
-    if (!game) return false;
-    const index = playedPhases(draft).indexOf(phase ?? game.state?.phase.name);
-    writeControl(game.control, `sandbox reload ${Math.max(0, index)}`);
-    return true;
+    const index = Math.max(0, playedPhases(draft).indexOf(phase ?? game?.state?.phase.name));
+    putPlayed(data, draft, worldDir(draft.world), activitiesOf(draft.world).names, index);
+    if (game) writeControl(game.control, `sandbox reload ${index}`);
+    return Boolean(game);
   }
 
   async function playInGame({ draft: name, phase }) {
@@ -410,23 +408,11 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
     const draft = loadDraft(data, String(name));
     const { broken, warnings: notes } = await saveAndCheck(draft);
     if (broken) throw new Error(`not played: ${notes.find((w) => w.text.startsWith("the scripts do not compile")).text}`);
-    wanted = undefined;
     if (toGame(draft, phase)) return { running: true };
     const { start } = activitiesOf(draft.world);
-    wanted = { world: draft.world, index: playedPhases(draft).indexOf(phase), until: Date.now() + 10 * 60 * 1000 };
     if (setup && start !== undefined) askStart(data, start);
     return { running: false, started: Boolean(setup && start !== undefined) };
   }
-
-  const arrival = setInterval(() => {
-    if (!wanted) return;
-    if (Date.now() > wanted.until) wanted = undefined;
-    const game = wanted && gameOf(wanted.world);
-    if (!game?.state?.here) return;
-    if (wanted.index > 0 && game.state.phase.index !== wanted.index) writeControl(game.control, `sandbox phase ${wanted.index}`);
-    wanted = undefined;
-  }, 1000);
-  arrival.unref();
 
   // The command line's check, in processes of their own so the page stays answering: only what the draft brought.
   async function checkDraft(name) {
@@ -605,7 +591,6 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
   });
   server.on("close", () => {
     clearInterval(timer);
-    clearInterval(arrival);
     clearTimeout(takeOver);
     client?.close();
     for (const res of streams) res.end();

@@ -273,7 +273,6 @@ export class Sidecar {
     const rows = (messages) => messages.filter((m) => m.type === "rows");
     const out = [...rows(old.handle({ type: "hard_wipe" })), ...rows(old.handle({ args: ["clear", "all"], type: "sandbox" }))];
     fresh.takeOver(old);
-    if (this.live && live) this.live.here = live.here;
     out.push(...fresh.handle({ type: "start" }).filter((m) => m.type !== "ready"));
     fresh.countOnFrom(old);
     for (const type of ["players", "active_bundles"]) if (this.last.has(type)) out.push(...fresh.handle(this.last.get(type)));
