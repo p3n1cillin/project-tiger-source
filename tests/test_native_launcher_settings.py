@@ -88,24 +88,22 @@ class NativeSettingsTests(unittest.TestCase):
 
     def test_hosted_guardian_reset_responses_and_relay_lookup(self):
         app = self.app
-        ok, err = app.reset_text("ours", 200, b'{"result":"ok"}')
+        ok, err = app.reset_text(200, b'{"result":"ok"}')
         self.assertIn("Our servers", ok)
         self.assertEqual(err, "")
-        ok, err = app.reset_text("test", 409, b'{"result":"session_open"}')
+        ok, err = app.reset_text(409, b'{"result":"session_open"}')
         self.assertEqual(ok, "")
-        self.assertIn("the Test server", err)
-        ok, err = app.reset_text("ours", 429, b'{"result":"already_reset","retry":7200}')
+        self.assertIn("Our servers", err)
+        ok, err = app.reset_text(429, b'{"result":"already_reset","retry":7200}')
         self.assertEqual(ok, "")
         self.assertIn("2 hours", err)
-        ok, err = app.reset_text("ours", 404, b"")
+        ok, err = app.reset_text(404, b"")
         self.assertEqual(ok, "")
         self.assertEqual(err, app.RESET_OLD_SERVER)
-        self.assertIn("Our servers", app.hosted_start_over_ask("ours"))
+        self.assertIn("Our servers", app.hosted_start_over_ask())
 
         (app.CONF_DIR / "launcher.env").write_text(
-            "D1_RELAY_URL=wss://relay.example/relay/v1\nD1_TEST_RELAY_URL=wss://test.example/relay/v1\n",
+            "D1_RELAY_URL=wss://relay.example/relay/v1\n",
             encoding="utf-8",
         )
-        self.assertEqual(app.read_test_relay(), "wss://test.example/relay/v1")
-        self.assertEqual(app.reset_relay_url("ours", "d1t_key", ""), ("wss://relay.example/relay/v1", ""))
-        self.assertEqual(app.reset_relay_url("test", "d1t_key", ""), ("wss://test.example/relay/v1", ""))
+        self.assertEqual(app.reset_relay_url("d1t_key", ""), ("wss://relay.example/relay/v1", ""))

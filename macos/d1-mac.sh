@@ -13,9 +13,9 @@
 #                        redirects (sudo, once per boot of the Mac; needs brew install socat)
 #   d1-mac.sh net-down   undo net-up (sudo)
 #   d1-mac.sh config     emulator config.json + users.json: local shadNet on (backs both up first)
-#   d1-mac.sh run [orbit|mission1|PROFILE]  servers + activity host + emulator, as the launcher's Orbit
+#   d1-mac.sh run [orbit|mission1 [ACTIVITY]|PROFILE]  servers + activity host + emulator, as the launcher's Orbit
 #                        (default) or Mission 1 (A Guardian Rises) tile; Ctrl-C or closing the game stops all
-#   d1-mac.sh hosted [orbit|mission1 [ACTIVITY]|tower|together|test-together|modded]  the same on our servers: d1-relay + emulator, no local servers
+#   d1-mac.sh hosted [orbit|mission1 [ACTIVITY]|tower|together]  the same on our servers: d1-relay + emulator, no local servers
 #   d1-mac.sh tune fast [WxH]  speed settings in config.json: asynchronous, quieter logging and a lower
 #                        internal resolution (default 1280x720); tune default puts them back; tune show
 #   d1-mac.sh items-env  KEY=VALUE lines for tools/item_manager/item_manager.py (the launcher's Items button)
@@ -508,7 +508,11 @@ cmd_run() {
     check_drives
     check_version
     local bin; bin="$(bin_dir)"
-    local want="${1:-orbit}"      # the session, for export_discord_knobs (the relay loop below reuses $1)
+    local want="${1:-orbit}"      # the session (the relay loop below reuses $1)
+    # run mission1 INDEX: a story mission, strike or raid from activities.tsv. It starts as Orbit does, with its own scripts and Guardian; what is for
+    # an Orbit or Mission 1 session only (the Tower's characters, the patrols, the post-game screens) stays off.
+    local session="$want" activity="${2:-}"
+    [[ -z "$activity" ]] || { [[ "$want" == mission1 && "$activity" =~ ^[0-9]+$ ]] || die "an activity index goes only with: run mission1 INDEX"; want=pick; }
     for f in "$ELF" "$MANIFEST" "$PATCH"; do [[ -f "$f" ]] || die "missing $f: run d1-mac.sh prepare"; done
     voice_manifest
     for s in shadnet-server d1-responder; do [[ -x "$bin/$s" ]] || die "missing $bin/$s: cargo build --release"; done
@@ -567,7 +571,7 @@ EOF
 
     # The launch profile (d1-full-game.ps1's format), as Destiny.exe's Orbit session serves it, plus the
     # activity host's own knobs (Start-D1ContainedBoot.ps1 -ActivityHost). The profile's lines win.
-    local profile="${1:-orbit}" want="${1:-orbit}"
+    local profile="${want/#pick/orbit}"
     case "$profile" in
         orbit) profile="$D1_SRC/tools/launcher/session-base.env" ;;   # the launcher's Orbit tile
         mission1) profile="$HERE/mission1.env" ;;                       # the launcher's Mission 1 tile
@@ -575,7 +579,10 @@ EOF
     [[ -f "$profile" ]] || profile="$D1_SRC/ps4/profiles/$1"
     [[ -f "$profile" ]] || die "no profile '$1' (orbit, mission1, or a profile file)"
     mkdir -p "$D1_DATA/staging/sensor-cache"
-    if [[ "$want" == orbit ]] && mission_scripts "$profile" "$out" "$D1_SRC/bin/macos/node/$(uname -m)/node" --oracle "$bin/d1-oracle" --eboot "$ELF"; then profile="$out/this-pc.env"; fi
+    if [[ "$want" == orbit || -n "$activity" ]]; then
+        if mission_scripts "$profile" "$out" "$D1_SRC/bin/macos/node/$(uname -m)/node" --oracle "$bin/d1-oracle" --eboot "$ELF" ${activity:+--activity "$activity"}; then profile="$out/this-pc.env"
+        elif [[ -n "$activity" ]]; then die "This mission cannot start: see the line above."; fi
+    fi
     [[ "$want" != mission1 ]] || say "Mission scripts: off for this session. Mission 1 and the Tower play without them: start Orbit for the other missions."
     python3 -I "$HERE/d1-profile.py" "$profile" "$out/profile" REPO="$D1_SRC" FIXTURES="$D1_SRC/ps4/fixtures/56578" \
         PROFILES="$D1_SRC/ps4/profiles" RUN="$out" BIN="$bin" STAGING="$D1_DATA/staging" ROOT="$D1_DATA" \
@@ -597,20 +604,19 @@ EOF
     # Settings "Never kick for inactivity" and "Year 1 gear can reach your Light", as Start-D1Session.ps1 (This PC only)
     if [[ "${D1_LAUNCHER_NO_IDLE_KICK:-0}" != 0 ]]; then export D1_INACTIVITY_MS=2147483647 D1_SOCIAL_INACTIVITY_MS=2147483647; fi
     if [[ "${D1_LAUNCHER_ASCEND_TO_LIGHT:-0}" != 0 ]]; then export D1_ASCEND_TO_LIGHT=1; fi
-    # D1_STORE_SUFFIX (the launcher's test and modded play on This PC): a Guardian of its own, in the store folder with the suffix added (as d1-linux.sh)
-    [[ -n "${D1_STORE_SUFFIX:-}" ]] && export D1_STORE_DIR="${D1_STORE_DIR:-$(d1_folder "$HOME/.project-tiger" "$HOME/.d1reimagined")/player-store}$D1_STORE_SUFFIX"
+    [[ -n "${D1_STORE_DIR:-}" ]] || test_guardian
     # D1_CREATE_GUARDIAN=1: the game's own character creation at sign-in, until a Guardian has been created, instead of the ready-made
     # Titan (the same opt-in as linux/d1-linux.sh; the responder's D1_CREATE_IF_NEW; after the profile, so its lines cannot turn it off)
     if [[ "${D1_CREATE_GUARDIAN:-}" == 1 ]]; then
         export D1_CREATE_IF_NEW=1
         # The Mission 1 session has no player store: it gets the Orbit session's store knobs (ps4/profiles/full-game.env)
-        if [[ "${1:-orbit}" == mission1 ]]; then
+        if [[ "$want" == mission1 ]]; then
             export D1_STORE=1 D1_REWARDS=1 D1_CREATION_FLAGS=content D1_STORE_CONTROL="$out/store-control.txt" D1_CHARACTER_USER_DATA=1 D1_QUEST_STARTER=1 D1_QUEST_VALUES=1 D1_BOUNTY_COUNTS=1 D1_STORY_FRONTIER=1 D1_PROFILE_UNLOCKS=1
             [[ -f "$D1_SRC/ps4/fixtures/56578/characters/starting-kit-retail.tsv" ]] && export D1_STARTING_KIT="$D1_SRC/ps4/fixtures/56578/characters/starting-kit-retail.tsv"
         fi
     fi
     # A ready-made Guardian needs a session-local store for the tutorial cache too.
-    if [[ "${1:-orbit}" == mission1 && "${D1_CREATE_GUARDIAN:-}" != 1 ]]; then
+    if [[ "$want" == mission1 && "${D1_CREATE_GUARDIAN:-}" != 1 ]]; then
         export D1_STORE=1 D1_REWARDS=1 D1_STORE_CONTROL="$out/store-control.txt" D1_STORE_DIR="${D1_STORE_DIR:-$out/tutorial-store}"
     fi
     # Settings "Tower characters" (on unless D1_LAUNCHER_TOWER_NPCS=0): the characters of all three Tower areas in an Orbit or Mission 1 session, as the
@@ -693,7 +699,7 @@ EOF
     local patch; patch="$(client_patch)"
     ( cd "$D1_EMU"
       apply_emu_env "$out/profile/emulator.env"
-      [[ "${D1_LAUNCHER_SERVERS:-}" == test* ]] || unset D1_TELEPORT      # the F10 teleport is a Test server feature (from the settings file and the environment alike)
+      [[ "${D1_LAUNCHER_SERVERS:-}" == this-pc ]] || unset D1_TELEPORT      # the F10 teleport is for This PC only (from the settings file and the environment alike)
       # macOS: read gamepads as HID devices (needs Terminal in Input Monitoring); Apple's Game Controller
       # framework registered an Xbox Elite Series 2 but passed none of its input. Override with SDL_JOYSTICK_MFI=1.
       export SDL_JOYSTICK_MFI="${SDL_JOYSTICK_MFI:-0}"
@@ -878,10 +884,8 @@ take_moved_ports() { # $1 = the run folder
     done
 }
 TOGETHER_UNSUPPORTED="Our servers can't do Play together yet. Try again later."
-# Play together, on Our servers' set or the Test servers' own.
-shared_session() { [[ "$1" == together || "$1" == test-together || "$1" == modded ]]; }
 
-cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together | modded, $2 = an activity index (mission1 only)
+cmd_hosted() { # $1 = orbit | mission1 | tower | together, $2 = an activity index (mission1 only)
     set +x
     need D1_GAME; need D1_SRC; need D1_EMU
     check_macos
@@ -890,7 +894,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together | modd
     local session="${1:-orbit}" activity="${2:-}" bin; bin="$(bin_dir)"
     # tower: on our servers the Tower is Mission 1's own start; the hosted set plays it and goes on to the Tower (relay --session tower).
     # together: what the launcher's Play starts, an Orbit session in the shared server set (the relay's --session together).
-    case "$session" in orbit|mission1|tower|together|test-together|modded) ;; *) die "hosted plays orbit, mission1, tower, together, test-together or modded" ;; esac
+    case "$session" in orbit|mission1|tower|together) ;; *) die "hosted plays orbit, mission1, tower or together" ;; esac
     if [[ -n "$activity" ]]; then
         [[ "$session" == mission1 && "$activity" =~ ^[0-9]+$ ]] && (( activity >= 1 && activity <= 65535 )) ||
             die "an activity index (1-65535, tools/launcher/activities.tsv) goes only with: hosted mission1 INDEX"
@@ -1001,7 +1005,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together | modd
             case "$bad" in
                 *"refused: server full"*) say "Hosted servers: $bad"; say "The servers are full or being updated: wait a while and start again."; exit 75 ;;
                 *"refused: unknown key"*) say "Hosted servers: $bad"; say "Our servers do not know the Guardian on this PC. Press Play in the launcher: it asks whether to sign in with Discord or to start new."; exit 76 ;;
-                *"refused: unknown session"*) ! shared_session "$session" || die "$TOGETHER_UNSUPPORTED"; die "Hosted servers: $bad" ;;
+                *"refused: unknown session"*) [[ "$session" != together ]] || die "$TOGETHER_UNSUPPORTED"; die "Hosted servers: $bad" ;;
                 *"cannot bind"*) die "Hosted servers: $bad (is the address on lo0? run d1-mac.sh net-up)" ;;
                 *) die "Hosted servers: $bad (the relay's own lines are in $out/relay.log and relay.err.log; they may name our servers, so do not post them as they are)" ;;
             esac
@@ -1014,7 +1018,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together | modd
         sleep 1; t=$((t + 1))
     done
     [[ -n "$line" ]] || die "Hosted servers: d1-relay was not ready after ${t}s"
-    if shared_session "$session"; then
+    if [[ "$session" == together ]]; then
         # The relay named this tester's address and Guardian name in the shared set before `ready`; none (an older relay) stops the start.
         local peer; peer="$(relay_peer_now "$out")"
         [[ -n "$peer" ]] || die "$TOGETHER_UNSUPPORTED"
@@ -1091,7 +1095,7 @@ PY
 discord_state() { # $1 = the session, $2 = the activity index (Mission 1 only); prints the state line, or nothing for a session that has none
     local name=""
     case "${1:-}" in
-        orbit|together|test-together|modded) printf '%s\n' "In orbit" ;;
+        orbit|together) printf '%s\n' "In orbit" ;;
         tower) printf '%s\n' "The Tower" ;;
         mission1)
             if [[ "${2:-}" =~ ^[0-9]+$ && -f "${D1_SRC:-}/tools/launcher/activities.tsv" ]]; then
@@ -1118,7 +1122,7 @@ start_emulator_hosted() {
     lend_keys
     ( cd "$D1_EMU"
       apply_emu_env "$envfile"
-      [[ "${D1_LAUNCHER_SERVERS:-}" == test* ]] || unset D1_TELEPORT      # the F10 teleport is a Test server feature (from the settings file and the environment alike)
+      [[ "${D1_LAUNCHER_SERVERS:-}" == this-pc ]] || unset D1_TELEPORT      # the F10 teleport is for This PC only (from the settings file and the environment alike)
       export SDL_JOYSTICK_MFI="${SDL_JOYSTICK_MFI:-0}"   # see run: gamepads as HID devices
       native_emu_env
       for kv in ${D1_MAC_EMU_ENV:-}; do [[ "$kv" == *=* ]] && export "$kv"; done
@@ -1289,7 +1293,7 @@ cmd_store_dir() {
     done < "$tmp/profile/server.env"
     rm -rf "$tmp"
     (( found )) || dir="${D1_STORE_DIR:-}"
-    printf '%s\n' "${dir:-$(d1_folder "$HOME/.project-tiger" "$HOME/.d1reimagined")/player-store}${D1_STORE_SUFFIX:-}"
+    printf '%s\n' "${dir:-$(d1_folder "$HOME/.project-tiger" "$HOME/.d1reimagined")/player-store}"
 }
 
 # Exit 0 when a This PC session is running, from any source (its servers), else 1.
@@ -1301,7 +1305,7 @@ cmd_running() {
 
 case "${1:-}" in
     prepare) cmd_prepare "${2:-}" ;; net-up) cmd_net_up ;; net-down) cmd_net_down ;;
-    config) cmd_config ;; run) cmd_run "${2:-}" ;; hosted) cmd_hosted "${2:-orbit}" "${3:-}" ;; status) cmd_status ;; pre-start) cmd_pre_start ;;
+    config) cmd_config ;; run) cmd_run "${2:-}" "${3:-}" ;; hosted) cmd_hosted "${2:-orbit}" "${3:-}" ;; status) cmd_status ;; pre-start) cmd_pre_start ;;
     tune) cmd_tune "${2:-show}" "${3:-}" ;; perfcheck) cmd_perfcheck ;;
     store-dir) cmd_store_dir "${2:-}" ;; running) cmd_running ;; items-env) cmd_items_env ;;
     *) sed -n '3,28p' "$0"; exit 2 ;;

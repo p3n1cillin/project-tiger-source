@@ -184,11 +184,6 @@ d1l::LocalRelay localRelay() {
     return d1l::localRelayFromEnvFile(text, ok ? d1l::EnvFile::Read : d1l::EnvFile::Unreadable);
 }
 
-std::string testRelay() {
-    const std::wstring appdata = d1lw::envVar(L"APPDATA");
-    return appdata.empty() ? std::string() : d1l::testRelayFromEnvText(d1lw::readFile(d1l::userFolder(appdata) + L"\\launcher.env"));
-}
-
 bool localServersChosen() { return servers(true) == d1l::Servers::Hosted && localRelay().state != d1l::LocalRelay::State::Off; }
 
 bool saveServers(d1l::Servers mode, std::string& error) {
@@ -280,18 +275,15 @@ d1l::RelayAnswer fetchRelay(const std::string& key) {
     return answer;
 }
 
-d1l::ResetResult resetGuardian(const std::string& key, const std::string& server) {
-    if (server != "test" && localServersChosen()) return d1l::guardianResetAnswer(server, 404, {});  // a local relay has no such call
-    std::string url = server == "test" ? testRelay() : std::string();
-    if (url.empty()) {
-        d1l::RelayAnswer answer = fetchRelay(key);
-        if (answer.result != d1l::RelayResult::Ok) return {false, d1l::relayDialog(answer).text};
-        url = std::move(answer.url);
-    }
-    if (url.rfind("wss://", 0) != 0) return d1l::guardianResetAnswer(server, 0, {});
-    HttpAnswer a = siteRequest(L"POST", ("https://" + url.substr(6)).c_str(), key, d1l::guardianResetBody(server));
+d1l::ResetResult resetGuardian(const std::string& key) {
+    if (localServersChosen()) return d1l::guardianResetAnswer(404, {});  // a local relay has no such call
+    d1l::RelayAnswer answer = fetchRelay(key);
+    if (answer.result != d1l::RelayResult::Ok) return {false, d1l::relayDialog(answer).text};
+    std::string url = std::move(answer.url);
+    if (url.rfind("wss://", 0) != 0) return d1l::guardianResetAnswer(0, {});
+    HttpAnswer a = siteRequest(L"POST", ("https://" + url.substr(6)).c_str(), key, d1l::kGuardianResetBody);
     wipe(url);
-    return d1l::guardianResetAnswer(server, a.status, a.body);
+    return d1l::guardianResetAnswer(a.status, a.body);
 }
 
 d1l::RelayAnswer ownKey(std::string& key) {

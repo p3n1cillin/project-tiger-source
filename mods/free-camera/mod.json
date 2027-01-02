@@ -8,7 +8,7 @@
     "game": "56578",
     "api": 1,
     "main": "main.js",
-    "servers": ["test", "this-pc"],
+    "servers": ["this-pc"],
     "settings": [
         { "key": "toggle", "type": "key", "label": "Camera on and off", "default": "f7" },
         { "key": "panorama", "type": "key", "label": "Pictures all the way round", "default": "f6" },

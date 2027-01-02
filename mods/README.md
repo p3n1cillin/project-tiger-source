@@ -45,12 +45,11 @@ artifact gives it and nothing else of the artifact. Switch it off and the game's
 
 - Only your own sprint changes, on your own PC. It isn't any faster.
 - A slide still costs a third of your breath, as it does with the artifact: after three without a pause you have to wait.
-- It runs on **This PC** and the **Test server**. Not on Our servers: there it would change the game for one player in a world shared
+- It runs on **This PC**. Not on Our servers: there it would change the game for one player in a world shared
   with others. To work online it needs something on the server's side first, which allows it for everybody in that world or for nobody.
 
 Seen in the game on This PC (build 56578, native): after eight seconds of sprinting the next sprint began 0.2 seconds after the last one
-with the mod, and 1.9 seconds after it without. Not tried yet: beside a real Memory of Jolder, after a death or a change of gear, and on
-the Test server.
+with the mod, and 1.9 seconds after it without. Not tried yet: beside a real Memory of Jolder, and after a death or a change of gear.
 
 ### Instant Sparrow
 
@@ -62,7 +61,7 @@ key on the keyboard. The Sparrow is there, your Guardian gets on, and Nav Mode c
 - Where a Sparrow may come, the game decides, as ever.
 - Only in missions, on patrol, in strikes and raids. In the Crucible and in the Tower nothing changes.
 - Only your own calls. Switch the mod off and the second is back.
-- It runs on **This PC** and the **Test server**.
+- It runs on **This PC**.
 
 Seen in the game on patrol in the Cosmodrome, with presses of 0.18 seconds and longer. That a quicker tap is enough too hasn't been seen in the game yet.
 
@@ -103,12 +102,12 @@ four times as fast. The HUD is away meanwhile, and your Guardian stands still an
 
 - Your Guardian can be hurt while you are away.
 - The game loads what is near your Guardian. Far from there you see less.
-- It runs on **This PC** and the **Test server**. On Our servers it would let one player look behind walls.
+- It runs on **This PC**. On Our servers it would let one player look behind walls.
 
 Press **F6** (you can change it) and the game takes six square pictures from where the camera is, without the HUD: ahead, right, behind, left,
 up and down. They are in the screenshots folder, in that order, and fit together as a cube: the usual input for a picture you can
 look around in. It works while the camera flies too, so you choose the
-place. It takes about five seconds; stand somewhere quiet. This PC and the Test server.
+place. It takes about five seconds; stand somewhere quiet. This PC only.
 
 ### Third person
 
@@ -118,7 +117,7 @@ the first person back.
 
 - How far behind and how far above, below the mod's switch.
 - The free camera and the pictures take the camera while they are on, and third person comes back when they are off.
-- It runs on **This PC** and the **Test server**. On Our servers it would let one player look around corners.
+- It runs on **This PC**. On Our servers it would let one player look around corners.
 
 ### Tower travel
 
@@ -134,7 +133,7 @@ Enter. The game goes there by itself: orbit is only passed on the loading screen
 - Your fireteam comes along, as when the leader launches from orbit, but there is no countdown to warn them. Only the
   fireteam's leader has the list.
 - With a controller only, there is no list: it needs a keyboard.
-- It runs on **This PC** and the **Test server**. On Our servers once somebody has tried it on a shared server and with a fireteam.
+- It runs on **This PC**. On Our servers once somebody has tried it on a shared server and with a fireteam.
 
 Seen in the game on This PC (build 56578, native): patrol in the Cosmodrome, a story mission and two strikes, each straight from the
 Tower. Not tried yet: the Director, leaving a patrol, raids, with a fireteam, and on a shared server. There the matchmaking stays the server's: a strike still waits as
@@ -191,7 +190,7 @@ mod.on('draw', () => {
 });
 ```
 
-`servers` in `mod.json` says where a mod may run: `our`, `test`, `this-pc`. One that changes how the game plays leaves out `our`,
+`servers` in `mod.json` says where a mod may run: `our`, `this-pc`. On This PC every mod runs. One that changes how the game plays leaves out `our`,
 as [No sprint cooldown](no-sprint-cooldown/mod.json) does.
 
 ### The `mod` object (API 1)

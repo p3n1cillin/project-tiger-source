@@ -370,29 +370,6 @@ LocalRelay localRelayFromEnvFile(std::string_view text, EnvFile file) {
     return parseLocalRelay(value);
 }
 
-std::string testRelayFromEnvText(std::string_view text) {
-    const auto trimmed = [](std::string_view s) {
-        while (!s.empty() && (s.front() == ' ' || s.front() == '\t' || s.front() == '\r')) s.remove_prefix(1);
-        while (!s.empty() && (s.back() == ' ' || s.back() == '\t' || s.back() == '\r')) s.remove_suffix(1);
-        return s;
-    };
-    if (text.size() >= 3 && text.substr(0, 3) == "\xEF\xBB\xBF") text.remove_prefix(3);
-    std::string value;
-    std::size_t pos = 0;
-    while (pos <= text.size()) {
-        std::size_t end = text.find('\n', pos);
-        if (end == std::string_view::npos) end = text.size();
-        const std::string_view line = trimmed(text.substr(pos, end - pos));
-        pos = end + 1;
-        if (line.size() > 0 && line.front() != '#') {
-            const std::size_t eq = line.find('=');
-            if (eq != std::string_view::npos && trimmed(line.substr(0, eq)) == kKnobTestRelay) value = std::string(trimmed(line.substr(eq + 1)));  // the last line wins
-        }
-        if (end == text.size()) break;
-    }
-    return relayUrlOk(value) ? value : std::string();
-}
-
 std::string localServersRejectedBanner(std::string_view reason) {
     return "Servers: D1_LOCAL_RELAY_URL in launcher.env is not a local address (" + std::string(reason) +
            "). Play will not start until it is fixed or removed.";
@@ -654,28 +631,19 @@ std::string linkStopText(const LinkPoll& p) {
 
 std::string guardianWhere(std::string_view server) {
     if (server == "this-pc") return "This PC";
-    if (server == "test-this-pc") return "This PC, Test";
-    if (server == "modded-this-pc") return "This PC, Modded";
     if (server == "ours") return "Our servers";
-    if (server == "test") return "the Test servers";
-    if (server == "modded") return "the Modded servers";
     return {};
 }
 
-std::string guardianResetBody(std::string_view server) { return "{\"server\":\"" + std::string(server) + "\"}"; }
-
 std::string guardianResetAsk(std::string_view server) {
-    const std::string where = guardianWhere(server);
-    if (server.ends_with("this-pc")) {
-        return "Every Guardian you have on " + where + ", with the vault, is set aside, and the next Play there opens character creation. "
-               "Nothing is deleted, and your other Guardians stay as they are.";
+    if (server == "this-pc") {
+        return "Every Guardian you have on This PC, with the vault, is set aside, and the next Play there opens character creation. "
+               "Nothing is deleted, and your Guardians on Our servers stay as they are.";
     }
-    return "Your Guardians, their gear, progress and vault on " + where +
-           " start again, and the next Play there opens character creation. Your name and friends stay. An operator can undo this.";
+    return "Your Guardians, their gear, progress and vault on Our servers start again, and the next Play there opens character creation. Your name and friends stay. An operator can undo this.";
 }
 
-ResetResult guardianResetAnswer(std::string_view server, int status, std::string_view body) {
-    const std::string where = guardianWhere(server);
+ResetResult guardianResetAnswer(int status, std::string_view body) {
     Json json;
     std::string err, result;
     long long retry = -1;
@@ -684,14 +652,14 @@ ResetResult guardianResetAnswer(std::string_view server, int status, std::string
         if (const Json* r = json.find("retry"); r) retry = r->asInt(-1);
     }
     if (status == 200 && result == "ok") {
-        return {true, "Done. At your next sign-in on " + where + " the game opens character creation, and your old Guardian is set aside then. An operator can undo this."};
+        return {true, "Done. At your next sign-in on Our servers the game opens character creation, and your old Guardian is set aside then. An operator can undo this."};
     }
-    if (status == 0) return {false, "Can't reach " + where + ". Check your internet connection and try again."};
+    if (status == 0) return {false, "Can't reach Our servers. Check your internet connection and try again."};
     if (status == 401) return {false, kUnknownGuardianText};
-    if (status == 409 && result == "session_open") return {false, "A game of yours is still connected to " + where + ". Close it, wait a minute and try again."};
+    if (status == 409 && result == "session_open") return {false, "A game of yours is still connected to Our servers. Close it, wait a minute and try again."};
     if (status == 429 && result == "already_reset") {
         const long long hours = retry >= 0 ? std::max(1LL, (retry + 3599) / 3600) : 24;
-        return {false, "You have already started over on " + where + " in the last 24 hours. Try again in " + std::to_string(hours) + (hours == 1 ? " hour." : " hours.")};
+        return {false, "You have already started over on Our servers in the last 24 hours. Try again in " + std::to_string(hours) + (hours == 1 ? " hour." : " hours.")};
     }
     if (result == "failed") return {false, "The server could not start over. Your Guardian is unchanged. Try again later."};
     if (status == 200 || status == 403 || status == 404 || status == 405 || status == 426) return {false, "Starting over is not available on this server yet."};

@@ -148,7 +148,7 @@ static void state(const char *json) {
 // a mod that isn't for Our servers runs only where the launcher, or D1_MODS_SERVER, says it is somewhere else
 static void servers(void) {
     static const struct { const char *own, *launcher; int runs; } start[] = {
-        {NULL, "this-pc", 1}, {NULL, "test-this-pc", 1}, {NULL, "test", 1}, {"this-pc", NULL, 1},
+        {NULL, "this-pc", 1}, {"this-pc", NULL, 1},
         {NULL, NULL, 0},      {NULL, "ours", 0},         {"our", "this-pc", 0},
     };
     state("{\"v\":1,\"on\":{\"no-sprint-cooldown\":true,\"instant-sparrow\":true}}");

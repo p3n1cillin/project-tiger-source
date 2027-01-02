@@ -59,7 +59,6 @@ Each tester gets their own set on their own pair of loopback addresses `127.77.<
 | `d1-render-env` | renders a session's environment from `sessions/` |
 | `d1-activity-env`, `d1-orbit-env`, `d1h_overlay.py` | the script-bridge overlays |
 | `d1-pick-gate` | may a picked activity apply to this store? |
-| `d1-together-players` | the shared set's player list (name, store folder), written by `d1-slot` |
 | `d1-release` | assembles the release copy a set runs from |
 | `d1-tower-areas` | the Tower's all-areas world tables (from the repo's own fixtures) |
 | `d1-geared-profile` | orbit's geared profile (needs your eboot) |
@@ -230,8 +229,8 @@ normal key behaves exactly as a hosted tester does. Set them in `<home>/hosting.
 | `D1H_RESPONDER_BIN`, `D1H_ACTIVITY_HOST_BIN` | run another build of the responder (both instances) or the activity host |
 | `D1H_ACTIVITY_HOST_ENV_FILE` | extra `D1_*` lines for the activity host only; `${RUN}` and `${LOGS}` expand to the set's folders |
 | `D1H_SCRIPTS_OVERRIDE_DIR` | `<world>/` folders that replace the release's scripts for that world (everyone, once `<world>/.testers` exists) |
-| `.lab-only` marker | a file `sessions/<name>.lab-only` makes that session start for dev keys only (exit 3, the relay reports it) |
-| `D1R_TIER` | `public` (a keyless Our servers key, `"tier":"public"` in keys.json) starts orbit or together only, one session per tester, no activity: anything else exits 3 and the relay answers "not available on Our servers". Missing or `tester` changes nothing d1-set-run logs the tier on its start line and refuses a public set with an activity or a session other than orbit or together, so no pick ever applies to public. The only non-orbit start a public key gets is the game's new-player flow: an orbit start with no finished Guardian in the store becomes mission1 (A Guardian Rises). The sudoers `env_keep` line must list every `D1R_*` name the relay sets (a test compares it with `sets.rs`) |
+| own sets | with `D1H_DEV_TESTERS` set, `orbit`, `mission1` and `tower` (a set of one's own) start for dev keys only: everybody else plays in `together`. A file `sessions/<name>.lab-only` does the same for any session. Exit 3; the relay tells the player that the Test and Modded servers have closed |
+| `D1R_TIER` | `public` (a keyless Our servers key, `"tier":"public"` in keys.json) starts together only, one session per tester, no activity: anything else exits 3. Missing or `tester` changes nothing. d1-set-run logs the tier on its start line and refuses a public set with an activity or another session, so no pick ever applies to public. The sudoers `env_keep` line must list every `D1R_*` name the relay sets (a test compares it with `sets.rs`) |
 
 ### Rollout flags
 
@@ -247,49 +246,41 @@ Files in `D1H_FLAGS_DIR` (the scripts' own folder on the hosted server; `<home>/
 | `store-pick.on` | the store stays on in sets that play a picked activity (otherwise they run on the shared fixture Guardian, armed from sign-in) |
 | `pick-arm.off` | revert a store-off pick to the plain tutorial profile |
 | `mission-gear.off` | a store-off pick's shared Guardian wears the tutorial gear only, not a full set (#966) |
-| `items.on` | every set with a store also runs one hosted item manager (below); the relay is given `--items-port` (`up` passes it when the flag exists, `install-systemd` renders it into the relay unit when the flag exists at render time). Absent: nothing changes anywhere |
-| `chat.on` | the chat mod's server side in `together` and `test-together` (below). Absent: nothing changes |
+| `items.on` | the shared set has TIM (below); the relay is given `--items-port` (`up` passes it when the flag exists, `install-systemd` renders it into the relay unit when the flag exists at render time). Absent: nothing changes anywhere |
+| `chat.on` | the chat mod's server side in `together` (below). Absent: nothing changes |
 
-### The item manager of a set (`items.on`)
+### TIM in the shared set (`items.on`)
 
-With the flag, `d1-set-run` starts `tools/item_manager/item_manager.py` of the release copy for every set that has a store (not
-for a store-off set, a pick set included), as `env -i` with only `PATH`, `HOME=<run folder>` and: `D1_ITEMS_HOSTED=1`, `D1_STORE_DIR`
-(the set's store folder), `D1_STORE_CONTROL` and `D1_PROFILE_PUSH_FILE` (the two files the set's responder is given),
-`D1_ITEM_MANAGER_DATA` (`<cache root>/item-manager/<store folder name>`, mode 700: one tester's backups are never visible to another),
-`D1_ITEM_MANAGER_BIND` (the set's loopback address, the one the relay's items stream connects to), `D1_ITEM_MANAGER_PORT`
-(`D1H_ITEMS_PORT`, default 8777, the same number as the relay's `--items-port`), `D1_ORACLE`, `D1_EBOOT`, `D1_FIXTURES`,
-`D1_ITEM_MANAGER_NO_FETCH=1`, `D1_DIM_MANIFEST_DIR` (`<D1H_PRIVATE>/item-names`, when both files are there) and `D1_RESPONDER_ALIVE_FILE` (`<run folder>/responder.alive`, which exists while the set runs). Logs: `item-manager.log`
-and `item-manager.err.log` beside `set.log`, which says `started item-manager pid=...`, or `item manager: not started (<reason>)` (no eboot, a bad
-path ...). Like the post-game watcher, it is not part of the set's lifetime: its exit never stops the servers. The set unit's sandbox
-already writes `<cache root>` (the data folder is below it), so it needs no new path.
+The item manager that gives items runs on a player's own PC only; no set ever starts it. The shared set's responder answers TIM
+itself on the set's loopback address and `D1H_ITEMS_PORT` (default 8777, the same number as the relay's `--items-port`;
+`D1_TIM_BIND`, `crates/d1-responder/src/tim.rs`): the `/tim/` page, reading, moving between a Guardian and the vault, equipping and
+locking, by the rules of the game's own requests. It has no call that gives, edits or deletes anything. Whose Guardians a
+connection sees is what the relay says in front of it, with the set's secret (`<slot>.seat`), never what the page asks.
 
 A set never downloads the public item names. Fetch them once (about 3 MB, checksum-checked), readable by the service user:
-`python3 tools/item_manager/manifest_fetch.py <D1H_PRIVATE>/item-names`. Without them `set.log` says `no item names`, every item
-shows as a number and a search by name finds nothing.
+`python3 tools/item_manager/manifest_fetch.py <D1H_PRIVATE>/item-names`. Without them TIM has no items to show.
 
-What the item manager's README lists as the operator's part (`tools/item_manager/README.md`, "Operator must"), and what the kit does:
-`ProtectHome`, `ProtectSystem=strict`, `PrivateTmp`, `NoNewPrivileges`, `MemoryMax` and `TasksMax` are in the set unit; the release copy is
-read-only for the service user only if you make it so (`d1-release` as root does: `root:<group>`, no write). NOT done by the kit:
-a separate uid per set (or a firewall rule on the owner uid) and `IPAddressDeny=any` with `IPAddressAllow=localhost` on the set unit. Until
-those are in place another set's process of the same user can reach this port on a neighbour's loopback address, so turn `items.on` on
-only where you accept that.
+Put the page there once, readable by the service user, and again when `tools/tim/` changes: copy `tools/item_manager/tim` out of a
+release zip to `<D1H_PRIVATE>/tim`, or build it (Node 22 with corepack, internet, 6 GB of memory): `python3 tools/tim/build.py --out
+<D1H_PRIVATE>/tim`. It also needs `<D1H_PRIVATE>/item-names` (above), and shows the pictures in `item-names/icons` when there are any:
+`D1_DIM_MANIFEST_DIR=<D1H_PRIVATE>/item-names D1_ITEM_MANAGER_DATA=<D1H_PRIVATE>/item-names python3 tools/item_manager/fetch_icons.py`.
+`set.log` says which file is missing.
 
 ### Public events (off with `public-events.off`)
 
 Patrols run public events, enemies on the move and Taken invasions (`D1_AH_PUBLIC_AMBIENT=1` in `sessions/orbit.env`) in every
-set, unless the flag file is there. It counts from the set's next start. The older `public-events.on` and
-`public-events-test.on` do nothing any more.
+set, unless the flag file is there. It counts from the set's next start.
 
 Patrol beacons, chests and material nodes also need the patrols' own content export (`lab/script-runner/README.md`, "Patrols") in
 `<D1H_PRIVATE>/patrol-56578`. Without it the rest runs, and no beacon can be used.
 
-### Chat in the shared sets (`chat.on`, or `chat-test.on` for the Test servers' set alone)
+### Chat in the shared set (`chat.on`)
 
 Needs a release whose `shadnet-server`, `d1-responder` and `d1-relay` have it: restart the relay service with the new binary,
-which is what vouches for each player (port 31317, never opened for a client). With an older relay nobody can chat on these
-sets (`D1_CHAT_VOUCHED=1`): names could be faked and mutes walked around.
+which is what vouches for each player (port 31317, never opened for a client). With an older relay nobody can chat there
+(`D1_CHAT_VOUCHED=1`): names could be faked and mutes walked around.
 
-* Each set adds `shadnet-server --seat-bind <loopback>:31317 --mod-forward <loopback>:31318` and `D1_CHAT=1`, and serves
+* The set adds `shadnet-server --seat-bind <loopback>:31317 --mod-forward <loopback>:31318` and `D1_CHAT=1`, and serves
   the web API once more on `<loopback>:31319` for the relay. With `chat.on`, `d1-slot` (root) makes a new secret at
   each start of a shared set, `<D1H_ENV_DIR>/<slot>.seat`, owned by the relay's account (`D1H_RELAY_USER`, here
   `d1relay`; unset: the owner of `D1H_STORE_ROOT`), group `d1srv` (`D1H_SRV_GROUP`), mode 0640, so the relay (`--seat-dir`) and the set can both read
@@ -300,28 +291,25 @@ sets (`D1_CHAT_VOUCHED=1`): names could be faked and mutes walked around.
   `tester` is the key's tester id in `keys.json`. Readable by the set's user.
 * `<D1H_STORE_ROOT>/.chat/` must belong to `d1srv`, mode 0700, or mutes and reports are not saved. The set cannot make
   it in a store root owned by `d1relay`, and `d1-slot` does not make it as root (the relay could point the name
-  elsewhere), so make it once: `install -d -o d1srv -g d1srv -m 0700 <D1H_STORE_ROOT>/.chat`. In it: `state-together.json` and `state-test-together.json` (mutes),
-  `reports/` (`/report` files, at most 200: read and delete them) and `hub/` (the sets' sockets, through which global lines
-  and mutes cross). A set that is not running misses a mute made meanwhile.
+  elsewhere), so make it once: `install -d -o d1srv -g d1srv -m 0700 <D1H_STORE_ROOT>/.chat`. In it: `state-together.json` (mutes),
+  `reports/` (`/report` files, at most 200: read and delete them) and `hub/` (the socket of each set).
 * `/join` answers "Joining isn't open yet" for ordinary players unless `D1_CHAT_JOIN=1`; it is left off until a lab run
   shows what a closed fireteam does. Admins' `/pull` and `/goto` work either way, and they do **not** check whether the
   player moved is loading or in a raid fight: the server does not know either. Use them only when you know they are not.
 
 ### Reset my Guardian
 
-The launcher's "Start over" on Our servers or the Test server is `POST /relay/v1` on the relay's own address
-(`Authorization: Bearer <tester key>`, body `{"server":"ours"|"test"}`; the front must pass `POST` to the relay).
+The launcher's "Start over" on Our servers is `POST /relay/v1` on the relay's own address
+(`Authorization: Bearer <tester key>`, body `{"server":"ours"}`; the front must pass `POST` to the relay).
 `ok` means the request is recorded: the Guardian is set aside when a server next loads or saves that player. If that
 rename fails the old Guardian stays and the responder's log says `was NOT applied`; the player is not told.
 
-The launchers' Play on Our servers is always the shared `together` set, so "ours" resets only that set's Guardian; the
-pick gate is not run for it. A key is answered `not_available` where another player's name (a second PC's `name-2`, or a
+It resets the shared `together` set's Guardian. A key is answered `not_available` where another player's name (a second PC's `name-2`, or a
 tester id) is the same as its own, and `session_open` while any key of its account is in a game.
 
-Character creation at the next sign-in needs the flags that already give a new player one: `together-new.on` for Our
-servers; `store-lab.on` (and, for orbit sets, `new-guardian-orbit.on` with `pick-orbit.on`) for the Test server.
+Character creation at the next sign-in needs the flag that already gives a new player one, `together-new.on`.
 
-It is refused while that key has a session open, and once per account and server in 24 hours. The relay writes the
+It is refused while that key has a session open, and once per account in 24 hours. The relay writes the
 request to `<D1H_STORE_ROOT>/.reset/<store folder>/<player>` (the limit: `.reset-limit/`), so the store root must be
 writable by the relay's account and readable by the sets'. Where it is not owned by that account, make both once:
 `install -d -o d1relay -g d1srv -m 0755 <D1H_STORE_ROOT>/.reset <D1H_STORE_ROOT>/.reset-limit`.
@@ -355,19 +343,10 @@ Switch it on once: `systemctl daemon-reload && systemctl enable --now d1-guardia
 
 The relay's `together` session is one shared set for everybody who picks it (`sessions/together.env` makes it offered). `d1-set-run`
 runs it as an orbit set with its own store (`D1H_STORE_ROOT/together`), the shared-instance and social knobs, and ShadNet in
-per-client identity mode with invitations pushed to the games. At each start `d1-slot` lists every key's player name and store
-folder (`d1-together-players`, from the relay's `keys.json`; `D1H_KEYS_FILE` if it is not `<D1H_STORE_ROOT>/../keys.json`) and the
-set imports a copy of each Guardian; their own stores are only read. Accounts made while it runs join at its next start.
-
-`modded` (`sessions/modded.env`) is a third set like `test-together` below: the Modded servers, where players bring the mods that change how
-the game plays, with their own Guardians. `sessions/modded.lab-only` keeps it to the dev keys.
-
-`test-together` (`sessions/test-together.env`) is the same thing for the Test servers: a second set with its own players,
-store (`D1H_STORE_ROOT/test-together`) and logs, for tester keys only (`d1-slot` and `d1-set-run` refuse any other tier).
-It ignores `together-fresh.on` and `together-new.on`: each player starts from a copy of their own Test server Guardian,
-and makes a new one when they have none. Like `together` it takes one slot and runs no item manager, which edits one
-store per set and could not keep players out of each other's Guardians. `D1R_PAUSE_FILE` holds off starts of it too. While the file `D1R_DIRECT_FILE` names exists,
-its players' own UDP goes straight from PC to PC where that works (`crates/d1-relay/src/direct.rs`). The relay logs one `connection:` line per player and activity (round trip, slowest loop, slowest answer of the activity host, each other player direct or by the server).
+per-client identity mode with invitations pushed to the games. A new player makes a new Guardian: nothing from any other store
+comes into `together`, and there is no switch for it. `D1R_PAUSE_FILE` holds off its starts. While the file `D1R_DIRECT_FILE` names exists,
+its players' own UDP goes straight from PC to PC where that works (`crates/d1-relay/src/direct.rs`). The relay logs one `connection:` line per player
+and activity (round trip, slowest loop, slowest answer of the activity host, each other player direct or by the server).
 While the file `D1R_TAKEOVER_FILE` names exists, the players of `together` can go on without us when we are gone
 ([docs/players-pcs-take-over.md](../../docs/players-pcs-take-over.md)). Before an update write the time it is over at the latest into it
 (`date -d '+10 minutes' +%s`): until then nobody takes over. Without the file nobody ever does.
@@ -416,10 +395,6 @@ no `d1set@` unit is an error, never a quiet fall back to plain processes.
   `set.log` showing the activity host listening and shadnet, the responder and its loopback copy started; `up
   --stop-sets` left no server process. The first activity-host line matched the hosted server's. No game client was
   connected: nothing here says what a player sees.
-- **The item manager of a set, run once the same way**: with `items.on`, a `mission1` set logged `started item-manager`,
-  and through `d1-relay client --items-port` its page loaded, `/api/status` answered `"hosted": true`, a POST that was
-  not JSON got 415 and a foreign Host got 403; the data folder was the tester's own, mode 700; `up --stop-sets` left no
-  item manager. No Guardian was edited and no game client was connected.
 - Not run: `install-systemd` and the systemd supervisor, `d1-canary`, `d1-retention`, a second set at the same time,
   the script sidecar (no Node inputs were given), and any run as root.
 - The container route is unbuilt.

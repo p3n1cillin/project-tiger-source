@@ -800,57 +800,40 @@ def account_request(method, key, name="", start=""):
     return parse_account(status, raw, ra, method == "PUT")
 
 
-def read_test_relay():
-    """D1_TEST_RELAY_URL of launcher.env: the test server's own address, as on Windows; "" when missing or not a wss:// address. Never logged."""
-    try:
-        text = (CONF_DIR / "launcher.env").read_text(encoding="utf-8-sig")
-    except OSError:
-        return ""
-    value = ""
-    for line in text.splitlines():
-        k, eq, v = line.strip().partition("=")
-        if eq and k.strip() == "D1_TEST_RELAY_URL":
-            value = v.strip()
-    return value if re.fullmatch(r"wss://[^\s\"'\\/][^\s\"'\\]{0,500}", value) else ""
-
-
-GUARDIAN_SERVERS = {"this-pc": "This PC", "ours": "Our servers", "test": "the Test server"}
 RELAY_API = "https://d1reimagined.com/api/tester/relay"
-RESET_DONE = ("Done. At your next sign-in on {} the game opens character creation, and your old Guardian is set aside then. "
+RESET_DONE = ("Done. At your next sign-in on Our servers the game opens character creation, and your old Guardian is set aside then. "
               "An operator can undo this.")
-RESET_SESSION_OPEN = "A game of yours is still connected to {}. Close it, wait a minute and try again."
-RESET_AGAIN = "You have already started over on {} in the last 24 hours. Try again in {} hour{}."
+RESET_SESSION_OPEN = "A game of yours is still connected to Our servers. Close it, wait a minute and try again."
+RESET_AGAIN = "You have already started over on Our servers in the last 24 hours. Try again in {} hour{}."
 RESET_OLD_SERVER = "Starting over is not available on this server yet."
-RESET_OFFLINE = "Can't reach {}. Check your internet connection and try again."
+RESET_OFFLINE = "Can't reach Our servers. Check your internet connection and try again."
 RESET_FAILED = "The server could not start over. Your Guardian is unchanged. Try again later."
 RESET_NO_KEY = "There is no Guardian on this PC yet: press Play."
 
 
-def hosted_start_over_ask(server):
-    where = GUARDIAN_SERVERS[server]
-    return (f"Your Guardian's level, gear and progress on {where} start again, and the next Play there opens character creation. "
+def hosted_start_over_ask():
+    return ("Your Guardian's level, gear and progress on Our servers start again, and the next Play there opens character creation. "
             "Your name and friends stay. An operator can undo this.")
 
 
-def reset_text(server, status, body):
+def reset_text(status, body):
     """(what worked, "") or ("", why not) for the relay's answer; status 0 is no answer."""
-    where = GUARDIAN_SERVERS[server]
     try:
         d = json.loads(body.decode("utf-8"))
         result, retry = d.get("result"), d.get("retry")
     except (ValueError, UnicodeDecodeError, AttributeError):
         result, retry = None, None
     if status == 200 and result == "ok":
-        return RESET_DONE.format(where), ""
+        return RESET_DONE, ""
     if status == 0:
-        return "", RESET_OFFLINE.format(where)
+        return "", RESET_OFFLINE
     if status == 401:
         return "", UNKNOWN_GUARDIAN
     if status == 409 and result == "session_open":
-        return "", RESET_SESSION_OPEN.format(where)
+        return "", RESET_SESSION_OPEN
     if status == 429 and result == "already_reset":
         hours = max(1, (retry + 3599) // 3600) if isinstance(retry, int) else 24
-        return "", RESET_AGAIN.format(where, hours, "" if hours == 1 else "s")
+        return "", RESET_AGAIN.format(hours, "" if hours == 1 else "s")
     if result == "failed":
         return "", RESET_FAILED
     if status in (200, 403, 404, 405, 426):        # a server that does not know the call, or does not offer it to this key
@@ -872,10 +855,9 @@ def key_request(url, key, body=None):
         return 0, b""
 
 
-def reset_relay_url(server, key, src):
-    """(the relay address of `server` as d1-linux.sh hosted finds it, "") or ("", why not). Never logged."""
-    url = read_test_relay() if server == "test" else ""
-    url = url or os.environ.get("D1_LAUNCHER_RELAY_URL", "")
+def reset_relay_url(key, src):
+    """(Our servers' relay address as d1-linux.sh hosted finds it, "") or ("", why not). Never logged."""
+    url = os.environ.get("D1_LAUNCHER_RELAY_URL", "")
     for folder in (CONF_DIR, Path(src) if src else None, HERE.parents[1]):
         if url or folder is None:
             continue
@@ -895,16 +877,16 @@ def reset_relay_url(server, key, src):
         except (ValueError, UnicodeDecodeError, KeyError, TypeError):
             url = ""
     if not isinstance(url, str) or not re.match(r"wss?://[^\s\"']+$", url):
-        return "", RESET_OFFLINE.format(GUARDIAN_SERVERS[server])
+        return "", RESET_OFFLINE
     return url, ""
 
 
-def reset_hosted_guardian(key, server, src):
-    """(notice, error) after asking the server `server` ("ours" or "test") to start the key's Guardian over. Blocking."""
-    url, why = reset_relay_url(server, key, src)
+def reset_hosted_guardian(key, src):
+    """(notice, error) after asking Our servers to start the key's Guardian over. Blocking."""
+    url, why = reset_relay_url(key, src)
     if not url:
         return "", why
-    return reset_text(server, *key_request("http" + url[2:], key, json.dumps({"server": server}).encode()))
+    return reset_text(*key_request("http" + url[2:], key, b'{"server": "ours"}'))
 
 
 def forget_account():
@@ -1113,9 +1095,9 @@ class AccountThread(QThread):
 class ResetThread(QThread):
     done = pyqtSignal(object)
 
-    def __init__(self, parent, key, server, src):
+    def __init__(self, parent, key, src):
         super().__init__(parent)
-        self.args = (key, server, src)
+        self.args = (key, src)
 
     def run(self):
         self.done.emit(reset_hosted_guardian(*self.args))
@@ -3163,15 +3145,6 @@ def read_activities(src):
     return out
 
 
-def activity_problem(activities, hosted, index):
-    """The Windows launcher's rule (activityProblem): '' when the activity can be started."""
-    if not hosted:
-        return "activities are only available on our servers (This PC cannot start them)"
-    if not any(a[0] == index for a in activities):
-        return f"activity {index} is not in activities.tsv"
-    return ""
-
-
 # ---------------------------------------------------------------- the window
 class Launcher(QMainWindow, d1_identity.Window if d1_identity else object):
     identity_file = KEYFILE
@@ -3472,7 +3445,11 @@ class Launcher(QMainWindow, d1_identity.Window if d1_identity else object):
         b.setToolTip("Copies a report (keys and server addresses removed) to paste into a message")
         b.clicked.connect(self.copy_report)
         row.addWidget(b)
-        self.items_btn = QPushButton("Items")
+        self.tim_btn = QPushButton("Open TIM")
+        self.tim_btn.clicked.connect(self.on_tim)
+        row.addWidget(self.tim_btn)
+        self.items_btn = QPushButton("Give items")
+        self.items_btn.setToolTip("A local page to look at and change what your Guardians on This PC carry.")
         self.items_btn.clicked.connect(self.on_items)
         row.addWidget(self.items_btn)
         b = QPushButton("Known issues")
@@ -3760,7 +3737,6 @@ class Launcher(QMainWindow, d1_identity.Window if d1_identity else object):
             label_row(form, "Servers", holder, "This PC runs the servers on this computer (an offline test). The item manager needs it.")
             self.rb_local.toggled.connect(self.on_mode)
             self.session = QComboBox()
-            self.session.addItem("Automatic (recommended)", "auto")
             self.session.addItem("Orbit", "orbit")
             self.session.addItem("Mission 1 (A Guardian Rises)", "mission1")
             self.session.setMaximumWidth(420)
@@ -3863,7 +3839,7 @@ class Launcher(QMainWindow, d1_identity.Window if d1_identity else object):
         w = QWidget()
         v = QVBoxLayout(w)
         v.setContentsMargins(56, 26, 56, 22)
-        v.addWidget(kicker("On our servers"))
+        v.addWidget(kicker("On This PC"))
         v.addWidget(title_label("Missions & strikes"))
         v.addSpacing(8)
         self.act_list = QListWidget()
@@ -3889,7 +3865,6 @@ class Launcher(QMainWindow, d1_identity.Window if d1_identity else object):
         row.addStretch()
         v.addLayout(row)
         self.activities = []
-        self.activity = 0
         return w
 
     # ---------------------------------------------------------------- Missions & strikes
@@ -3964,21 +3939,16 @@ class Launcher(QMainWindow, d1_identity.Window if d1_identity else object):
     def play_activity(self, index):
         if index is None or self.proc is not None:
             return
-        problem = activity_problem(self.activities, self.rb_hosted.isChecked(), index)
-        if problem:
-            QMessageBox.information(self, "This activity cannot start", problem[0].upper() + problem[1:] + ".")
-            return
-        bl = self.blockers(True)
+        bl = self.blockers(False)
         if bl:
             QMessageBox.information(self, "Before we start", "\n".join(bl))
             self.go(1)
             return
         self.qs.setValue("activity_pick", index)
-        self.qs.setValue("servers", "hosted")
-        self.player_name = ""
-        self.activity = index
+        self.qs.setValue("servers", "local")
+        self.rb_local.setChecked(True)
         self.go(0)
-        self.check_account("mission1")
+        self.start_play("mission1", index)
 
     def build_diag_tab(self):
         w = QWidget()
@@ -4201,7 +4171,7 @@ class Launcher(QMainWindow, d1_identity.Window if d1_identity else object):
     def restore_choices(self):
         if self.qs.value("servers", "hosted") == "local":
             self.rb_local.setChecked(True)
-        i = self.session.findData(self.qs.value("play_start", "auto"))
+        i = self.session.findData(self.qs.value("play_start", "orbit"))
         if i >= 0:
             self.session.setCurrentIndex(i)
         self.on_mode()
@@ -4400,7 +4370,7 @@ class Launcher(QMainWindow, d1_identity.Window if d1_identity else object):
         elif code == 76 and label.startswith("Play"):
             self.queue = []
             self.set_banner("Our servers do not know the Guardian on this PC.", "warn")
-            self.who_is_playing("", lambda: self.check_account(self.play_session))
+            self.who_is_playing("", self.check_account)
         elif code != 0:
             self.queue = []
             title, advice = self.problem or (f"\"{label}\" did not finish (exit {code}).",
@@ -4419,7 +4389,6 @@ class Launcher(QMainWindow, d1_identity.Window if d1_identity else object):
     # ---------------------------------------------------------------- the Play card, the What works panel
     def update_card(self):
         self.card_label.setText(CARD_TEXT)
-        self.card_label.setVisible(self.session.currentData() == "auto")
 
     def load_what_works(self):
         sections = read_what_works(D1N_HOME)
@@ -4455,30 +4424,36 @@ class Launcher(QMainWindow, d1_identity.Window if d1_identity else object):
         return "none", ""
 
     def refresh_items_button(self):
+        self.items_btn.setVisible(self.rb_local.isChecked())
         if self.rb_local.isChecked():
-            self.items_btn.setEnabled(True)
-            self.items_btn.setToolTip("A local page to look at and change what your Guardian carries, while the game runs on This PC servers.")
+            self.tim_btn.setEnabled(True)
+            self.tim_btn.setToolTip("Moves, equips and locks what your Guardians on This PC have, in your browser.")
             return
         st, _ = self.hosted_items_state()
-        tips = {"idle": "Press Play on our servers first: the item manager is reached through the running session.",
-                "wait": "Waiting for the server to say whether it offers the item manager.",
-                "ok": "A local page to look at and change what your Guardian carries on our servers.",
+        tips = {"idle": "Press Play on our servers first: TIM is reached through the running session.",
+                "wait": "Waiting for the server to say whether it offers TIM.",
+                "ok": "Moves, equips and locks what your Guardians on Our servers have, in your browser. Nothing is given.",
                 "none": "Not available on this server yet.",
-                "cannot": "The item manager could not start on this PC. Close the game and press Play again."}
-        self.items_btn.setEnabled(st == "ok")
-        self.items_btn.setToolTip(tips[st])
+                "cannot": "TIM could not start on this PC. Close the game and press Play again."}
+        self.tim_btn.setEnabled(st == "ok")
+        self.tim_btn.setToolTip(tips[st])
 
-    def on_items(self):
+    def on_tim(self):
+        self.on_items(tim=True)
+
+    def on_items(self, _checked=False, tim=False):
+        """Give items, which is This PC's only, or TIM (/tim/), all there is on Our servers."""
+        self.items_page = "tim/" if tim else ""
         if not self.rb_local.isChecked():
             st, url = self.hosted_items_state()         # read again now: a reconnect can have changed the answer
             if st == "ok":
-                QDesktopServices.openUrl(QUrl(url))
+                QDesktopServices.openUrl(QUrl(url + "tim/"))
             else:
                 self.refresh_items_button()
-                QMessageBox.information(self, "Items", self.items_btn.toolTip())
+                QMessageBox.information(self, "TIM", self.tim_btn.toolTip())
             return
         if self.items_running():
-            QDesktopServices.openUrl(QUrl(self.items_url))
+            QDesktopServices.openUrl(QUrl(self.items_url + self.items_page))
             return
         self.start_items(quiet=False)
 
@@ -4546,7 +4521,7 @@ class Launcher(QMainWindow, d1_identity.Window if d1_identity else object):
         if getattr(self, "items_quiet", False):
             self.say("items: the item manager is up (started with the launcher)")
             return
-        QDesktopServices.openUrl(QUrl(self.items_url))
+        QDesktopServices.openUrl(QUrl(self.items_url + self.items_page))
         self.set_banner("Item manager opened in your browser. It ends when this launcher closes.", "ok")
 
     def on_items_finished(self, code, _status):
@@ -4574,32 +4549,32 @@ class Launcher(QMainWindow, d1_identity.Window if d1_identity else object):
         self.say(f"account set ({acct['account']})")          # the id only, never the name
         self.update_guardian_label()
 
-    def check_account(self, session):
+    def check_account(self):
         """Before a Play on the project's servers: ask for the account (a worker thread), then start_play."""
         key = read_key()
         self.set_banner("Checking your Guardian name...", "info")
         self.play_btn.setEnabled(False)
         th = AccountThread(self, "GET", key)
-        th.done.connect(lambda ans, s=session: self.on_account(ans, s))
+        th.done.connect(self.on_account)
         self.acct_thread = th
         th.start()
 
-    def on_account(self, ans, session):
+    def on_account(self, ans):
         self.play_btn.setEnabled(self.proc is None and self.script is not None)
         r = ans["result"]
         if r == "ok":
             self.set_account(ans["account"])
-            self.start_play(True, session)
+            self.start_play("together")
         elif r == "no_account":
             dlg = AccountDialog(self, True)
             if dlg.exec() == QDialog.DialogCode.Accepted and dlg.account:
                 self.set_account(dlg.account)
-                self.start_play(True, session)
+                self.start_play("together")
             else:
                 self.set_banner("No Play: your Guardian has no name yet.", "warn")
         elif r == "key_refused":
             self.set_banner("Our servers do not know the Guardian on this PC.", "warn")
-            self.who_is_playing(ans.get("message", ""), lambda: self.check_account(session))
+            self.who_is_playing(ans.get("message", ""), self.check_account)
         elif not read_account_cache():
             # the first Play needs the name the servers have for you: no name, no game. Retry asks again.
             self.say("account not known on a first run: the Play stops here")
@@ -4609,12 +4584,12 @@ class Launcher(QMainWindow, d1_identity.Window if d1_identity else object):
             box.setText(failed_text(ans) + "\n\nYour first Play needs the name our servers have for you, so the game does not start without it.")
             box.setStandardButtons(QMessageBox.StandardButton.Retry | QMessageBox.StandardButton.Cancel)
             if box.exec() == QMessageBox.StandardButton.Retry:
-                self.check_account(session)
+                self.check_account()
             else:
                 self.set_banner("No Play: your Guardian name could not be checked.", "warn")
         else:
             self.say("account could not be checked: playing as D1Guardian this time")
-            self.start_play(True, session)
+            self.start_play("together")
 
     def on_rename(self):
         key = read_key()
@@ -4642,7 +4617,7 @@ class Launcher(QMainWindow, d1_identity.Window if d1_identity else object):
         """The Guardians that can start over."""
         keep = self.guardian_choice.currentData()
         self.guardian_choice.clear()
-        for server, name in (("this-pc", "This PC"), ("ours", "Our servers"), ("test", "Test server")):
+        for server, name in (("this-pc", "This PC"), ("ours", "Our servers")):
             self.guardian_choice.addItem(name, server)
         self.guardian_choice.setCurrentIndex(max(0, self.guardian_choice.findData(keep)))
 
@@ -4650,8 +4625,8 @@ class Launcher(QMainWindow, d1_identity.Window if d1_identity else object):
         """Why a Guardian cannot be started over now; "" when it can."""
         return "Close the game first." if self.proc is not None or self.queue else ""
 
-    def start_over_hosted(self, server, done):
-        """Ask Our servers or the Test server to start the Guardian over; done(notice, error) with the answer."""
+    def start_over_hosted(self, done):
+        """Ask Our servers to start the Guardian over; done(notice, error) with the answer."""
         if getattr(self, "_reset_thread", None) is not None and self._reset_thread.isRunning():
             done("", "A start-over request is already in progress.")
             return
@@ -4660,13 +4635,13 @@ class Launcher(QMainWindow, d1_identity.Window if d1_identity else object):
         if why:
             done("", why)
             return
-        t = ResetThread(self, key, server, read_env().get("D1_SRC", ""))
+        t = ResetThread(self, key, read_env().get("D1_SRC", ""))
         self._reset_thread = t
 
         def answered(ans):
             self._reset_thread = None
             notice, error = ans or ("", RESET_FAILED)
-            self.say(f"Guardian start-over on {GUARDIAN_SERVERS[server]}: {'done' if notice else 'refused'}")
+            self.say(f"Guardian start-over on Our servers: {'done' if notice else 'refused'}")
             done(notice, error)
 
         t.done.connect(answered)
@@ -4674,17 +4649,16 @@ class Launcher(QMainWindow, d1_identity.Window if d1_identity else object):
         t.start()
 
     def on_start_over(self):
-        server = self.guardian_choice.currentData()
-        if server == "this-pc":
+        if self.guardian_choice.currentData() == "this-pc":
             self.on_start_over_local()
             return
-        title = f"Start over on {GUARDIAN_SERVERS[server]}"
+        title = "Start over on Our servers"
         why = self.reset_blocked()
         if why:
             QMessageBox.information(self, title, why)
             return
         yes, no = QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.No
-        if QMessageBox.question(self, title + "?", hosted_start_over_ask(server), yes | no, no) != yes:      # Enter keeps the Guardian
+        if QMessageBox.question(self, title + "?", hosted_start_over_ask(), yes | no, no) != yes:      # Enter keeps the Guardian
             return
 
         def done(notice, error):
@@ -4692,7 +4666,7 @@ class Launcher(QMainWindow, d1_identity.Window if d1_identity else object):
                 QMessageBox.warning(self, title, error)
             else:
                 self.set_banner(notice, "ok")
-        self.start_over_hosted(server, done)
+        self.start_over_hosted(done)
 
     def on_start_over_local(self):
         """Put the This PC Guardian (the responder's player store) aside, so the next This PC run starts with no Guardian: the game offers its
@@ -4707,8 +4681,6 @@ class Launcher(QMainWindow, d1_identity.Window if d1_identity else object):
             QMessageBox.information(self, "Start over on This PC", "A This PC session is running (the game or its servers, started here or from a terminal). Close it first.")
             return
         session = self.session.currentData()
-        if session == "auto":
-            session = "orbit"          # where a new Guardian starts is up to the game and the servers
         store = local_store_dir(self.script, session)
         if store is None:
             QMessageBox.warning(self, "Start over on This PC", "Could not find where This PC keeps the Guardian. Set your game and source folders in Setup first.")
@@ -4875,25 +4847,21 @@ class Launcher(QMainWindow, d1_identity.Window if d1_identity else object):
         session = self.session.currentData()
         self.qs.setValue("servers", "hosted" if hosted else "local")
         self.qs.setValue("play_start", session)
-        if session == "auto":
-            session = "orbit"          # where a new Guardian starts is up to the game and the servers
         bl = self.blockers(hosted)
         if bl:
             QMessageBox.information(self, "Before we start", "\n".join(bl))
             self.tabs.setCurrentIndex(1)
             return
         self.player_name = ""
-        self.activity = 0
         if hosted:
-            self.check_account(session)           # who is this? then start_play
+            self.check_account()           # who is this? then start_play
         else:
-            self.start_play(hosted, session)
+            self.start_play(session)
 
-    def start_play(self, hosted, session):
-        self.play_session = session
+    def start_play(self, session, activity=0):
+        """`together` is Our servers' shared set; anything else starts on This PC."""
+        hosted = session == "together"
         self.full_retries = self.new_retries = 0
-        if hosted:
-            session = "together"      # Our servers are multiplayer only: every start there is the shared set
         self.hosted_items_port = free_local_port() if hosted else 0       # the item manager on our servers (the relay client's --items-port)
         self.hosted_run = ""
         items = self.plan(hosted)
@@ -4909,7 +4877,7 @@ class Launcher(QMainWindow, d1_identity.Window if d1_identity else object):
                 return
             items.append((f"Play: project's servers, {session}", self.script_cmd("hosted", session)))
         else:
-            items.append((f"Play: local servers, {session}", self.script_cmd("run", session)))
+            items.append((f"Play: local servers, {session}{f' activity {activity}' if activity else ''}", self.script_cmd("run", session, *([str(activity)] if activity else []))))
         self.enqueue(items)
 
     def on_stop(self):

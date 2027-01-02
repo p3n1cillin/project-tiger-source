@@ -1634,6 +1634,7 @@ dependencies = [
  "d1-mp",
  "d1-rsat",
  "d1-status",
+ "flate2",
  "rustls",
  "rustrict",
  "serde",

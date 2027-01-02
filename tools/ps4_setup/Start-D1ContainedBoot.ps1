@@ -82,7 +82,7 @@ param(
     [string]$RelayInstallId = '',
     [string]$RelayRelease = '',
     # The session (orbit, mission1 or tower): the relay's --session, the same value as Start-D1Session.ps1's -Session.
-    [ValidateSet('', 'orbit', 'mission1', 'tower', 'together', 'test-together', 'modded')][string]$RelaySession = '',
+    [ValidateSet('', 'orbit', 'mission1', 'tower', 'together')][string]$RelaySession = '',
     # A story mission, strike or raid (its 56578 index) for the hosted set to play: the relay client's --activity. Only with -RelaySession mission1.
     [ValidateRange(0, 65535)][int]$RelayActivity = 0,
     # A local port (the launcher's choice) for the relay client's --items-port: the item manager of Our servers. 0 = off. Needs -Hosted.
@@ -813,7 +813,7 @@ function Set-D1NetMovedPortsEnv([string[]]$Moved) {
 function Start-D1Relay([string]$Exe, [string]$Url, [string]$KeyFile, [string]$InstallId, [string]$Release, [string]$Session, [string]$RunDir, [int]$TimeoutSeconds = 60, [string]$LabAddr = '', [int]$LowPortOffset = 0, [int]$Activity = 0, [int]$ItemsPort = 0, [bool]$MovePorts = $false) {
     function Format-RelayArg([string]$v) { ConvertTo-D1ProcessArg $v }   # one quoting rule (D1Paths.ps1)
     $D1TogetherUnsupported = "Our servers can't do Play together yet. Try again later."
-    $shared = $Session -in 'together', 'test-together', 'modded'   # Play together: Our servers' set or the Test servers' own
+    $shared = $Session -eq 'together'   # Our servers' shared set
     # The address $Url is on this command line and nowhere else. $LabAddr (the contained network's host side) is given only when the emulator has one.
     $relayWords = @('client', '--url', $Url, '--key-file', $KeyFile, '--install-id', $InstallId, '--release', $Release, '--session', $Session)
     if ($LabAddr) {

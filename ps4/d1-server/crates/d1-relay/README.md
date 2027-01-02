@@ -124,9 +124,10 @@ a key revokes it at the next poll; `{"keys":[]}` revokes everybody.
 
 ### Server sets (the launch hook)
 
-The handshake recognizes five session names: `orbit`, `mission1`, `tower`, `together` (the shared set) and
-`test-together` (the separate shared test set). A public-tier key can request only `orbit` or `together`,
-with no selected activity. An unrecognized session name is refused with
+The handshake recognizes four session names: `together` (the shared set, Our servers) and `orbit`, `mission1` and `tower` (a
+set of one's own, for dev keys: `d1-slot` refuses others with exit 3). A public-tier key can request only `together`,
+with no selected activity. Who asks for a set they may not have, or for `test-together` or `modded` (gone; launcher 0.1.49 and older
+offer them), is told that the Test and Modded servers have closed. An unrecognized session name is refused with
 `unknown session`. For an individual, non-shared session, a running set is reused only for the same session. If the tester switches session,
 the set is stopped (`--stop-cmd`) and started again with the new `D1R_SESSION` in the same slot.
 
@@ -302,9 +303,7 @@ bytes, or while the receiver's queue is over the high-water mark) and leaves the
 stand-in socket of the sender to the game. Staff end of a tester never stops the shared set. `--peer-net 127.79`
 (hidden, lab) moves the block to run two games on one PC.
 
-`test-together` is a second shared set for the Test servers, for tester keys only (a public key is refused). It works
-the same way, with its own set (hook tester and store `test-together`), logs and player numbers: nothing crosses
-between the two sets. Both names are refused as tester ids.
+`together` is refused as a tester id.
 
 ### Staff end (`--admin-listen`, `--admin-token-file`)
 

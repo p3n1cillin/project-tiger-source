@@ -368,7 +368,7 @@ float displayPage(ImDrawList* dl, ImVec2 min, ImVec2 max) {
     fieldRow("##floor", dl, x, y, "Lowest frame rate", s.floorFps, "10 to 60. Empty uses 30.", "30", &right);
     y += S(kRowH);
     const float rowW = S(480);
-    const std::string teleportLabel = "Test teleport (" + d1l::keyLabel(s.keys["teleport"]) + ", Test server only)";
+    const std::string teleportLabel = "Test teleport (" + d1l::keyLabel(s.keys["teleport"]) + ", This PC servers)";
     struct Toggle {
         const char* id;
         const char* label;
@@ -397,7 +397,7 @@ float displayPage(ImDrawList* dl, ImVec2 min, ImVec2 max) {
                                "The item manager is there while you play: F10 > Tester opens it in your browser.",
                                &s.startItems},
                               {"##teleport", teleportLabel.c_str(),
-                               "Adds a Teleport forward button to the in-game settings panel (F10 unless you changed it), for getting past stuck doors and checking load zones. It works on the Test server only; Our servers and This PC ignore it.", &s.teleport}};
+                               "Adds a Teleport forward button to the in-game settings panel (F10 unless you changed it), for getting past stuck doors and checking load zones. It works on This PC; Our servers ignore it.", &s.teleport}};
     // Only a release that has the native files (bin\\native) offers to run them.
     static const bool hasNative = GetFileAttributesW((d1lw::ownExeDir() + L"\\bin\\native\\shadPS4.exe").c_str()) != INVALID_FILE_ATTRIBUTES;
     for (const Toggle& t : toggles) {
@@ -500,22 +500,14 @@ float serversPage(ImDrawList* dl, ImVec2 min, ImVec2) {
         const float scy = y + h * 0.5f, bw = S(200), bh = S(ds::medium), by = scy - bh * 0.5f;
         drawTextMid(dl, fonts.inter600, ds::body - 1, x, scy, colour::text, "New Guardian");
         float bx = fx;
-        float oy = by;
         const auto offer = [&](const char* id, const char* label, bool shown, const char* which) {
             if (!shown) return;
-            if (button(id, ImVec2(bx, oy), ImVec2(bw, bh), label, ButtonKind::Outline).pressed && !s.preview) s.startOverRequest = which;
+            if (button(id, ImVec2(bx, by), ImVec2(bw, bh), label, ButtonKind::Outline).pressed && !s.preview) s.startOverRequest = which;
             bx += bw + S(12);
         };
         offer("##startover", "On This PC\xE2\x80\xA6", !wine, "this-pc");
         offer("##startoverours", "On Our servers\xE2\x80\xA6", true, "ours");
-        offer("##startovertest", "On Test servers\xE2\x80\xA6", true, "test");
-        bx = fx;  // a second row
-        oy += bh + S(12);
-        offer("##startoverthistest", "This PC, Test\xE2\x80\xA6", !wine, "test-this-pc");
-        offer("##startoverthismodded", "This PC, Modded\xE2\x80\xA6", !wine, "modded-this-pc");
-        offer("##startovermodded", "On Modded servers\xE2\x80\xA6", true, "modded");
-        y += bh + S(12);
-        drawTextMid(dl, fonts.inter400, ds::caption, fx, oy + bh * 0.5f + S(36), colour::muted, "Start over: sets that Guardian aside; the next Play there opens character creation. Nothing is deleted.");
+        drawTextMid(dl, fonts.inter400, ds::caption, fx, scy + S(36), colour::muted, "Start over: sets that Guardian aside; the next Play there opens character creation. Nothing is deleted.");
         y += S(kRowH) + S(16);
     }
     // The tester terms: accepting them turns on the play trace and the automatic reports; withdrawing turns both off (Play is never locked).

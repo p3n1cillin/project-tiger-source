@@ -11,17 +11,10 @@ interface ServersScreenProps {
   nav: SettingsNav;
 }
 
-const GUARDIANS: (Option<GuardianServer> & { where: string })[] = [
-  { value: "ours", label: "Our servers", where: "Our servers" },
-  { value: "test", label: "Test servers", where: "the Test servers" },
-  { value: "modded", label: "Modded servers", where: "the Modded servers" },
-  { value: "this-pc", label: "This PC", where: "This PC" },
-  { value: "test-this-pc", label: "This PC, Test", where: "This PC, Test" },
-  { value: "modded-this-pc", label: "This PC, Modded", where: "This PC, Modded" },
+const GUARDIANS: Option<GuardianServer>[] = [
+  { value: "ours", label: "Our servers" },
+  { value: "this-pc", label: "This PC" },
 ];
-const onThisPc = (g: GuardianServer) => g.endsWith("this-pc");
-// Why that Guardian cannot be chosen here; "" when it can.
-const guardianWhy = (g: GuardianServer, state: ServersState) => onThisPc(g) ? state.thisPcWhy : "";
 
 const SERVERS: Option<ServersState["servers"]>[] = [
   { value: "hosted", label: "Our servers (recommended)" },
@@ -36,8 +29,8 @@ export function ServersScreen({ state, onAction, nav }: ServersScreenProps) {
   // Which Guardian "Start over" is about: the one picked, else the one of the servers Setup prepares.
   const [chosen, setChosen] = useState<GuardianServer | null>(null);
   const picked = chosen ?? (state?.servers === "local" ? "this-pc" : "ours");
-  const guardian: GuardianServer = state && guardianWhy(picked, state) ? "ours" : picked;
-  const where = GUARDIANS.find((g) => g.value === guardian)!.where;
+  const guardian: GuardianServer = picked === "this-pc" && state?.thisPcWhy ? "ours" : picked;
+  const where = GUARDIANS.find((g) => g.value === guardian)!.label;
   // Every answer ends the wait. Only a new name on the host replaces the box: a refused one stays, to correct it, and so does one half typed
   // while the servers are switched.
   useEffect(() => { setAsking(false); setSure(false); }, [state]);
@@ -57,8 +50,8 @@ export function ServersScreen({ state, onAction, nav }: ServersScreenProps) {
             onChange={(servers) => onAction({ type: "settings/set-servers", payload: { servers } })}
           />
           <p className="-mt-3 mb-5 text-xs text-muted">
-            {state.thisPcWhy ? "" : "\"This PC\" needs prepared game data. "}Setup prepares what is chosen here. Each Play button on the home
-            screen chooses its own servers.
+            {state.thisPcWhy ? "" : "\"This PC\" needs prepared game data. "}Setup prepares what is chosen here. It is the same choice as
+            on the home screen.
           </p>
           <section aria-label="Play on another PC" className="mb-5">
             <h2 className="mb-2 text-sm font-semibold">Play on another PC</h2>
@@ -96,7 +89,7 @@ export function ServersScreen({ state, onAction, nav }: ServersScreenProps) {
           <section aria-label="New Guardian" className="mb-5">
             <Choices
               title="New Guardian"
-              options={GUARDIANS.map((g) => ({ ...g, why: guardianWhy(g.value, state) }))}
+              options={GUARDIANS.map((g) => ({ ...g, why: g.value === "this-pc" ? state.thisPcWhy : "" }))}
               value={guardian}
               onChange={(g) => { setSure(false); setChosen(g); }}
             />
@@ -104,8 +97,8 @@ export function ServersScreen({ state, onAction, nav }: ServersScreenProps) {
               <div role="alertdialog" aria-labelledby="sure" aria-describedby="sure-text" className="rounded-md border border-accent p-4">
                 <h3 id="sure" className="text-sm font-semibold">Start over on {where}?</h3>
                 <p id="sure-text" className="mb-3 mt-1 text-sm text-muted">
-                  {onThisPc(guardian) ? (
-                    <>Every Guardian you have on {where}, with the vault, is set aside, and the next Play there opens character creation. Nothing is deleted, and your other Guardians stay as they are.</>
+                  {guardian === "this-pc" ? (
+                    <>Every Guardian you have on {where}, with the vault, is set aside, and the next Play there opens character creation. Nothing is deleted, and your Guardians on Our servers stay as they are.</>
                   ) : (
                     <>Your Guardians, their gear, progress and vault on {where} start again, and the next Play there opens character creation. Your name and friends stay. An operator can undo this.</>
                   )}

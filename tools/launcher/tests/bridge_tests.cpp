@@ -94,33 +94,12 @@ int main() {
 
     // 5. Home: play modes, info panels, friends.
     {
-        auto a = parseClientAction(R"({"type":"home/play","payload":{"mode":"test"}})");
-        EXPECT(a.type == ActionType::Play && a.target == "test");
-        a = parseClientAction(R"({"type":"home/play","payload":{"mode":"test-this-pc","session":"tower"}})");
-        EXPECT(a.type == ActionType::Play && a.target == "test-this-pc" && a.session == "tower");
-        a = parseClientAction(R"({"type":"home/play","payload":{"mode":"test","session":"tower"}})");
-        EXPECT(a.type == ActionType::Play && a.session == "tower");
-        for (const char* extra : {R"("session":false)", R"("activity":9)", R"("session":"mission1","activity":"9")",
-                                  R"("session":"mission1","activity":1.5)", R"("session":"mission1","activity":4e2)",
-                                  R"("session":"mission1","activity":65536)", R"("session":"mission1","activity":null)"}) {
-            EXPECT(parseClientAction(std::string(R"({"type":"home/play","payload":{"mode":"test",)") + extra + "}}").type == ActionType::Invalid);
-        }
-        EXPECT(parseClientAction(R"({"type":"home/play","payload":{"mode":"test"}})").type == ActionType::Play);
-        EXPECT(parseClientAction(R"({"type":"home/play","payload":{"mode":"test","session":"mission1","activity":0}})").type == ActionType::Play);
-        EXPECT(parseClientAction(R"({"type":"home/play","payload":{"mode":"ours","session":false}})").type == ActionType::Play);
-        a = parseClientAction(R"({"type":"home/play","payload":{"mode":"test","session":"mission1","activity":168}})");
-        EXPECT(a.type == ActionType::Play && a.activity == 168);
-        EXPECT(parseClientAction(R"({"type":"home/play","payload":{"mode":"test","session":"tower","activity":5}})").type == ActionType::Invalid);
-        a = parseClientAction(R"({"type":"home/play","payload":{"mode":"ours","session":"tower"}})");
-        EXPECT(a.type == ActionType::Play && a.session.empty());
-        EXPECT(parseClientAction(R"({"type":"home/play","payload":{"mode":"test","session":"x"}})").type == ActionType::Invalid);
-        a = parseClientAction(R"({"type":"home/play","payload":{"mode":"test","session":"test-together"}})");
-        EXPECT(a.type == ActionType::Play && a.target == "test" && a.session == "test-together" && a.activity == 0);
-        EXPECT(parseClientAction(R"({"type":"home/play","payload":{"mode":"test-this-pc","session":"test-together"}})").type == ActionType::Invalid);
-        EXPECT(parseClientAction(R"({"type":"home/play","payload":{"mode":"test","session":"test-together","activity":5}})").type == ActionType::Invalid);
-        for (const char* mode : {"modded", "modded-this-pc"}) {  // no session choice: the shared set, or This PC's Orbit
-            a = parseClientAction(std::string(R"({"type":"home/play","payload":{"mode":")") + mode + R"(","session":"tower"}})");
-            EXPECT(a.type == ActionType::Play && a.target == mode && a.session.empty());
+        auto a = parseClientAction(R"({"type":"home/play","payload":{"mode":"ours"}})");
+        EXPECT(a.type == ActionType::Play && a.target == "ours" && a.session.empty());
+        a = parseClientAction(R"({"type":"home/play","payload":{"mode":"this-pc","session":"mission1"}})");
+        EXPECT(a.type == ActionType::Play && a.target == "this-pc" && a.session == "mission1");
+        for (const char* bad : {R"("ours","session":"mission1")", R"("this-pc","session":"tower")", R"("this-pc","session":false)", R"("this-pc","session":"x")", R"("test")", R"("modded-this-pc")"}) {
+            EXPECT(parseClientAction(std::string(R"({"type":"home/play","payload":{"mode":)") + bad + "}}").type == ActionType::Invalid);
         }
         EXPECT(parseClientAction(R"({"type":"home/play","payload":{"mode":"x"}})").type == ActionType::Invalid);
         EXPECT(parseClientAction(R"({"type":"home/play"})").type == ActionType::Invalid);
@@ -130,6 +109,7 @@ int main() {
         a = parseClientAction(R"({"type":"tools/teleport","payload":{"enabled":true}})");
         EXPECT(a.type == ActionType::TestTool && a.target == "teleport" && a.enabled);
         EXPECT(parseClientAction(R"({"type":"tools/open-items"})").target == "items");
+        EXPECT(parseClientAction(R"({"type":"tools/open-tim"})").target == "tim");
         EXPECT(parseClientAction(R"({"type":"tools/open-sandbox"})").target == "sandbox");
         EXPECT(parseClientAction(R"({"type":"tools/teleport"})").type == ActionType::Invalid);
         EXPECT(has(encodeInfoMessage({"", "", "", "", true}), R"("teleport":true)"));
@@ -206,8 +186,8 @@ int main() {
         for (const char* bad : {R"({"name":"ab"})", R"({"name":"Ada Two"})", R"({"name":"d1t_ABCDEFGHJKMNPQRSTVWXYZ0123456789"})", R"({"name":5})", "{}"}) {
             EXPECT(parseClientAction(std::string(R"({"type":"settings/rename-guardian","payload":)") + bad + "}").type == ActionType::Invalid);
         }
-        EXPECT(parseClientAction(R"({"type":"settings/start-over","payload":{"confirmed":true,"server":"test"}})").type == ActionType::StartOver);
-        for (const char* bad : {R"({"confirmed":true})", R"({"confirmed":true,"server":"elsewhere"})", R"({"confirmed":true,"server":1})"}) {
+        EXPECT(parseClientAction(R"({"type":"settings/start-over","payload":{"confirmed":true,"server":"ours"}})").type == ActionType::StartOver);
+        for (const char* bad : {R"({"confirmed":true})", R"({"confirmed":true,"server":"test"})", R"({"confirmed":true,"server":1})"}) {
             EXPECT(parseClientAction(std::string(R"({"type":"settings/start-over","payload":)") + bad + "}").type == ActionType::Invalid);
         }
         for (const char* bad : {R"({"confirmed":false})", R"({"confirmed":1})", "{}"}) {
@@ -255,9 +235,9 @@ int main() {
         EXPECT(parseClientAction(R"({"type":"home/open","payload":{"target":5}})").type == ActionType::Invalid);
         EXPECT(parseClientAction(R"({"type":"home/open"})").type == ActionType::Invalid);
         EXPECT(has(encodeInfoMessage({"", "", "", "", false, 17}), R"("language":17)"));
-        const std::string setupInfo = encodeInfoMessage({"", "", "", "", false, 1, "Setup 3 of 5", "Setup needed", "Find the game", "hint", "test", "Not open yet."});
+        const std::string setupInfo = encodeInfoMessage({"", "", "", "", false, 1, "Setup 3 of 5", "Setup needed", "Find the game", "hint", "this-pc"});
         EXPECT(has(setupInfo, R"("setup":"Setup 3 of 5")") && has(setupInfo, R"("setupState":"Setup needed")") && has(setupInfo, R"("setupNext":"Find the game")") &&
-               has(setupInfo, R"("setupHint":"hint")") && has(setupInfo, R"("playMode":"test")") && has(setupInfo, R"("moddedWhy":"Not open yet.")"));
+               has(setupInfo, R"("setupHint":"hint")") && has(setupInfo, R"("playMode":"this-pc")"));
         a = parseClientAction(R"({"type":"friends/action","payload":{"op":"request","name":"Ada"}})");
         EXPECT(a.type == ActionType::Friends && a.target == "request" && a.name == "Ada");
         EXPECT(parseClientAction(R"({"type":"friends/action","payload":{"op":"refresh"}})").type == ActionType::Friends);
@@ -288,20 +268,12 @@ int main() {
         EXPECT(siteApiUrl("https://d1reimagined.com/api/releases/latest", kPlayersOnlinePath) == "https://d1reimagined.com/api/players-online");
         EXPECT(siteApiUrl("nonsense", kRotationPath).empty());
         EXPECT(playersOnlineText(R"({"online":3,"in_activity":null})") == "3 players online");
-        EXPECT(moddedOpen(R"({"online":3,"modded":true})") && !moddedOpen(R"({"online":3})") && !moddedOpen(R"({"modded":"yes"})") && !moddedOpen("nope"));
         EXPECT(playersOnlineText(R"({"online":1})") == "1 player online");
         EXPECT(playersOnlineText(R"({"online":"3"})").empty() && playersOnlineText("nope").empty() && playersOnlineText(R"({"online":-1})").empty());
         EXPECT(rotationText(R"({"week_start":"2026-12-15T09:00:00Z","items":[{"kind":"Weekly","name":"Nightfall X"},{"kind":"","name":"Y"}]})") == "Weekly: Nightfall X; Y");
         EXPECT(rotationText(R"({"week_start":"2026-12-15T09:00:00Z","items":[]})") == "Rotation not published yet (week of 2026-12-15)");
         EXPECT(rotationText(R"({"items":[]})") == "Rotation not published yet");
         EXPECT(rotationText(R"({"week_start":"x"})").empty());
-    }
-
-    // 6. The test server address from launcher.env.
-    {
-        EXPECT(testRelayFromEnvText("D1_SERVERS=hosted\nD1_TEST_RELAY_URL=wss://test.example/ws\n") == "wss://test.example/ws");
-        EXPECT(testRelayFromEnvText("D1_TEST_RELAY_URL=http://x\n").empty());
-        EXPECT(testRelayFromEnvText("D1_SERVERS=hosted\n").empty());
     }
 
     if (failures) return 1;

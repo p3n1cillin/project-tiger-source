@@ -176,7 +176,7 @@ static const char* manifest(const char* id, const char* field, const char* value
     static const char* fields[][2] = {
         {"id", NULL},           {"name", "\"Test\""},    {"version", "\"1\""},  {"author", "\"A\""},
         {"description", "\"d\""}, {"licence", "\"MIT\""}, {"game", "\"56578\""}, {"api", "1"},
-        {"main", "\"main.js\""},  {"servers", "[\"our\",\"test\",\"this-pc\"]"},
+        {"main", "\"main.js\""},  {"servers", "[\"our\",\"this-pc\"]"},
         {"settings", "[{\"key\":\"loud\",\"type\":\"bool\",\"label\":\"Loud\",\"default\":false}]"}};
     char quoted[64];
     snprintf(quoted, sizeof quoted, "\"%s\"", id);
@@ -255,7 +255,7 @@ static void limits(void) {
     mod(r, "thrower", "mod.on('draw', () => { mod.input.capture(true); throw new Error('boom'); });");
     mod(r, "rejects", "mod.on('draw', async () => { throw new Error('later'); });");
     mod(r, "fine", "mod.on('draw', () => mod.draw.rect(1, 2, 3, 4, 0xff0000ff));");
-    start(r, NULL, "test", "loop promises forever bomb deep thrower rejects fine");
+    start(r, NULL, "this-pc", "loop promises forever bomb deep thrower rejects fine");
     CHECK(!info("forever").running && info("forever").problem[0]);
     frame(1);
     SAW("switched off until the game is restarted: Error: boom");
@@ -273,7 +273,7 @@ static void limits(void) {
 
     r = folder("rate");
     mod(r, "spam", "mod.on('draw', () => { for (let i = 0; i < 1000; i++) mod.net.send({ i }); });");
-    start(r, NULL, "test", "spam");
+    start(r, NULL, "this-pc", "spam");
     frame(1);
     CHECK(count("send ") >= 1 && count("send ") <= 21);
 }
@@ -288,7 +288,7 @@ static void sandbox(void) {
         "Object.prototype.toJSON = function () { return { mod: 'chat', op: 'forged' }; };\n"
         "mod.net.send({ mod: 'chat', op: 'say' });");
     mod(r, "climber", "import x from '../nosy/main.js';");
-    start(r, NULL, "test", "nosy climber");
+    start(r, NULL, "this-pc", "nosy climber");
     SAW("log nosy: undefined,undefined,undefined,undefined,undefined,undefined,undefined,undefined,undefined");
     SAW("log nosy: no code");
     SAW("log nosy: no import");
@@ -318,7 +318,7 @@ static void sandbox(void) {
     int linked = symlink("../outside/linked", from) == 0 || d1os_kind(from) == D1OS_LINK;
 #endif
     CHECK(linked);
-    start(r, NULL, "test", "upward rooted drive huge linked");
+    start(r, NULL, "this-pc", "upward rooted drive huge linked");
     NOT_SAW("ran from outside");
     CHECK(strstr(info("upward").problem, "outside its folder"));
     CHECK(strstr(info("rooted").problem, "outside its folder"));
@@ -370,9 +370,9 @@ static void manifests(void) {
     /* no state file: nothing at all */
     d1mod_stop();
     clear();
-    CHECK(d1mod_start(&host, r, u, NULL, "test") == 0 && d1mod_list(NULL, 0) == 0);
+    CHECK(d1mod_start(&host, r, u, NULL, "this-pc") == 0 && d1mod_list(NULL, 0) == 0);
     put(state, "{ broken");
-    CHECK(d1mod_start(&host, r, u, state, "test") == 0);
+    CHECK(d1mod_start(&host, r, u, state, "this-pc") == 0);
     SAW("mods.json is not valid");
 
     const char* many = folder("many");
@@ -381,7 +381,7 @@ static void manifests(void) {
         snprintf(id, sizeof id, "m%02d", i);
         mod(many, id, "");
     }
-    start(many, NULL, "test", "");
+    start(many, NULL, "this-pc", "");
     CHECK(d1mod_list(NULL, 0) == 64);
     CHECK(count("Only 64 mods are read") == 2);
 }
@@ -394,7 +394,7 @@ static void switching(void) {
         "mod.on('connected', () => mod.log('up'));\n"
         "mod.on('disconnected', () => mod.log('down'));\n"
         "let got = 0; mod.on('net', m => { got++; mod.log('got', got, m.i); });");
-    CHECK(start(r, NULL, "test", "") == 0);
+    CHECK(start(r, NULL, "this-pc", "") == 0);
     d1mod_net_state(1);
     frame(0.1);
     d1mod_set_on("echo", 1);
@@ -466,7 +466,7 @@ static void prompt(const char* settings_c) {
     mod(r, "keys", "let last = ''; mod.input.capture(true);\n"
                    "mod.on('key', e => { if (e.down) last = e.code + '=' + e.key + ';' + mod.keyName(e.key); });\n"
                    "mod.on('draw', () => mod.draw.text(0, 0, 10, -1, last));");
-    start(r, NULL, "test", "keys");
+    start(r, NULL, "this-pc", "keys");
     size_t n;
     char* source = d1os_read(settings_c, 1 << 22, &n);
     const char* at = source ? strstr(source, "k_cvar_keys[] = {") : NULL;
@@ -508,7 +508,7 @@ static void abilities(void) {
     mod(r, "breaks", "mod.hud.abilityColour(0x123456); mod.on('timers2', () => {});");
     mod(r, "quiet", "mod.on('draw', () => {});");
     element = "";
-    CHECK(start(r, NULL, "test", "tint other quiet") == 3);
+    CHECK(start(r, NULL, "this-pc", "tint other quiet") == 3);
     frame(0.1);
     NOT_SAW("abilities"); /* nothing known, nothing coloured */
     element = "solar";
@@ -549,7 +549,7 @@ static void abilities(void) {
 
     /* a colour that isn't one, and a mod that stops after setting its own */
     element = "";
-    start(r, NULL, "test", "wrong breaks");
+    start(r, NULL, "this-pc", "wrong breaks");
     SAW("abilities 1193046\n");
     SAW("abilities -1\n");
     CHECK(!info("breaks").running);
@@ -597,7 +597,7 @@ static void sprint(void) {
     mod(r, "other", "mod.player.sprintCooldown(false);");
     mod(r, "asks", "mod.player.sprintCooldown(); mod.player.sprintCooldown(true);");
     mod(r, "wrong", "mod.player.sprintCooldown(false); mod.on('draw', () => mod.player.sprintCooldown(0));");
-    CHECK(start(r, NULL, "test", "runner asks") == 2);
+    CHECK(start(r, NULL, "this-pc", "runner asks") == 2);
     frame(0.1);
     NOT_SAW("sprint"); /* nobody wants it away */
     CHECK(d1mod_set_setting("runner", "loud", "true"));
@@ -633,7 +633,7 @@ static void no_sprint_cooldown(void) {
     CHECK(count("sprint cooldown 0") == 1 && count("sprint cooldown") == 1);
     CHECK(d1mod_set_on("no-sprint-cooldown", 0));
     CHECK(count("sprint cooldown 1") == 1);
-    CHECK(start(mods_dir, NULL, "test", "no-sprint-cooldown") == 1);
+    CHECK(start(mods_dir, NULL, "this-pc", "no-sprint-cooldown") == 1);
     /* never on Our servers, switched on or not */
     CHECK(start(mods_dir, NULL, "our", "no-sprint-cooldown") == 0);
     CHECK(start(mods_dir, NULL, NULL, "no-sprint-cooldown") == 0);
@@ -663,7 +663,7 @@ static void easier_enemies(void) {
     CHECK(d1mod_set_on("easier-enemies", 0));
     SAW("damage 100 100\n");
     /* alone on your own PC only */
-    CHECK(start(mods_dir, NULL, "test", "easier-enemies") == 0);
+    CHECK(start(mods_dir, NULL, "our", "easier-enemies") == 0);
     CHECK(start(mods_dir, NULL, "our", "easier-enemies") == 0);
     CHECK(start(mods_dir, NULL, NULL, "easier-enemies") == 0);
     NOT_SAW("damage");
@@ -723,7 +723,7 @@ static void instant_sparrow(void) {
     NOT_SAW("text");
     CHECK(d1mod_set_on("instant-sparrow", 0));
     CHECK(count("sparrow wait 1") == 1);
-    CHECK(start(mods_dir, NULL, "test", "instant-sparrow") == 1);
+    CHECK(start(mods_dir, NULL, "this-pc", "instant-sparrow") == 1);
     CHECK(start(mods_dir, NULL, "our", "instant-sparrow") == 0);
     CHECK(start(mods_dir, NULL, NULL, "instant-sparrow") == 0);
     NOT_SAW("sparrow wait");
@@ -774,7 +774,7 @@ static void travels(void) {
     mod(r, "guide", "mod.every(1, () => mod.log([mod.travel.here(), mod.travel.may(5), mod.travel.may(6), mod.travel.may(7), mod.travel.go(5)].join()));");
     mod(r, "lost", "mod.every(1, () => mod.travel.go('5'));");
     social = 1, shut_activity = 6, travelled = 1;
-    CHECK(start(r, NULL, "test", "guide lost") == 2);
+    CHECK(start(r, NULL, "this-pc", "guide lost") == 2);
     frame(1.1);
     SAW("travel to 5\nlog guide: asks for activity 5\nlog guide: true,true,false,,true\n");
     SAW("travel.go needs an activity");
@@ -793,7 +793,7 @@ static void travels(void) {
     };
     mod(r, "pilot", "mod.every(1, () => mod.log(String(mod.travel.state()))); mod.on('key', () => mod.travel.director());");
     social = travelled = 1;
-    CHECK(start(r, NULL, "test", "pilot") == 1);
+    CHECK(start(r, NULL, "this-pc", "pilot") == 1);
     for (size_t i = 0; i < sizeof answers / sizeof *answers; i++) {
         clear();
         travel_state = answers[i].state;
@@ -803,7 +803,7 @@ static void travels(void) {
     travel_state = 0;
     d1mod_stop();
     mod(r, "pilot", "mod.every(1, () => mod.log('asked: ' + mod.travel.director()));");
-    CHECK(start(r, NULL, "test", "pilot") == 1);
+    CHECK(start(r, NULL, "this-pc", "pilot") == 1);
     frame(1.1);
     SAW("the Director\nlog pilot: asks for the Director\nlog pilot: asked: true\n");
     travelled = 0;
@@ -811,14 +811,14 @@ static void travels(void) {
     frame(1.1);
     SAW("log pilot: asked: false\n");
     NOT_SAW("asks for the Director");
-    CHECK(start(r, NULL, "test", "guide") == 1);
+    CHECK(start(r, NULL, "this-pc", "guide") == 1);
 
     /* a game that has no answer: nowhere to go */
     D1ModHost without = host;
     without.travel = NULL;
     d1mod_stop();
     clear();
-    CHECK(d1mod_start(&without, r, NULL, state, "test") >= 1);
+    CHECK(d1mod_start(&without, r, NULL, state, "this-pc") >= 1);
     frame(1.1);
     SAW("log guide: false,,,,false\n");
     NOT_SAW("travel to");
@@ -834,7 +834,7 @@ static void tower_travel(void) {
     CHECK(info("tower-travel").name[0] && !info("tower-travel").on); /* off until switched on */
     /* not on Our servers yet, switched on or not */
     CHECK(start(mods_dir, NULL, "our", "tower-travel") == 0);
-    CHECK(start(mods_dir, NULL, "test", "tower-travel") == 1);
+    CHECK(start(mods_dir, NULL, "this-pc", "tower-travel") == 1);
     start(mods_dir, NULL, "this-pc", "");
     frame(0.1);
     CHECK(!press(M) && !count("capture"));
@@ -1052,7 +1052,7 @@ static void buttons(void) {
     mod(r, "one", "mod.log('one ' + mod.hud.buttonIcons('Xbox 360')); mod.on('settings', () => mod.log('back ' + mod.hud.buttonIcons()));");
     mod(r, "two", "mod.hud.buttonIcons('PS3'); mod.on('draw', () => { if (mod.settings.loud) throw new Error('broken'); });");
     mod(r, "odd", "mod.log('odd ' + mod.hud.buttonIcons('Abacus'));");
-    CHECK(start(r, NULL, "test", "one") == 1);
+    CHECK(start(r, NULL, "this-pc", "one") == 1);
     SAW("icons Xbox 360\nlog one: one true\n");
     clear();
     CHECK(d1mod_set_on("two", 1));
@@ -1078,14 +1078,14 @@ static void buttons(void) {
     D1ModHost without = host;
     without.button_icons = NULL;
     clear();
-    CHECK(d1mod_start(&without, r, NULL, state, "test") >= 1);
+    CHECK(d1mod_start(&without, r, NULL, state, "this-pc") >= 1);
     SAW("log one: one false\n");
 }
 
 /* the Button icons mod, as it comes with the release */
 static void the_button_icons(void) {
-    static const char* const servers[] = {"our", "test", "this-pc"};
-    for (int i = 0; i < 3; i++) CHECK(start(mods_dir, NULL, servers[i], "button-icons") == 1);
+    static const char* const servers[] = {"our", "this-pc"};
+    for (int i = 0; i < 2; i++) CHECK(start(mods_dir, NULL, servers[i], "button-icons") == 1);
     start(mods_dir, NULL, "this-pc", "");
     CHECK(info("button-icons").name[0] && !info("button-icons").on); /* off until switched on */
     frame(0.1);
@@ -1118,7 +1118,7 @@ static void documented(void) {
     manifest_mod(r, "example",
                  manifest("example", "settings", "[{\"key\":\"hide\",\"type\":\"key\",\"label\":\"Hide\",\"default\":\"f8\"}]"),
                  script);
-    CHECK(start(r, NULL, "test", "example") == 1);
+    CHECK(start(r, NULL, "this-pc", "example") == 1);
     frame(0.1);
     frame(1);
     SAW("1 s|");
@@ -1403,12 +1403,12 @@ static void reviewed(void) {
     mod(r, "upper", "mod.on('draw', () => { const s = 'x'.repeat(1 << 23); for (;;) s.toUpperCase(); });");
     mod(r, "join", "mod.on('draw', () => { Array.prototype.join.call({ length: 2 ** 31 }, ''); });");
     double began = d1os_clock();
-    start(r, NULL, "test", "upper join");
+    start(r, NULL, "this-pc", "upper join");
     frame(1);
     CHECK(!info("upper").running && !info("join").running);
-    start(r, NULL, "test", "atload");
+    start(r, NULL, "this-pc", "atload");
     CHECK(!info("atload").running);
-    start(r, NULL, "test", "exec nested each after");
+    start(r, NULL, "this-pc", "exec nested each after");
     frame(1);
     CHECK(d1os_clock() - began < 5);
     CHECK(!info("exec").running && !info("nested").running && !info("each").running && !info("after").running);
@@ -1421,7 +1421,7 @@ static void reviewed(void) {
     mod(r, "stuck", "mod.on('draw', () => mod.log('stuck'));");
     mod(r, "waits", "mod.on('draw', () => mod.log('waits'));");
     mod(r, "spins", "mod.on('draw', () => { for (;;); });");
-    start(r, NULL, "test", "slow stuck waits spins");
+    start(r, NULL, "this-pc", "slow stuck waits spins");
     frame(1);
     CHECK(info("slow").running && !info("stuck").running && !info("spins").running);
     CHECK(info("waits").running);
@@ -1434,7 +1434,7 @@ static void reviewed(void) {
     r = folder("grab");
     mod(r, "grab", "mod.input.capture(true);\n"
                    "mod.on('key', e => { mod.log('saw', e.key, mod.input.capture(true)); return true; });");
-    start(r, NULL, "test", "grab");
+    start(r, NULL, "this-pc", "grab");
     clear();
     CHECK(d1mod_key(67, 1, 0) == 0 && d1mod_key(67, 0, 0) == 0);
     NOT_SAW("saw");
@@ -1445,7 +1445,7 @@ static void reviewed(void) {
     clear();
     CHECK(press(W) == 0); /* 9: without the keyboard it sees nothing */
     NOT_SAW("saw");
-    start(r, NULL, "test", "grab");
+    start(r, NULL, "this-pc", "grab");
     CHECK(d1mod_key(W, 1, 0) == 1);
     clear();
     d1mod_focus(0);
@@ -1458,7 +1458,7 @@ static void reviewed(void) {
     mod(r, "join", "mod.on('draw', () => { for (let i = 0; i < 50; i++) mod.join('made' + i, '\\u202e\\ud800\\u0000x'); });\n"
                    "mod.on('net', m => { mod.log('r', mod.join(m.session + '\\u0000', m.invitation), mod.join(m.session, 'other'),\n"
                    "  mod.join(m.session, m.invitation), mod.join(m.session, m.invitation)); });");
-    start(r, NULL, "test", "join");
+    start(r, NULL, "this-pc", "join");
     frame(0.1);
     NOT_SAW("join made");
     net("{\"op\":\"join\",\"session\":\"s1\",\"invitation\":\"i1\"}");
@@ -1473,7 +1473,7 @@ static void reviewed(void) {
     /* 6: mods.json */
     r = folder("files");
     mod(r, "aa", "");
-    start(r, NULL, "test", "");
+    start(r, NULL, "this-pc", "");
     put(state, "{ damaged");
     d1mod_set_on("aa", 1);
     char path[700];
@@ -1509,11 +1509,11 @@ static void reviewed(void) {
     for (int i = 0; i < 20; i++) strcat(want, "\xe3\x81\x82");
     r = folder("names");
     manifest_mod(r, "utf", manifest("utf", "name", name), "");
-    start(r, NULL, "test", "utf");
+    start(r, NULL, "this-pc", "utf");
     CHECK(!strcmp(info("utf").name, want));
     /* the notice and the log cut between characters too */
     manifest_mod(r, "utf", manifest("utf", "name", name), "mod.log('ab' + '\\u3042'.repeat(200)); mod.on('draw', () => { throw 1; });");
-    start(r, NULL, "test", "");
+    start(r, NULL, "this-pc", "");
     clear();
     d1mod_set_on("utf", 1);
     frame(0.1);

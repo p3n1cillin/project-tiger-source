@@ -14,7 +14,7 @@
         "game": { "const": "56578" },
         "api": { "const": 1 },
         "main": { "type": "string", "maxLength": 120, "description": "A file inside the mod's folder." },
-        "servers": { "type": "array", "minItems": 1, "items": { "enum": ["our", "test", "this-pc"] } },
+        "servers": { "type": "array", "minItems": 1, "items": { "enum": ["our", "this-pc"] } },
         "settings": {
             "type": "array",
             "maxItems": 32,
