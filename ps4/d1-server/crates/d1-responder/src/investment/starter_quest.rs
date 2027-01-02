@@ -84,7 +84,8 @@ pub fn values_enabled() -> bool {
 /// The character attribute with the hashes of the questlines it has finished.
 const DONE: &str = "investment.quests_done";
 /// The character attribute with the step each dropped line was at. The original's Abandoned Quests kiosk gives that one back.
-/// shortcut: here the quest's giver does, and a line without one comes back with the next quest change, until the kiosk is served.
+/// Ours does ([`at_kiosk`]), but for the lines whose value the Director needs ([`crate::frontier::decides`]): those their giver has again, or
+/// they come back with the next quest change.
 const DROPPED: &str = "investment.quests_dropped";
 /// The character attribute with the visits made of steps several vendors turn in: `line:step` -> objective bits.
 const VISITS: &str = "investment.quest_visits";
@@ -204,6 +205,8 @@ const MISSIONS: &str = include_str!("../../../../../fixtures/56578/vendor/quest-
 struct Quests {
     /// The unlock value index of a questline, by its hash.
     values: HashMap<u32, u16>,
+    /// The flag by which the kiosk has the line's step; none for a line it never has.
+    abandoned: HashMap<u32, u16>,
     /// The line's slot in the profile's values ([`PROFILE_VALUES`]); none for an account's line.
     slots: HashMap<u32, usize>,
     /// `(vendor, interaction)` -> `(questline hash, the step it turns in, its other conditions, the sales
@@ -238,6 +241,7 @@ fn quests() -> &'static Quests {
                 Some((hash(f.first()?)?, (f.get(1)?.parse().ok()?, f.get(3)?.split(',').filter_map(pair).collect())))
             }).collect(),
             values,
+            abandoned: rows(LINES).filter_map(|f| Some((hash(f.first()?)?, f.get(3)?.parse::<u16>().ok()?))).collect(),
             slots: rows(LINES).filter_map(|f| Some((hash(f.first()?)?, f.get(2)?.parse::<usize>().ok()?))).collect(),
             turn_ins,
             ahead,
@@ -350,6 +354,7 @@ fn values_of(s: &Snapshot) -> Vec<(u16, u32)> {
         let seen = visits(s, line, step);
         out.extend((0..64).filter(|n| seen >> n & 1 == 1).map(|n| (first + n, 1)));
     }
+    out.extend(at_kiosk(s).filter_map(|(line, step)| Some((*quests().values.get(&line)?, value_at(line, step)))));
     let held = out.len();
     out.extend(done(s).iter().filter_map(|l| Some((*quests().values.get(l)?, u32::MAX))));
     out[..held].sort_unstable();
@@ -358,7 +363,7 @@ fn values_of(s: &Snapshot) -> Vec<(u16, u32)> {
     out
 }
 
-/// The held and finished lines' values into the profile. A line given up goes back to 0.
+/// The held and finished lines' values into the profile. A line given up that the kiosk does not have goes back to 0.
 fn write_values(s: &mut Snapshot) {
     let values: HashMap<u16, u32> = values_of(s).into_iter().collect();
     for (line, &slot) in &quests().slots {
@@ -431,7 +436,7 @@ fn start_lines(s: &mut Snapshot, template: &[u8]) -> Vec<String> {
             After::Super(grid) => worn_grid(s, *grid).is_some_and(|bought| bought(&|n| n.row == 0 && n.column == 3)),
             After::Holds(any) => any.iter().any(|h| crate::content::item_index(*h).is_some_and(|c| !s.instances_of(c).is_empty())),
         };
-        if !due || is_done(s, line) || held_line(s, line).is_some() {
+        if !due || is_done(s, line) || held_line(s, line).is_some() || at_kiosk(s).any(|k| k.0 == line) {
             continue;
         }
         notes.push(start_line(s, line, template));
@@ -439,7 +444,7 @@ fn start_lines(s: &mut Snapshot, template: &[u8]) -> Vec<String> {
     // A dropped line that no vendor gives (the first quest, one from a chest or an item) comes back by itself.
     let dropped: Vec<u32> = s.attribute(DROPPED).and_then(Value::as_object).into_iter().flat_map(|all| all.keys().filter_map(|l| l.parse().ok())).collect();
     for line in dropped.into_iter().filter(|l| !super::packages::offered(*l)) {
-        if !is_done(s, line) && held_line(s, line).is_none() {
+        if at_kiosk(s).all(|k| k.0 != line) && !is_done(s, line) && held_line(s, line).is_none() {
             notes.push(start_line(s, line, template));
         }
     }
@@ -734,7 +739,7 @@ pub fn serve_values(story: &mut Vec<(u16, u32)>) {
     let held = crate::player_store::view(|s| {
         let profile = s.chr().profile_object.clone()?;
         let class_type = crate::player_store::guardian_class(Some(&profile)).unwrap_or(0).into();
-        let attributes = s.chr().attributes.iter().filter(|(k, _)| [DONE, VISITS].contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect();
+        let attributes = s.chr().attributes.iter().filter(|(k, _)| [DONE, DROPPED, VISITS].contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect();
         Some(values_of(&Snapshot { profile, class_type, attributes, ..Default::default() }))
     }).flatten().unwrap_or_default();
     beside(story, held);
@@ -890,7 +895,7 @@ pub(super) fn ends_here(content: u16, slot: usize) -> bool {
     values_enabled() && held_step(content).is_some_and(|at| visit_mask(at.0, at.1) >> slot.min(63) & 1 == 1 || quests().missions.contains_key(&at))
 }
 
-/// The quest step `content` was dropped: its line's value goes too, so its giver offers it again, and the step is kept for then.
+/// The quest step `content` was dropped: the kiosk has it from now on, or its giver offers it again.
 pub(super) fn dropped(s: &mut Snapshot, content: u16) {
     let Some((line, step)) = held_step(content) else { return };
     let mut all = s.attribute(DROPPED).and_then(Value::as_object).cloned().unwrap_or_default();
@@ -903,6 +908,35 @@ pub(super) fn dropped(s: &mut Snapshot, content: u16) {
     if values_enabled() {
         write_values(s);
     }
+}
+
+/// Abandoned Quests, in the Tower: it has a line at its step while the line's value says that step and its flag is on.
+pub(crate) const KIOSK: u8 = 34;
+
+/// The dropped `(line, step)`s the kiosk has.
+fn at_kiosk(s: &Snapshot) -> impl Iterator<Item = (u32, u32)> + '_ {
+    let all = s.attribute(DROPPED).and_then(Value::as_object).filter(|_| values_enabled());
+    all.into_iter().flatten().filter_map(|(line, step)| Some((line.parse::<u32>().ok()?, step.as_u64()? as u32))).filter(|&(line, _)| {
+        let q = quests();
+        q.abandoned.contains_key(&line) && q.values.get(&line).is_some_and(|v| !crate::frontier::decides(*v)) && !is_done(s, line) && held_line(s, line).is_none()
+    })
+}
+
+/// The character's quests and what it noted of them, without the rest.
+fn quests_of(s: &Store) -> Option<Snapshot> {
+    let profile = s.chr().profile_object.clone()?;
+    let attributes = s.chr().attributes.iter().filter(|(k, _)| [DONE, DROPPED].contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect();
+    Some(Snapshot { profile, attributes, ..Default::default() })
+}
+
+/// The flags of the lines that wait at the kiosk.
+pub(crate) fn kiosk_flags(s: &Store) -> Vec<u16> {
+    quests_of(s).map(|q| at_kiosk(&q).filter_map(|k| quests().abandoned.get(&k.0).copied()).collect()).unwrap_or_default()
+}
+
+/// Whether the kiosk has the quest step `content` for this character.
+pub(crate) fn waits_at_kiosk(content: u16) -> bool {
+    crate::player_store::view(quests_of).flatten().is_some_and(|q| held_step(content).is_some_and(|at| at_kiosk(&q).any(|k| k == at)))
 }
 
 /// The step at which `line` was dropped, 0 if it never was.
@@ -990,8 +1024,15 @@ pub fn turn_in(s: &mut Snapshot, vendor: u8, a: i16, gifts: &[(u16, u32, i32)], 
 }
 
 /// The held step is deleted and the next one given; after the line's last step there is none and the
-/// line is recorded as finished.
+/// line is recorded as finished. What only `bounty-gear.tsv` has for the step is given too; with no room for it nothing changes.
 pub(super) fn swap(s: &mut Snapshot, line: u32, instance: u64, step: u32, template: &[u8]) -> Result<String, String> {
+    let mut after = s.clone();
+    let done = swap_in(&mut after, line, instance, step, template)?;
+    *s = after;
+    Ok(done)
+}
+
+fn swap_in(s: &mut Snapshot, line: u32, instance: u64, step: u32, template: &[u8]) -> Result<String, String> {
     let step_after = if values_enabled() { next_open(s, line, step + 1) } else { step + 1 };
     let next = has_next(line, step_after - 1).then(|| line_step(line, step_after)).transpose()
         .map_err(|e| format!("quest {line:#010x}: step {step} is held, step {step_after} is unresolved ({e}); not advanced"))?;
@@ -1003,10 +1044,15 @@ pub(super) fn swap(s: &mut Snapshot, line: u32, instance: u64, step: u32, templa
             "it was the last step".into()
         }
     };
+    let mut gear = Vec::new();
+    if let Ok(content) = line_step(line, step) {
+        super::bounties::pay_gear(s, content, instance, template, &mut gear).map_err(|r| r.why)?;
+    }
+    let gear: String = gear.iter().map(|g| format!("; {g}")).collect();
     super::bounties::live_order(&mut s.log);
     let pays = line_step(line, step).ok().and_then(crate::content::item_hash).and_then(|h| quests().pays.get(&h));
     let paid = pays.map(|(xp, rep)| super::bounties::pay_step(s, *xp, rep, store_io::curves().as_ref())).unwrap_or_default();
-    Ok(format!("quest {line:#010x}: step {step} {instance:#x} deleted, {given}{paid}"))
+    Ok(format!("quest {line:#010x}: step {step} {instance:#x} deleted, {given}{gear}{paid}"))
 }
 
 /// The starter quest's two equip steps, `(step, whether a weapon ends it)`.
@@ -1294,7 +1340,15 @@ pub(super) fn counted(s: &mut Snapshot, adds: &[(u64, u16, Vec<(usize, u32)>)], 
         }
         let step = held_step(*content).filter(|(line, step)| ends && values_enabled() && visit_mask(*line, *step) == 0);
         if let Some((line, step)) = step {
-            notes.push(swap(s, line, *instance, step, template)?);
+            match swap(s, line, *instance, step, template) {
+                Ok(done) => notes.push(done),
+                Err(e) => {
+                    *s = before; // no room: the last of it is to be done again
+                    notes.truncate(noted);
+                    tracing::warn!("quest {line:#010x} step {step}: {e}, not counted");
+                    continue;
+                }
+            }
             // What the next step lists too is given there, by its vendor.
             let later: Vec<u16> = own_rewards(line, step + 1).iter().map(|r| r.0).collect();
             // Some lists name a stand-in ("Legendary Weapon", "Unknown Rewards") that is no item.
@@ -2364,6 +2418,42 @@ mod tests {
     }
 
     /// Our servers: "A Hero's Return" is passed over, and its weapon was never given (29 Dec); nor was any at The Iron Tomb (2 Jan).
+    /// A vendor turns in no step of a line while it was abandoned: that flag is the kiosk's.
+    #[test]
+    fn the_kiosks_flag_is_the_one_every_turn_in_asks_to_be_off() {
+        let q = quests();
+        assert_eq!(q.abandoned.len(), 130);
+        for (line, _, conditions, ..) in q.turn_ins.values() {
+            let off = format!("!f{}", q.abandoned[line]);
+            assert!(conditions.split(',').any(|c| c == off), "{line:#010x}: {conditions}");
+        }
+        assert!(crate::frontier::decides(q.values[&RISE_OF_IRON.0]), "closes the Plaguelands while its value is a step's");
+    }
+
+    /// "Legendary Weapon" and the like of a quest step are words: each step has what stands for them, and keeps its place without room.
+    #[test]
+    fn a_step_gives_what_its_words_stand_for() {
+        let gear = &crate::tables::tables().bounty_gear;
+        for content in [8407, 8417, 8525, 8527, 8556, 8559, 8570] {
+            let (line, step) = held_step(content).unwrap();
+            for class in 0..3 {
+                let mut s = as_class(class);
+                s.minted = (1..9).map(|n| 0xD100_0000_0000_0A00 + n).collect();
+                let held = new_step(&mut s, content, &T).unwrap();
+                let what = swap(&mut s, line, held, step, &T).unwrap();
+                let got = gear[&content][0].items.iter().filter(|c| s.quantity(**c) > 0 || !s.instances_of(**c).is_empty()).count();
+                assert_eq!(got, 1, "{content}, class {class}: {what}");
+            }
+            let mut s = as_class(0);
+            s.minted = vec![0xD100_0000_0000_0A01];
+            let held = new_step(&mut s, content, &T).unwrap();
+            let before = s.clone();
+            if swap(&mut s, line, held, step, &T).is_err() {
+                assert_eq!(s, before, "{content}");
+            }
+        }
+    }
+
     #[test]
     fn who_is_past_a_step_has_the_weapon_of_its_scene_once() {
         for (line, step, item, _, _) in PASSED_REWARDS {

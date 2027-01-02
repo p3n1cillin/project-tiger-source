@@ -189,6 +189,11 @@ pub fn open_flags(base: Vec<u16>, p: &Progress) -> (Vec<u16>, Vec<&'static str>)
     (out, dropped)
 }
 
+/// Whether the story, and not a held quest alone, says what `value` is.
+pub(crate) fn decides(value: u16) -> bool {
+    rows().iter().any(|r| r.open_values.iter().chain(&r.done_values).any(|v| v.0 == value))
+}
+
 /// The unlock values of the finished quest lines and of the quest steps now open.
 pub fn open_values(p: &Progress) -> Vec<(u16, u32)> {
     let mut out = BTreeMap::new();

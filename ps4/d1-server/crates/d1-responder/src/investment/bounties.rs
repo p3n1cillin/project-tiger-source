@@ -260,9 +260,9 @@ fn first_ship(s: &Snapshot, reward: u16) -> Option<u64> {
 /// The Trials' Bronze, Silver and Gold Tier.
 const TIERS: [u16; 3] = [4806, 4807, 4808];
 
-/// The gear of a bounty whose reward the client only names ("Legendary Weapon", "Unknown Rewards"), from
-/// `bounty-gear.tsv`. Without room for it nothing is turned in, so the bounty can be tried again.
-fn pay_gear(s: &mut Snapshot, content: u16, instance: u64, template: &[u8], notes: &mut Vec<String>) -> Result<(), Refusal> {
+/// The gear of a bounty or quest step whose reward the client only names ("Legendary Weapon", "Unknown Rewards"), from
+/// `bounty-gear.tsv`. Without room for it nothing is turned in, so it can be tried again.
+pub(super) fn pay_gear(s: &mut Snapshot, content: u16, instance: u64, template: &[u8], notes: &mut Vec<String>) -> Result<(), Refusal> {
     let Some(options) = crate::tables::tables().bounty_gear.get(&content) else { return Ok(()) };
     let mut rng = crate::rewards::Rng::new(s.character ^ instance.rotate_left(32));
     for of_pick in options.chunk_by(|a, b| a.pick == b.pick) {
