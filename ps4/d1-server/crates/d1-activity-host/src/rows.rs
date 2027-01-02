@@ -218,6 +218,16 @@ impl RowTable {
         })
     }
 
+    /// Every squad as it stands, for a game that is to forget what it counted of them ([`crate::row_encoders::fresh_squad`]).
+    pub fn plan_fresh_squads(&mut self) -> Option<FramePlan> {
+        let listed = self.rows.iter().filter(|(k, _)| self.send_unlisted || self.listed.contains(k));
+        let entries: Vec<_> = listed.filter_map(|(k, r)| Some((*k, crate::row_encoders::fresh_squad(k, r)?))).collect();
+        (!self.in_flight && !entries.is_empty()).then(|| {
+            self.in_flight = true;
+            FramePlan { gen: self.gen, full: false, init: false, authority: None, entries }
+        })
+    }
+
     /// A world loaded: these are all its rows. The next frame is a full list.
     pub fn load_world(&mut self, rows: Vec<(RowKey, Row)>, authority: Option<SensorAuthority>) {
         self.listed = rows.iter().map(|(k, _)| *k).collect();
@@ -506,6 +516,19 @@ mod tests {
 
     fn names(p: &FramePlan) -> Vec<i16> {
         p.entries.iter().map(|(k, _)| k.index).collect()
+    }
+
+    #[test]
+    fn squads_start_anew_in_a_frame_of_their_own() {
+        let squad = RowKey { kind: crate::row_encoders::KIND_SQUAD, ..key(7) };
+        let placed = Row { has_b: true, ..row(5) };
+        let mut t = RowTable::new(3);
+        t.load_world(vec![(key(0), row(1)), (squad, placed.clone())], None);
+        let p = t.plan_fresh_squads().unwrap();
+        assert!(!p.full && !p.init && p.authority.is_none());
+        assert_eq!(p.entries, [(squad, Row { b: Some((crate::sense::SQUAD_B_TAG, vec![0; 0xA0])), ..placed.clone() })]);
+        t.sent(&p, Instant::now());
+        assert_eq!(t.get(&squad), Some(&placed), "the table's row is as it was");
     }
 
     #[test]

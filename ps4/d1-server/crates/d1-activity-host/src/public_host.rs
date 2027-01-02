@@ -944,6 +944,19 @@ impl PublicRows {
         Some(c)
     }
 
+    /// The ambient run's squads.
+    fn squads(&self) -> impl Iterator<Item = &RowKey> {
+        self.values.keys().filter(|k| k.kind == crate::row_encoders::KIND_SQUAD && self.routed.contains(k) && !self.mission_keys.contains(k))
+    }
+
+    /// [`crate::row_encoders::fresh_squad`] of one of them.
+    fn fresh_squad(&self, key: &RowKey) -> Option<SensorClientRef> {
+        let row = self.values.get(key).filter(|_| self.routed.contains(key) && !self.mission_keys.contains(key))?;
+        let mut c = crate::row_encoders::fresh_squad(key, row)?.to_client(*key);
+        self.on_own_clock(&mut c);
+        Some(c)
+    }
+
     /// An ambient run's row has its times on that run's clock: this connection's instead.
     fn on_own_clock(&self, c: &mut SensorClientRef) {
         let key = key_of(c);
@@ -1045,6 +1058,8 @@ pub struct PublicHost {
     /// Another member of the shared instance runs its world, so this client is not granted it: a
     /// game spawns what it is granted, whoever else has it too (`crate::shared_scripts`).
     guest: bool,
+    /// This member's game ran the area before and lost it.
+    had_it: bool,
     /// This member took the squads of the area over and is about to be granted it ([`Self::take_squads_over`]).
     has_squads: bool,
     /// The grant this client gets if the one who runs the world leaves.
@@ -1118,6 +1133,7 @@ impl PublicHost {
             peer_slot: None,
             guest: false,
             has_squads: false,
+            had_it: false,
             grant_held_back: None,
             seen: BTreeMap::new(),
             record_held: false,
@@ -1182,8 +1198,12 @@ impl PublicHost {
                 runs.counts.insert(mine(&RowKey { group: k.2, kind: k.1, index: k.3 }), live);
             }
         }
-        let Some(known) = runs.squads.get(&self.host_id) else { return Vec::new() };
-        known.iter().filter_map(|(key, b)| self.routed.squad_with(key, b, runs.counts.get(&mine(key)).copied())).collect()
+        let known = runs.squads.get(&self.host_id);
+        let told = |key: &RowKey| known.and_then(|k| self.routed.squad_with(key, k.get(key)?, runs.counts.get(&mine(key)).copied()));
+        // Its game had the area before: what it counted then is no longer so.
+        let anew = |key: &RowKey| self.had_it.then(|| self.routed.fresh_squad(key)).flatten();
+        let keys = known.into_iter().flat_map(|k| k.keys()).chain(self.routed.squads().filter(|_| self.had_it));
+        keys.collect::<std::collections::BTreeSet<_>>().into_iter().filter_map(|key| told(key).or_else(|| anew(key))).collect()
     }
 
     /// The member who ran the world left it and this one runs it now: its grant, as a frame of
@@ -1221,7 +1241,7 @@ impl PublicHost {
             let count = self.renewals.entry(block).or_default();
             *count = count.saturating_add(1);
         }
-        (self.guest, self.has_squads) = (true, false);
+        (self.guest, self.has_squads, self.had_it) = (true, false, true);
         self.grant_held_back = Some(grant);
         (self.gave_up, self.renew_due) = (BTreeMap::new(), 0);
         if let Some(b) = self.last_built.as_mut() {
@@ -2902,7 +2922,7 @@ mod tests {
         assert_eq!(last(), (7, 1, 0, all));
         assert!(a.take_over().is_none(), "it runs it");
         a.gave_up(7, Instant::now());
-        assert!(a.hand_over().is_some_and(|f| f.is_ok()) && a.hand_over().is_none(), "once");
+        assert!(a.hand_over().is_some_and(|f| f.is_ok()) && a.hand_over().is_none() && a.had_it, "once");
         assert_eq!(last(), (0, 0, 1, all));
         assert!(a.take_renewal(Instant::now() + Duration::from_secs(5)).is_none(), "nothing is due back");
         assert!(a.repeat_frame(&[0x56]).is_some());
@@ -3677,6 +3697,10 @@ mod tests {
         report(&b, &squad_b(generation.wrapping_sub(1), 0, &[1, 2]));
         b.has_squads = false;
         assert!(b.take_squads_over().is_empty());
+        // Had it, lost it, gets it back: its game forgets what it counted then.
+        (b.had_it, b.has_squads) = (true, false);
+        let anew = b.take_squads_over();
+        assert!(anew.iter().any(|c| key_of(c) == key) && anew.iter().all(|c| c.b_value == Some((crate::sense::SQUAD_B_TAG, vec![0; SQUAD_B_SIZE]))));
         b.on_leave(now);
         assert!(b.ambient_runs.lock().unwrap().squads.is_empty(), "an empty instance forgets them");
     }

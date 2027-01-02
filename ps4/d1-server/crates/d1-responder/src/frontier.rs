@@ -277,7 +277,7 @@ pub fn serve_flags(s: &Store, mut list: Vec<u16>) -> Vec<u16> {
         let held = s.chr().profile_object.as_deref().map(profile_unlocks).unwrap_or_default();
         list.retain(|f| !held.contains(f));
     }
-    for f in s.chr().profile_object.as_deref().map(crate::investment::sleeper::flags).unwrap_or_default().into_iter().chain(crate::investment::starter_quest::offer_flags(s)) {
+    for f in crate::investment::starter_quest::offer_flags(s) {
         if !list.contains(&f) && list.len() < LIST_MAX {
             list.push(f);
         }

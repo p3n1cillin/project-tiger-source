@@ -333,6 +333,16 @@ const OBJECTIVE_DONE: u8 = 4;
 /// key after it.
 pub const TAG_CARRY_STATE: u32 = 0x8080_0478;
 
+/// A squad's row with its bookkeeping as before any game ran it. A game that is granted an area copies each squad's B if a game
+/// ran it (`+0x1B`), its own from an earlier visit too, and makes what the row asks for less the lost and the standing in it
+/// (56578 0x103630, 0x102C10); from this one it starts the squad anew. None for a row without values or that is no squad.
+pub fn fresh_squad(key: &crate::rows::RowKey, row: &crate::rows::Row) -> Option<crate::rows::Row> {
+    let squad = key.kind == KIND_SQUAD && row.has_b && row.a.is_some();
+    squad.then(|| crate::rows::Row { b: Some((crate::sense::SQUAD_B_TAG, vec![0; SQUAD_B_SIZE])), ..row.clone() })
+}
+
+const SQUAD_B_SIZE: usize = 0xA0;
+
 /// A knob that is on only as `1`.
 fn knob(name: &str) -> bool {
     std::env::var(name).is_ok_and(|v| v.trim() == "1")

@@ -726,6 +726,8 @@ pub struct CastFrames {
     pub team0: Vec<u8>,
     pub team_minus1: Vec<u8>,
     pub personal: Option<PersonalFrames>,
+    /// Its squads, each as before any game ran it ([`crate::row_encoders::fresh_squad`]).
+    pub squads: std::sync::Arc<Vec<d1_oracle::sensor::SensorClientRef>>,
 }
 
 /// This connection's part of a social space's cast.
@@ -744,6 +746,7 @@ struct Cast {
     sent: Option<d1_oracle::sensor::SensorAuthority>,
     /// The table last logged: each list repeats the grant.
     logged: Option<d1_oracle::sensor::SensorAuthority>,
+    squads: std::sync::Arc<Vec<d1_oracle::sensor::SensorClientRef>>,
 }
 
 /// Builds a generated world's two frames for one joining identity (`None`: it could not).
@@ -2596,6 +2599,21 @@ impl ActivityInstance {
         let table = self.cast_table()??;
         let cast = self.cast.as_mut().filter(|c| c.sent.as_ref() != Some(&table))?;
         let (public, stamp) = (self.public.as_ref()?, self.sensor_stamp.as_mut()?);
+        if self.script_bridge.as_ref()?.take_fresh_squads() && !cast.squads.is_empty() {
+            let built = public.encode_routed_delta(&cast.squads).and_then(|mut payload| {
+                stamp.stamp_init(&mut payload, now, false, crate::codec::SchemaCodec::sensor_stamp_bit)?;
+                Ok(payload)
+            });
+            match built {
+                Ok(payload) => {
+                    tracing::info!("⭐ {}: this member is back where it ran the cast: {} squads start anew", self.activity_name, cast.squads.len());
+                    self.sensors_sent += 1;
+                    self.last_pushed = now;
+                    return Some(AhPush::new(self.ah_id, AhMessage::SensorAuthUpdate { payload }));
+                }
+                Err(e) => tracing::warn!("{}: the cast's fresh start was not sent: {e}", self.activity_name),
+            }
+        }
         let built = public.encode_authority(table.clone()).and_then(|mut payload| {
             stamp.stamp_init(&mut payload, now, false, crate::codec::SchemaCodec::sensor_stamp_bit)?;
             Ok(payload)
@@ -3139,7 +3157,7 @@ impl ActivityInstance {
                     let identity = struct_image.get(crate::public_host::JOIN_IDENTITY..end).unwrap_or_default();
                     cast = w.cast.map(|c| {
                         let bare = c.personal.as_ref().and_then(|p| (p.0)(identity)).unwrap_or((c.team0, c.team_minus1));
-                        (c.authority, bare)
+                        (c.authority, bare, c.squads)
                     });
                     let waits = followed.is_some_and(|(h, _)| self.crucible.as_ref().is_some_and(|c| c.waits_for_players(host, h, &self.match_launched)));
                     let pregame = w.pregame.as_ref().filter(|_| waits).and_then(|p| (p.0)(identity));
@@ -3162,12 +3180,12 @@ impl ActivityInstance {
                         self.activity_index
                     );
                 }
-                self.cast = cast.map(|(authority, (t0, tm1))| {
+                self.cast = cast.map(|(authority, (t0, tm1), squads)| {
                     let team0 = self.sensor_team_frames.as_ref().is_some_and(|(_, _, set)| set.contains(&self.activity_index));
                     let mut h = std::hash::DefaultHasher::new();
                     std::hash::Hash::hash(&self.activity_name, &mut h);
                     let (bare, other_team) = if team0 { (t0, tm1) } else { (tm1, t0) };
-                    Cast { authority, world: std::hash::Hasher::finish(&h), bare, other_team, installed: self.frames_installed, sent: None, logged: None }
+                    Cast { authority, world: std::hash::Hasher::finish(&h), bare, other_team, installed: self.frames_installed, sent: None, logged: None, squads }
                 });
                 // MP(H): join the shared instance the request names, and present its host id.
                 // Stream O3 (integration review, finding 11): this runs before the public role
@@ -8999,12 +9017,14 @@ mod tests {
         let cfg = Arc::new(crate::script_bridge::tests::test_config(Arc::new(Mutex::new(crate::open_world::LoggedRewards))));
         let frame = |b: u8| vec![b, 0, 0, 0, 0, 0, 0, 0];
         let (full, bare) = (frame(1), frame(2));
+        let squad = d1_oracle::sensor::SensorClientRef { name_hash: 1, name_i8: 1, name_sub: 2, has_a: true, has_b: true, a_value: Some((1, vec![0])), b_value: None };
+        let squads = Arc::new(vec![squad]);
         let member_of = |conn: u64, shareable: bool| {
             let mut i = ActivityInstance::new(host + conn, "d1ah-cast", now);
             i.set_group(crate::group::GroupLink::new(groups.clone(), conn));
             i.set_shared_scripts(scripts.clone());
             i.set_script_bridge(cfg.clone());
-            let encode: crate::public_host::PersonalEncoder = Arc::new(|_, _| Ok(vec![0; 8]));
+            let encode: crate::public_host::PersonalEncoder = Arc::new(|_, rows| Ok(vec![0; 8 + rows.len()]));
             i.set_public_host(PublicHost::new(Arc::default(), Arc::new(Mutex::new(PublicRegistry::new(1)))).with_personal_frames(&[], encode));
             i.set_sensor_stamp();
             i.set_sensor_payload(full.clone());
@@ -9012,7 +9032,7 @@ mod tests {
                 name: "social_landing".into(),
                 team0: full.clone(),
                 team_minus1: full.clone(),
-                cast: shareable.then(|| CastFrames { authority: base.clone(), team0: bare.clone(), team_minus1: bare.clone(), personal: None }),
+                cast: shareable.then(|| CastFrames { authority: base.clone(), team0: bare.clone(), team_minus1: bare.clone(), personal: None, squads: squads.clone() }),
                 ..served_world(None)
             };
             i.set_world_table(std::collections::HashMap::from([(i.activity_index(), world)]));
@@ -9118,6 +9138,29 @@ mod tests {
         assert_ne!(taken, 0, "the other's now");
         while sent(&mut d, due).is_some() {}
         assert_eq!(seq(&d), taken, "nothing more is due");
+        drop(d);
+
+        // Our servers' Tower, 2 January: a player came back into the hall just as its owner left it, got it, and nobody stood
+        // there for minutes: its game still counted the cast of its last visit.
+        let (mut e, mut f) = (member(4), member(5));
+        let all = |i: &mut ActivityInstance| std::iter::from_fn(|| sent(i, later)).map(|p| p.len()).collect::<Vec<_>>();
+        in_area(&mut e, 1);
+        in_area(&mut f, 1);
+        for i in [&mut e, &mut f] {
+            i.heartbeat_due(later);
+            all(i);
+        }
+        // What a move is answered with, and what follows; a frame of 6 is a heartbeat.
+        let goes = |i: &mut ActivityInstance, area: u32| {
+            let at_once = in_area(i, area).into_iter().filter_map(|p| match p.message {
+                AhMessage::SensorAuthUpdate { payload } => Some(payload.len()),
+                _ => None,
+            });
+            at_once.collect::<Vec<_>>().into_iter().chain(all(i)).filter(|n| *n > 6).collect::<Vec<_>>()
+        };
+        assert_eq!((goes(&mut e, 2), all(&mut f)), (vec![8], vec![8]), "another's first visit: the grant alone");
+        goes(&mut f, 3);
+        assert_eq!(goes(&mut e, 1), [9, 8], "the squads anew, then the grant");
     }
 
     fn join_with_world(world: ServedWorld, team0_set: Option<&[u16]>, image: &[u8]) -> Option<Vec<u8>> {

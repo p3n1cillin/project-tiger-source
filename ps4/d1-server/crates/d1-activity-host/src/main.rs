@@ -139,7 +139,13 @@ fn cast_frames(
             .map_err(|e| anyhow::anyhow!("{world} without its authority table: {e:#}"))?;
         Ok::<_, anyhow::Error>(d1_activity_host::codec::SchemaCodec::build_sensor(&p)?)
     };
-    Ok(Some(d1_activity_host::state::CastFrames { authority, team0: build(0)?, team_minus1: build(-1)?, personal: personal(&bare) }))
+    let rows = d1_activity_host::sensor_list::params_for_list(&bare, group, -1, list).map_err(|e| anyhow::anyhow!("{world}: {e:#}"))?.clients;
+    let squads = rows.iter().filter_map(|c| {
+        let (key, row) = d1_activity_host::rows::Row::from_client(c);
+        Some(d1_activity_host::row_encoders::fresh_squad(&key, &row)?.to_client(key))
+    });
+    let squads = std::sync::Arc::new(squads.collect());
+    Ok(Some(d1_activity_host::state::CastFrames { authority, team0: build(0)?, team_minus1: build(-1)?, personal: personal(&bare), squads }))
 }
 
 /// What a `D1_AH_WORLD_TABLE` line's activity `index` is served with: the world `known` and the sensor `list`.

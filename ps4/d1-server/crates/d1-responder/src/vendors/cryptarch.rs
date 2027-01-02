@@ -120,7 +120,15 @@ pub fn decode<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: CharacterId, v
         return refuse(Status::NoFunds, format!("no engram {engram} in bucket {eb:#x}"));
     };
     store::take(&mut work, owner, eb, engram, q.max(1)).map_err(|e| Refusal { status: Status::NoFunds, why: e })?;
-    let p = open(&mut work, m, &c, engram, sold.item, sold.bucket, Some((held.instance, eslot as u64)))?;
+    let mut p = open(&mut work, m, &c, engram, sold.item, sold.bucket, Some((held.instance, eslot as u64)))?;
+    // The game builds an item's card anew only for another owner or place (56578 0xA07CB0): in the engram's own place the gear was
+    // shown with the engram's text and the Light from before.
+    let free = work.slots(owner, eb).iter().enumerate().position(|(i, s)| i != eslot && s.is_none());
+    if let (true, Some(free)) = ((p.bucket, p.slot) == (eb, eslot), free) {
+        let moved = work.set_slot(owner, eb, eslot, None).and_then(|()| work.set_slot(owner, eb, free, Some(p.item.clone())));
+        moved.map_err(|e| Refusal { status: Status::UnknownError, why: e.to_string() })?;
+        p.slot = free;
+    }
     if let Some(points) = decode_reputation(m.t.items.get(&sold.item).map_or(0, |r| r.tier)) {
         work.add_progression(chr, CRYPTARCH, points);
     }
@@ -295,6 +303,26 @@ mod tests {
             assert!(guardian_decode_light(500, 6, seed) <= 400, "never above the Light cap");
         }
         assert!(guardian_decode_light(0, 5, 3) <= crate::rewards::placeholders::SPREAD_ABOVE_BASIS, "a basis of 0 stays near 0");
+    }
+
+    #[test]
+    fn a_decoded_item_does_not_take_the_engrams_place() {
+        let m = market();
+        let (engram, bucket, sale) = m.sales.iter().filter(|(k, _)| k.0 == 17 && m.t.decode_sales.contains_key(k))
+            .filter_map(|(k, s)| s.costs.first().filter(|c| c.2 == s.bucket).map(|c| (c.0, c.2, k.1))).min().unwrap();
+        let owner = store::owner_of(bucket, CHR);
+        let clock = Clock { unix: WEDNESDAY, stamp: 1 };
+        for full in [false, true] {
+            let mut s = rich();
+            let places = s.slots(owner, bucket).len();
+            for i in 0..places {
+                s.set_slot(owner, bucket, i, (i == 0 || full).then(|| Item::instanced(if i == 0 { engram } else { 1 }, 0x77 + i as u64, 0))).unwrap();
+            }
+            let p = buy(&mut s, &m, CHR, 17, sale, clock, BuyOptions::default()).unwrap();
+            assert_eq!(p.slot, usize::from(!full), "its own only when there is no other");
+            assert_eq!(s.slots(owner, bucket)[p.slot], Some(p.item));
+            assert_eq!(s.slots(owner, bucket)[0].is_some(), full);
+        }
     }
 
     #[test]
