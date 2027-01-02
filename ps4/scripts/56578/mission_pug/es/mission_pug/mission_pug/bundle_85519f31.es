@@ -31,6 +31,8 @@ trigger_volume tv_sepiks_intro_side
 player_trigger pt_sepiks_intro_side bind(tv_sepiks_intro_side)
 squad_member sq_sepiks__sepiks
 squad_member sq_sepiks_final__sepiks
+objective obj_observatory
+objective obj_boss_fight
 action_point ps_boss_teleport00
 action_point ps_final_boss_teleport00
 squad sq_gondola_1
@@ -298,6 +300,9 @@ def begin_gondola():
     sc_gondola.wake()
 
 script sc_gondola():
+    for sq in [sq_gondola_1, sq_gondola_2]:  # by the names (ours)
+        sq.set_objective(obj_observatory)
+        sq.set_task("gondola")
     place_squads([sq_gondola_1, sq_gondola_2], [])
     sc_fly_sq_dropship_gondola_destroy.wake()
 
@@ -379,6 +384,9 @@ script sc_boss_calls():
     sc_fly_sq_boss_dropship_2.wake()
     sc_fly_sq_boss_dropship_3.wake()
     sc_fly_sq_boss_dropship_4.wake()
+    for sq in [sq_boss_reinforce_1, sq_boss_reinforce_1b, sq_boss_reinforce_2, sq_boss_reinforce_2b, sq_boss_reinforce_3, sq_boss_reinforce_3b, sq_boss_reinforce_4, sq_boss_reinforce_4b]:  # by the names (ours)
+        sq.set_objective(obj_boss_fight)
+        sq.set_task("reinforcements")
     sleep_until(boss_done or sq_sepiks_final.was_reported_alive())
     sleep_until(boss_done or sq_sepiks_final__sepiks.get_health_fraction() <= 0.8)
     if not boss_done and sq_sepiks_final__sepiks.get_health_fraction() > 0:

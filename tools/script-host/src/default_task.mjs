@@ -14,7 +14,9 @@
 //            that names another objective than the table's falls to the rules below.
 //   name     the squad's row name (last dotted part, trailing [i] dropped, a leading sq_ removed; failing that, trailing digits and
 //            then a trailing _<letter> stripped one step at a time: _a1 -> _a -> none, 01 -> none) hashes (FNV-1) to a task name of
-//            its objective; failing all of those, the same names in the plural (sq_arena_a_trooper_c -> arena_a_troopers).
+//            its objective; failing all of those, the same names in the plural (sq_arena_a_trooper_c -> arena_a_troopers), then with
+//            the number written onto the word (sq_ridgeline_3_a -> ridgeline3, sq_wave_1_a -> wave01: the recorded order of all six
+//            squads of Exclusion Zone that known-orders.tsv has).
 //   table    D1_SCRIPTS_NEAREST_ORDERS: only for a squad that would get no task without it: the task precomputed from the packages'
 //            own positions for this squad on this objective (tools/nearest-orders.mjs). It can also give a squad with no objective one.
 //            (Not a rule: "the objective has one task, so take it". Ten squads of known-orders.tsv have that task, but 24 that the
@@ -104,7 +106,9 @@ export function pickNameTask(tasks, rowName, fnv1) {
     if (name !== undefined && !byHash.has(name >>> 0)) byHash.set(name >>> 0, i);
   });
   const cands = stemCandidates(squadStem(rowName));
-  for (const cand of [...cands, ...cands.map((c) => `${c}s`)]) {
+  // ridgeline_3 -> ridgeline3, wave_1 -> wave01
+  const joined = cands.flatMap((c) => ["$1$2", "$10$2"].map((to) => c.replace(/^(.*)_(\d+)$/, to)));
+  for (const cand of [...cands, ...cands.map((c) => `${c}s`), ...joined]) {
     const i = byHash.get(fnv1(cand) >>> 0);
     if (i !== undefined) return { index: i, label: cand };
   }
