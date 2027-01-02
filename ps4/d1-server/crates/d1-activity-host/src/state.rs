@@ -3161,7 +3161,7 @@ impl ActivityInstance {
                     record: self.playlist_entry.map(|p| p.mode),
                     options: self.group.as_ref().map(|g| g.chosen(host)).unwrap_or_default(),
                 };
-                self.presence = crate::discord_status::announce(self.activity_index, &self.presence_peer, self.fireteam_size());
+                self.presence = crate::discord_status::announce(self.activity_index, &self.presence_peer, self.fireteam_size(), crate::group::requested_account(struct_image));
                 self.cast = None;
                 let mut cast = None;
                 if let Some(w) = self.world_table.get(&self.activity_index).cloned() {

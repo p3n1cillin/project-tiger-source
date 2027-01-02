@@ -396,6 +396,17 @@ static void test_unset_parent(u8* code) {
     assert(g_counts[22] == 1);
 }
 
+static void test_no_name_place(u8* code) {
+    assert(!mprotect(code + 0x65B000, 0x2000, PROT_READ | PROT_WRITE));
+    code[0x65BDCA] = code[0x65C19D] = 0xC3;  // both ways end here
+    assert(!mprotect(code + 0x65B000, 0x2000, PROT_READ | PROT_EXEC));
+    for (u64 place = 0; place < 2; place++) {
+        u64 rdx = 7;
+        __asm__ volatile("mov %1,%%r14; xor %%r15d,%%r15d; call *%2" : "+d"(rdx) : "r"(place), "r"(code + 0x65BDC3) : "r14", "r15", "memory", "cc");
+        assert(rdx == (place ? 0x190 : 7) && g_counts[26] == 1);
+    }
+}
+
 int main(void) {
     test_log_errors();
     test_print_stack();
@@ -507,6 +518,7 @@ int main(void) {
     test_label();
     test_value_type(code);
     test_unset_parent(code);
+    test_no_name_place(code);
     test_stale_map(code);
     test_null_guards(code);
     test_session_result();

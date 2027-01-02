@@ -3,8 +3,9 @@
 
 //! What each connection's player is doing, for Discord (wording and file writer: `d1_status`).
 //!
-//! * `D1_DISCORD_STATUS_FILE=<path>` (servers on the player's PC): the latest activity joined is
-//!   written there, and orbit once no connection is in one.
+//! * `D1_DISCORD_STATUS_FILE=<path>` (servers on the player's PC): the latest activity its own player
+//!   joined is written there, and orbit once no connection is in one. Its own player is the first
+//!   account that came: a second game that plays here too has a part of its own in a match with bots.
 //! * `D1_DISCORD_STATUS_QUERY=1` (hosted servers, loopback bind only): a UDP socket on the listener's
 //!   own address answers the relay server. It names the addresses its connections to us come from and
 //!   gets the status of the latest activity joined on those, so a player only ever gets their own.
@@ -26,11 +27,13 @@ struct Live {
     fill: Option<d1_status::PvpFill>,
     /// The connection's far end, known from the first `seen`.
     peer: String,
+    account: u64,
 }
 
 struct Board {
     names: HashMap<u16, Activity>,
     writer: Option<Arc<Mutex<Writer>>>,
+    own: OnceLock<u64>,
     /// By join number: the last is the latest.
     live: Mutex<BTreeMap<u64, Live>>,
 }
@@ -43,25 +46,26 @@ impl Board {
         Some(status)
     }
 
-    /// The servers are the player's own: write what is latest, or orbit.
+    /// The servers are the player's own: write what is latest of theirs, else of anybody, or orbit.
     fn write(&self, live: &BTreeMap<u64, Live>) {
         if let Some(w) = &self.writer {
-            let s = self.status(live, |_| true).unwrap_or_else(d1_status::orbit);
+            let s = self.status(live, |l| Some(&l.account) == self.own.get()).or_else(|| self.status(live, |_| true)).unwrap_or_else(d1_status::orbit);
             d1_status::set_shared(w, s.badged(Badge::Host));
         }
     }
 
     fn new(writer: Option<Arc<Mutex<Writer>>>) -> Arc<Board> {
-        Arc::new(Board { names: d1_status::tables(), writer, live: Mutex::default() })
+        Arc::new(Board { names: d1_status::tables(), writer, own: OnceLock::new(), live: Mutex::default() })
     }
 
     /// `peer` and `fireteam` are what the connection already is, so that joining again is never, even
     /// for a moment, a player who is nowhere.
-    fn join(self: &Arc<Self>, index: u16, peer: &str, fireteam: usize) -> Announced {
+    fn join(self: &Arc<Self>, index: u16, peer: &str, fireteam: usize, account: u64) -> Announced {
         static NEXT: AtomicU64 = AtomicU64::new(1);
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
         let mut live = self.live.lock().unwrap_or_else(|e| e.into_inner());
-        live.insert(id, Live { index, fireteam, fill: None, peer: peer.to_string() });
+        self.own.get_or_init(|| account);
+        live.insert(id, Live { index, fireteam, fill: None, peer: peer.to_string(), account });
         self.write(&live);
         Announced { board: self.clone(), id }
     }
@@ -134,8 +138,8 @@ fn board() -> Option<&'static Arc<Board>> {
 }
 
 /// The host serves activity `index` to a connection. Keep the result while it is in it.
-pub fn announce(index: u16, peer: &str, fireteam: usize) -> Option<Announced> {
-    Some(board()?.join(index, peer, fireteam))
+pub fn announce(index: u16, peer: &str, fireteam: usize, account: u64) -> Option<Announced> {
+    Some(board()?.join(index, peer, fireteam, account))
 }
 
 /// Answer the relay server's questions on `listener`'s address (the same port, UDP). A failure to
@@ -172,14 +176,14 @@ mod tests {
 
     fn board(writer: Option<Arc<Mutex<Writer>>>) -> Arc<Board> {
         let names = d1_status::parse_tables("0\tx\tTower\tACTIVITY_TYPE_SOCIAL\tcity_tower_default1\n5\tx\tDust Palace\tStrike\tm\n", "");
-        Arc::new(Board { names, writer, live: Mutex::default() })
+        Arc::new(Board { names, writer, own: OnceLock::new(), live: Mutex::default() })
     }
 
     #[test]
     fn assignments_only_reach_the_owning_connection() {
         let board = Board::new(None);
-        let lead = board.join(1, "a", 1);
-        let _guest = board.join(1, "b", 1);
+        let lead = board.join(1, "a", 1, 1);
+        let _guest = board.join(1, "b", 1, 1);
         lead.pvp_fill(d1_status::PvpFill { mode: "trials".into(), count: 5, leader: true, round_id: 1, ..Default::default() });
         assert_eq!(ask(&board, &["a"])["pvp_fill"]["count"], 5);
         assert!(ask(&board, &["b"])["pvp_fill"].is_null());
@@ -193,9 +197,9 @@ mod tests {
     #[test]
     fn each_player_is_told_only_their_own_latest_activity() {
         let b = board(None);
-        let tower = b.join(0, "", 1);
+        let tower = b.join(0, "", 1, 1);
         tower.seen("127.0.0.1:1000", 1);
-        let strike = b.join(5, "", 1);
+        let strike = b.join(5, "", 1, 1);
         strike.seen("127.0.0.1:2000", 3);
         assert_eq!(ask(&b, &["127.0.0.1:1000"])["details"], "The Tower");
         assert_eq!(ask(&b, &["127.0.0.1:2000"])["state"], "Strike \u{b7} Fireteam of 3");
@@ -210,8 +214,8 @@ mod tests {
     #[test]
     fn joining_again_is_never_nowhere() {
         let b = board(None);
-        let first = b.join(5, "127.0.0.1:1000", 3);
-        let again = b.join(5, "127.0.0.1:1000", 3); // before the first is dropped, as the instance does
+        let first = b.join(5, "127.0.0.1:1000", 3, 1);
+        let again = b.join(5, "127.0.0.1:1000", 3, 1); // before the first is dropped, as the instance does
         assert_eq!(ask(&b, &["127.0.0.1:1000"])["state"], "Strike \u{b7} Fireteam of 3");
         drop(first);
         assert_eq!(ask(&b, &["127.0.0.1:1000"])["details"], "Dust Palace");
@@ -222,9 +226,9 @@ mod tests {
     fn the_names_need_no_worlds_folder() {
         // Mission 1 and the Tower reached through it start without D1_AH_WORLDS
         let b = Board::new(None);
-        let tower = b.join(0, "127.0.0.1:1", 1);
+        let tower = b.join(0, "127.0.0.1:1", 1, 1);
         assert_eq!(ask(&b, &["127.0.0.1:1"])["details"], "The Tower");
-        let mission = b.join(crate::state::ActivityInstance::DEFAULT_ACTIVITY_INDEX, "127.0.0.1:1", 1);
+        let mission = b.join(crate::state::ActivityInstance::DEFAULT_ACTIVITY_INDEX, "127.0.0.1:1", 1, 1);
         assert_ne!(ask(&b, &["127.0.0.1:1"])["details"], "In an activity");
         drop((tower, mission));
     }
@@ -246,9 +250,16 @@ mod tests {
                 std::thread::sleep(std::time::Duration::from_millis(20));
             }
         };
-        let mission = b.join(5, "", 1);
-        let public = b.join(5, "", 1);
+        let mission = b.join(5, "", 1, 1);
+        let public = b.join(5, "", 1, 1);
         assert!(shows("Dust Palace")["small_image"].as_str().unwrap().ends_with("badge_host.png"));
+        let guest = b.join(0, "", 1, 2); // a second game on this PC's servers
+        mission.pvp_fill(d1_status::PvpFill { count: 4, leader: true, ..Default::default() });
+        guest.pvp_fill(d1_status::PvpFill { count: 4, leader: false, ..Default::default() });
+        assert_eq!(b.status(&b.live.lock().unwrap(), |_| true).unwrap().details, "The Tower");
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        shows("Dust Palace"); // not the guest's
+        drop(guest);
         drop(public); // leaving the public area: the mission's connection is still there
         assert_eq!(ask(&b, &[""])["details"], "Dust Palace");
         drop(mission);

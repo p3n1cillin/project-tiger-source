@@ -179,7 +179,7 @@ static void Sites(const char* path) {
     }
     MemoryPatcher::g_eboot_address = Addr(image.data());
     InstallCrashGuards();
-    assert(g_sites == 35);
+    assert(g_sites == 36);
     assert(At<u32>(Addr(image.data()) + 0x2114A0) == 8u << 20);
 }
 

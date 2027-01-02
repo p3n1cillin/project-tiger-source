@@ -100,6 +100,8 @@
 //                  (fault address 0x80, one player; why is not known). Null: on behind that part, where the game goes when there is nothing to do.
 //   no copy        0xB5ED3B or [rax+rbx+0x58],0x80: marks an entry of an object as sent in the object's second list too. An object that
 //                  has none (fault address 0x58, one player in the Tower): only that mark is left out.
+//   no name place  0x65BDBB mov r14,[rsp+0x88]: the third argument of 0x65AE40, which can be null. Every way on from there uses it
+//                  (fault address 0x60A at 0x65DF0F, one player in a match with bots). Null: to the function's own end.
 // D1_CRASH_GUARDS=0 leaves them all out. Each logs the first time it catches one, and again at ten times as many.
 #define _GNU_SOURCE
 #include <stdlib.h>
@@ -109,7 +111,7 @@
 #include "d1rules.h"
 
 static u64* g_counts;  // near the eboot (the stubs count with rip-relative increments)
-#define NGUARDS 26
+#define NGUARDS 27
 static u64 g_seen[NGUARDS];
 static const char* k_names[NGUARDS] = {"entity bucket (eboot+0x4cd7ea)", "handle slot loop (eboot+0x336b67)",
                                        "handle slot object (eboot+0xd2348)", "ground-probe result store (eboot+0x20f34f)",
@@ -123,7 +125,8 @@ static const char* k_names[NGUARDS] = {"entity bucket (eboot+0x4cd7ea)", "handle
                                        "label without an own player (eboot+0x6600f5)",
                                        "value of an unknown type (eboot+0x102e452)", "parent never set (eboot+0x325dbc)",
                                        "player's work without its place (eboot+0x4147ca)", "object without its second list (eboot+0xb5ed3b)",
-                                       "view too many in a peer's list (eboot+0xb62000)"};
+                                       "view too many in a peer's list (eboot+0xb62000)",
+                                       "name over a player without its place (eboot+0x65df0f)"};
 
 // 56578: the job dispatched at 0x83943C walks handles at [rbx+0x18C].
 // The -1 branch skips empty entries, but during world cleanup a queued
@@ -277,6 +280,14 @@ static int unset_parent(u64* count) {
     };
     return *(u8*)(D1_EBOOT + 0x32F5B5) == 0xC3 &&
            d1_pointer_guard(0x32F5C0, span, sizeof span, D1_GUARD_RSI, set, sizeof set, span, sizeof span, 0x32F5C6, NULL, 0, 0x32F5B5, count);
+}
+
+static int no_name_place(u64* count) {
+    static const u8 load[] = {0x4C, 0x8B, 0xB4, 0x24, 0x88, 0, 0, 0}, end[] = {0x48, 0x8B, 0x05, 0x5C, 0x2F, 0x3C, 0x01};
+    static const u8 span[] = {0x49, 0x8D, 0x97, 0x90, 0x01, 0, 0};  // lea rdx,[r15+0x190]
+    const u64 site = 0x65BDC3;
+    return !memcmp((void*)(D1_EBOOT + site - sizeof load), load, sizeof load) && !memcmp((void*)(D1_EBOOT + 0x65C19D), end, sizeof end) &&
+           d1_pointer_guard(site, span, sizeof span, D1_GUARD_R14, NULL, 0, span, sizeof span, site + sizeof span, NULL, 0, 0x65C19D, count);
 }
 
 static void list_count_check(u64* r, s64 offset) {
@@ -631,6 +642,7 @@ void d1_guards_install(void) {
     d1_log("[guard] no own player: %s", label() ? "on" : "NOT FOUND");
     d1_log("[guard] unknown type: %s", value_types() ? "on" : "NOT FOUND");
     d1_log("[guard] unset parent: %s", unset_parent(&g_counts[22]) ? "on" : "NOT FOUND");
+    d1_log("[guard] no name place: %s", no_name_place(&g_counts[26]) ? "on" : "NOT FOUND");
     d1_log("[guard] no place: %s", no_place(&g_counts[23]) ? "on" : "NOT FOUND");
     d1_log("[guard] no copy: %s", no_copy(&g_counts[24]) ? "on" : "NOT FOUND");
     d1_log("[guard] list count: %s", list_count() ? "on" : "NOT FOUND");

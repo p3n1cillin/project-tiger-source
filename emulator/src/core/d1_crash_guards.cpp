@@ -21,6 +21,7 @@
 //   left view      0xB621B0: a view leaves a peer's list by the number it joined with, or the list
 //                  (room for three, never checked) fills up with views that are gone.
 //   view too many  0xB62000: a fourth view for that list: an older one goes first.
+//   no name place  0x65BDC3: the name over a player without the place it is written to: left out.
 //   no own player  0x65FD84: a label over a player while there is no own player to compare with:
 //                  the player is compared with itself.
 //   unknown type   0x102C243 and five more: a value in another console's update whose type (six
@@ -76,13 +77,14 @@ enum Guard {
     NoPlace,
     NoCopy,
     ViewTooMany,
+    NoNamePlace,
     GuardCount,
 };
 constexpr std::array<const char*, GuardCount> Names = {
     "render object", "absent entity", "physics pair", "session result", "list count",
     "copied count",  "no definition", "stale map",    "blank update",   "left view",
     "no own player", "unknown type",   "unset parent", "no place",
-    "no copy",       "view too many"};
+    "no copy",       "view too many", "no name place"};
 std::array<std::atomic<u64>, GuardCount> g_caught{};
 
 /// Counts a catch and logs the first and every 100th. Returns true, for the skips.
@@ -421,6 +423,13 @@ void InstallCrashGuards() {
                  {{{0xB5ED3B, {0x80, 0x4C, 0x18, 0x58, 0x80}, 5},
                    0xB5ED40,
                    SkipNull<&Regs::rax, NoCopy>}},
+                 {});
+    InstallGuard(Names[NoNamePlace],
+                 {{0x65BDBB, {0x4C, 0x8B, 0xB4, 0x24, 0x88, 0x00, 0x00, 0x00}, 8},
+                  {0x65C19D, {0x48, 0x8B, 0x05, 0x5C, 0x2F, 0x3C, 0x01}, 7}},
+                 {{{0x65BDC3, {0x49, 0x8D, 0x97, 0x90, 0x01, 0x00, 0x00}, 7},
+                   0x65C19D,
+                   SkipNull<&Regs::r14, NoNamePlace>}},
                  {});
     InstallGuard(
         Names[ListCount],

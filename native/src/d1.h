@@ -116,7 +116,7 @@ int d1_render_height(void);      // loader.c: the display's height, which the in
 int d1_render_width(void);
 int d1_detour(u64 va, const u8* span, u32 len, void (*cb)(u64* regs, float* xmm));
 u8* d1_detour_stack(u64* regs);  // in a detour: where the game's rsp points
-enum D1GuardReg { D1_GUARD_RDI, D1_GUARD_RCX, D1_GUARD_RAX, D1_GUARD_RSI, D1_GUARD_R9, D1_GUARD_R13 };
+enum D1GuardReg { D1_GUARD_RDI, D1_GUARD_RCX, D1_GUARD_RAX, D1_GUARD_RSI, D1_GUARD_R9, D1_GUARD_R13, D1_GUARD_R14 };
 int d1_pointer_guard(u64 va, const u8* span, u32 site_len, enum D1GuardReg reg,
                      const u8* compare, u32 clen, const u8* normal, u32 nlen, u64 normal_va,
                      const u8* skip_code, u32 slen, u64 skip_va, u64* counter);

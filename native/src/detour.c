@@ -194,7 +194,7 @@ int d1_pointer_guard(u64 va, const u8* span, u32 site_len, enum D1GuardReg reg,
                      const u8* skip_code, u32 slen, u64 skip_va, u64* counter) {
     if (atomic_load_explicit(&g_detour_sealed, memory_order_acquire)) return 0;
     static const u8 test_reg[] = {[D1_GUARD_RDI] = 0xFF, [D1_GUARD_RCX] = 0xC9, [D1_GUARD_RAX] = 0xC0, [D1_GUARD_RSI] = 0xF6,
-                                  [D1_GUARD_R9] = 0xC9, [D1_GUARD_R13] = 0xED};
+                                  [D1_GUARD_R9] = 0xC9, [D1_GUARD_R13] = 0xED, [D1_GUARD_R14] = 0xF6};
     if ((unsigned)reg >= sizeof test_reg || (clen && !compare) || !counter) return 0;
     u64 distance = nlen + 5ull + (clen ? clen + 2ull : 0);
     if (distance > 127) return 0;  // signed rel8

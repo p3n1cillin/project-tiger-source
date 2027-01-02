@@ -87,6 +87,11 @@ pub fn requested_host(join_request_image: &[u8]) -> Option<u64> {
     Some(u64::from_le_bytes(b.try_into().ok()?)).filter(|&h| h != 0)
 }
 
+/// Whose join it is; 0 in one that is cut off.
+pub fn requested_account(join_request_image: &[u8]) -> u64 {
+    join_request_image.get(0x20..0x28).map_or(0, |b| u64::from_le_bytes(b.try_into().unwrap()))
+}
+
 /// A peer's 40-byte identity; its first 8 bytes are the machine id the client matches peers by.
 pub type Identity = [u8; RM::IDENTITY_SIZE];
 
