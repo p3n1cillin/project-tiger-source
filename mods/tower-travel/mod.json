@@ -4,6 +4,7 @@
     "version": "1.0.0",
     "author": "Project Tiger contributors",
     "description": "In the Tower or on patrol, pick a destination and go straight there, without stopping in orbit first.",
+    "group": "Tower and patrol",
     "licence": "GPL-2.0-or-later",
     "game": "56578",
     "api": 1,

@@ -76,6 +76,10 @@ void d1_scene_want(int height) { (void)height; }
 void d1_scene_again(void) {}
 int d1_upscale_kind(void) { return D1_UP_FSR4; }
 int d1_upscale_offered(int kind) { return kind != D1_UP_FSR1; }
+void d1_play_input(u64 slots) { (void)slots; }
+float d1_play_zoom(void) { return 1; }
+void d1_play_tilt(u64 camera) { (void)camera; }
+int d1_play(int ask, float v[8]) { (void)ask; (void)v; return 0; }
 int d1_camera_is_free(void) { return 0; }
 void d1_camera_turn(float dx, float dy) { (void)dx; (void)dy; }
 void d1_camera_behind(int on, float distance, float up) { (void)on; (void)distance; (void)up; }

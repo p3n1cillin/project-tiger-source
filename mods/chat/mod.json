@@ -4,6 +4,7 @@
     "version": "1.0.0",
     "author": "Project Tiger",
     "description": "Text chat with your fireteam and everyone online.",
+    "group": "HUD and information",
     "licence": "GPL-2.0-or-later",
     "game": "56578",
     "api": 1,

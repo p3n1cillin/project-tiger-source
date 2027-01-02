@@ -4,6 +4,7 @@
     "version": "1.0.0",
     "author": "emrldviii",
     "description": "Your grenade and melee boxes take your subclass's colour: orange for solar, purple for void, blue for arc.",
+    "group": "HUD and information",
     "licence": "GPL-2.0-or-later",
     "game": "56578",
     "api": 1,

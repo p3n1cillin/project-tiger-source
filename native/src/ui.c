@@ -886,8 +886,11 @@ static void tab_mods(void) {
     if (g_mod_unsaved) label_wrap("Not saved: this change may be gone when you start the game again (mods.json could not be written).", COL_ACC);
     if (!n) { label("No mods found.", COL_DIM); return; }
     cy += U(4);
+    for (int i = 1; i < n && i < 64; i++)  // by group, each in the runtime's order
+        for (int k = i; k && strcmp(list[k - 1].group, list[k].group) > 0; k--) { D1ModInfo t = list[k]; list[k] = list[k - 1]; list[k - 1] = t; }
     for (int i = 0; i < n && i < 64; i++) {
         D1ModInfo* m = &list[i];
+        if (m->group[0] && (!i || strcmp(list[i - 1].group, m->group))) label(m->group, COL_ACC);
         int open = !strcmp(g_mod_open, m->id), h = g_line + U(6);
         char line[220];
         snprintf(line, sizeof line, "%s %s%s%s", m->name, m->version, m->author[0] ? "  by " : "", m->author);

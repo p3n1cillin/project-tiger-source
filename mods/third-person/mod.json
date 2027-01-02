@@ -4,6 +4,7 @@
     "version": "1.0.0",
     "author": "Project Tiger contributors",
     "description": "A key puts the camera behind and above your Guardian, who still moves, aims and shoots, and the HUD stays.",
+    "group": "Camera and picture",
     "licence": "GPL-2.0-or-later",
     "game": "56578",
     "api": 1,

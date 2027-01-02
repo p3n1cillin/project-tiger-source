@@ -123,7 +123,13 @@ static int picture(void* u, int ask, int value) {
     note("picture %d %d\n", ask, value);
     return 1;
 }
-static const D1ModHost host = {NULL, rect, text, text_width, clip, logged, send_json, capture, join, ability_colour, sprint_cooldown, travel, button_icons, damage, camera, picture, sparrow_wait};
+static int play(void* u, int ask, float v[8]) {
+    if (ask == D1MOD_BODY) { v[0] = 1, v[1] = 2, v[2] = 3, v[3] = 3, v[4] = 4, v[6] = 90; return 1; }
+    if (ask == D1MOD_HELD) v[0] = 1 << D1MOD_JUMP;
+    note("play %d %.1f %.1f %.1f\n", ask, v[0], v[1], v[2]);
+    return 1;
+}
+static const D1ModHost host = {NULL, rect, text, text_width, clip, logged, send_json, capture, join, ability_colour, sprint_cooldown, travel, button_icons, damage, camera, picture, sparrow_wait, play};
 
 static void clear(void) {
     out_n = 0;
@@ -667,6 +673,56 @@ static void easier_enemies(void) {
     CHECK(start(mods_dir, NULL, "our", "easier-enemies") == 0);
     CHECK(start(mods_dir, NULL, NULL, "easier-enemies") == 0);
     NOT_SAW("damage");
+}
+
+/* what lasts goes with its mod, the last to ask has it, and buttons add up */
+static void plays(void) {
+    const char* r = folder("plays");
+    mod(r, "one", "mod.player.gravity(20); mod.input.block('grenade'); mod.hud.show(false); mod.sound.volume(20);"
+                  "const b = mod.player.body(); mod.log(b.x, b.vy, b.speed, b.heading, mod.input.held('jump'), mod.input.held('fire'));");
+    mod(r, "two", "mod.player.gravity(50); mod.input.block('melee'); mod.input.hold('forward', 'sprint'); mod.camera.zoom(4); mod.camera.tilt(-30); mod.player.push(1, 2, 3);");
+    mod(r, "wrong", "mod.player.gravity(900);");
+    mod(r, "button", "mod.input.hold('options');");
+    CHECK(start(r, NULL, "this-pc", "one") == 1);
+    SAW("log one: 1 4 5 90 true false");
+    SAW("play 7 20.0");
+    SAW("play 12 16384.0");
+    SAW("play 10 0.0");
+    SAW("play 13 20.0");
+    clear();
+    CHECK(d1mod_set_on("two", 1));
+    SAW("play 7 50.0");
+    SAW("play 12 49152.0"); /* both */
+    SAW("play 11 131328.0");
+    SAW("play 8 4.0");
+    SAW("play 9 -30.0");
+    SAW("play 3 1.0 2.0 3.0");
+    clear();
+    CHECK(d1mod_set_on("one", 0));
+    SAW("play 12 32768.0");
+    SAW("play 10 1.0");
+    SAW("play 13 100.0");
+    NOT_SAW("play 7 "); /* the other's now */
+    clear();
+    CHECK(d1mod_set_on("two", 0));
+    SAW("play 7 100.0");
+    SAW("play 8 1.0");
+    SAW("play 9 0.0");
+    SAW("play 11 0.0");
+    SAW("play 12 0.0");
+    CHECK(d1mod_set_on("wrong", 1) && !info("wrong").running);
+    CHECK(d1mod_set_on("button", 1) && !info("button").running);
+    /* on Our servers only what is no help */
+    static const char* const k_not[] = {"player.gravity(20)", "player.push(1, 0, 0)", "player.place(1, 0, 0)", "player.ammo()", "camera.zoom(2)", "input.hold('fire')", "input.block('fire')"};
+    char script[100];
+    for (size_t i = 0; i < sizeof k_not / sizeof *k_not; i++) {
+        snprintf(script, sizeof script, "mod.%s;", k_not[i]);
+        mod(r, "here", script);
+        CHECK(start(r, NULL, "our", "here") == 0);
+        NOT_SAW("play ");
+    }
+    mod(r, "here", "mod.camera.tilt(10); mod.hud.show(false); mod.sound.volume(50); mod.sound.tone(440, 100); mod.player.body(); mod.clock();");
+    CHECK(start(r, NULL, "our", "here") == 1);
 }
 
 /* the free camera flies while its keys are down, has the keyboard meanwhile, and ends with the mod */
@@ -1591,6 +1647,7 @@ int main(int argc, char** argv) {
     sprint();
     no_sprint_cooldown();
     easier_enemies();
+    plays();
     free_camera();
     third_person();
     instant_sparrow();

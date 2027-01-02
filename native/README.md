@@ -453,6 +453,10 @@ camera and is about to use it, the place and the way it looks are written over; 
 up of that frame, so the Guardian still moves, aims and shoots, the mouse still goes to the game, and the HUD stays. Nothing else in
 the game knows. `[camera]` lines say when.
 
+What the smaller mods ask for goes through `src/d1play.c`: a push, other gravity, another place, held and blocked buttons, zoom, tilt, the HUD,
+the sound's volume and a note of its own. A mod leaves a wish there, and each is carried out at one place in the game's own work, on the
+game's thread: the Guardian's body at the simulation tick, the buttons once the game has read them, the view just before it is used.
+
 A mod can also take the player from a social space or a patrol to an activity, through `src/d1travel.c` (the Tower travel mod). The game has no
 launch from there, but it does go from a mission to the next one by itself: the activity to come stands in a record, the fireteam's goal
 becomes orbit, and orbit launches what the record names at once. The same is done with the player's pick, with the game's own functions and only
