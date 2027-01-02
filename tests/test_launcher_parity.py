@@ -187,6 +187,7 @@ SERVER_DIFFERENCES = {
     "where things are on that computer": "D1_BUILDS D1_STAGING D1_PYTHON D1_ORACLE_WORKDIR D1_AH_SENSOR_CACHE D1_UPLOAD_DIR D1_CHARACTER_TRANSCRIPT_DIR D1_AH_WORLD_TABLE",
     "Start-D1ContainedBoot.ps1 gives This PC the same value": "D1_BUILD D1_503_SOID D1_ACCOUNT_SOID D1_CHARACTER_SOID D1_CHARACTER_LIFECYCLE D1_PUSH_AFTER_206 D1_PUSH_AT D1_PUSH_CHARACTER D1_PUSH_FAMILY",
     "only many players need it": "D1_MM_START_WAIT_S",
+    "a running server takes up a new week from it, This PC gets the weeks with its release": "D1_LIVE_WEEKS",
     "what the host loads before anybody picks: This PC gives it as an argument": "D1_AH_ACTIVITY",
     "Discord: the relay asks the servers, This PC writes a file": "D1_DISCORD_STATUS_FILE D1_DISCORD_STATUS_QUERY",
     "This PC only: items the player made, off until they switch them on": "D1_CUSTOM_ITEMS",
