@@ -1487,11 +1487,12 @@ impl Store {
         out.extend(crate::investment::sleeper::flags(profile));
         // These are in the 50 of the 503 too, but that one only goes out with the next loading.
         out.extend(crate::investment::starter_quest::offer_flags(self));
-        out.extend(crate::investment::starter_quest::kiosk_flags(self));
         // The week's modifiers, which find no room in the 50 once the story is done: the Heroic strikes' card named none.
         if crate::modifier_flags_on() {
             out.extend(d1_bap::modifier_weeks::groups().iter().flat_map(|g| g.flags(now as i64)));
         }
+        // Last: there are 130 of them, and one that finds no place comes when another has been taken.
+        out.extend(crate::investment::starter_quest::kiosk_flags(self));
         let mut seen = std::collections::BTreeSet::new();
         out.retain(|f| seen.insert(*f));
         out.truncate(crate::vendors::listed::PLACES);
@@ -4615,8 +4616,11 @@ pub fn with_acquired(account: Vec<u8>) -> Vec<u8> {
     if let Some(l) = listed {
         account = crate::acquired::serve(account, crate::vendors::listed::FIELD, crate::vendors::listed::image(&l));
     }
-    if crate::acquired::enabled() && !flags.is_empty() {
-        account = crate::acquired::serve(account, crate::acquired::FIELD, crate::acquired::image(&flags));
+    if crate::acquired::enabled() {
+        account = crate::acquired::serve(account, crate::vendors::listed::LICENCES, crate::vendors::listed::licences());
+        if !flags.is_empty() {
+            account = crate::acquired::serve(account, crate::acquired::FIELD, crate::acquired::image(&flags));
+        }
     }
     account
 }
