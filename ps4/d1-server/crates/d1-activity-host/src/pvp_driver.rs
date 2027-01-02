@@ -1391,8 +1391,8 @@ impl MatchDriver {
         let friendly = !self.mode.is_ffa() && team(killer) == team(victim);
         if !friendly && self.m.playing().is_some() {
             self.assists.extend(helped);
-            for (_, stat) in crate::scoreboard_rows::KILLS_WITH.iter().filter(|(incident, _)| heard.names.contains(incident)) {
-                self.m.count(killer, pvp::fnv1(stat));
+            for stat in crate::scoreboard_rows::made_with(&heard.names, &heard.of) {
+                self.m.count(killer, stat);
             }
         }
         let kind = if friendly { Report::Betrayal } else { Report::Kill };

@@ -10,9 +10,10 @@ use super::snapshot::Snapshot;
 use crate::player_store::Store;
 
 /// Content index (hashes 705234570, 3371478409, 4159731660, 729893597, 846470091, 4141501356, 323927027, 927802664) and the fact
-/// a kill gets while it is on (`counts.rs`). The ones no quest asks for are not listed.
-const TELEMETRIES: [(i16, u32); 8] =
-    [(4367, 100_201), (4368, 100_202), (724, 100_203), (725, 100_204), (726, 100_205), (730, 100_206), (731, 100_207), (732, 100_208)];
+/// a kill gets while it is on (`counts.rs`). No quest asks for the last four (hashes 2610276738, 1485751393, 3036931873, 2929837733).
+const TELEMETRIES: [(i16, u32); 12] =
+    [(4367, 100_201), (4368, 100_202), (724, 100_203), (725, 100_204), (726, 100_205), (730, 100_206), (731, 100_207), (732, 100_208),
+     (727, 100_209), (728, 100_210), (729, 100_211), (4366, 100_212)];
 pub(super) const SECONDS: u64 = 30 * 60;
 
 fn attribute(fact: u32) -> String {
@@ -23,9 +24,17 @@ pub(super) fn is_one(content: i16) -> bool {
     TELEMETRIES.iter().any(|t| t.0 == content)
 }
 
-/// Its row of the content's cooldown list (notes/ps4-56578-cooldowns-2026-12-31.md): 724 to 732 are 5 to 13, 4366 to 4368 are 25 to 27.
+/// Its row of the content's cooldown list, from its definition (notes/ps4-56578-cooldowns-2026-12-31.md): the machine gun's and the
+/// pulse rifle's, and the shotgun's and the scout rifle's, are the other way round than the items.
 pub(super) fn row(content: i16) -> usize {
-    (if content < 4366 { content - 724 + 5 } else { content - 4366 + 25 }) as usize
+    (match content {
+        727 => 9,
+        728 => 8,
+        730 => 12,
+        731 => 11,
+        ..4366 => content - 724 + 5,
+        _ => content - 4366 + 25,
+    }) as usize
 }
 
 /// `content` is used at `now`; `None`: it is no such telemetry. With a clock the cooldown keeps a second one back.

@@ -6,8 +6,8 @@
 //! alone: the Vanguard's for strikes, the Crucible's for matches, the House of Judgment's for the Prison of Elders. How much
 //! they give is in neither text ([`ph::REPUTATION_BONUS_PER_CENT`]).
 //!
-//! shortcut: the client shows no time left and no perk. Its cooldown list has a row for it (the syntheses' is 0, see
-//! `super::SYNTHESIS_ROW`); which row each booster names still has to be read from the packages.
+//! Who used it shows "INSPIRATION" and the time left, by the row of the cooldown list its definition names; the fireteam shows
+//! "AURA" while the flag is on that the client's list of effects has for it ([`flags`]).
 
 use serde_json::{json, Value};
 
@@ -16,13 +16,28 @@ use super::{Refusal, Status};
 use crate::player_store::{unix_now, PlayerStore};
 use crate::rewards::placeholders as ph;
 
-/// Content index (hashes 2220921114, 1500229041, 1603376703) and the faction.
-const BOOSTERS: [(i16, &str); 3] = [(5545, "faction_fotc_vanguard"), (5546, "faction_pvp"), (5547, "r1_s3_factions_fallen")];
-const SECONDS: u64 = 2 * 60 * 60;
+/// Content index (hashes 2220921114, 1500229041, 1603376703), the faction, the row, and the flag of the fireteam's effect.
+const BOOSTERS: [(i16, &str, usize, u16); 3] =
+    [(5545, "faction_fotc_vanguard", 31, 5529), (5546, "faction_pvp", 32, 5531), (5547, "r1_s3_factions_fallen", 33, 5533)];
+pub(super) const SECONDS: u64 = 2 * 60 * 60;
 
 /// The faction the booster `content` is for.
 pub(super) fn faction(content: i16) -> Option<&'static str> {
     BOOSTERS.iter().find(|b| b.0 == content).map(|b| b.1)
+}
+
+pub(super) fn row(content: i16) -> Option<usize> {
+    BOOSTERS.iter().find(|b| b.0 == content).map(|b| b.2)
+}
+
+/// The same for who has it from somebody else of the fireteam.
+fn aura(faction: &str) -> String {
+    format!("investment.reputation_aura.{faction}")
+}
+
+/// The flags of the boosters a Guardian with these attributes has from its fireteam at `now`.
+pub(crate) fn flags(attributes: &std::collections::BTreeMap<String, Value>, now: u64) -> Vec<u16> {
+    BOOSTERS.iter().filter(|b| end(attributes.get(&aura(b.1))) > now).map(|b| b.3).collect()
 }
 
 /// The character attribute with the Unix second the faction's booster ends at.
@@ -53,6 +68,7 @@ pub(super) fn share(faction: &str) {
         let Some(mut s) = crate::player_store::store_of(&id).and_then(|m| m.lock().ok()) else { continue };
         if end(s.character_attribute(&key)) < until {
             s.set_character_attribute(&key, json!(until));
+            s.set_character_attribute(&aura(faction), json!(until));
             s.save_or_later("a fireteam member's reputation booster");
         }
     }
@@ -93,5 +109,8 @@ mod tests {
         assert_eq!((boosted(&s, "faction_pvp", 100), boosted(&s, "faction_fotc_vanguard", 100)), (110, 100));
         s.set_character_attribute(&attribute("faction_pvp"), json!(now));
         assert_eq!(boosted(&s, "faction_pvp", 100), 100, "over");
+
+        let got = std::collections::BTreeMap::from([(aura("faction_pvp"), json!(now + 60))]);
+        assert_eq!((flags(&got, now), flags(&got, now + 60)), (vec![5531], vec![]));
     }
 }

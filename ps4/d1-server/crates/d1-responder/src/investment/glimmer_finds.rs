@@ -14,10 +14,10 @@ use crate::rewards::{placeholders as ph, Rng};
 
 /// Content index (hashes 3446457162, 3783295803, 1043138475, 1772853454), the race as `kill-kinds.tsv` calls it, the row.
 const FINDS: [(u16, &str, usize); 4] = [(734, "cabal", 14), (737, "fallen", 15), (740, "hive", 16), (743, "vex", 17)];
-const SECONDS: i64 = 600;
+pub(super) const SECONDS: i64 = 600;
 
-pub(super) fn is_one(content: i16) -> bool {
-    FINDS.iter().any(|f| i32::from(f.0) == i32::from(content))
+pub(super) fn row(content: i16) -> Option<usize> {
+    FINDS.iter().find(|f| i32::from(f.0) == i32::from(content)).map(|f| f.2)
 }
 
 /// `content` is used at `now`.

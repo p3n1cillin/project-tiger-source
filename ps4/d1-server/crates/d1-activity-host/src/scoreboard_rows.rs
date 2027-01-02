@@ -156,19 +156,36 @@ pub const OPTION_CAPACITY: usize = 50;
 /// `score_to_win`, the one option the client reads (`0x4001A0`).
 pub const SCORE_TO_WIN: u32 = 0xBE4D_B480;
 
-/// A raid's own board, by its world: column 0 is the orbs created, 1 the kills. The third, precision
-/// kills in three of the four, stays empty: no client report names one. Read from build 56578's scoreboard definitions. `None`: the mission list.
+/// A scoreboard definition of the content (`scoreboard-definitions.json`).
+#[derive(serde::Deserialize)]
+struct Definition {
+    tag: u32,
+    player_stats: Vec<u32>,
+    rules: Vec<crate::pvp::ScoreRule>,
+}
+
+/// The missions' definition ([`Columns::default`]) and the raids', by their world.
+const MISSIONS: u32 = 0x80AA_3EE6;
+const RAIDS: [(&str, u32); 4] =
+    [("venus_raid_1", 0x80AA_3EE9), ("moon_raid_1", 0x80AA_EC0A), ("raid_epiphany", 0x8165_659C), ("raid_promise", 0x8165_6920)];
+
+fn definitions() -> &'static [Definition] {
+    static D: std::sync::OnceLock<Vec<Definition>> = std::sync::OnceLock::new();
+    D.get_or_init(|| {
+        #[derive(serde::Deserialize)]
+        struct File {
+            data: Vec<Definition>,
+        }
+        let all: File = serde_json::from_str(include_str!("../../../../fixtures/56578/activities/scoreboard-definitions.json")).expect("generated");
+        all.data.into_iter().filter(|d| d.tag == MISSIONS || RAIDS.iter().any(|r| r.1 == d.tag)).collect()
+    })
+}
+
+/// A raid's own board, by its world: column 0 is the orbs created, 1 the kills. No raid's has one for precision kills: the third is
+/// `fanatic_kills`. `None`: the mission list.
 pub fn raid_columns(world: &str) -> Option<Columns> {
-    let count = match world {
-        "venus_raid_1" => 34,
-        "moon_raid_1" => 15,
-        "raid_epiphany" => 54,
-        "raid_promise" => 52,
-        _ => return None,
-    };
-    let mut player = vec![None; count];
-    player[0] = Some(fnv1("orbs_created"));
-    player[1] = Some(fnv1("kills"));
+    let tag = RAIDS.iter().find(|r| r.0 == world)?.1;
+    let player = definitions().iter().find(|d| d.tag == tag)?.player_stats.iter().map(|s| Some(*s)).collect();
     Some(Columns { player, team: Vec::new(), global: Vec::new() })
 }
 
@@ -230,6 +247,69 @@ pub const KILLS_WITH: [(u32, &str); 18] = [
     (0xD05B_479A, "precision_kills"),
     (0xE343_FB23, "precision_kills"),
 ];
+
+/// The columns one kill counts in by what it was made with: by the definitions' incidents ([`KILLS_WITH`]) among `names`, and by
+/// those a report does name (`of`, [`crate::reward_forward::kill_words`]): in 557 kills no client sent one of the six for precision.
+pub fn made_with(names: &[u32], of: &[u32]) -> std::collections::BTreeSet<u32> {
+    let words = crate::reward_forward::kill_words(of);
+    let said = |stat: &str| stat.strip_suffix("_kills").is_some_and(|w| words.contains(&w));
+    KILLS_WITH.iter().filter(|(incident, stat)| names.contains(incident) || said(stat)).map(|(_, stat)| fnv1(stat)).collect()
+}
+
+/// Whom a mission's or a raid's rule counts one for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum For {
+    Killer,
+    Helper,
+    Player,
+}
+
+/// The rules of the missions' and the raids' definitions that add one to a column for a player a report names: `(incident, column,
+/// for whom)`. Not those of a column that is also set or emptied, or goes by what all did.
+// shortcut: revives are left out, a report of one names who stands again and not who helped; when a fireteam's recording shows that
+fn rules() -> &'static [(u32, u32, For)] {
+    static R: std::sync::OnceLock<Vec<(u32, u32, For)>> = std::sync::OnceLock::new();
+    R.get_or_init(|| {
+        let adds_one = |r: &crate::pvp::ScoreRule| r.consts == [1.0] && r.bytecode == [60, 0, 52, 0, 1, 62, 0];
+        let whom = |r: &crate::pvp::ScoreRule| match r.audience {
+            0x4FE1_9919 => Some(For::Killer),                            // killing_player
+            0x9555_E15A => Some(For::Helper),                            // of a kill, beside the killer
+            0x3FBE_3C2A | 0x18CC_BF24 | 0xCBA6_406B => Some(For::Player), // player, gathering_player, who had a close call
+            _ => None,
+        };
+        let counted = ["kills", "deaths", "player_deaths", "orbs_created"].map(fnv1);
+        let mut out = Vec::new();
+        for d in definitions() {
+            for r in d.rules.iter().filter(|r| !counted.contains(&r.stat_name)) {
+                let whole = d.rules.iter().filter(|o| o.stat_name == r.stat_name).all(|o| adds_one(o) && whom(o).is_some());
+                if let Some(whom) = whom(r).filter(|_| whole) {
+                    let rule = (r.incident_name, r.stat_name, whom);
+                    if !out.contains(&rule) {
+                        out.push(rule);
+                    }
+                }
+            }
+        }
+        out
+    })
+}
+
+/// What one report adds beside kills, deaths and orbs made: `(player, column)`. `sender`: whose it is when it names nobody.
+pub(crate) fn also_counts(heard: &crate::pvp_objectives::Heard, kill: bool, sender: Option<u64>) -> Vec<(u64, u32)> {
+    let mut out: std::collections::BTreeSet<(u64, u32)> = std::collections::BTreeSet::new();
+    if let Some(killer) = heard.killer.filter(|_| kill) {
+        out.extend(made_with(&heard.names, &heard.of).into_iter().map(|stat| (killer, stat)));
+    }
+    for (_, stat, whom) in rules().iter().filter(|r| heard.names.contains(&r.0)) {
+        match whom {
+            For::Killer => out.extend(heard.killer.filter(|_| kill).map(|k| (k, *stat))),
+            For::Helper => out.extend(heard.assists.iter().filter(|_| kill).map(|a| (*a, *stat))),
+            For::Player if heard.players.is_empty() => out.extend(sender.map(|s| (s, *stat))),
+            For::Player => out.extend(heard.players.iter().map(|p| (*p, *stat))),
+        }
+    }
+    out.into_iter().collect()
+}
 
 /// A stat that is worked out from those the host counts ([`RATIOS`], and kills less deaths); `None` for any other.
 fn worked_out(hash: u32, stat: &dyn Fn(u32) -> Option<f64>) -> Option<f64> {
@@ -373,25 +453,29 @@ impl Columns {
 }
 
 /// Per-player PvE totals. The wire order comes from Columns, as in Crucible.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MissionScore {
     pub kills: u32,
     pub deaths: u32,
     pub orbs_created: u32,
+    /// The other columns, by the hash of their name ([`also_counts`]).
+    pub more: std::collections::BTreeMap<u32, u32>,
 }
 
 impl MissionScore {
     pub(crate) fn stats(self) -> Vec<crate::pvp::StatEntry> {
         [("kills", self.kills), ("deaths", self.deaths), ("orbs_created", self.orbs_created)]
             .into_iter()
-            .map(|(name, value)| crate::pvp::StatEntry { name_hash: fnv1(name), value: f64::from(value) })
+            .map(|(name, value)| (fnv1(name), value))
+            .chain(self.more)
+            .map(|(name_hash, value)| crate::pvp::StatEntry { name_hash, value: f64::from(value) })
             .collect()
     }
 }
 
 /// One scheduled mission belongs to one connection. Only the display reward
 /// comes from the list. The join, incident chains and mission clock own the rest.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct MissionResult {
     pub player: [u8; 8],
     pub score: MissionScore,
@@ -540,6 +624,29 @@ pub fn read_option(image: &[u8], name_hash: u32, int_tag: u32) -> Option<i32> {
 mod tests {
     use super::*;
     use crate::pvp::{Notification, PlayerStatsEntry, StatEntry, TeamStatsEntry};
+
+    /// A raid's board has the columns of its own definition, and its kills count in those their report names.
+    #[test]
+    fn a_report_counts_in_every_column_its_definition_names() {
+        for (world, n) in [("venus_raid_1", 34), ("moon_raid_1", 15), ("raid_epiphany", 54), ("raid_promise", 52)] {
+            let c = raid_columns(world).unwrap().player;
+            assert_eq!((c.len(), c[0], c[1]), (n, Some(fnv1("orbs_created")), Some(fnv1("kills"))), "{world}");
+            assert!(!c.contains(&Some(fnv1("precision_kills"))), "{world}");
+        }
+        let missions: Vec<_> = definitions().iter().filter(|d| d.tag == MISSIONS).flat_map(|d| d.player_stats.iter().copied()).collect();
+        assert_eq!(missions.len(), Columns::default().player.len());
+        assert_eq!(raid_columns("venus_raid_1").unwrap().player[2], Some(fnv1("fanatic_kills")));
+
+        let heard = crate::pvp_objectives::Heard {
+            names: vec![fnv1("kill"), 0x833B_9721], of: vec![1424], killer: Some(1), assists: vec![2], ..Default::default()
+        };
+        let mut want = vec![(1, fnv1("fanatic_kills")), (1, fnv1("precision_kills")), (2, fnv1("assists"))];
+        want.sort_unstable();
+        assert_eq!(also_counts(&heard, true, None), want);
+        assert!(also_counts(&heard, false, None).is_empty(), "the player's own death");
+        let orb = crate::pvp_objectives::Heard { names: vec![fnv1("gather_orb_talent")], ..Default::default() };
+        assert_eq!(also_counts(&orb, false, Some(3)), [(3, fnv1("orbs_gathered"))]);
+    }
 
     fn tsv(name: &str) -> String {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures/56578/rtti");

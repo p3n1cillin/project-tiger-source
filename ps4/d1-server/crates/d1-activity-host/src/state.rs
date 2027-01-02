@@ -1561,7 +1561,7 @@ impl ActivityInstance {
             .map_or_else(crate::pvp_wire::world_ticks_per_second, |ms| 1000.0 / f64::from(ms));
         Some(crate::scoreboard_rows::MissionResult {
             player: crate::scoreboard_rows::native_identity(self.joined_identity()?)?,
-            score: self.step_score, host: self.ah_id,
+            score: self.step_score.clone(), host: self.ah_id,
             ticks: (elapsed.as_secs_f64() * rate).round() as i32,
         })
     }
@@ -1605,7 +1605,7 @@ impl ActivityInstance {
                 }
             },
         };
-        let crate::scoreboard_rows::MissionScore { kills, deaths, orbs_created } = crate::script_bridge::pve_counts(catalog, image, n);
+        let crate::scoreboard_rows::MissionScore { kills, deaths, orbs_created, .. } = crate::script_bridge::pve_counts(catalog, image, n);
         let orbs_created = if is_a_bots(image) { 0 } else { orbs_created };
         let Some(id) = self.joined_identity() else { return };
         let Some(player) = crate::scoreboard_rows::native_identity(id) else { return };
@@ -1693,6 +1693,9 @@ impl ActivityInstance {
         }
         if self.mission_t0.is_some() {
             self.step_score.kills = self.step_score.kills.saturating_add(1);
+            for stat in crate::scoreboard_rows::made_with(&[], of) {
+                *self.step_score.more.entry(stat).or_default() += 1;
+            }
         }
     }
 
@@ -5447,7 +5450,7 @@ mod tests {
             i.on_client_message(&ClientMessage::Other { user_defined_type: 18, struct_image: chain(&names, 0) }, now);
         }
         let result = i.mission_result().unwrap();
-        assert_eq!(result.score, crate::scoreboard_rows::MissionScore { kills: 1, deaths: 1, orbs_created: 2 });
+        assert_eq!(result.score, crate::scoreboard_rows::MissionScore { kills: 1, deaths: 1, orbs_created: 2, ..Default::default() });
         assert_eq!(result.ticks, 280);
         assert_eq!(log.lock().unwrap().len(), 2);
 

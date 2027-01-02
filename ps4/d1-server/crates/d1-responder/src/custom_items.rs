@@ -32,14 +32,14 @@ use crate::perks::{ABILITY_SLOTS, EVERY_ABILITY_OPTIONS, NO_ABILITY, NO_SET};
 /// The entries of the character's perk table and of each weapon's; a free one holds [`NO_PERK`].
 pub const CHARACTER_PERKS: usize = 32;
 pub const WEAPON_PERKS: usize = 16;
-const NO_PERK: u16 = 256;
+pub const NO_PERK: u16 = 256;
 /// Peer view: ability rows (68 bytes each: the row's number, then 16 option hashes), the options that count for every
 /// ability, the character's perks and the three weapons' (`player_store::apply_derived_perks`).
 const ROWS_AT: usize = 0x40;
 const ROW_BYTES: usize = 68;
 const ROW_OPTIONS: usize = 16;
 const EVERY_ABILITY_AT: usize = 0x194;
-const CHARACTER_PERKS_AT: usize = 0x798;
+pub const CHARACTER_PERKS_AT: usize = 0x798;
 const WEAPON_PERKS_AT: usize = 0x7D8;
 /// The first equipped entry that is a weapon (primary, special, heavy).
 const FIRST_WEAPON: usize = 6;

@@ -321,9 +321,9 @@ mod tests {
         let board = |p: &SensorPhaseUpdate| p.clients.iter().filter_map(|c| c.a_value.as_ref())
             .find(|v| v.0 == sr::TAG).unwrap().1.clone();
         let template = board(&p);
-        let score = sr::MissionScore { kills: 13, deaths: 1, orbs_created: 4 };
+        let score = sr::MissionScore { kills: 13, deaths: 1, orbs_created: 4, ..Default::default() };
         let result = sr::MissionResult { player: [9; 8], score, ticks: 4321, host: 678 };
-        result.apply(&mut p).unwrap();
+        result.clone().apply(&mut p).unwrap();
         let b = board(&p);
         let row = sr::PLAYER_ROWS;
         let stat = |index: usize| {
@@ -350,7 +350,7 @@ mod tests {
         let board = include_str!("../../../../fixtures/56578/postgame/agr-postgame-scoreboard-arcadia-ratio30.draft.txt");
         let phase = include_str!("../../../../fixtures/56578/mission/agr-postgame-phase7.draft.txt");
         let mut p = params_for_list(&base(), 0x4786_C0E0, -1, board).unwrap();
-        let score = MissionScore { kills: 8, deaths: 1, orbs_created: 2 };
+        let score = MissionScore { kills: 8, deaths: 1, orbs_created: 2, ..Default::default() };
         MissionResult { player: [7; 8], score, ticks: 900, host: 123 }.apply(&mut p).unwrap();
         let phase = params_for_list(&base(), 0x4786_C0E0, -1, phase).unwrap();
         assert_eq!((p.phase, phase.phase), (3, 7));

@@ -29,6 +29,12 @@ fn state(v: Option<&Value>) -> (u32, bool) {
     v.and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default()
 }
 
+/// The flag the client shows "Exotic Particles" by (its list of effects, 56578: the perk 1380004402 while flag 4923 is on). The coin's
+/// own action names no time: it is on until the coin is spent.
+pub(crate) fn flag(attributes: &std::collections::BTreeMap<String, Value>) -> Option<u16> {
+    state(attributes.get(ATTR)).1.then_some(4923)
+}
+
 /// One is used.
 pub(super) fn used(s: &mut Snapshot) -> String {
     let coins = state(s.attribute(ATTR)).0 + 1;
@@ -62,6 +68,7 @@ mod tests {
         used(&mut snap);
         used(&mut snap);
         assert_eq!(snap.attribute(ATTR), Some(&json!([2, true])));
+        assert_eq!(flag(&snap.attributes), Some(4923));
 
         let mut s = Store::in_memory(Identity::from_env(), &Sources::default());
         let mut rng = Rng::new(16);

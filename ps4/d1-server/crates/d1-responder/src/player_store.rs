@@ -4589,6 +4589,11 @@ pub fn take_acquired() -> Option<Vec<u8>> {
     if flags.is_none() && listed.is_none() {
         return None;
     }
+    if let Some(l) = &listed {
+        if let Err(e) = change_peer_card("an effect that waits", |_, obj| write_flag_perks(obj, l)) {
+            tracing::warn!("the effects that wait are not on the card: {e:#}");
+        }
+    }
     let fields = || -> anyhow::Result<Vec<(usize, Vec<u8>)>> {
         let acquired = flags.map(|f| crate::acquired::image(&f).map(|i| (crate::acquired::FIELD, i)));
         let listed = listed.map(|l| crate::vendors::listed::image(&l).map(|i| (crate::vendors::listed::FIELD, i)));
@@ -9320,6 +9325,31 @@ fn write_timed_effect(obj: &mut [u8], row: u8, now: i64, until: i64) -> bool {
     true
 }
 
+/// The effects without a time of their own, by the flag each is on with, as the client's list of effects has them (56578): Exotic
+/// Particles and what a fireteam member's reputation booster gives. The perk's index.
+const FLAG_PERKS: [(u16, u16); 4] = [(4923, 857), (5529, 970), (5531, 972), (5533, 974)];
+
+/// The peer view's 32 perks with those of [`FLAG_PERKS`] whose flag is in `flags`, and no other of them; whether that changed any.
+fn write_flag_perks(obj: &mut [u8], flags: &[u16]) -> bool {
+    use crate::custom_items::{CHARACTER_PERKS, CHARACTER_PERKS_AT, NO_PERK};
+    let Some(table) = obj.get_mut(CHARACTER_PERKS_AT..CHARACTER_PERKS_AT + 2 * CHARACTER_PERKS) else { return false };
+    let was = table.to_vec();
+    let mut perks: Vec<u16> = was.chunks(2).map(|b| u16::from_le_bytes([b[0], b[1]])).filter(|p| ![NO_PERK, u16::MAX].contains(p)).collect();
+    perks.retain(|p| FLAG_PERKS.iter().all(|f| f.1 != *p || flags.contains(&f.0)));
+    for (flag, perk) in FLAG_PERKS {
+        if flags.contains(&flag) && !perks.contains(&perk) {
+            perks.push(perk);
+        }
+    }
+    let same = was.chunks(2).map(|b| u16::from_le_bytes([b[0], b[1]])).filter(|p| ![NO_PERK, u16::MAX].contains(p)).eq(perks.iter().copied());
+    if same || perks.len() > CHARACTER_PERKS {
+        return false;
+    }
+    perks.resize(CHARACTER_PERKS, NO_PERK);
+    table.chunks_exact_mut(2).zip(perks).for_each(|(at, p)| at.copy_from_slice(&p.to_le_bytes()));
+    true
+}
+
 /// The stored peer view changed by `change` (false: it stays) and sent to the game.
 fn change_peer_card(what: &str, change: impl FnOnce(&Store, &mut [u8]) -> bool) -> anyhow::Result<bool> {
     let Some(m) = current_store() else { return Ok(false) };
@@ -10662,6 +10692,26 @@ mod tests {
         assert_eq!((entry(&obj, 0), entry(&obj, 1)), ((19, 1_900), (35, 2_000)));
         assert!(write_timed_effect(&mut obj, 35, 1_950, 3_750) && write_timed_effect(&mut obj, 7, 1_950, 3_000));
         assert_eq!((entry(&obj, 0), entry(&obj, 1), entry(&obj, 2).0), ((7, 3_000), (35, 3_750), 0xFF));
+    }
+
+    /// A waiting coin is on the Guardian and on the account's list, and gone from both once it is spent.
+    #[test]
+    fn a_waiting_coin_shows_its_effect_until_it_is_spent() {
+        let d = tempdir("coin");
+        let mut s = open(&d.0, &Sources::default());
+        assert!(!s.listed_now().contains(&4923));
+        s.set_character_attribute("investment.three_of_coins", serde_json::json!([1, true]));
+        let waits = s.listed_now();
+        assert!(waits.contains(&4923));
+        let perks = |obj: &[u8]| (0..3).map(|i| u16::from_le_bytes(obj[0x798 + 2 * i..][..2].try_into().unwrap())).collect::<Vec<_>>();
+        let mut card = vec![0u8; PEER_STRUCT];
+        card[0x798..0x7D8].chunks_exact_mut(2).for_each(|p| p.copy_from_slice(&256u16.to_le_bytes()));
+        card[0x798..0x79A].copy_from_slice(&7u16.to_le_bytes());
+        assert!(write_flag_perks(&mut card, &waits) && !write_flag_perks(&mut card, &waits), "once");
+        assert_eq!(perks(&card), [7, 857, 256]);
+        s.set_character_attribute("investment.three_of_coins", serde_json::json!([1, false]));
+        assert!(write_flag_perks(&mut card, &s.listed_now()));
+        assert_eq!(perks(&card), [7, 256, 256]);
     }
 
     #[test]
