@@ -276,7 +276,7 @@ script sc_den():
     place_group([sq_entrance_fallen, sq_entrance_taken])
     place_group([sq_bottom_fallen, sq_taken_bottom01, sq_taken_bottom02, sq_taken_snipers])
     sleep_until(group_dead([sq_entrance_fallen, sq_entrance_taken]))
-    sleep_until(group_dead([sq_bottom_fallen, sq_taken_bottom01, sq_taken_bottom02, sq_taken_snipers]))
+    group_dead([sq_bottom_fallen, sq_taken_bottom01, sq_taken_bottom02, sq_taken_snipers])  # the next group does not wait for them (onward.mjs)
     sleep_until(pt_big_bottom.is_triggered())
     fight([sq_bottom_taken_big])
     place_group([sq_bottom_cloud])
@@ -287,6 +287,7 @@ script sc_den():
     place_group([sq_ledge_fallen, sq_ledge_taken, sq_ledge_taken_snipers])
     sleep_until(group_dead([sq_taken_hall]))
     sleep_until(group_dead([sq_ledge_fallen, sq_ledge_taken, sq_ledge_taken_snipers]))
+    sleep_until(group_dead([sq_bottom_fallen, sq_taken_bottom01, sq_taken_bottom02, sq_taken_snipers]))
     den_done = true
 
 def den_cleared():

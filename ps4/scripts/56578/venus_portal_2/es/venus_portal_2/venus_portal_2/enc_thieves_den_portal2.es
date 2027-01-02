@@ -283,7 +283,7 @@ script sc_den():
     place_group([sq_entrance_fallen, sq_entrance_vex])
     place_group([sq_bottom_fallen, sq_bottom01, sq_bottom02, sq_snipers])
     sleep_until(group_dead([sq_entrance_fallen, sq_entrance_vex]))
-    sleep_until(group_dead([sq_bottom_fallen, sq_bottom01, sq_bottom02, sq_snipers]))
+    group_dead([sq_bottom_fallen, sq_bottom01, sq_bottom02, sq_snipers])  # the next group does not wait for them (onward.mjs)
     sleep_until(pt_bottom_hydra.is_triggered())
     place_group([sq_bottom_hydra, sq_bottom_anchor02])
     place_group([sq_ledge_fallen, sq_ledge_vex, sq_ledge_snipers])
@@ -294,6 +294,7 @@ script sc_den():
     place_group([sq_ledge_cloud])
     sc_cloud_goes.wake()
     # the cloud is placed and not waited on: the client never reports a transport fallen (ours)
+    sleep_until(group_dead([sq_bottom_fallen, sq_bottom01, sq_bottom02, sq_snipers]))
     den_done = true
 
 def den_cleared():

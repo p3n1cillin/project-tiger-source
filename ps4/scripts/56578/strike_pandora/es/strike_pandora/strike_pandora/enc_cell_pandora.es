@@ -557,11 +557,15 @@ script sc_guard():
     pt_guard_mid.reset()
     pt_guard_hall.reset()
     sleep_until(pt_guard_enter.is_triggered() or pt_guard_mid.is_triggered() or pt_guard_hall.is_triggered())
-    fight([sq_fodder_left1, sq_fodder_left2, sq_fodder_left3, sq_fodder_right1, sq_fodder_right2, sq_fodder_right3, sq_enforcers])
+    place_group([sq_fodder_left1, sq_fodder_left2, sq_fodder_left3, sq_fodder_right1, sq_fodder_right2, sq_fodder_right3, sq_enforcers])
+    group_dead([sq_fodder_left1, sq_fodder_left2, sq_fodder_left3, sq_fodder_right1, sq_fodder_right2, sq_fodder_right3, sq_enforcers])  # the next group does not wait for them (onward.mjs)
     sleep_until(pt_guard_mid.is_triggered() or pt_guard_hall.is_triggered())
-    fight([sq_shrieker_always1, sq_shrieker_always2, sq_shrieker_always3, sq_anchor_left, sq_anchor_right, sq_goalie_left, sq_goalie_right, sq_turret_left, sq_turret_right])
+    place_group([sq_shrieker_always1, sq_shrieker_always2, sq_shrieker_always3, sq_anchor_left, sq_anchor_right, sq_goalie_left, sq_goalie_right, sq_turret_left, sq_turret_right])
+    group_dead([sq_shrieker_always1, sq_shrieker_always2, sq_shrieker_always3, sq_anchor_left, sq_anchor_right, sq_goalie_left, sq_goalie_right, sq_turret_left, sq_turret_right])  # the next group does not wait for them (onward.mjs)
     sleep_until(pt_guard_hall.is_triggered())
     fight([sq_shrieker_left1, sq_shrieker_left2, sq_shrieker_left3, sq_shrieker_left4, sq_shrieker_right1, sq_shrieker_right2, sq_shrieker_right3, sq_shrieker_right4, sq_named_knight, sq_named_wizard])
+    sleep_until(group_dead([sq_fodder_left1, sq_fodder_left2, sq_fodder_left3, sq_fodder_right1, sq_fodder_right2, sq_fodder_right3, sq_enforcers]))
+    sleep_until(group_dead([sq_shrieker_always1, sq_shrieker_always2, sq_shrieker_always3, sq_anchor_left, sq_anchor_right, sq_goalie_left, sq_goalie_right, sq_turret_left, sq_turret_right]))
     guard_done = true
 
 def guard_cleared():
@@ -577,9 +581,11 @@ script sc_bridge():
     pt_bridge_center.reset()
     pt_far_platform.reset()
     sleep_until(pt_bridge_center.is_triggered())
-    fight([sq_bridge01, sq_bridge03, sq_bridge02, sq_bridge04])
+    place_group([sq_bridge01, sq_bridge03, sq_bridge02, sq_bridge04])
+    group_dead([sq_bridge01, sq_bridge03, sq_bridge02, sq_bridge04])  # the next group does not wait for them (onward.mjs)
     sleep_until(pt_far_platform.is_triggered())
     fight([sq_blademaster0, sq_blademaster1, sq_blademaster2])
+    sleep_until(group_dead([sq_bridge01, sq_bridge03, sq_bridge02, sq_bridge04]))
     bridge_done = true
 
 def bridge_cleared():
