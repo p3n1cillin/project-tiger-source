@@ -465,8 +465,8 @@ objective	event	where	text
 4005402002	medal:revive	Skirmish	Lifeline: 3 revives in Skirmish
 2452657738	kill:guardian+mates_alive	Skirmish	Kills while both teammates are alive
 1855718268	kill:guardian+mates_alive	Skirmish	Kills while both teammates are alive
-3126445716	kill:guardian+mates_alive	*	Teamwork: kills while both teammates are alive
-4162745874	kill:guardian+mates_alive	*	Teamwork: kills while both teammates are alive
+3126445716	kill:guardian+mates_alive	Trials of Osiris	Teamwork: kills while both teammates are alive
+4162745874	kill:guardian+mates_alive	Trials of Osiris	Teamwork: kills while both teammates are alive
 2244017450	kill:guardian+near_mate	Skirmish	Kills near a teammate
 811290124	kill:guardian+near_mate	Skirmish	Kills near a teammate
 2206305988	kill:guardian+near_mate	*	As One: kills near a teammate
@@ -477,7 +477,7 @@ objective	event	where	text
 3409812208	fireteam_kill:fireteam_fifth=5	*	Can't Touch Us: 5 kills of the fireteam while none of it dies
 1369404192	fireteam_kill	*	Kills of the fireteam together
 3920922133	fireteam_kill	*	Kills of the fireteam together
-991286204	fireteam_kill	*	Kills of the fireteam together
+991286204	fireteam_kill	Trials of Osiris	Valor's Reward: kills of the fireteam together
 706385302	medal:fireteam_revive	*	Team Medic: 3 of the fireteam revived by it
 3234527652	fireteam_kill:precision	*	The fireteam's precision kills
 4040780272	fireteam_kill:grenade	*	The fireteam's grenade kills

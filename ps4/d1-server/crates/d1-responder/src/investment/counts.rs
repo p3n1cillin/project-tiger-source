@@ -524,6 +524,12 @@ mod tests {
         // Precision in Tandem and Master of Arms (3868: precision, 3056: an Auto Rifle); a medal that only starts alike is neither.
         assert_eq!([adds(Event::Medal("fireteam_kill:3868"), "Clash", 3_234_527_652), adds(Event::Medal("fireteam_kill:3056"), "Clash", 3_234_527_652), adds(Event::Medal("fireteam_kill:"), "Clash", 1_369_404_192)], [1, 0, 1]);
         assert_eq!([adds(Event::Medal("team_kill:3056"), "Crimson Doubles", 1_673_133_632), adds(Event::Medal("team_kill:3056"), "Clash", 1_673_133_632), adds(Event::Medal("fireteam_kill:3056"), "Crimson Doubles", 1_673_133_632)], [1, 0, 0]);
+        // Teamwork and Valor's Reward are Trials bounties; Control completed the first (a tester's report, 2 January 2027).
+        let mates = |place: &str, o| adds(Event::Kills(&[Kills { count: 1, of: vec![100_011], playlist: at(place).hash }]), place, o);
+        for place in ["Control", "Trials of Osiris"] {
+            let n = u32::from(place == "Trials of Osiris");
+            assert_eq!([mates(place, 3_126_445_716), mates(place, 4_162_745_874), adds(Event::Medal("fireteam_kill:"), place, 991_286_204)], [n; 3], "{place}");
+        }
         // Healthy Balance, Rampage, Reliable Hardware, Most Valuable, Exemplary, Iron Marathon, Day of Victory.
         let word = Event::Match("crucible:won:ib:place=2:fireteam:kills=15:deaths=7:primary=9:best=1:podium=2:wlt=5-2-1");
         let goals = [387_074_128, 2_305_279_806, 3_842_943_470, 420_059_572, 2_955_306_428, 3_206_030_952];
