@@ -279,8 +279,10 @@ port (`D1_TIM_BIND`, `crates/d1-responder/src/tim.rs`): the `/tim/` page, readin
 equipping and locking, by the rules of the game's own requests. It has no call that gives, edits or deletes anything. Whose
 Guardians a connection sees is what the relay says in front of it, with the set's secret (`<slot>.seat`), never what the page asks.
 
-The page is not part of a release. Build it once (Node 22 with corepack, internet), readable by the service user, and again when
-`tools/tim/` changes: `python3 tools/tim/build.py --out <D1H_PRIVATE>/tim`. It also needs `<D1H_PRIVATE>/item-names` (above).
+Put the page there once, readable by the service user, and again when `tools/tim/` changes: copy `tools/item_manager/tim` out of a
+release zip to `<D1H_PRIVATE>/tim`, or build it (Node 22 with corepack, internet, 6 GB of memory): `python3 tools/tim/build.py --out
+<D1H_PRIVATE>/tim`. It also needs `<D1H_PRIVATE>/item-names` (above), and shows the pictures in `item-names/icons` when there are any:
+`D1_DIM_MANIFEST_DIR=<D1H_PRIVATE>/item-names D1_ITEM_MANAGER_DATA=<D1H_PRIVATE>/item-names python3 tools/item_manager/fetch_icons.py`.
 `set.log` says which file is missing. With the page there, the item manager of a tester's own set shows it at `/tim/` too.
 
 ### Public events (off with `public-events.off`)

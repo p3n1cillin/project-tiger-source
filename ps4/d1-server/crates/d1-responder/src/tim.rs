@@ -230,13 +230,19 @@ fn names_file(path: &str) -> Option<&'static str> {
     (!language.is_empty() && language.len() <= 5 && language.bytes().all(|b| b.is_ascii_lowercase() || b == b'-')).then_some("d1-manifest-strings-en.json.gz")
 }
 
+/// A picture of an item, of those the operator put beside the definitions.
+fn picture(path: &str) -> Option<&str> {
+    path.strip_prefix("/icon/").filter(|n| (n.ends_with(".jpg") || n.ends_with(".png")) && !n.starts_with('.') && n.len() <= 80
+        && n.bytes().all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b)))
+}
+
 async fn file(tim: &Tim, path: &str) -> Response {
     if path == "/" || path == "/tim" {
         return (StatusCode::FOUND, [(header::LOCATION, "/tim/")]).into_response();
     }
     let (file, kind, gzip) = match names_file(path) {
         Some(name) => (tim.names.join(name), "application/json", true),
-        None => match page_file(&tim.page, path) {
+        None => match picture(path).map(|n| tim.names.join("icons").join(n)).or_else(|| page_file(&tim.page, path)) {
             Some(f) => {
                 let kind = kind_of(&f.to_string_lossy());
                 (f, kind, false)
@@ -813,6 +819,10 @@ mod tests {
             assert_eq!(page_file(&d, bad), None, "{bad}");
         }
         std::fs::remove_dir_all(&d).unwrap();
+        assert_eq!(picture("/icon/0a-1.jpg"), Some("0a-1.jpg"));
+        for bad in ["/icon/../seat.jpg", "/icon/a/b.jpg", "/icon/.x.png", "/icon/x.tsv", "/icon/%2e.png", "/icons/a.png"] {
+            assert_eq!(picture(bad), None, "{bad}");
+        }
         assert_eq!(names_file("/data/d1/manifests/d1-manifest-strings-de.json"), Some("d1-manifest-strings-en.json.gz"));
         assert_eq!(names_file("/data/d1/manifests/d1-manifest-../../x.json"), None);
     }

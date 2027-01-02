@@ -385,6 +385,19 @@ class HostedServerTests(ServerCase):
         self.assertIs(status["hosted"], True)
         self.assertEqual(sorted(status["disabled"]), ["clan", "icons", "names-download", "player-name"])
 
+    def test_only_the_pictures_the_operator_put_there_are_shown(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(self.im, "MANIFEST", tmp):
+            os.makedirs(os.path.join(tmp, "icons"))
+            for name in ("icons/ab.png", "x.png", "icons/notes.txt"):
+                Path(tmp, name).write_bytes(b"picture")
+            c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
+            self.addCleanup(c.close)
+            c.request("GET", "/icon/ab.png")
+            r = c.getresponse()
+            self.assertEqual((r.status, r.read()), (200, b"picture"))
+            for path in ("/icon/../x.png", "/icon/a/ab.png", "/icon/notes.txt", "/icon/cd.png"):
+                self.assertEqual(self.call("GET", path)[0], 403, path)
+
     def test_disabled_routes_answer_403_json(self):
         for path in ("/icon/abc.png", "/icon/", "/icon/..%2f..%2fsecret.png", "/icon/../../x"):
             self.assertEqual(self.call("GET", path), (403, DISABLED), path)
