@@ -2569,6 +2569,21 @@ mod tests {
         });
     }
 
+    /// Who holds The Sleeper Stirs from before signs on with 100 at its first step: it goes to 0, which opens The First Firewall.
+    #[test]
+    fn the_first_step_of_the_sleeper_reads_zero() {
+        with_knobs(|| {
+            let mut s = as_class(0);
+            let line = crate::investment::sleeper::LINE;
+            new_step(&mut s, line_step(line, 0).unwrap(), &T).unwrap();
+            let at = PROFILE_VALUES + 4 * quests().slots[&line];
+            s.profile[at..at + 4].copy_from_slice(&100i32.to_le_bytes());
+            settle(&mut s, &T, &mut Vec::new());
+            assert!(held_line(&s, line).is_some_and(|h| h.1 == 0));
+            assert_eq!((profile_value(&s, line), value_at(line, 1)), (0, 200));
+        });
+    }
+
     /// Who finished King of the Mountain before keeps what the lists open; playing it again brings the quest, past what was played.
     #[test]
     fn rise_of_iron_starts_with_its_first_mission_only() {

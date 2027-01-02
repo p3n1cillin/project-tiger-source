@@ -104,6 +104,8 @@ pub struct Progress {
     pub wanted: BTreeSet<u16>,
     /// Places of the list that the missions kept for replay leave free.
     pub spare: usize,
+    /// The flags that need no place ([`d1_bap::modifier_weeks::settled`]).
+    pub settled: &'static [u16],
 }
 
 impl Row {
@@ -130,21 +132,15 @@ fn reached(level: Option<u32>, p: &Progress) -> bool {
     level.is_some_and(|l| p.level.is_some_and(|have| have >= l))
 }
 
-/// The places `list` takes of the [`LIST_MAX`]: what the client turns on by itself is left out when it is sent.
-fn places(list: &[u16]) -> usize {
-    let settled = d1_bap::modifier_weeks::settled();
+/// The places `list` takes of the [`LIST_MAX`]: `settled`, what the client turns on by itself, is left out when it is sent.
+fn places(list: &[u16], settled: &[u16]) -> usize {
     list.iter().filter(|f| !settled.contains(f)).count()
 }
 
-/// Adds what `list` lacks of `new`, all of it or nothing, never past [`LIST_MAX`].
-fn hold(list: &mut Vec<u16>, new: &[u16]) -> bool {
-    hold_of(LIST_MAX, list, new)
-}
-
-/// [`hold`] for a list of at most `max`.
-fn hold_of(max: usize, list: &mut Vec<u16>, new: &[u16]) -> bool {
+/// Adds what `list` lacks of `new`, all of it or nothing, never past `max` [`places`].
+fn hold(max: usize, settled: &[u16], list: &mut Vec<u16>, new: &[u16]) -> bool {
     let new: Vec<u16> = new.iter().copied().filter(|f| !list.contains(f)).collect();
-    let fits = new.is_empty() || places(list) + places(&new) <= max;
+    let fits = new.is_empty() || places(list, settled) + places(&new, settled) <= max;
     if fits {
         list.extend(new);
     }
@@ -160,13 +156,14 @@ fn hold_of(max: usize, list: &mut Vec<u16>, new: &[u16]) -> bool {
 /// What a held quest asks for comes before all of them, finished or not and whatever else would open it: taking a quest
 /// can so cost the last rows their places until its step is done.
 pub fn open_flags(base: Vec<u16>, p: &Progress) -> (Vec<u16>, Vec<&'static str>) {
+    let hold = |max, list: &mut Vec<u16>, new: &[u16]| hold(max, p.settled, list, new);
     let live = || rows().iter().filter(|r| r.class_of(p) && !reached(r.flags_until, p));
     let (mut held, mut out, mut dropped, mut full) = (base.clone(), base, Vec::new(), false);
     let wanted = |r: &&Row| r.done.iter().any(|f| p.wanted.contains(f));
     for r in live().filter(wanted) {
         let flags = [&r.needs[..], &r.open[..]].concat();
-        if hold(&mut held, &flags) {
-            hold(&mut out, &flags);
+        if hold(LIST_MAX, &mut held, &flags) {
+            hold(LIST_MAX, &mut out, &flags);
         }
     }
     for r in live().filter(|r| !r.is_done(p)) {
@@ -174,19 +171,19 @@ pub fn open_flags(base: Vec<u16>, p: &Progress) -> (Vec<u16>, Vec<&'static str>)
             continue;
         }
         let adds = r.open.iter().any(|f| !held.contains(f));
-        if (adds && full) || !hold(&mut held, &r.open) {
+        if (adds && full) || !hold(LIST_MAX, &mut held, &r.open) {
             // The prerequisite row (never done) leaves the rows without needs their turn.
             full |= !r.done.is_empty();
             if r.unlocked(p) {
                 dropped.push(r.name);
             }
         } else if r.unlocked(p) {
-            hold(&mut out, &r.open);
+            hold(LIST_MAX, &mut out, &r.open);
         }
     }
     for r in live().filter(|r| r.is_done(p)) {
-        if r.needs.iter().all(|f| held.contains(f)) && hold_of(LIST_MAX - p.spare, &mut held, &r.open) {
-            hold(&mut out, &r.open);
+        if r.needs.iter().all(|f| held.contains(f)) && hold(LIST_MAX - p.spare, &mut held, &r.open) {
+            hold(LIST_MAX, &mut out, &r.open);
         }
     }
     (out, dropped)
@@ -226,6 +223,7 @@ fn progress(s: &Store) -> Progress {
         done: done.map(|m| m.1).collect(),
         wanted: marks().filter(|(index, ..)| asked.contains(index)).map(|m| m.1).collect(),
         spare: 0,
+        settled: d1_bap::modifier_weeks::settled(),
         level: c.summary.as_ref().map(|m| m.level),
         class: crate::player_store::guardian_class(c.profile_object.as_deref()),
     }
@@ -283,6 +281,8 @@ pub fn serve_flags(s: &Store, mut list: Vec<u16>) -> Vec<u16> {
         let held = s.chr().profile_object.as_deref().map(profile_unlocks).unwrap_or_default();
         list.retain(|f| !held.contains(f));
     }
+    let settled = d1_bap::modifier_weeks::settled();
+    let hold = |list: &mut Vec<u16>, new: &[u16]| hold(LIST_MAX, settled, list, new);
     for f in crate::investment::starter_quest::offer_flags(s) {
         hold(&mut list, &[f]);
     }
@@ -293,7 +293,7 @@ pub fn serve_flags(s: &Store, mut list: Vec<u16>) -> Vec<u16> {
         tracing::warn!("      ⛔ {KNOB}: the unlock list is full ({LIST_MAX}); not yet open: {}", dropped.join(", "));
     }
     if !hold(&mut out, &prison) {
-        tracing::warn!("      ⛔ {KNOB}: no room for the week's Prison of Elders arenas ({} of {LIST_MAX} taken)", places(&out));
+        tracing::warn!("      ⛔ {KNOB}: no room for the week's Prison of Elders arenas ({} of {LIST_MAX} taken)", places(&out, settled));
     }
     // Last, so that no mission loses its place to a counter.
     let petra = s.chr().profile_object.as_deref().and_then(crate::investment::starter_quest::petras_bounties);
@@ -467,9 +467,10 @@ mod tests {
         fn selectable(&self, nodes: &[Node], hash: &[u32]) -> bool {
             nodes.iter().any(|n| hash.contains(&n.hash) && matches!(self.state(n), 3 | 4) && self.has_entry(n))
         }
-        /// A place none of whose missions' own conditions holds is locked.
+        /// A place none of whose missions' own conditions holds is locked. The client's calendar turns the raids' on.
         fn has_entry(&self, n: &Node) -> bool {
-            n.entries.is_empty() || n.entries.iter().any(|e| self.eval(&e.1))
+            let w = World { flags: self.flags.iter().chain(d1_bap::modifier_weeks::always()).copied().collect(), values: self.values.clone() };
+            n.entries.is_empty() || n.entries.iter().any(|e| w.eval(&e.1))
         }
         fn launches(&self, rule: &Rule) -> bool {
             rule.iter().all(|e| self.eval(e))
@@ -650,7 +651,7 @@ mod tests {
             assert!(firewall(&Progress { wanted: [3843].into(), ..p }));
             // Not finished, at any point of the story: a full list had no place for it (the same tester, that evening).
             for (done, level) in [(vec![], 40), (vec![BLACK_GARDEN, 3849], 40), (vec![], 20)] {
-                assert!(firewall(&Progress { done: done.into_iter().collect(), level: Some(level), class: Some(class), wanted: [3843].into(), spare: 0 }));
+                assert!(firewall(&Progress { done: done.into_iter().collect(), level: Some(level), class: Some(class), wanted: [3843].into(), ..Default::default() }));
             }
         }
     }
@@ -659,27 +660,21 @@ mod tests {
     /// on by itself takes none (a tester saw Knock Knock, Shadows at Twilight and Blood in the Garden go with server update 31).
     #[test]
     fn no_finished_mission_goes_for_the_prison_and_an_event() {
-        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let was = std::env::var("D1_UNLOCK_CLOCK").ok();
-        std::env::set_var("D1_UNLOCK_CLOCK", "now");
         let env = include_str!("../../../../hosting/sessions/orbit.env");
         let mut list = flags(env.lines().find_map(|l| l.strip_prefix("D1_UNLOCK_FLAGS=")).unwrap(), ',');
         list.retain(|f| !IN_PROFILE.contains(f));
+        let settled = d1_bap::modifier_weeks::always();
         let now = d1_bap::modifier_weeks::now();
         let mut gone = BTreeSet::new();
         for class in 0..3 {
             let done = rows().iter().flat_map(|r| r.done.iter().copied()).collect();
-            let p = Progress { done, level: Some(40), class: Some(class), spare: 7, ..Default::default() };
+            let p = Progress { done, level: Some(40), class: Some(class), spare: 7, settled, ..Default::default() };
             let mut served = open_flags(list.clone(), &p).0;
-            assert!(hold(&mut served, &(9001..9008).collect::<Vec<_>>()), "the seven places are free");
+            assert!(hold(LIST_MAX, settled, &mut served, &(9001..9008).collect::<Vec<_>>()), "the seven places are free");
             let sent = d1_bap::modifier_weeks::with_week(&served, LIST_MAX, now, Some(now)).0;
             assert!(sent.len() <= LIST_MAX, "{}", sent.len());
-            let on = |f: &u16| sent.contains(f) || IN_PROFILE.contains(f) || d1_bap::modifier_weeks::settled().contains(f);
+            let on = |f: &u16| sent.contains(f) || IN_PROFILE.contains(f) || settled.contains(f);
             gone.extend(rows().iter().filter(|r| r.class_of(&p) && !reached(r.flags_until, &p) && !r.open.iter().all(on)).map(|r| r.name));
-        }
-        match was {
-            Some(v) => std::env::set_var("D1_UNLOCK_CLOCK", v),
-            None => std::env::remove_var("D1_UNLOCK_CLOCK"),
         }
         assert!(gone.is_empty(), "{gone:?}");
     }
@@ -696,8 +691,8 @@ mod tests {
             for done in [rows().iter().flat_map(|r| r.done.iter().copied()).collect(), BTreeSet::from([BLACK_GARDEN])] {
                 let p = Progress { done, level: Some(40), class: rows()[row].class, wanted: [flag].into(), ..Default::default() };
                 let mut w = World::of(&p);
-                w.values.retain(|v| v.0 != value.0);
-                w.values.push(value);
+                let finished = std::mem::replace(&mut w.values, vec![value]);
+                further(&mut w.values, finished); // as [`add_values`] does
                 let places = &row_nodes()[row];
                 seen.insert(rows()[row].name);
                 if !places.is_empty() && !w.selectable(&nodes, places) {
