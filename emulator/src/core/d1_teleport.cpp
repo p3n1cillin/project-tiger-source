@@ -104,14 +104,7 @@ bool Accessible(u64 address, size_t size, bool write) {
 
 template <typename T>
 bool Read(u64 address, T& out) {
-#ifdef _WIN32
-    SIZE_T done = 0;
-    return ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(address), &out,
-                             sizeof(T), &done) &&
-           done == sizeof(T);
-#else
-    return Core::D1Memory::Copy(address, &out, sizeof(T));
-#endif
+    return ReadGame(address, &out, sizeof(T));
 }
 
 template <typename T>
@@ -223,7 +216,8 @@ bool Facing(u64 unit, float& yaw) {
     return delta <= 0.1f;
 }
 
-std::string Perform(float metres) {
+/// Forward by `metres`, or to the place `to` when there is one.
+std::string Perform(float metres, const float* to = nullptr) {
     const u64 base = MemoryPatcher::g_eboot_address;
     if (base == 0) {
         return "no eboot base";
@@ -240,8 +234,8 @@ std::string Perform(float metres) {
     if (!Object(base, uh, unit)) {
         return "unit handle invalid";
     }
-    float yaw;
-    if (!Facing(unit, yaw)) {
+    float yaw = 0.0f;
+    if (to == nullptr && !Facing(unit, yaw)) {
         return "facing unreadable or inconsistent";
     }
     u32 th;
@@ -279,7 +273,9 @@ std::string Perform(float metres) {
     if (!ReadVec3(RB + 0x1C0, from)) {
         return "body position unreadable";
     }
-    const Vec3 d{metres * std::cos(yaw), metres * std::sin(yaw), 0.3f};
+    const Vec3 d = to ? Vec3{to[0] - from.x, to[1] - from.y, to[2] - from.z + 0.3f}
+                      : Vec3{metres * std::cos(yaw), metres * std::sin(yaw), 0.3f};
+    metres = std::hypot(d.x, d.y, d.z);
     if (!Accessible(T + 0xC0, 12, true) || !Accessible(T + 0xE0, 12, true) ||
         !Accessible(RB + 0x1C0, 12, true) || !Accessible(RB + 0x230, 12, true)) {
         return "target not writable";
@@ -355,8 +351,7 @@ bool ReadPlayer(float pos[3], float* yaw) {
     return true;
 }
 
-void Press() {
-    const std::string result = Perform(distance.load());
+static void Report(const std::string& result) {
     {
         std::lock_guard lock{status_mutex};
         status = result;
@@ -374,6 +369,27 @@ void Press() {
     } else {
         LOG_INFO(Lib_VideoOut, "D1 teleport: refused: {}", result);
     }
+}
+
+void Press() {
+    Report(Perform(distance.load()));
+}
+
+void Go(const float pos[3]) {
+    if (std::isfinite(pos[0]) && std::isfinite(pos[1]) && std::isfinite(pos[2])) {
+        Report(Perform(0.0f, pos));
+    }
+}
+
+bool ReadGame(u64 address, void* out, size_t size) {
+#ifdef _WIN32
+    SIZE_T done = 0;
+    return ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(address), out, size,
+                             &done) &&
+           done == size;
+#else
+    return Core::D1Memory::Copy(address, out, size);
+#endif
 }
 
 bool Enabled() {

@@ -20,6 +20,7 @@
 #include "core/d1_native_mouse.h"
 #include "core/d1_recoil.h"
 #include "core/d1_stability.h"
+#include "core/d1_tester_page.h"
 #include "core/emulator_state.h"
 #include "core/file_format/psf.h"
 #include "memory_patcher.h"
@@ -305,6 +306,7 @@ void OnGameLoaded() {
     Core::D1ItemCap::Install();
     Core::D1FrameRate::Install();
     Core::D1AmmoSynthesis::Install();
+    Core::D1TesterPage::Install();
     Core::D1FrameTime::Install();
     Core::D1Stability::Install();
     Core::D1Recoil::Install(); // D1: recoil above 30 fps (D1_RECOIL_FIX) and its probe

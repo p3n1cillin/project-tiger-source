@@ -1153,6 +1153,11 @@ if (ARCHITECTURE STREQUAL "x86_64" OR ARCHITECTURE STREQUAL "arm64")
              src/core/d1_teleport.cpp
              src/core/d1_teleport.h
              src/core/d1_tester.h
+             src/core/d1_tester_page.cpp
+             src/core/d1_tester_page.h
+             # the Tester tab's page, one for both versions of the game
+             ../native/src/d1tester.c
+             ../native/src/d1tester.h
              src/core/d1_video.cpp
              src/core/d1_video.h
              src/core/d1_video_config.h

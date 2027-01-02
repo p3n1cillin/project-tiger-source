@@ -40,6 +40,7 @@
 #include "core/d1_playtrace.h"
 #include "core/d1_teleport.h"
 #include "core/d1_tester.h"
+#include "core/d1_tester_page.h"
 #include "core/d1_video.h"
 #include "core/d1_video_config.h"
 #include "core/emulator_settings.h"
@@ -1266,6 +1267,11 @@ void DrawTesterTab() {
             ImGui::SameLine();
             ImGui::TextDisabled("%s", status);
         }
+    }
+
+    if (D1TesterPage::Available()) {
+        Heading("Tools for testers and builders (This PC)");
+        D1TesterPage::Draw();
     }
 
     Heading("Items");
