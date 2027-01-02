@@ -869,7 +869,7 @@ FixAction fixActionFor(const CheckResult& c) { return needsUpdateRename(c) ? Fix
 std::string plainProblem(const CheckResult& c) {
     if (needsUpdateRename(c)) return "Your game update folder needs a new name before the emulator will use it.";
     if (c.id == "packages" && c.detail.find("damaged") != std::string::npos)
-        return "Some of the game's package files are damaged (their contents do not match their own checksums), so the game would stop while loading. Copy or dump the game again.";
+        return c.detail + ". Their contents do not match their own checksums, so the game would stop while loading. Copy or dump these files again.";
     if (c.id == "packages" && c.detail.find("missing from the packages folder") != std::string::npos)
         return "Some of the game's files are missing, so the game would close a few seconds after starting. Copy the missing files from your own copy of the game.";
     return plainProblem(c.id);
