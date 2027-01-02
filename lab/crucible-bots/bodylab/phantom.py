@@ -551,6 +551,11 @@ BODY_TEAM_FN = None     # or a function index -> slot
 _LAST_XF = None
 
 
+def undressed(game, index):
+    """No body can be made for this player (its +0x1660 is empty). The game does that to a bot whose card came after it was dressed: it died and never came back."""
+    return game.p.u(player0(game) + index * STRIDE + 0x1660, 'I') == 0xFFFFFFFF
+
+
 def spawn_body(game, index, say, offset=(3.0, 0.0), at=None, call=None):
     """call: how it is run on the game's own thread while the brains' hook is in (actions.Actions.call); without one, call_live."""
     p, base = game.p, game.base

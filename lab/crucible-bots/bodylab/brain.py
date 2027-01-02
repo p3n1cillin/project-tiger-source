@@ -3141,6 +3141,9 @@ class Brain:
                      # (the melee: the right bumper, with a blade in the hand too. +0x70: how far the trigger is down; nobody sprints while it is)
                      (0x70, 1.0 if st_.get('hit') else 0.0),
                      (SQUARE, int(st_.get('square') or 0))]      # (+0x78 = 3: Square down, as a player's own record has it)
+        if CONTROL is not None and CONTROL.at_spark(me) and (interaction(self.g, self.i) or {}).get('prompt'):
+            flags = flags & ~(RELOAD | GRENADE) | INTERACT
+            SC['spark_held'] = SC.get('spark_held', 0) + 1
         # always write +4 ourselves: the slot starts as YOUR action, so without this a bot fires/jumps when you do
         import struct
         try:
@@ -6114,10 +6117,11 @@ def zone_inside(p, x, y, z, r):
 ZONES_SAID = re.compile(rb'crucible: (?:host 0x[0-9a-f]+ (?:lifetime 0 (?P<new>->)|zone (?P<zone>\d+): \S+ -> (?:Some\((?P<owner>\d+)\)|None))'
                         rb'|host 0x[0-9a-f]+ goals \[(?P<goals>[-\d, ]*)\]|zone \S+ is (?P<open>open)|(?P<who>0x[0-9a-f]+) joins host 0x[0-9a-f]+ on team Some\((?P<team>\d+)\))')
 # What the other modes play for, by the names of the map's own things (modeplaces.py), in the order of the host's `goals`. Salvage: a side takes a Relic by standing in its
-# zone. Rift: the Spark, and the Rift its runner goes for: nobody of the bots takes the Spark on purpose, they fight where it is played.
+# zone. Rift: the Spark, which whoever stands at it takes up (at_spark), and the Rift its runner goes for.
 GOALS = {'salvage': ['salvage.relics[%d]' % k for k in range(16)],
          'rift': ['singularity.flag_object', 'singularity.flag_capture_zones[0]', 'singularity.flag_capture_zones[1]'],
          **dict.fromkeys(rounds.MODES, ['elimination.tiebreaker'])}
+RIFT_M = 1.5                # ours: a Spark is taken up, and a Rift ignited, at the place itself
 ZONE_M = 4.5               # ours: bots that stood so near to a zone's middle have taken The Anomaly's three (30 Dec 2026)
 
 
@@ -6150,7 +6154,7 @@ class ControlZones:
                 with open(os.path.join(HERE, f'places-{MAP_KEY}.json'), encoding='utf-8') as f_:
                     own_ = json.load(f_)
                 if self.goals:
-                    self.zones = [[n_, *own_[n_][0], ZONE_M] for n_ in self.goals if n_ in own_]
+                    self.zones = [[n_, *own_[n_][0], RIFT_M if self.goals is GOALS['rift'] else ZONE_M] for n_ in self.goals if n_ in own_]
                 else:
                     self.zones = [[n_, *own_[f'dominion.zones[{k_}]'][0], ZONE_M] for k_, n_ in enumerate('ABC')]
                 from_ = "the map's own"
@@ -6264,6 +6268,11 @@ class ControlZones:
                         best = (sc_, z)
                 if best:
                     self.assign[j] = best[1]; load[best[1][0]] = load.get(best[1][0], 0) + 1
+
+    def at_spark(self, p):
+        """Does somebody at p stand where the Spark can be taken up now?"""
+        return self.goals is GOALS['rift'] and any(n_ == GOALS['rift'][0] and n_ not in self.shut and zone_inside(p, x_, y_, z_, 2 * RIFT_M)
+                                                   for n_, x_, y_, z_, _ in self.zones)
 
     def goal(self, i):
         z = self.assign.get(i)
@@ -7906,6 +7915,12 @@ def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, sho
                             else:
                                 RAY_STATS['spawn_unchecked'] += 1
                         # (through the hook that is in: taking it out and putting it back stopped every thread of the game six times for each body, and it jerked)
+                        if phantom.undressed(game, b.i):
+                            act.off(); act.uninstall()       # (dress runs its own calls, at the same place)
+                            try:
+                                phantom.dress(game, b.i, say)
+                            finally:
+                                act.install(); act.p.write(act.data, b'\x01')
                         phantom.spawn_body(game, b.i, say, offset=off, at=spot, call=act.call)
                         respawns[b.i] = respawns.get(b.i, 0) + 1
                         learner.start(b, time.time())

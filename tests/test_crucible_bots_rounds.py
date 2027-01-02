@@ -248,6 +248,7 @@ class Match(Folder):
                    (brain, 'match_join', lambda *a, **k: None), (brain, 'PVE_ONLY', False), (brain, 'PVE', False), (brain, 'FOLLOW', False),
                    (brain.Brain, 'step', lambda b, now: None), (brain, 'SC', copy.deepcopy(brain.SC)), (brain, 'WHO', {}), (actions, 'Actions', Acts), (actions, 'pose', lambda g, i: self.bodies.get(i) and (self.bodies[i], 0.0)),
                    (firetest, 'drop', lambda g, i: self.falls.setdefault(i, self.now + 1.0)), (firetest, 'unlocalize', lambda g, i: False),
+                   (phantom, 'undressed', lambda g, i: i in self.bare), (phantom, 'dress', lambda g, i, say: self.bare.discard(i)),
                    (phantom, 'spawn_body', lambda g, i, say, offset=None, at=None, call=None: self.change(i, body(i))), (hostlog, 'path', lambda: str(self.log))]
         for where, name, value in patches:
             self.enterContext(mock.patch.object(where, name, value))
@@ -272,6 +273,8 @@ ROUNDS = [(30.0, 'falls', 3), (45.0, 'falls', 1), (60.0, 'falls', 5), (60.5, 'ho
 
 
 class InAMatch(Match):
+    bare = frozenset()          # (who has lost what a body is made from)
+
     def test_who_falls_lies_there_and_all_stand_when_the_next_round_begins(self):
         self.host('round 1 begins')
         self.play('elimination', ROUNDS, 140.0)
@@ -283,6 +286,12 @@ class InAMatch(Match):
 
     def test_in_other_modes_they_come_back_as_before(self):
         self.play('skirmish', [(30.0, 'falls', 3), (45.0, 'falls', 1)], 80.0)
+        self.assertEqual(sorted(self.stood(20.0, 80.0)), [1, 3])
+
+    def test_a_bot_the_game_has_undressed_is_dressed_before_it_comes_back(self):
+        self.bare = {3}
+        self.play('skirmish', [(30.0, 'falls', 3), (45.0, 'falls', 1)], 80.0)
+        self.assertEqual(self.bare, set())
         self.assertEqual(sorted(self.stood(20.0, 80.0)), [1, 3])
 
     def test_a_bot_that_is_got_up_is_told_to_the_host(self):
