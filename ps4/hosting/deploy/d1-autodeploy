@@ -161,8 +161,8 @@ fi
 SS=$NEW/repo/ps4/hosting/sessions
 if [[ -d $SS ]]; then
   T=$(mktemp -d); cp $SS/*.env $T/; sy_ok=1; sy_why=""
-  for s in base orbit mission1 tower together test-together; do [[ -f $T/$s.env ]] || cp /srv/d1/slots/sessions/$s.env $T/; done
-  # test-together is left out here: an installed d1-render-env older than it would refuse the name and skip the whole sync.
+  for s in base orbit mission1 tower together test-together modded; do [[ -f $T/$s.env || ! -f /srv/d1/slots/sessions/$s.env ]] || cp /srv/d1/slots/sessions/$s.env $T/; done
+  # test-together and modded are left out here: an installed d1-render-env older than it would refuse the name and skip the whole sync.
   for s in orbit mission1 tower together; do
     D1_SESSIONS_DIR=$T D1H_SESSIONS_DIR=$T python3 /srv/d1/slots/d1-render-env $s RUN=$can STAGING=$can/staging LOGS=$can STORE=$can/store REPO=$NEW/repo \
       FIXTURES=$NEW/repo/ps4/fixtures/56578 BIN=$NEW/bin PRIVATE=/srv/d1/private CACHE=/srv/d1/cache > /dev/null 2> $can/sync.err \
