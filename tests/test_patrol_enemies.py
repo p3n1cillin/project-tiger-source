@@ -4,6 +4,7 @@ project's ambient scripts on it. The content here is made up (the shapes the exp
 the project's own scripts), so this says the pieces fit together, not that anything works in game."""
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -786,6 +787,22 @@ class ExportFolder(unittest.TestCase):
                 # past the folder check: it fails on the made-up packages folder instead
                 self.assertEqual(worldexport.main(['oracle', str(eboot), str(out), str(home / 'pkgs'), WORLD]), 1)
                 self.assertEqual(worldexport.main(['oracle', str(eboot), str(home / 'export'), str(home / 'pkgs'), WORLD]), 2)
+
+
+class Beacons(unittest.TestCase):
+    def test_every_kind_of_mission_is_the_first_of_some_beacon(self):
+        """Every patrol starts its beacons anew: a kind that stood late in every beacon's list (the surveys) was hardly ever offered."""
+        found = 0
+        for path in (REPO / 'ps4' / 'scripts' / '56578').glob('*patrol*/es/*/*.es'):
+            text = path.read_text(encoding='utf-8')
+            at = re.findall(r'int turn = (\d+)\n +(\S+)\.mission_is\((\d+)\)', text)
+            if not at:
+                continue
+            found += 1
+            for turn, beacon, kind in at:
+                self.assertRegex(text, rf'if turn == {turn}:\n +{re.escape(beacon)}\.mission_is\({kind}\)\n', f'{path.name}: the picture is the mission')
+            self.assertEqual({k for _, _, k in at}, set(re.findall(r'\.mission_is\((\d+)\)', text)), path.name)
+        self.assertEqual(found, 6)
 
 
 if __name__ == '__main__':
