@@ -4,8 +4,11 @@
 //! The Iron Temple's doors and its fire (#2717): the temple's double door stands open, and the gate to Vostok's observatory is
 //! shut until somebody burns an Isenfyre Token at the courtyard's fire; then it is open for everybody in that space.
 //!
-//! Known (56578 content): the rows of bundle `0x2D745A7A` below, and where the fire stands. Community sources: the token's
-//! use at the fire, and that the way is open while the Iron Banner is on.
+//! Before the eight Iron Lords' statues stands an interaction each, "Attune Memory of ...", for the quests Still Among Us.
+//!
+//! Known (56578 content): the rows of bundle `0x2D745A7A` below, where the fire and the statues stand, and whose each statue is
+//! (the text of its interaction, which the client shows only while the lord's flag, 6247 to 6254, is on). Community sources: the
+//! token's use at the fire, and that the way is open while the Iron Banner is on.
 //!
 //! Ours: that the gate stays open until the last player has left, that the fire takes no second token meanwhile, [`REACH`],
 //! and that the festival's temple does as the ordinary one.
@@ -27,6 +30,18 @@ const GROUP: u32 = 0x2D74_5A7A;
 /// `fire_pit_0_interactable`, and where the content places it.
 const FIRE: i16 = 8;
 const FIRE_PLACE: [f32; 3] = [-125.1, -65.0, 2.1];
+/// `statue_1_interactable` to `statue_8_interactable`, from row 12 on: the word a use is counted by, and where it stands.
+const STATUES: i16 = 12;
+const STATUE_PLACES: [(&str, [f32; 3]); 8] = [
+    ("statue_timur", [-192.0, -162.9, 10.7]),
+    ("statue_perun", [-211.2, -142.5, 10.5]),
+    ("statue_gheleon", [-211.4, -149.1, 10.6]),
+    ("statue_radegast", [-178.1, -150.2, 10.5]),
+    ("statue_skorri", [-203.7, -132.1, 10.5]),
+    ("statue_jolder", [-198.5, -162.7, 10.5]),
+    ("statue_felwinter", [-186.0, -160.5, 10.5]),
+    ("statue_silimar", [-209.1, -155.3, 10.5]),
+];
 /// `o_iron_tower_gate` and its device.
 const GATE: i16 = 21;
 const GATE_DEVICE: i16 = 60;
@@ -34,6 +49,15 @@ const GATE_DEVICE: i16 = 60;
 const DOORS: [i16; 2] = [58, 59];
 /// Ours: how far from it, in metres, a report may be and still mean it.
 const REACH: f32 = 3.0;
+
+fn near(at: [f32; 3], place: [f32; 3]) -> bool {
+    at.iter().zip(place).map(|(a, b)| (a - b).powi(2)).sum::<f32>() <= REACH * REACH
+}
+
+/// The word for the statue an object used at `at` is, if it is one.
+pub fn statue(at: [f32; 3]) -> Option<&'static str> {
+    STATUE_PLACES.iter().find(|s| near(at, s.1)).map(|s| s.0)
+}
 
 /// Whether the fire of the space with this host id burns a token; it ends with its last connection.
 fn fire(host: u64) -> Arc<AtomicBool> {
@@ -87,8 +111,7 @@ impl Temple {
 
     /// This client's player used an object standing at `at`, in the space `host`. Whether it was the fire and a token burns now.
     pub fn used(&mut self, host: u64, at: Option<[f32; 3]>) -> bool {
-        let near = at.is_some_and(|p| p.iter().zip(FIRE_PLACE).map(|(a, b)| (a - b).powi(2)).sum::<f32>() <= REACH * REACH);
-        near && !self.banner && !self.fire(host).swap(true, Ordering::Relaxed)
+        at.is_some_and(|p| near(p, FIRE_PLACE)) && !self.banner && !self.fire(host).swap(true, Ordering::Relaxed)
     }
 
     /// This client was told how the doors stand: a full list now would take the gate away.
@@ -110,11 +133,12 @@ impl Temple {
         }
         self.orders += 1;
         let device = |open: bool| json!({"position": u8::from(open), "revision": self.orders});
-        let fire = json!({"incarnation": 1, "present": true, "interactable": {"enabled": !open, "used": {"stamp": self.orders}}});
-        let mut rows = vec![(KIND_OBJECT, FIRE, "object", fire), (KIND_DEVICE, GATE_DEVICE, "device", device(open))];
+        let usable = |on: bool| json!({"incarnation": 1, "present": true, "interactable": {"enabled": on, "used": {"stamp": self.orders}}});
+        let mut rows = vec![(KIND_OBJECT, FIRE, "object", usable(!open)), (KIND_DEVICE, GATE_DEVICE, "device", device(open))];
         if first {
             rows.push((KIND_OBJECT, GATE, "object", json!({"incarnation": 1, "present": true})));
             rows.extend(DOORS.map(|row| (KIND_DEVICE, row, "device", device(true))));
+            rows.extend((STATUES..).take(STATUE_PLACES.len()).map(|row| (KIND_OBJECT, row, "object", usable(true))));
         }
         rows.into_iter().filter_map(|(kind, index, name, state)| self.encode(RowKey { group: GROUP, kind, index }, name, &state, stamp_tick)).collect()
     }
@@ -156,7 +180,8 @@ mod tests {
     fn a_token_at_the_fire_opens_the_gate_for_everybody_there() {
         const HOST: u64 = 0xD1A0_0000_0000_2717;
         let (mut a, mut b, mut elsewhere) = (temple("social_observatory"), temple("social_observatory"), temple("social_observatory"));
-        let shut = [(4, 8, 2.0), (22, 60, 0.0), (4, 21, 0.0), (22, 58, 1.0), (22, 59, 1.0)];
+        let mut shut = vec![(4, 8, 2.0), (22, 60, 0.0), (4, 21, 0.0), (22, 58, 1.0), (22, 59, 1.0)];
+        shut.extend((12..20).map(|row| (4, row, 2.0)));
         for t in [&mut a, &mut b] {
             assert_eq!(rows(&t.due(HOST, 100)), shut);
         }
@@ -168,10 +193,18 @@ mod tests {
             assert_eq!(rows(&t.due(HOST, 200)), [(4, 8, 1.0), (22, 60, 1.0)]);
         }
         b.tell_again();
-        assert_eq!(rows(&b.due(HOST, 300)).len(), 5, "after a full list");
+        assert_eq!(rows(&b.due(HOST, 300)).len(), 13, "after a full list");
         assert_eq!(rows(&elsewhere.due(HOST + 1, 300)), shut);
         drop((a, b));
         assert_eq!(rows(&temple("social_observatory").due(HOST, 400)), shut, "a new space, a new fire");
+    }
+
+    #[test]
+    fn each_statue_is_its_own_lords() {
+        for (word, place) in STATUE_PLACES {
+            assert_eq!(statue([place[0] + 1.0, place[1], place[2] + 1.0]), Some(word));
+        }
+        assert_eq!(statue(FIRE_PLACE), None);
     }
 
     #[test]

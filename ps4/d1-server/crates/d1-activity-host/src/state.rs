@@ -1780,8 +1780,9 @@ impl ActivityInstance {
         true
     }
 
-    /// The Iron Temple's fire, used by this player themselves: it takes one of their Isenfyre Tokens.
-    fn burn_token(&mut self, image: &[u8]) {
+    /// The Iron Temple's fire or a statue, used by this player themselves: the fire takes one of their Isenfyre Tokens, and at a
+    /// statue the quest of that Iron Lord counts.
+    fn temple_used(&mut self, image: &[u8]) {
         let own = self.joined_identity().and_then(crate::row_encoders::player_key_of_identity);
         if own.is_none() || incident_player(image) != own {
             return;
@@ -1789,6 +1790,10 @@ impl ActivityInstance {
         if self.temple.as_mut().is_some_and(|t| t.used(self.ah_id, interaction_place(image))) {
             tracing::info!("⭐ {}: an Isenfyre Token burns, the way to the observatory is open", self.activity_name);
             self.with_joined_rewards("Isenfyre Token", |r, who| r.item_presented(who, crate::temple::TOKEN));
+        }
+        let statue = self.temple.as_ref().and(interaction_place(image)).and_then(crate::temple::statue);
+        if let (Some(word), Some((hash, index))) = (statue, self.followed) {
+            self.keep(word, index, |r, who| r.medal(who, word, hash));
         }
     }
 
@@ -2138,7 +2143,7 @@ impl ActivityInstance {
                             tracing::info!("⭐ {}: the jukebox was used", self.activity_name);
                         }
                         if t == INCIDENT_INTERACTION {
-                            self.burn_token(struct_image);
+                            self.temple_used(struct_image);
                         }
                         if t == INCIDENT_INTERACTION && self.interactable {
                             self.forward_interaction(struct_image);
@@ -5633,7 +5638,7 @@ mod tests {
         i.on_client_message(&ClientMessage::JoinRequest { struct_image: image }, now);
         i.gather_rewards = true;
         let path = std::env::temp_dir().join(format!("d1-fragment-{}-{}", std::process::id(), now.elapsed().as_nanos()));
-        i.set_step_forwarder(crate::reward_forward::GrantForwarder::new(&path));
+        i.set_step_forwarder(crate::reward_forward::GrantForwarder::new(&path).with_kill_xp(true));
         let report = |who: u64, place: [f32; 3]| {
             let mut body = vec![0u8; 64];
             for (at, bits, v) in [(INCIDENT_PLAYER_AT, 64, who), (INCIDENT_PLAYER_END, 32, 0x811C_9DC5)].into_iter()
@@ -5652,15 +5657,23 @@ mod tests {
             i.on_client_message(&r, now);
         }
         assert_eq!(i.gathered.len(), 1);
+        // And so is an Iron Lord's statue, by who used it.
+        i.temple = crate::temple::Temple::for_world("social_observatory");
+        i.followed = Some((0x8A43_DBA2, 398));
+        for who in [OWN.swap_bytes(), OWN] {
+            i.on_client_message(&report(who, [-178.1, -150.2, 10.5]), now);
+        }
         let until = Instant::now() + Duration::from_secs(5);
         let text = loop {
             let text = std::fs::read_to_string(&path).unwrap_or_default();
-            if text.ends_with('\n') { break text; }
+            if text.matches('\n').count() >= 2 { break text; }
             assert!(Instant::now() < until, "{text:?}");
             std::thread::sleep(Duration::from_millis(5));
         };
         std::fs::remove_file(path).unwrap();
-        assert!(text.starts_with("as ") && text.trim_end().ends_with(" discovered 1094") && text.lines().count() == 1, "{text}");
+        let [fragment, statue] = text.lines().collect::<Vec<_>>()[..] else { panic!("{text}") };
+        assert!(fragment.starts_with("as ") && fragment.ends_with(" discovered 1094"), "{text}");
+        assert!(statue.starts_with("as ") && statue.ends_with(" medal statue_radegast in=0x8a43dba2"), "{text}");
     }
 
     #[test]
