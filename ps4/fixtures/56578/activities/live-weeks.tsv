@@ -1,11 +1,11 @@
 # SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
-# The live game's weeks (d1_bap::modifier_weeks), kept by hand; where a group is here, this goes before modifier-weeks.tsv.
+# The live game's weeks (d1_bap::modifier_weeks), the weeks added by tools/weeks/live_weeks.py; where a group is here, this goes before modifier-weeks.tsv.
 # Sources: notes/ps4-56578-modifiers-2026-12-28.md, "Which week". Columns: the activities; the kind; a reset (Unix seconds, Tuesday
 # 09:00 UTC); the unlock flags that are on; what they are.
 #   cycle: the group's weeks in order, from that reset, over and over
 #   list: the same, for what else changes for these activities (which list, which raid is the week's)
-#   week: the live game's week of that reset, seen; goes before the cycle. Add one line a group and week here.
+#   week: the live game's week of that reset, seen; goes before the cycle. One line a group and week.
 # The Nightfall, the lists and the featured raid repeat in the live game. The Heroic strikes', the stories' and the Elders'
 # modifiers do not: for a week without a line they play 52 live weeks of 2022 and 2023 (the Elders: their 16 of 2016). That is ours.
 activities	kind	reset	flags	what
