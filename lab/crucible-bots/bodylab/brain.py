@@ -6497,6 +6497,12 @@ def aim_again(memory):
     memory['_aim_rev'] = 2
 
 
+def rest(took, period):
+    """Seconds to sleep after a round of thinking that took so long: at least as long again, so that on a PC with nothing to spare they think less often
+    and the game keeps its time. (Their aim is turned in the game itself, every tick.)"""
+    return max(period - took, min(took, 0.1))
+
+
 def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, shot_fn=None, watch=None):
     # As often as the game ticks (CB_HZ); the aim itself is turned in the game, every tick (godaim.py).
     hz = hz or float(os.environ.get('CB_HZ', '30'))
@@ -6927,8 +6933,9 @@ def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, sho
         say(f'brains: match join not written ({e_})')
     open(ctl, 'w').write('run')
     try:
+        now = t0
         while time.time() - t0 < secs:
-            now = time.time()
+            was_, now = now, time.time()
             SC['loops'] = SC.get('loops', 0) + 1
             try:
                 # 21:50: the control file sits in a cloud-synced folder; it was opened every loop
@@ -8024,7 +8031,7 @@ def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, sho
                     st = b.step(now)
                 except OSError as exc:
                     st = {'bot': b.i, 'error': str(exc)}
-                if st and int((now - t0) * 2) != int((now - t0 - 1.0 / hz) * 2):
+                if st and int((now - t0) * 2) != int((was_ - t0) * 2):
                     log.append(st)
             if shot_every and shot_fn and now - last_shot > shot_every:
                 k += 1
@@ -8033,7 +8040,7 @@ def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, sho
                     shot_fn(os.path.join(shot_dir, f'shot-brains-{(k - 1) % 12 + 1}.bmp'))   # 12 kept, cycled
                 except OSError:
                     pass
-            if int(now - t0) // 60 != int(now - t0 - 1.0 / hz) // 60:     # learning saved every minute
+            if int(now - t0) // 60 != int(was_ - t0) // 60:     # learning saved every minute
                 try:
                     json.dump(memory, open(MEM, 'w'), indent=1)
                     smap.save()
@@ -8041,7 +8048,7 @@ def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, sho
                         NAV.save()
                 except OSError:
                     pass
-            time.sleep(max(0.0, 1.0 / hz - (time.time() - now)))
+            time.sleep(rest(time.time() - now, 1.0 / hz))
     finally:
         def last_(fn_):                     # (the game may be closed: nothing to take back then, and what was learned is still kept)
             try:
