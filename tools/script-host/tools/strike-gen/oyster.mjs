@@ -42,7 +42,7 @@ const spec = {
       decls: doorDecls(GATES),
       defs: `# As recorded (strike_vampire): the two ways out stand shut until the squads of the tube come.
 script sc_exit_gates():
-    sleep_until(${LT}.tube_reached())
+    sleep_until(${LT}.tube_reached() or ${MT}.entered())
     o_gate_exit.set_device_position(1)
     o_gate_exit_ketch.set_device_position(1)`,
       // the gates stand (shut) before the wait for the players, so they are in the world when they open

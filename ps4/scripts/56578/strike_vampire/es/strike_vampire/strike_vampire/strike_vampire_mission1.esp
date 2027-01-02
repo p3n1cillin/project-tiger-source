@@ -50,7 +50,7 @@ script main():
 
 # As recorded (strike_vampire): the two ways out stand shut until the squads of the tube come.
 script sc_exit_gates():
-    sleep_until(bundle_d733da5c.tube_reached())
+    sleep_until(bundle_d733da5c.tube_reached() or bundle_b4046ff3.entered())
     o_gate_exit.set_device_position(1)
     o_gate_exit_ketch.set_device_position(1)
 
