@@ -28,6 +28,11 @@ class Assignment(unittest.TestCase):
             row['leader'] = False
             self.assertEqual(fill.assignment({'pvp_fill': row}, self.modes), (1, mode, 0, ()))
 
+    def test_a_match_the_server_leaves_partly_empty(self):
+        mode = next(m for m in self.modes if m['id'] == 'control')
+        row = dict(mode='control', count=5, leader=True, round_id=1, sides=[1, 0, 1, 0, 1])
+        self.assertEqual(fill.assignment({'pvp_fill': row}, self.modes), (1, mode, 5, (1, 0, 1, 0, 1)))
+
     def test_watcher_starts_once_then_yields_to_new_leader(self):
         mode = next(m for m in self.modes if m['id'] == 'trials')
         lead, follow = (4, mode, 5, (1, 0, 1, 0, 1)), (4, mode, 0, ())
