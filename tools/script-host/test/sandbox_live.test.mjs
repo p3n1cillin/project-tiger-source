@@ -60,8 +60,10 @@ describe("the state file", { skip }, () => {
       assert.ok(!game.includes("secret-key"));
       const text = readFileSync(join(dir, `test_cine.${process.pid}.json`), "utf8");
       const state = JSON.parse(text);
-      assert.deepEqual(Object.keys(state), ["v", "t", "activity", "world", "phase", "waits", "squads", "objects", "triggers", "monitors", "objectives", "players"]);
+      assert.deepEqual(Object.keys(state), ["v", "t", "activity", "world", "here", "mod", "draftStep", "said", "errors", "phase", "waits", "squads", "objects", "triggers", "monitors", "objectives", "players"]);
       assert.deepEqual([state.v, state.activity, state.world, state.phase.index, state.phase.name], [1, null, "test_cine", 1, "test_phase_b"]);
+      assert.deepEqual([state.here, state.mod, state.draftStep, state.errors], [true, null, null, []]);
+      assert.match(state.said.text, /place/);
       assert.ok(Math.abs(state.t - Date.now()) < 60_000);
       assert.deepEqual(Object.keys(state.squads[0]), ["key", "name", "placed", "alive", "task"]);
       assert.deepEqual([state.squads[0].placed, state.squads[0].alive, state.squads[0].task], [3, 2, null]);

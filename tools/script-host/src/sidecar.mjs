@@ -148,7 +148,9 @@ export class Sidecar {
     }
     let scripts = await this.scriptSet(bs, dir, sharedDir);
     const mod = msg.scripts_dir ? undefined : modScripts(msg.activity, env);
+    const own = scripts;
     if (mod) scripts = await this.modSet(bs, mod, scripts, msg.activity, main);
+    const modded = scripts !== own;
     const incidents = IncidentTable.load(msg.incidents_path);
     const bundlesPath = msg.bundles_path ?? bundlesPathFor(msg.activity, env);
     const bundles = msg.bundles ?? (bundlesPath ? readBundlesFile(bundlesPath) : undefined);
@@ -224,6 +226,7 @@ export class Sidecar {
       try {
         const { LiveState, sayWhere } = await import("./live_state.mjs");
         this.live = new LiveState(env.D1_SCRIPTS_STATE, this.session, msg.activity, (note) => this.write({ text: note, type: "log" }));
+        if (modded) this.live.mod = mod.name;
         sayWhere(env);
       } catch (error) {
         this.write({ text: `D1_SCRIPTS_STATE not used: ${error.message}`, type: "log" });
@@ -235,7 +238,12 @@ export class Sidecar {
   // the phase that runs), in the world as it is: nobody leaves, the server and the game stay. Scripts that can't be read or
   // don't compile change nothing; the ones that run go on.
   async reload(args) {
-    const say = (text) => this.send({ text: `sandbox: ${text}`, type: "log" });
+    const say = (text) => {
+      const msg = { text: `sandbox: ${text}`, type: "log" };
+      this.live?.output(msg);
+      this.live?.flush();
+      this.send(msg);
+    };
     const { live, session: old } = this;
     const count = old.activity.phases.length;
     const index = args.length === 0 ? old.runtime.phaseIndex : /^\d{1,9}$/.test(args[0]) ? Number(args[0]) : NaN;
@@ -249,7 +257,7 @@ export class Sidecar {
       await this.hello({ ...this.last.get("hello"), phase_index: index });
       const broken = said.find((m) => m.type === "loaded")?.compile_errors ?? [];
       const known = new Set(old.scripts.compileErrors(old.closure).map((e) => JSON.stringify(e)));
-      problem = said.find((m) => m.type === "error")?.text ?? broken.map((e) => JSON.stringify(e)).find((e) => !known.has(e));
+      problem = said.find((m) => m.type === "error" || m.text?.startsWith("D1_SCRIPTS_MOD not used"))?.text ?? broken.map((e) => JSON.stringify(e)).find((e) => !known.has(e));
       if (!problem && index >= this.session.activity.phases.length) problem = `the mission has ${this.session.activity.phases.length} phases`;
     } catch (error) {
       problem = error.message;
@@ -265,6 +273,7 @@ export class Sidecar {
     const rows = (messages) => messages.filter((m) => m.type === "rows");
     const out = [...rows(old.handle({ type: "hard_wipe" })), ...rows(old.handle({ args: ["clear", "all"], type: "sandbox" }))];
     fresh.takeOver(old);
+    if (this.live && live) this.live.here = live.here;
     out.push(...fresh.handle({ type: "start" }).filter((m) => m.type !== "ready"));
     fresh.countOnFrom(old);
     for (const type of ["players", "active_bundles"]) if (this.last.has(type)) out.push(...fresh.handle(this.last.get(type)));

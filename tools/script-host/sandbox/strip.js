@@ -27,7 +27,7 @@ function save(draft) {
     const answer = await api("/api/draft", { draft });
     if (!answer || editor.mission.draft !== draft) return;
     editor.mission = answer;
-    say(answer.warnings.length ? `saved, ${answer.warnings.length} warnings` : "saved");
+    say([answer.warnings.length ? `saved, ${answer.warnings.length} warnings` : "saved", answer.game].filter(Boolean).join("; "));
     render();
   });
   return saving;
@@ -73,6 +73,19 @@ export async function exportPatch() {
   link.click();
   URL.revokeObjectURL(link.href);
   return say("patch saved to your downloads");
+}
+
+// This PC plays the draft from the phase of the step picked on. True when a game takes it or is started.
+export async function playInGame() {
+  await saving;
+  const { draft } = editor.mission;
+  const phase = ops.allSteps(draft).find((s) => s.step.id === editor.step)?.phase;
+  const answer = await api("/api/play", { draft: draft.name, phase });
+  if (!answer) return false;
+  say(answer.running ? "the running game takes the draft over"
+    : answer.started ? "starting the game in this mission; if it is open already, start the mission there: it plays your draft"
+      : "start this mission on This PC: it plays your draft");
+  return true;
 }
 
 export async function checkChange() {
@@ -360,7 +373,7 @@ export function render() {
   renderStrip();
   renderInspector();
   $("draftname").textContent = editor.editing ? `draft ${editor.mission.draft.name}` : editor.mission ? "the world's own mission" : "";
-  for (const id of ["undo", "redo", "playdraft", "export", "checkchange", "exportpatch"]) $(id).disabled = !editor.editing;
+  for (const id of ["undo", "redo", "playdraft", "playgame", "export", "checkchange", "exportpatch"]) $(id).disabled = !editor.editing;
   $("undo").disabled ||= editor.past.length === 0;
   $("redo").disabled ||= editor.future.length === 0;
   $("takeapart").disabled = !editor.mission || editor.editing;

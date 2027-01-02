@@ -13,4 +13,7 @@ namespace d1sandbox {
 // "" when started; else one plain sentence why not. `game`: the player's game folder ("" lets the page say so).
 std::wstring open(const std::wstring& game);
 
+// The activity its "Play in the game" asks to start (tools/script-host/src/sandbox_play.mjs), once; 0 without one.
+int takeStartMission();
+
 }  // namespace d1sandbox

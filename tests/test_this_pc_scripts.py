@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -94,7 +95,9 @@ class ThisPcScripts(unittest.TestCase):
         # Only This PC: the game's F10 page shows where the player's own mission is.
         self.assertTrue(here['D1_SCRIPTS_STATE'].endswith('/mission-state'), here['D1_SCRIPTS_STATE'])
         self.assertEqual(here['D1_SANDBOX'], '1')
-        keys = set(keys) - {'D1_SCRIPTS_STATE', 'D1_SANDBOX'}
+        self.assertEqual(json.loads((Path(here['D1_SCRIPTS_MOD']) / 'mod.json').read_text(encoding='utf-8')), {'missions': []})     # no draft
+        self.assertEqual(hosted.get('D1_SCRIPTS_MOD', ''), '')
+        keys = set(keys) - {'D1_SCRIPTS_STATE', 'D1_SANDBOX', 'D1_SCRIPTS_MOD'}
         self.assertGreater(len(keys), 60)
         self.assertEqual({k: (here.get(k, ''), hosted.get(k, '')) for k in sorted(keys) if here.get(k, '') != hosted.get(k, '')}, {}, '(This PC, hosted)')
 
@@ -113,6 +116,15 @@ class ThisPcScripts(unittest.TestCase):
         # d1-full-game.ps1 refuses a profile with any other name in it, and the game does not start
         self.assertEqual([k for k in re.findall(r'(?m)^\??(\w+)=', out.read_text(encoding='utf-8')) if not k.startswith('D1_')], [])
         self.assertEqual(self.tool(lambda *_: self.got, '--activity', '99999')[0], 3)
+
+    def test_a_draft_is_played_by_the_one_start_that_was_asked_for(self):
+        mod, draft = self.tmp / 'play' / 'mod.json', {'missions': [{'world': 'w'}]}
+        mod.parent.mkdir()
+        for asked, args, plays in ((time.time(), ['--activity', '213'], True), (None, ['--activity', '213'], False), (time.time(), [], False),
+                                   (time.time() - 3600, ['--activity', '213'], False)):
+            mod.write_text(json.dumps({**draft, 'asked': asked * 1000} if asked else draft), encoding='utf-8')
+            self.assertEqual(self.tool(lambda *_: self.got, *args)[0], 0)
+            self.assertEqual(json.loads(mod.read_text(encoding='utf-8')), draft if plays else {'missions': []})
 
     def test_the_patrols_content_is_read_beside_the_game_and_no_start_waits_for_it(self):
         real, content = subprocess.Popen, self.tmp / 'patrols'

@@ -348,8 +348,11 @@ export function phaseText(original, steps) {
   return ["# Changed in the mission sandbox.", ...before, ...code, ...after].join("\n").replace(/\n*$/, "\n");
 }
 
+// The phases a draft plays, in their order: what the running mission counts its steps by.
+export const playedPhases = (draft) => draft.phases.filter((p) => p.steps.some((s) => !s.off)).map((p) => p.phase);
+
 function rootText(info, draft) {
-  const kept = draft.phases.filter((p) => p.steps.some((s) => !s.off)).map((p) => p.phase);
+  const kept = playedPhases(draft);
   if (kept.join() === info.phases.map((p) => p.phase).join()) return undefined;
   if (kept.length === 0) throw new Error("every step is switched off");
   const lines = info.root.text.split(/\r?\n/);

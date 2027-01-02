@@ -2400,6 +2400,17 @@ def sandbox_command(root, env, pid, mac=MAC, machine=None):
     return command
 
 
+def take_start_mission(folder):
+    """The activity the Mission sandbox asks to start (tools/script-host/src/sandbox_play.mjs), asked for once; 0 without one."""
+    path = folder / "start-mission"
+    try:
+        text = path.read_text()
+        path.unlink()
+    except (OSError, ValueError):
+        return 0
+    return int(text) if re.fullmatch(r"[0-9]{1,5}\n", text) else 0
+
+
 def report_files(run, env, *, launcher_log=""):
     """[(name, text)] of a report for one run folder (or none): every text goes through scrub_report."""
     facts = pc_facts()
@@ -3265,6 +3276,8 @@ class Launcher(QMainWindow, d1_identity.Window):
             self.mission_status_thread.start()
         self.pending_thread = None
         self.stage_thread = None
+        self.sandbox_timer = QTimer(self)
+        self.sandbox_timer.timeout.connect(self.sandbox_wants)
         self.stage_timer = QTimer(self)
         self.stage_timer.setSingleShot(True)
         self.stage_timer.timeout.connect(self.stage_in_background)
@@ -3833,6 +3846,13 @@ class Launcher(QMainWindow, d1_identity.Window):
             QMessageBox.information(self, "Mission sandbox", "The mission sandbox could not be started.")
             return
         self.sandbox_procs = [p for p in self.sandbox_procs if p.poll() is None] + [started]
+        self.sandbox_timer.start(1000)
+
+    def sandbox_wants(self):
+        """The sandbox's "Play in the game": the mission it asks for starts on This PC, unless a game is open."""
+        index = take_start_mission(data_dir() / "sandbox")
+        if index:
+            self.play_activity(index)
 
     def stop_sandbox(self):
         for p in self.sandbox_procs:

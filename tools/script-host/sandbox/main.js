@@ -4,7 +4,7 @@ import { $, act, api, app, el, place, say } from "./common.js";
 import { plain } from "./draft_ops.js";
 import { initList, refreshList, drawList, showRow } from "./list.js";
 import * as map2d from "./map2d.js";
-import { checkChange, exportPatch, dropRow, editor, follow, markRunning, openMission, render, renderInspector, takeApart, undo } from "./strip.js";
+import { checkChange, exportPatch, dropRow, editor, follow, markRunning, openMission, playInGame, render, renderInspector, takeApart, undo } from "./strip.js";
 import { createView3d } from "./view3d.js";
 
 const view3d = createView3d($("view3d"), { drop: (key) => dropRow(key) });
@@ -214,8 +214,10 @@ function liveState(live) {
     rows[o.key] = { s: o.state, marked: Boolean(o.markerKey), marker };
   }
   const now = Math.round(s.t / 1000);
+  const findings = (s.errors ?? []).map((text) => ({ t: "", finding: "the script broke off", text }));
   return {
-    world: s.world, rows, phases: app.state.phases, findings: [], timeline: [], player: null, t: 0, playing: false,
+    findings, draft: s.mod || undefined, draftStep: s.draftStep,
+    world: s.world, rows, phases: app.state.phases, timeline: [], player: null, t: 0, playing: false,
     step: { index: s.phase.index, name: s.phase.name },
     why: s.waits.map((w) => ({ thread: w.thread, on: w.on, rows: [`for ${Math.max(0, now - w.since)} s`] })),
   };
@@ -255,10 +257,11 @@ async function poll() {
       const stale = answer.age > answer.stale;
       const wait = s.waits.find((w) => w.thread === "main") ?? s.waits[0];
       note.textContent = [`${stale ? "STALE, " : ""}picture ${(answer.age / 1000).toFixed(1)} s old${answer.control ? "" : ", looking only"}`,
-        `step ${s.phase.index}: ${s.phase.name}`, `waits on ${wait ? wait.on : "nothing"}`].join(" | ");
+        s.mod && `plays the draft ${s.mod}`, `step ${s.phase.index}: ${s.phase.name}`, `waits on ${wait ? wait.on : "nothing"}`, s.said && Date.now() - s.said.at < 30_000 && s.said.text].filter(Boolean).join(" | ");
+      $("unplay").hidden = !s.mod || !answer.control;
       if (app.state.world !== s.world && opening !== s.world) {
         opening = s.world;
-        await api("/api/open", { world: s.world });
+        await api("/api/open", s.mod ? { draft: s.mod } : { world: s.world });
       } else if (app.state.world === s.world) {
         app.state = liveState(answer);
         refresh();
@@ -373,6 +376,16 @@ $("drafts").onchange = async () => {
 };
 $("playdraft").onclick = async () => {
   if (await api("/api/open", { draft: editor.mission.draft.name })) act("play");
+};
+$("playgame").onclick = async () => {
+  if (!(await playInGame()) || $("live").checked) return;
+  // The simulation shows the draft, so that what is live is drawn on its steps.
+  if (app.state.draft !== editor.mission.draft.name) await api("/api/open", { draft: editor.mission.draft.name });
+  $("live").checked = true;
+  $("live").onchange();
+};
+$("unplay").onclick = async () => {
+  if (await api("/api/unplay", { world: app.state.world })) say("the game goes on with the mission's own scripts");
 };
 $("export").onclick = async () => {
   const answer = await api("/api/export", { draft: editor.mission.draft.name });

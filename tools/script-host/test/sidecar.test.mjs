@@ -57,6 +57,9 @@ describe("sidecar process", { skip }, () => {
       assert.match(said(hello(mod)), /not used, .*broken\.es/);
       writeFileSync(join(mod, "mod.json"), JSON.stringify({ missions: [{ world: "another" }] }));
       assert.equal(said(hello(mod)), "");
+      writeFileSync(join(mod, "mod.json"), JSON.stringify({ missions: [{ world: "test_cine_base", activities: ["test_cine"] }] }));
+      cpSync(join(dir.dir, "es"), join(mod, "missions", "test_cine_base", "es"), { recursive: true });
+      assert.match(said(hello(mod)), /test_cine runs the mod's scripts in .*test_cine_base/);
     } finally {
       rmSync(mod, { recursive: true, force: true });
     }
