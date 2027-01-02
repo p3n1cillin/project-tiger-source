@@ -248,6 +248,7 @@ Files in `D1H_FLAGS_DIR` (the scripts' own folder on the hosted server; `<home>/
 | `mission-gear.off` | a store-off pick's shared Guardian wears the tutorial gear only, not a full set (#966) |
 | `items.on` | the shared set has TIM (below); the relay is given `--items-port` (`up` passes it when the flag exists, `install-systemd` renders it into the relay unit when the flag exists at render time). Absent: nothing changes anywhere |
 | `chat.on` | the chat mod's server side in `together` (below). Absent: nothing changes |
+| `goes-on.on` | in `together` a mission goes on where it was after the servers restart ([docs/the-mission-goes-on.md](../../docs/the-mission-goes-on.md)). Absent: it begins again |
 
 ### TIM in the shared set (`items.on`)
 
