@@ -374,7 +374,7 @@ export function render() {
   renderStrip();
   renderInspector();
   $("draftname").textContent = editor.editing ? `draft ${editor.mission.draft.name}` : editor.mission ? "the world's own mission" : "";
-  for (const id of ["undo", "redo", "playdraft", "playgame", "export", "checkchange", "exportpatch"]) $(id).disabled = !editor.editing;
+  for (const id of ["undo", "redo", "playdraft", "playgame", "export", "checkchange", "exportpatch", "sharedraft", "toproject"]) $(id).disabled = !editor.editing;
   $("undo").disabled ||= editor.past.length === 0;
   $("redo").disabled ||= editor.future.length === 0;
   $("takeapart").disabled = !editor.mission || editor.editing;

@@ -4,6 +4,7 @@ import { $, act, api, app, el, place, say } from "./common.js";
 import { plain } from "./draft_ops.js";
 import { initList, refreshList, drawList, showRow } from "./list.js";
 import * as map2d from "./map2d.js";
+import { openShared, shareDraft, toProject } from "./share.js";
 import { checkChange, exportPatch, dropRow, editor, follow, markRunning, openMission, playInGame, render, renderInspector, takeApart, undo } from "./strip.js";
 import { createView3d } from "./view3d.js";
 
@@ -377,6 +378,18 @@ $("drafts").onchange = async () => {
 $("playdraft").onclick = async () => {
   if (await api("/api/open", { draft: editor.mission.draft.name })) act("play");
 };
+const openDraft = async (name) => {
+  await drafts();
+  if (await api("/api/open", { draft: name })) await openMission(undefined, name);
+};
+$("openfile").onclick = () => $("file").click();
+$("file").onchange = async () => {
+  const [file] = $("file").files;
+  $("file").value = "";
+  if (file) await openShared(file, { open: openDraft, play: async (name) => { await openDraft(name); $("playgame").click(); } });
+};
+$("sharedraft").onclick = () => shareDraft(editor.mission.draft.name);
+$("toproject").onclick = () => toProject(editor.mission.draft.name);
 $("playgame").onclick = async () => {
   if (!(await playInGame()) || $("live").checked) return;
   // The simulation shows the draft, so that what is live is drawn on its steps.

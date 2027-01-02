@@ -26,7 +26,7 @@ import {
   checkShape, compile, declarable, draftDir, encounterLines, exportMod, listDrafts, loadDraft, placeable, placements, playedPhases, readWorld, saveDraft, takeApart, threadsOf, usesOf, warnings,
 } from "../src/sandbox_mission.mjs";
 import { NOT_CHECKED } from "../src/sandbox_check.mjs";
-import { newProblems, patch } from "../src/sandbox_edit.mjs";
+import { draftFile, forProject, lookAt, newProblems, patch, readDraftFile } from "../src/sandbox_edit.mjs";
 import { controlLine, goTo, readLive, readMe, STALE, whereLive, writeControl } from "../src/sandbox_live.mjs";
 import { askStart, clearPlayed, played, putPlayed } from "../src/sandbox_play.mjs";
 import { Sidecar } from "../src/sidecar.mjs";
@@ -182,7 +182,7 @@ export async function openWorld({ world, index, phase, maps = mapsDir(), scripts
 
   const out = [];
   const env = { ...process.env, D1_SCRIPTS_DIR: scripts ?? join(SCRIPTS, world), D1_SCRIPTS_DIR_FOR: "" };
-  const sidecar = new Sidecar({ write: (m) => out.push(m), env, logLua: false });
+  const sidecar = new Sidecar({ write: (m) => out.push(m), env, logLua: false, limited: Boolean(scripts) });
   await sidecar.line(JSON.stringify({ type: "hello", activity, activity_hash: activityHash, seed }));
   const session = sidecar.session;
   if (!session) throw new Error(out.find((m) => m.type === "error")?.text ?? "the session did not start");
@@ -494,6 +494,15 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
           const path = join(data, "problems.json");
           return existsSync(path) ? reply(200, readFileSync(path)) : reply(204, "");
         }
+        if (pathname === "/api/project") {
+          const draft = loadDraft(data, String(searchParams.get("draft")));
+          return json(200, forProject(draft, worldDir(draft.world)));
+        }
+        if (pathname === "/api/draftfile") {
+          const draft = loadDraft(data, String(searchParams.get("draft")));
+          res.setHeader("Content-Disposition", `attachment; filename="${draft.name}.tiger-mission.json"`);
+          return reply(200, draftFile(draft));
+        }
         if (pathname === "/api/patch") {
           const draft = loadDraft(data, String(searchParams.get("draft")));
           const text = patch(draft, worldDir(draft.world));
@@ -515,9 +524,9 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
           res.write(`data: ${JSON.stringify(state())}\n\n`);
           return undefined;
         }
-      } else if (req.method === "POST" && ["/api/open", "/api/do", "/api/draft", "/api/play", "/api/unplay", "/api/export", "/api/check", "/api/make", "/api/live/do"].includes(pathname)) {
+      } else if (req.method === "POST" && ["/api/open", "/api/do", "/api/draft", "/api/play", "/api/unplay", "/api/look", "/api/import", "/api/export", "/api/check", "/api/make", "/api/live/do"].includes(pathname)) {
         if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) return json(415, { error: "want application/json" });
-        const limit = pathname === "/api/draft" ? MAX_DRAFT : MAX_BODY;
+        const limit = ["/api/draft", "/api/look", "/api/import"].includes(pathname) ? MAX_DRAFT : MAX_BODY;
         const chunks = [];
         let size = 0;
         for await (const chunk of req) {
@@ -573,6 +582,14 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
             answer.game = answer.broken ? "the game goes on with the draft as it was" : "the game takes it over";
           }
           return json(200, answer);
+        } else if (pathname === "/api/look") return json(200, lookAt(readDraftFile(body, worldDir), worldDir));
+        else if (pathname === "/api/import") {
+          const draft = readDraftFile(body, worldDir);
+          const taken = new Set(listDrafts(data).map((d) => d.name));
+          const { name } = draft;
+          for (let n = 2; taken.has(draft.name); n++) draft.name = `${name.slice(0, 28)}-${n}`;
+          saveDraft(data, draft);
+          return json(200, { ok: true, name: draft.name });
         } else if (pathname === "/api/play") return json(200, await playInGame(body));
         else if (pathname === "/api/unplay") {
           const game = gameOf(String(body.world));

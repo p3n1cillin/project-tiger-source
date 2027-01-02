@@ -8,7 +8,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { allSteps, describe } from "../sandbox/draft_ops.js";
-import { changedFiles, draftDir, linesOfBlock, loadDraft, placements, saveDraft, takeApart } from "./sandbox_mission.mjs";
+import { changedFiles, checkShape, draftDir, linesOfBlock, loadDraft, placements, readWorld, saveDraft, takeApart } from "./sandbox_mission.mjs";
 
 const KEPT = 100; // edits that can be undone
 
@@ -95,7 +95,7 @@ export function unified(path, oldText, newText) {
 }
 
 // What the draft does differently, in words, one line a phase and kind of change.
-function summary(draft, info) {
+export function summary(draft, info) {
   const original = takeApart(info, draft.name);
   const itemsOf = (p) => p?.steps.filter((s) => !s.off).flatMap((s) => s.items) ?? [];
   const out = [];
@@ -143,6 +143,47 @@ export function patch(draft, worldDir) {
   if (!diffs) return "";
   const head = [`${draft.world}, draft ${draft.name}. Make the change in the mission's generator where it has one: a generated script edited by hand is overwritten.`, ...summary(draft, info)];
   return `${head.map((l) => `# ${l}`).join("\n")}\n${diffs}`;
+}
+
+// ---- A draft as one file, for somebody else ------------------------------------------------------------------------
+
+export const FILE_KIND = "project-tiger-mission";
+export const draftFile = ({ name, world, title, phases, encounters }) => JSON.stringify({ kind: FILE_KIND, v: 1, draft: { v: 1, name, world, title, phases, encounters } }, null, 1);
+
+// The draft of somebody's file, checked; nothing of it has run yet. `worldDir(world)` throws for a world there is not.
+export function readDraftFile(file, worldDir) {
+  const draft = file?.kind === FILE_KIND && file.v === 1 ? file.draft : undefined;
+  if (typeof draft?.world !== "string") throw new Error("this is not a mission somebody shared from the sandbox");
+  const { v, name, world, title, phases, encounters } = draft;
+  const clean = { v, name, world, title: String(title ?? name).slice(0, 60), phases, ...(encounters ? { encounters } : {}) };
+  return checkShape(clean, readWorld(worldDir(world), world));
+}
+
+// What it changes, in words, and every script line of it that the world's own mission does not have.
+export function lookAt(draft, worldDir) {
+  const info = readWorld(worldDir(draft.world), draft.world);
+  const own = new Set(info.files.flatMap((f) => f.text.split(/\r?\n/).map((l) => l.trim())));
+  const said = [...draft.phases.flatMap((p) => p.steps.filter((s) => !s.off).flatMap((s) => s.items.flatMap((i) => i.code?.split("\n") ?? []))), ...(draft.encounters ?? []).flatMap((e) => e.lines)];
+  return { name: draft.name, world: draft.world, title: draft.title, changes: summary(draft, info), script: said.map((l) => l.trim()).filter((l) => l && !own.has(l)) };
+}
+
+// ---- To the project ------------------------------------------------------------------------------------------------
+
+const PROJECT = "https://github.com/p3n1cillin/project-tiger-source";
+const URL_MAX = 7000; // GitHub refuses addresses over 8 KB
+
+// The title and text of a pull request with the draft's change, and a page of the project's that has them filled in.
+export function forProject(draft, worldDir) {
+  const text = patch(draft, worldDir);
+  if (!text) throw new Error("the draft does not differ from the world's own mission");
+  const changes = summary(draft, readWorld(worldDir, draft.world));
+  const title = `missions: ${draft.title || draft.name} (${draft.world})`;
+  const body = ["### What", "", ...changes.map((c) => `- ${c}`), "", "### Tested", "", "In the Mission sandbox's simulation.", "", "### Seen in the game", "", "(yes or no, and what)", "",
+    "Made with the Mission sandbox. A generated mission is changed in its generator, not in the script (docs/SANDBOX.md)."].join("\n");
+  // the fields of .github/ISSUE_TEMPLATE/task.yml
+  const page = (background) => `${PROJECT}/issues/new?${new URLSearchParams({ template: "task.yml", title, what: body, where: `ps4/scripts/56578/${draft.world}`, background })}`;
+  const whole = page(`\`\`\`diff\n${text}\`\`\``);
+  return { title, body, patch: text, url: whole.length <= URL_MAX ? whole : page("The change is in the patch file the sandbox saved: drop it here.") };
 }
 
 // The problems of the changed scripts that the world's own do not have. Lines move with an edit and times differ from

@@ -25,6 +25,7 @@ import { defaultTaskEnv, knownOrdersEnv, nearestOrdersEnv, readOrders } from "./
 import { killsFromAliveEnv, killsGateEnv } from "./kills_from_alive.mjs";
 import { earlyTriggersEnv } from "./early_triggers.mjs";
 import { recordedTempersEnv } from "./recorded_temperaments.mjs";
+import { limitScripts } from "./script_limits.mjs";
 import { guessAreaBundles, modScripts, ScriptSet, scriptsDirFromEnv, synthesiseLifetimeBinders } from "./scripts.mjs";
 import {
   ActivitySession,
@@ -38,10 +39,11 @@ import {
 // The sidecar's state machine over one input stream. `write` takes each
 // output message; `logLua` says whether Lua notes go out as `log` messages.
 export class Sidecar {
-  constructor({ write, env = process.env, logLua = true }) {
+  constructor({ write, env = process.env, logLua = true, limited = false }) {
     this.write = write;
     this.env = env;
     this.logLua = logLua;
+    this.limited = limited; // the scripts are a draft's: a mod's always are
     // OPT-IN (D1_SCRIPTS_TRACE_CALLS), read once: undefined when off, so nothing is picked or sent.
     this.trace = callTraceEnv(env) ? new CallTrace() : undefined;
     this.session = undefined;
@@ -216,6 +218,7 @@ export class Sidecar {
       tickHz: msg.tick_hz ?? DEFAULT_TICK_HZ,
       week: msg.week,
     });
+    if (modded || this.limited) limitScripts(this.session);
     const loaded = this.session.loaded();
     loaded.extra_bundles = extraBundles;
     loaded.incidents = incidents.source;
