@@ -10,7 +10,7 @@
 use d1_relay::client::{self, ClientConfig, ClientEvent};
 use d1_relay::frame::Frame;
 use d1_relay::keys::{sha256_hex, KeyStore};
-use d1_relay::mux::{out_queue_with_cap, End, Limits, Mux, OutRx, Side, Targets, PINGS_PER_SEC};
+use d1_relay::mux::{out_queue_with_cap, End, Limits, Mux, OutRx, Side, Targets, PINGS_PER_SEC, SEAT_PORT, SEAT_WEB_PORT};
 use d1_relay::ports::{Allowlist, RolePorts};
 use d1_relay::server::{self, ServerLimits, ServerState};
 use d1_relay::sets::{Manager, SetConfig, Sets};
@@ -74,7 +74,8 @@ fn free_port() -> u16 {
             NEXT_PORT.store(20_001, Ordering::SeqCst);
             p = 20_000;
         }
-        let free = ALL_ADDRS.iter().all(|a| {
+        // the relay never lets a client open these two
+        let free = p != SEAT_PORT && p != SEAT_WEB_PORT && ALL_ADDRS.iter().all(|a| {
             std::net::TcpListener::bind((ip(a), p)).is_ok() && std::net::UdpSocket::bind((ip(a), p)).is_ok()
         });
         if free {

@@ -10,7 +10,7 @@ use crate::peer::PeerHub;
 use crate::ports::Allowlist;
 use crate::sets::{SessionEnder, Sets};
 use crate::ws::{
-    pump, shared_set, Ack, Again, BoxSink, BoxStream, Hello, Line, WsIn, WsOut, MAX_HANDSHAKE, MAX_MESSAGE, PATH, SESSIONS,
+    pump, shared_set, Ack, Again, BoxSink, BoxStream, Hello, Line, WsIn, WsOut, HOLD, MAX_HANDSHAKE, MAX_MESSAGE, PATH, SESSIONS,
     CLOSED, SHARED_SESSION, SUBPROTOCOL,
 };
 use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
@@ -1159,7 +1159,7 @@ pub async fn session_on(s: Arc<ServerState>, mut sink: BoxSink, mut stream: BoxS
     let again = hello.resume.as_ref().map(|_| {
         let (to, lines) = mpsc::channel(1);
         s.sessions.resumable(&token, &session_id, to);
-        (Again::new(), lines)
+        (Again::new(HOLD), lines)
     });
     reply(
         &mut sink,

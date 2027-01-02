@@ -953,7 +953,7 @@ pub async fn run(cfg: ClientConfig, events: mpsc::UnboundedSender<ClientEvent>) 
                 let again = again.then(|| {
                     let (to, lines) = mpsc::channel(1);
                     let (give_up, rx) = oneshot::channel();
-                    let a = Again::new();
+                    let a = Again::new(KEEP_FOR * 2); // `keep` gives up before
                     mux.quick.store(true, std::sync::atomic::Ordering::Relaxed);
                     kill = Some(rx);
                     keeper = Some(tokio::spawn(keep(cfg.clone(), session.clone(), mux.clone(), a.clone(), to, give_up, events.clone())).abort_handle());

@@ -61,7 +61,7 @@ side leaves it out, and everything is as before). The client then pings twice a 
 the connection breaks, it opens another and names its session. Both say how many frames they have, and what the other did not get is sent
 again, so the game's streams go on where they were (`ws::Again`, `client::keep`). Datagrams are not sent again. Frames are confirmed with
 ACK (`0x22`, `u64` count of all but UDP, PEER, PING, PONG and ACK frames) at least every 256 KiB or 64 frames and with every ping. The client tries for 40 s;
-the server keeps a session whose connection broke for 30 s, or not at all when no stream is open in it, as the game has left then. Only the same
+the server keeps a session whose connection broke for 10 s, one that only fell silent for the usual 45 s, or not at all when no stream is open in it, as the game has left then. Only the same
 key and install get a session back; `session over` is the answer for one that is gone.
 
 In a shared set the players' own UDP goes straight from PC to PC where that works (`src/direct.rs`): each client makes a public key

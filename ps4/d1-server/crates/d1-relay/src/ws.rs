@@ -66,8 +66,9 @@ fn close_code(end: &End) -> u16 {
     }
 }
 
-/// How long a session whose line broke waits for another.
-pub const HOLD: Duration = Duration::from_secs(30);
+/// How long the server keeps a session whose line broke. The client knows of the break as well and is back in a second or two, if its
+/// player is there at all: until then the others see somebody who stands still, and the place is taken.
+pub const HOLD: Duration = Duration::from_secs(10);
 /// Kept frames the other side has not confirmed: above this many bytes nothing more of them is sent.
 const UNCONFIRMED_MOST: usize = 4 << 20;
 /// What came in is confirmed after this many bytes or frames, and with every ping.
@@ -81,6 +82,8 @@ pub struct Again {
     got: AtomicU64,
     /// When anything last came.
     heard: Mutex<Instant>,
+    /// How long this side waits for another line.
+    hold: Duration,
     /// The line broke, and there is no other yet.
     broken: AtomicBool,
     sent: Mutex<Sent>,
@@ -107,8 +110,8 @@ impl Sent {
 }
 
 impl Again {
-    pub fn new() -> Arc<Again> {
-        Arc::new(Again { got: 0.into(), heard: Mutex::new(Instant::now()), broken: false.into(), sent: Mutex::default(), room: Notify::new() })
+    pub fn new(hold: Duration) -> Arc<Again> {
+        Arc::new(Again { hold, got: 0.into(), heard: Mutex::new(Instant::now()), broken: false.into(), sent: Mutex::default(), room: Notify::new() })
     }
 
     pub fn got(&self) -> u64 {
@@ -304,7 +307,7 @@ pub async fn pump(
                 Some(l) = next() => { line = l; continue }
                 // what the games say to each other is worth nothing later
                 _ = async { while out.recv_if(false).await.is_some() {} std::future::pending::<()>().await } => {}
-                _ = tokio::time::sleep(HOLD) => {}
+                _ = tokio::time::sleep(again.as_ref().unwrap().hold) => {}
             }
             break end;
         }
