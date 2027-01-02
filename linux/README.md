@@ -141,7 +141,7 @@ A folder for the run, with every log, is under `$D1_DATA/runs/`. Press X at the 
 
 Our servers are multiplayer only: in the launcher every Play on them is `hosted together`, the Windows launcher's
 `Start-D1Session.ps1 -Session together`, so you have one Guardian there. It is Orbit in the shared server set, where the testers invite each
-other from the game's own roster; a Tower, Mission 1 or activity pick starts the same. Only the Test server keeps the other sessions.
+other from the game's own roster; a Tower, Mission 1 or activity pick starts the same.
 The relay client runs with `--session together` and says, before `ready`, which address and Guardian name you have in the set
 (`d1-relay: peer address=10.78.0.<1-32> player=<NAME>`). The script hands the address to the emulator as `D1_NET_SELF` and signs in
 with that name; neither is printed. If the line is missing or not that shape, or the relay does not know the session, the start stops with
@@ -275,7 +275,7 @@ where a new Guardian starts is up to the game and the servers), the "What works 
 - **Options** (Display, Controls, Servers, Advanced) writes `~/.config/ProjectTiger/linux.env`. Display: render size, window mode, frame rate target,
   Keep game speed with its lowest frame rate, the frame counter, the 60 Hz option and the **Test teleport** (testing only; the switch names your key, F1 by default: a Teleport forward
   button in the game's settings panel (F10 unless you changed it), for getting past stuck doors while testing missions; it sets `D1_TELEPORT=1`). Controls: the PC layout, keyboard prompts, invert Y and the mouse
-  sensitivities. Servers: Our servers or This PC, where Play starts on This PC and the Test server (Automatic, Orbit, Mission 1, Tower), **Sign in with Discord** (your Guardian on another PC, friends, clans) and your Guardian name.
+  sensitivities. Servers: Our servers or This PC, where Play starts on This PC (Orbit, Mission 1), **Sign in with Discord** (your Guardian on another PC, friends, clans) and your Guardian name.
   On This PC the game's own character creation always opens at
   sign-in until a Guardian exists (race, gender, class: Titan, Hunter or Warlock, and the look), and the Guardian is saved between sessions with its class's
   starting gear (the responder's `D1_CREATE_IF_NEW`, set by `d1-linux.sh` for every This PC run; the old "Guardian on This PC" choice and
@@ -288,8 +288,8 @@ where a new Guardian starts is up to the game and the servers), the "What works 
   with a Run button, and **Set up everything**.
 - On the project's servers Play first asks for your account: the Guardian name other players see (and "Start fresh" or "Jump in" the first time), as the
   Windows launcher does; Options > Servers > Change name... changes it.
-- **Missions & strikes** (Test server only, a pick starts there; experimental) lists the story missions, strikes and raids of `tools/launcher/activities.tsv` and plays the
-  chosen one: `d1-linux.sh hosted mission1 INDEX`.
+- **Missions & strikes** (This PC only; experimental) lists the story missions, strikes and raids of `tools/launcher/activities.tsv` and plays the
+  chosen one with a ready-made Guardian: `d1-linux.sh run mission1 INDEX`.
 - **Items** on This PC starts `tools/item_manager/item_manager.py` with the launcher's own `python3` (the tool needs nothing else)
   and opens its page, `http://127.0.0.1:8777`, in your browser: look at and change what your Guardian carries while the game runs (`d1-linux.sh
   items-env` tells it where this script's runs and the game's data are). The first start downloads the item names. It ends when the launcher closes.
@@ -317,7 +317,7 @@ and `users.json` (`*.d1-backup-*`). Your dump was never changed.
 ## The same launcher screen as Windows
 
 `d1-launcher.py` shows the React screen of the Windows launcher (`tools/launcher/ui`, built with `npm ci && npm run build`) in Qt's web
-engine: the same choice (Our servers, Test servers, Modded servers, This PC), the same pages, friends and test tools.
+engine: the same choice (Our servers, This PC), the same pages, friends and This PC's tools.
 Click **Play** (`Play-Linux.sh`): the first start installs what it needs by itself (`linux/d1-bootstrap.sh`). It uses a Python 3.10 or newer if the system
 has one, else downloads a pinned python-build-standalone build (checked against a SHA-256 in the script); makes a venv in
 `${XDG_DATA_HOME:-~/.local/share}/ProjectTiger` with pinned `PyQt6` and `PyQt6-WebEngine` (kept on later starts, redone only when the pins change); and installs
@@ -339,10 +339,10 @@ The keys of the **Keys** page are kept in `~/.config/ProjectTiger/input/` (`d1-p
 The page's **Shortcuts** group moves the emulator's hotkeys the same way on Linux and macOS: the test teleport (F1 by default), the settings panel (F10), fullscreen (F11), the screenshot (F12),
 mouse as stick (F7) and reloading the key file (F8). Only a changed one is written, and an emulator build that does not read a name ignores it.
 
-Test and Modded play on This PC have Guardians of their own, in the store folder plus `-test` or `-modded`. The test teleport reaches the game in test play only. Setup, Settings, Diagnostics and the
+The test teleport reaches the game on This PC only. Setup, Settings, Diagnostics and the
 report screens stay Qt pages: reach them from the **Launcher** menu. Offline checks: `tests/test_launcher_web_ui.py`. The macOS launcher is this same file
 (`macos/d1-launcher.py` in the macOS zip), driving `d1-mac.sh`.
 
 ## Playing without the emulator (d1native)
 
-Settings > "Run without the emulator (experimental)" (`D1_LAUNCHER_NATIVE=1`) is offered when the source has a `native/` folder (not in the macOS launcher). On Our servers, the Test server and This PC alike, the Linux release zip starts the d1native it brings ready-built (`native/d1native`, built on Ubuntu 22.04, so glibc 2.35 or newer; `native/d1native.release` names its source commit): no compiler or headers needed, and `make` is never run. It still needs Vulkan, SDL3 and OpenSSL 3 from the system at run time; Play checks for them first and names the missing one. The zip does not bring SDL3, and Ubuntu 22.04 and 24.04 have no SDL3 package, so there the native game needs an SDL3 you install yourself (or play with the emulator). A source checkout (and a release without a matching binary) builds d1native first (`make d1native`; the first time can take a minute, and it needs gcc, make, python3 and the Vulkan development files, Fedora: `sudo dnf install gcc make python3 SDL3 openssl fontconfig vulkan-loader-devel`; the output goes to `$D1_DATA/d1native-build.log`) and then starts it in the emulator's place with the 60 Hz client patch, on the lab network (the Network step). Stop also ends a running build. A failed build stops the start. Without gcc, make or python3 an already built d1native still starts, and the log says it could not be rebuilt. Without the native files (a release zip that shares `linux.env`) Play uses the emulator, with a line in the log. **Network:** d1native has no contained network on Linux, so This PC needs the Network step with it too. Only the names in `tools/ps4_setup/d1-hosts.txt` are redirected to our servers, or to This PC's own (`/etc/hosts`, `net-up`); any other name or address the game asks for is not blocked and goes out as from any other program, where the emulator's contained network refuses it. `D1_LINUX_NET=contained` with the switch on stops with a message that says this.
+Settings > "Run without the emulator (experimental)" (`D1_LAUNCHER_NATIVE=1`) is offered when the source has a `native/` folder (not in the macOS launcher). On Our servers and This PC alike, the Linux release zip starts the d1native it brings ready-built (`native/d1native`, built on Ubuntu 22.04, so glibc 2.35 or newer; `native/d1native.release` names its source commit): no compiler or headers needed, and `make` is never run. It still needs Vulkan, SDL3 and OpenSSL 3 from the system at run time; Play checks for them first and names the missing one. The zip does not bring SDL3, and Ubuntu 22.04 and 24.04 have no SDL3 package, so there the native game needs an SDL3 you install yourself (or play with the emulator). A source checkout (and a release without a matching binary) builds d1native first (`make d1native`; the first time can take a minute, and it needs gcc, make, python3 and the Vulkan development files, Fedora: `sudo dnf install gcc make python3 SDL3 openssl fontconfig vulkan-loader-devel`; the output goes to `$D1_DATA/d1native-build.log`) and then starts it in the emulator's place with the 60 Hz client patch, on the lab network (the Network step). Stop also ends a running build. A failed build stops the start. Without gcc, make or python3 an already built d1native still starts, and the log says it could not be rebuilt. Without the native files (a release zip that shares `linux.env`) Play uses the emulator, with a line in the log. **Network:** d1native has no contained network on Linux, so This PC needs the Network step with it too. Only the names in `tools/ps4_setup/d1-hosts.txt` are redirected to our servers, or to This PC's own (`/etc/hosts`, `net-up`); any other name or address the game asks for is not blocked and goes out as from any other program, where the emulator's contained network refuses it. `D1_LINUX_NET=contained` with the switch on stops with a message that says this.

@@ -26,7 +26,7 @@ recoil, jumping and the ground probes at 60), keyboard and mouse work alongside 
 F10 (unless you changed it) opens a settings panel. Interpolated rendering (simulate at 30 Hz, draw faster) is there but off
 by default. F10 > Video raises the render size to 1440p or 4K (4K is not tried yet).
 
-On Windows it builds with MinGW-w64 (`build-win.ps1`) and plays story missions on the Test server (22 Dec). The Windows launcher runs it with Settings >
+On Windows it builds with MinGW-w64 (`build-win.ps1`) and plays story missions (22 Dec). The Windows launcher runs it with Settings >
 "Run without the emulator (experimental)", from the release's `bin/native/` (d1native under the emulator's file name, with `SDL3.dll`,
 `libssl-3.dll` and `libcrypto-3.dll`); it takes the emulator's `-p PATCH -g eboot.bin` command line and logs to `user/log/shad_log.txt`.
 The Linux launcher (`linux/d1-launcher.py`) has the same toggle when the source has this `native/` folder: Settings >
@@ -35,7 +35,7 @@ newer), so it needs no compiler or system headers. From a source checkout, Play 
 (`make d1native`, only what changed; the first time can take a minute; the output is in `~/.local/share/ProjectTiger/data/d1native-build.log`)
 and starts it through `d1native-emu.sh` with the 60 Hz client patch. It uses the lab network (the Network step), not a contained one: only the names in
 `tools/ps4_setup/d1-hosts.txt` are redirected, and nothing else is blocked. The setting does not change what `native/Play-Native.sh` runs.
-It works on Our servers, the Test server and This PC. `native/Play-Native.sh` is the separate native launcher.
+It works on Our servers and This PC. `native/Play-Native.sh` is the separate native launcher.
 Contained network on Windows: with `D1_NET_CONTAINED` (set by the launcher's boot) every host name resolves to the relay and a numeric
 address that is not on this PC is refused. `D1_NET_HOSTS` is not read (all names go to the relay), and `D1_NET_LOW_PORT_OFFSET` is not
 supported, so a PC where another program (often the system's HTTP service) holds port 80 or 443 on 127.77.0.2 can fail to start the relay.
@@ -138,7 +138,7 @@ A build without the switch is a plain `-O3` build with link-time optimisation (`
 4. Start as usual: `linux/d1-linux.sh hosted orbit` (Our servers) or `linux/d1-linux.sh run`
    (This PC). The log is the run folder's `emulator.log`.
 5. In game, by default: F10 settings (frame rate, FSR, mouse, keys, overlay, tester tools), F11 fullscreen,
-   F1 test teleport (Test servers only), F12 screenshot
+   F1 test teleport (This PC only), F12 screenshot
    (saved in `screenshots` in the game's user folder).
 
 Or use the launcher: `./Play-Native.sh` (next section) does all of this from a window.
@@ -319,7 +319,7 @@ Move left / Move right keys always side-dodges like Destiny 2 PC, even when the 
 
 | shortcut | default |
 |---|---|
-| Teleport forward (Test servers) | F1 |
+| Teleport forward (This PC) | F1 |
 | Settings panel | F10 |
 | Fullscreen | F11 |
 | Screenshot | F12 |
@@ -328,7 +328,7 @@ Move left / Move right keys always side-dodges like Destiny 2 PC, even when the 
 | Mark problem | F9 |
 
 A shortcut takes two keys, of the keyboard or mouse 4 / 5 (not Esc). The first four do only the shortcut, even if a
-game action has the key too; a key moves only from another shortcut. So F1 is the teleport on the Test servers, where
+game action has the key too; a key moves only from another shortcut. So F1 is the teleport on This PC, where
 I still opens the character screen, and F1 and I both open it everywhere else. The settings panel always has a key:
 clearing it or giving its only key to another shortcut brings F10 back. Join and Ignore apply while an invitation shows.
 
@@ -365,8 +365,8 @@ clearing it or giving its only key to another shortcut brings F10 back. Join and
   leaving the mission; `D1_MISSION_STATE` and `D1_MISSION_CONTROL`, which the launcher sets). With teleport also **Save place**,
   **Back to it**, **Enemies can't hurt me** and **One hit kills** (until the game closes). **Teleport forward** (1 to 30 m along the facing, also on
   **F1** by default; for testing, it moves the physics body and both transform positions together; there only
-  with `D1_TELEPORT=1`, which the Windows launcher and `linux/d1-linux.sh` pass on the Test servers alone; `Play-Native.sh`
-  has no Test server, so it has no teleport); **Open
+  with `D1_TELEPORT=1`, which the Windows launcher and `linux/d1-linux.sh` pass on This PC alone; `Play-Native.sh`
+  has no teleport); **Open
   item manager** opens this session's item manager in the browser, once something answers there:
   - Our servers: the server runs the session's item manager and the relay client carries it to
     `127.0.0.1:<D1_LAUNCHER_ITEMS_PORT>`. The launcher picks that port; from a terminal
@@ -415,8 +415,8 @@ into it and the game gets no keys or mouse; F10 still opens the panel and a cont
 The game takes the mods in the `mods` folder beside the program (every release has it there; a build in this
 checkout takes `../mods`). The files there are not checked for changes. Switches and settings are saved in
 `mods.json` in the game's user folder, beside `settings.ini`, so updates keep them. Some mods only run on some
-servers. Which these are the launchers say in `D1_LAUNCHER_SERVERS` (`this-pc`, `test-this-pc` and `modded-this-pc`: This PC, `test` and `modded`: the Test
-server, anything else or nothing: Our servers); `D1_MODS_SERVER` (`our`, `test` or `this-pc`) goes before it. Only a build made
+servers. Which these are the launchers say in `D1_LAUNCHER_SERVERS` (`this-pc`: This PC, where every
+mod runs; anything else or nothing: Our servers); `D1_MODS_SERVER` (`our` or `this-pc`) goes before it. Only a build made
 with `-DD1MOD_DEV` (the tests) also takes `D1_MODS_DIR` and `D1_MODS_STATE`.
 
 The Button icons mod chooses the controller whose buttons stand in the game's prompts in place of the DualShock 4's: Xbox 360, Xbox One or

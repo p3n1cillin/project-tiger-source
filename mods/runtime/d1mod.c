@@ -1147,7 +1147,7 @@ int d1mod_start(const D1ModHost* host, const char* mods, const char* user_mods, 
     } else if (state_file && *state_file) {
         G.host = *host;
         copy(G.state_path, sizeof G.state_path, state_file);
-        copy(G.server, sizeof G.server, server && (!strcmp(server, "test") || !strcmp(server, "this-pc")) ? server : "our");
+        copy(G.server, sizeof G.server, server && !strcmp(server, "this-pc") ? server : "our");
         copy(G.where, sizeof G.where, "title");
         if (tool_start()) {
             G.started = 1;

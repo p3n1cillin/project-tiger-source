@@ -8,7 +8,7 @@
     "game": "56578",
     "api": 1,
     "main": "main.js",
-    "servers": ["our", "test", "this-pc"],
+    "servers": ["our", "this-pc"],
     "settings": [
         { "key": "controller", "type": "choice", "label": "Your controller", "options": ["Xbox 360", "Xbox One", "PS3"], "default": "Xbox One" }
     ]

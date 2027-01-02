@@ -944,7 +944,7 @@ async fn a_pause_file_holds_off_our_servers_only() {
     assert_eq!(start("public-key", "together").await["error"], "server full");
     assert_eq!(start(KEY, "together").await["error"], "server full");
     // a game that only starts is told, and its launcher waits
-    let cfg = ClientConfig { key: "public-key".into(), ..plain_client_cfg(&url, free_port()) };
+    let cfg = ClientConfig { key: "public-key".into(), session_name: "together".into(), ..plain_client_cfg(&url, free_port()) };
     let e = tokio::time::timeout(Duration::from_secs(20), client::run(cfg, mpsc::unbounded_channel().0)).await.unwrap();
     assert_eq!((e.exit_code(), e.to_string()), (3, "d1-relay: refused: server full".to_string()));
     assert_eq!(start(KEY, "orbit").await["ok"], true, "a tester's own set still starts");
@@ -960,9 +960,9 @@ async fn a_pause_file_holds_off_our_servers_only() {
 async fn public_key_holds_one_session() {
     let r = public_rig().await;
     let (mut s1, mut r1) = raw_connect(&r.url).await;
-    assert_eq!(raw_hello(&mut s1, &mut r1, KEY).await["ok"], true);
+    assert_eq!(raw_hello_as(&mut s1, &mut r1, KEY, "together").await["ok"], true);
     let (mut s2, mut r2) = raw_connect(&r.url).await;
-    let a = raw_hello_full(&mut s2, &mut r2, KEY, "orbit", "other-install").await;
+    let a = raw_hello_full(&mut s2, &mut r2, KEY, "together", "other-install").await;
     assert_eq!(a["ok"], false);
     assert_eq!(a["error"], "too many sessions");
 }
@@ -993,7 +993,7 @@ async fn an_answer_from_another_program_is_not_a_ready_set() {
             let _ = ready_l.accept().await;
         }
     });
-    let launch = if cfg!(windows) { "ping -n 2 127.0.0.1 >nul & exit 2" } else { "sleep 0.7; exit 2" };
+    let launch = if cfg!(windows) { "ping -n 2 127.0.0.1 >nul & exit 2" } else { "sleep 0.7; exit 3" };
     let mgr = Manager::new(SetConfig {
         launch_cmd: Some(launch.into()),
         store_root: std::env::temp_dir().join("d1relay-store-held"),
@@ -1018,7 +1018,10 @@ async fn an_answer_from_another_program_is_not_a_ready_set() {
         let _ = server::serve(listener, state, std::future::pending::<()>()).await;
     });
     let (mut sink, mut stream) = raw_connect(&url).await;
-    assert_eq!(raw_hello_as(&mut sink, &mut stream, "key-a", "orbit").await["ok"], false);
+    let a = raw_hello_as(&mut sink, &mut stream, "key-a", "orbit").await;
+    assert_eq!(a["ok"], false);
+    // d1-slot's 3: only dev keys have a set of their own
+    assert!(cfg!(windows) || a["error"] == d1_relay::ws::CLOSED, "{a}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

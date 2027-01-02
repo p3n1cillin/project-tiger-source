@@ -131,12 +131,6 @@ std::string localServersLabel(std::string_view hostPort);
 // The Play error for a rejected value: "D1_LOCAL_RELAY_URL in launcher.env is not a local address: <reason>".
 std::string localRelayRejectedText(std::string_view reason);
 
-// --- the test server (D1_TEST_RELAY_URL) -------------------------------------------------------------------------------------
-// launcher.env D1_TEST_RELAY_URL=wss://... is the separate endpoint of the "Test server" choice: Play connects like Our servers but to this
-// address, with no request to the website for one. Never hardcoded; "" when missing, empty or not a valid relay address (relayUrlOk).
-constexpr const char* kKnobTestRelay = "D1_TEST_RELAY_URL";
-std::string testRelayFromEnvText(std::string_view envText);
-
 // --- friends (GET/POST <site>/api/friends, the tester key as the Bearer token) ----------------------------------------------------
 constexpr const char* kFriendsEndpoint = "https://d1reimagined.com/api/friends";
 constexpr const char* kClansEndpoint = "https://d1reimagined.com/api/clans";
@@ -168,17 +162,17 @@ struct RelayDialog {
 };
 RelayDialog relayDialog(const RelayAnswer& a);
 
-// --- "Start over" on a hosted server (POST on the relay's own address, the tester key as the Bearer token) -------------------------
+// --- "Start over" on Our servers (POST on the relay's own address, the tester key as the Bearer token) -------------------------
 // The words are linux/d1-launcher.py's and the Servers page's.
 struct ResetResult {
     bool done = false;
     std::string text;  // what worked, or why not
 };
-// A Guardian's server: this-pc, ours, test, modded, test-this-pc or modded-this-pc. Its name in a sentence, "" for anything else.
+// A Guardian's server: this-pc or ours. Its name in a sentence, "" for anything else.
 std::string guardianWhere(std::string_view server);
-std::string guardianResetBody(std::string_view server);  // {"server":"ours"|"test"|"modded"}
+constexpr const char* kGuardianResetBody = R"({"server":"ours"})";
 // `status` 0 = no answer. A server that does not know the call gives "not available on this server yet" and nothing else.
-ResetResult guardianResetAnswer(std::string_view server, int status, std::string_view body);
+ResetResult guardianResetAnswer(int status, std::string_view body);
 std::string guardianResetAsk(std::string_view server);  // the question before it, for This PC's too
 
 // --- exit codes 75 and 76 of the session script ------------------------------------------------------------------------------

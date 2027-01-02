@@ -44,12 +44,11 @@ enum class ActionType { Invalid, UiReady, UpdateRetry, WindowClose, OpenExternal
 
 struct BridgeAction {
     ActionType type = ActionType::Invalid;
-    std::string target;  // OpenExternal: "discord" | "logs-folder" | "data-folder"; Play: "ours" | "this-pc" | "test";
+    std::string target;  // OpenExternal: "discord" | "logs-folder" | "data-folder"; Play: "ours" | "this-pc";
                          // HomeOpen: "settings" | "setup" | "report-send" | "report-save" | "activities" | "known-issues";
                          // TestTool: "teleport" (D1_TELEPORT) | "items" (open the item manager); Friends: "refresh" | "request" | "accept" | "decline" | "remove";
                          // Clan: "refresh" | "create" | "join" | "leave" | "invite" | "kick" | "open" | "close"
-    std::string session; // Play on "test" only: "orbit" | "mission1" | "tower", or "test-together" (hosted "test" only) (Our servers and This PC always start the shared set / Orbit)
-    int activity = 0;      // Play on "test" with session mission1: the activity index (1-65535), 0 for none
+    std::string session; // Play on "this-pc" only: "orbit" | "mission1" | "tower", "" for Orbit
     bool enabled = false;  // TestTool "teleport": the new state of the toggle
     int language = 1;      // SetLanguage: a PS4 system language id (kLanguageIds)
     LauncherSettings display;  // SaveDisplay: the Display group (setDisplayKnobs); the other fields are the defaults and are not to be saved
@@ -100,14 +99,13 @@ LanguageScan scanGameLanguages(const std::filesystem::path& game, const Language
 // The home screen's info panels. An empty string is "not available": the UI says so and nothing is invented.
 struct InfoSnapshot {
     std::string rotation, players, status, news;
-    bool teleport = false;  // D1_TELEPORT in the launcher settings (Test tools toggle)
+    bool teleport = false;  // D1_TELEPORT in the launcher settings (This PC's tools toggle)
     int language = 1;       // D1_LAUNCHER_LANGUAGE in the launcher settings: the game language id (1 = English when none is saved)
     std::string setup;          // the Setup button's text ("Setup", or "Setup  N of N" once the checks ran); "" outside a tester release
     std::string setupState;     // the Setup status pill's text ("Setup needed", "Ready: our servers"...); ""
     std::string setupNext;      // the Setup step Play runs first (d1l::nextStepLabel); "" when Play can start the game
     std::string setupHint;      // that step's hint
-    std::string playMode;       // the last Play's mode (kKnobPlay); "" before the first
-    std::string moddedWhy;      // why the Modded servers cannot be chosen; "" when they can
+    std::string playMode;       // where Play goes: "ours" or "this-pc" (launcher.env D1_SERVERS)
     GameLanguages languages;    // left out of the message while unknown
     std::string teleportKey = "F1";  // the test teleport's key, as the Keys page labels it
 };
@@ -138,8 +136,6 @@ constexpr std::size_t kInfoMaxBytes = 16 * 1024;
 std::string siteApiUrl(std::string_view releaseUrl, std::string_view path);
 // {"online":N,"in_activity":null|N} -> "N players online"; "" when the answer is not that shape (a missing/invalid "online").
 std::string playersOnlineText(std::string_view json);
-// The same answer says whether the Modded servers take players ("modded": true).
-bool moddedOpen(std::string_view json);
 // {"week_start":"<iso>","items":[{"kind","name"}]} -> "Kind: Name; Kind: Name"; with no items "Rotation not published yet (week of YYYY-MM-DD)"
 // (the date part is left out when week_start has no leading date). "" when the answer is not that shape.
 std::string rotationText(std::string_view json);

@@ -109,7 +109,7 @@ typedef struct {
 
 /* mods: the release's folder; user_mods: the player's (ignored unless built with D1MOD_PLAYER_MODS,
  * which no release is); state_file: mods.json
- * (NULL or empty: no mods, nothing is loaded); server: "our", "test" or "this-pc" (anything
+ * (NULL or empty: no mods, nothing is loaded); server: "our" or "this-pc" (anything
  * else counts as "our"). The host struct is copied. Returns the number of mods running, or -1.
  * A change to state_file is picked up within a second (d1mod_frame). */
 int d1mod_start(const D1ModHost* host, const char* mods, const char* user_mods, const char* state_file,

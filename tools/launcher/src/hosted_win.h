@@ -45,8 +45,6 @@ d1l::LocalRelay localRelay();
 // True when the hosted servers are chosen and D1_LOCAL_RELAY_URL is set (valid or not): every request to the website that carries the tester key
 // (the relay address, the account) is then not made at all (siteRequest answers "no connection").
 bool localServersChosen();
-// launcher.env D1_TEST_RELAY_URL (d1l::testRelayFromEnvText): the Test server's address; "" when not set or not valid. Read at each call.
-std::string testRelay();
 // Saves D1_SERVERS in %APPDATA%\ProjectTiger\launcher.env, preserving all other settings.
 bool saveServers(d1l::Servers mode, std::string& error);
 
@@ -65,9 +63,9 @@ void startSignIn(HWND window, UINT message);
 SignIn signIn();
 void cancelSignIn();
 
-// "Start over" on Our servers, or the Test server (`test`): blocking; use a worker thread; the same request rules as fetchRelay, on the
+// "Start over" on Our servers: blocking; use a worker thread; the same request rules as fetchRelay, on the
 // relay's own address.
-d1l::ResetResult resetGuardian(const std::string& key, const std::string& server);
+d1l::ResetResult resetGuardian(const std::string& key);
 
 // Friends on our servers (blocking; use a worker thread; the same request rules as fetchRelay). `op` is "refresh" (GET) or request / accept /
 // decline / remove (POST {"name"}). The result is the "state/friends" bridge message (d1l::encodeFriendsMessage), never an empty string.

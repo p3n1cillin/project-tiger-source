@@ -8,7 +8,7 @@
     "game": "56578",
     "api": 1,
     "main": "main.js",
-    "servers": ["our", "test", "this-pc"],
+    "servers": ["our", "this-pc"],
     "settings": [
         { "key": "open", "type": "key", "label": "Open chat", "default": "enter" },
         { "key": "size", "type": "choice", "label": "Text size", "options": ["Small", "Medium", "Large"], "default": "Medium" },

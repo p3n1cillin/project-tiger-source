@@ -122,11 +122,6 @@ inline ItemsButton hostedItemsButton(bool started, bool offered, bool cannotBind
     return {false, "Start the game on our servers first. This opens the item manager for your Guardian, if the server offers it."};
 }
 
-// The item manager is a Test server feature: on Our servers and This PC the button is off whatever else is true.
-inline ItemsButton testServerOnly(bool testServer, const ItemsButton& button) {
-    return testServer ? button : ItemsButton{false, "The item manager is part of the Test server."};
-}
-
 // Whether a Play on This PC brings the item manager along (D1_LAUNCHER_START_ITEMS, on by default): with Python and script present.
 // Our servers never start it.
 inline bool startItemsWithGame(bool setting, const ItemsButton& button) { return setting && button.enabled; }

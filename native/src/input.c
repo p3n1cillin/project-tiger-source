@@ -1068,7 +1068,7 @@ static void items_open(void) {
         if (port < 1024 || port > 65535) port = 8777;
     }
     const char* servers = getenv("D1_LAUNCHER_SERVERS");
-    int here = servers && (!strcmp(servers, "this-pc") || !strcmp(servers, "test-this-pc"));
+    int here = servers && !strcmp(servers, "this-pc");
     if (!port_answers(port)) {
         // (This PC: its page is up within a second of Play and says itself what it is still loading)
         if (here && hosted) d1_ui_items_status("The item manager started with the game, but isn't answering. Try again in a moment. If it stays like this it has stopped: close the game and press Play again.");
@@ -1110,7 +1110,7 @@ static int hotkey_press(u16 code) {
         d1_log("[ui] settings panel %s", was ? "closed" : "open");
         return 1;
     }
-    case D1_KEY_TELEPORT: {  // forward (Test servers; F10 > Tester sets the distance)
+    case D1_KEY_TELEPORT: {  // forward (This PC; F10 > Tester sets the distance)
         if (d1_ui_open()) return 0;  // the panel has a button
         char st[128];
         d1_teleport(d1_ui_teleport_distance(), st, sizeof st);
