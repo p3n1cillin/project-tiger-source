@@ -1337,6 +1337,11 @@ $script:EmuStartedUtc = [DateTime]::UtcNow
 $script:EmuExitLog = Join-Path $out 'emulator-exit.log'
 [IO.File]::WriteAllText($script:EmuExitLog, "started $($script:EmuStartedUtc.ToString('o')) pid=$($emu.Id)`n")
 $receipt.emulatorPid = $emu.Id
+# The bots a hosted server puts in a lone player's Crucible match: the native game starts their program itself (native/src/d1bots.c), shadPS4 does not.
+if ($Hosted -and $env:D1_BOTS_PYTHON -and $env:D1_BOTS_SCRIPT -and (Split-Path (Split-Path $exe) -Leaf) -ne 'native') {
+    try { Start-Process -FilePath $env:D1_BOTS_PYTHON -ArgumentList ((ConvertTo-D1ProcessArg $env:D1_BOTS_SCRIPT), 'server-fill') -WindowStyle Hidden -ErrorAction Stop }
+    catch { Write-Warning "Crucible bots: $($_.Exception.Message)" }
+}
 # Hosted: the session script is told 'ready' only when the emulator runs on a network that is checked: after its confirmation line
 # in the contained network (below), at once when the lab network's gates were passed above.
 if ($Hosted -and -not $Contained) { Write-D1Status 'ready' }

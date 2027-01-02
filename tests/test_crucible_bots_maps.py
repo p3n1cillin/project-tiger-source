@@ -113,16 +113,18 @@ class AtTheStartOfAMatch(InAFolder):
         self.assertEqual(self.match(writes), (['navmaps.py'], mock.ANY))
         self.assertEqual(self.match(writes)[0], [], 'the next match has it')
 
-    def test_the_scan_is_as_before_where_they_have_none(self):
+    def test_no_scan_holds_up_the_bots_where_they_have_none(self):
         def none():
             (self.folder / 'navmesh-w.tried').write_text('', encoding='utf-8')
             return 1, 'none'
-        self.assertEqual(self.match(none)[0], ['navmaps.py', 'navscan.py'])
-        self.assertEqual(self.match(none)[0], [], 'and neither is done at every match')
+        self.assertEqual(self.match(none)[0], ['navmaps.py'])
+        self.assertEqual(self.match(none)[0], [], 'nor is that done at every match')
+        with mock.patch.dict(matchbots.os.environ, CB_NAVSCAN='1'):
+            self.assertEqual(self.match(none)[0], ['navscan.py'])
 
     def test_a_map_that_takes_too_long_does_not_stop_the_bots(self):
         ran, said = self.match(mock.Mock(side_effect=subprocess.TimeoutExpired('navmaps.py', 120)))
-        self.assertEqual(ran, ['navmaps.py', 'navscan.py'])
+        self.assertEqual(ran, ['navmaps.py'])
         self.assertIn('goes on without it', said)
 
 

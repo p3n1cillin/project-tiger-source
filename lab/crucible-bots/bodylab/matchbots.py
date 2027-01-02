@@ -52,8 +52,13 @@ def say(m):
         print(line, flush=True)
     except (OSError, ValueError, AttributeError):         # (its window is gone, or it never had one: no reason to stop)
         pass
-    with open(OUT, 'a', encoding='utf-8') as f:
-        f.write(line + '\n')
+    run = os.environ.get('D1_DISCORD_STATUS_FILE')          # (in the session's own folder a report finds it)
+    for path in (OUT, run and os.path.join(os.path.dirname(run), 'bots.log')):
+        try:
+            with open(path, 'a', encoding='utf-8') as f:
+                f.write(line + '\n')
+        except (OSError, TypeError):
+            pass
 
 
 GAME = {'at': 0.0, 'client': None}
@@ -396,7 +401,9 @@ def ensure_places(world, key):
 
 
 def ensure_mesh(world, key):
-    """The world's nav mesh: navmesh-<key>.json if kept, else the game's own from your packages (navmaps.py), else a scan of the loaded world (navscan.py)."""
+    """The world's nav mesh: navmesh-<key>.json if kept, else the game's own from your packages (navmaps.py). Without one the bots go over the learned floor.
+    With CB_NAVSCAN=1 the loaded world is scanned as well (navscan.py): by hand only. It finds nothing that the packages do not have, and on
+    Windows it read the graphics card's memory too: for so long that hosted matches were over before their bots came (2 Jan, 0.1.48)."""
     mesh = os.path.join(HERE, 'navmesh-factory.json' if key == 'default' else f'navmesh-{key}.json')
     if not os.path.exists(mesh) and not os.path.exists(mesh[:-5] + '.tried'):
         try:
@@ -404,12 +411,7 @@ def ensure_mesh(world, key):
             say('walking map: ' + (out.strip().splitlines() or ['nothing said'])[-1][:200])
         except subprocess.TimeoutExpired:
             say('walking map: reading it took longer than two minutes, the match goes on without it')
-    # 16 Dec 01:55 (you, G3: navigation scanning took 78 s of a 125 s match start): navscan finds no nav tags outside
-    # Rusted Lands, and an empty scan was not kept, so EVERY match on those maps scanned again before the bots joined.
-    # An empty scan now leaves navmesh-<key>.none and is not repeated (the bots route over the learned floor instead;
-    # delete the .none file - or set CB_NAVSCAN=1 - to scan again).
-    none_ = mesh[:-5] + '.none'
-    if not os.path.exists(mesh) and (not os.path.exists(none_) or os.environ.get('CB_NAVSCAN') == '1'):
+    if not os.path.exists(mesh) and os.environ.get('CB_NAVSCAN') == '1':
         rc, out = py('navscan.py', timeout=600)
         live = os.path.join(HERE, 'navmesh-live.json')
         # 16 Dec 07:25 (G3, your 15 Dec notes): navscan writes a LIST of tags, and this read called .get('layers') on it,
@@ -423,9 +425,7 @@ def ensure_mesh(world, key):
             json.dump({'tiles': tiles_}, open(mesh, 'w'))
             say(f'nav mesh for {world} saved ({os.path.basename(mesh)}: {len(tiles_)} tags, {layers} layers)')
         else:
-            say(f'nav mesh for {world} not found ({out.strip()[-200:]}); bots route over the learned floor; not scanning this map again')
-            if rc == 0:
-                open(none_, 'w').write(time.strftime('%Y-%m-%d %H:%M:%S') + ' navscan found no nav mesh layers\n')
+            say(f'nav mesh for {world} not found ({out.strip()[-200:]}); bots route over the learned floor')
 
 
 # What the match's host writes into its log (ps4/d1-server: pvp_driver.rs, pvp_wire.rs): a new match, its play, and who of the bots is in it.

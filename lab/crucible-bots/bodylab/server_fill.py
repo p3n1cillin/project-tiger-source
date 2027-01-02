@@ -8,6 +8,8 @@ import subprocess
 import sys
 import time
 
+BEGAN = time.time()            # (not each time watch() starts over: what the server said before that still holds)
+
 
 def assignment(status, modes):
     """Accept only a known local mode and a bounded count. No remote commands or paths."""
@@ -43,8 +45,8 @@ def watch(app):
     """Only the elected host runs brains. Reconcile on migration, late joins and rematches. A lone player's search is ended
     after 30 s, the original's own wait, so people who search together find each other first."""
     modes = json.loads(Path(app.CRUCIBLE).read_text(encoding='utf-8'))['modes']
-    since = seen = time.time()
-    previous = child = None
+    since, seen = BEGAN, time.time()
+    previous = child = refused = None
     search = {}
     app.say('Watching for server fill assignments. Start this watcher before matchmaking.')
     try:
@@ -74,7 +76,11 @@ def watch(app):
                 continue
             serial, mode, count, sides = row
             key = 'default' if world == 'pvp_factory' else world
-            if app.py('together.py', 'join', timeout=30)[0]:
+            rc, out = app.py('together.py', 'join', timeout=30)
+            if rc:
+                if out != refused:
+                    app.say(f'The game cannot take the bots of match {serial} yet: ' + ' '.join(out.split())[-300:])
+                refused = out
                 continue
             # While the minute still runs: read for the first time, a map's walking map can take longer than the countdown.
             app.ensure_mesh(world, key)
