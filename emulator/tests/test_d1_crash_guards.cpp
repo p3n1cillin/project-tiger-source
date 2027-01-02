@@ -121,6 +121,23 @@ static void Decisions() {
         assert(r.rsi == 101);
     }
 
+    // another where three are in: an older one of its world goes first, else the oldest
+    for (const u64 number : {102, 103}) {
+        At<s32>(Addr(list) + 0xA0) = At<s32>(Addr(list) + 0x10) = 3;
+        for (u64 i = 0; i < 3; ++i) {
+            At<u64>(Addr(list) + 0xA8 + 0x58 * i) = At<u64>(Addr(list) + 0x18 + 0x10 * i) = 100 + i;
+        }
+        r = {.rdi = Addr(list), .rsi = number};
+        OnViewJoins(&r, 0);
+        OnViewJoins(&r, 0);
+        assert(At<s32>(Addr(list) + 0xA0) == 2 && At<s32>(Addr(list) + 0x10) == 2);
+        assert(At<u64>(Addr(list) + 0xA8) == (number == 102 ? 100 : 101));
+        assert(At<u64>(Addr(list) + 0x18 + 0x10) == (number == 102 ? 101 : 102));
+    }
+    r = {.rdi = Addr(list), .rsi = 102, .rbx = 0x7000};
+    OnViewLeaves(&r, 0); // taken out before: nothing goes
+    assert(r.rsi == ~0ULL);
+
     // a label without an own player: compared with the player it is for
     At<u32>(rbp - 0x11C) = 5;
     for (const u32 own : {2u, 0xFFFFFFFFu}) {
@@ -162,7 +179,7 @@ static void Sites(const char* path) {
     }
     MemoryPatcher::g_eboot_address = Addr(image.data());
     InstallCrashGuards();
-    assert(g_sites == 32);
+    assert(g_sites == 35);
     assert(At<u32>(Addr(image.data()) + 0x2114A0) == 8u << 20);
 }
 

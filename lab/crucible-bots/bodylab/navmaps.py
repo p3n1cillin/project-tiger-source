@@ -144,5 +144,5 @@ def main(world, key):
 
 
 if __name__ == '__main__':
-    sys.path[:0] = [SETUP, TOOLS]
+    sys.path[:0] = [HERE, SETUP, TOOLS]          # (HERE: the release's Python does not look beside the script by itself)
     sys.exit(main(sys.argv[1], sys.argv[-1]))

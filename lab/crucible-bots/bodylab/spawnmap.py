@@ -8,8 +8,8 @@
   floor, and on The Anomaly they lie beside the native spawns. Those in the middle are left out. They count as spawn points where no native one is known within 10 m, so that
   each team has its side also on a map nobody has played yet.
 - Choosing a spot for a bot of team T (what Destiny does): among the spawn points (or, until there are 3, the floor
-  points), the one farthest from living enemies and close to living teammates; never within 12 m of an enemy if
-  anything else exists. A zone the enemy has walked into stops being chosen and the team spawns elsewhere: zones
+  points), the one farthest from living enemies and close to living teammates; never within 20 m of an enemy, nor where
+  one can see it, if anything else exists. A zone the enemy has walked into stops being chosen and the team spawns elsewhere: zones
   flip by themselves.
 Saved to bodylab/spawnmap.json (per map key)."""
 import json, math, os, random, time
@@ -21,6 +21,7 @@ PLACES = ('dominion.zones[', 'salvage.relics[', 'singularity.flag_capture_zones[
 GOALS = [f'singularity.flag_capture_zones[{i}]' for i in (0, 1)]                            # Rift's: one at each team's end
 # Ours. A native spawn so near takes the place of one of them; and what is not nearer to one end than to the other by this part of the way between them is nobody's side.
 NEAR_M, SIDE = 10.0, 0.2
+ENEMY_M = 20.0                                                                              # ours too: nobody stands up nearer to an enemy
 
 
 def places(key):
@@ -126,9 +127,20 @@ class SpawnMap:
         zb = [p for p in pts if p not in za]
         return za, zb
 
-    def choose(self, team, players, team_of):
-        """players: {i: xyz} of living players. -> (x, y, z) or None (no map knowledge yet)."""
-        c = self.candidates()
+    def start(self, bots, people, team_of):
+        """{bot: (x, y, z)}: where each begins, one after the other, each side together and away from the other. people: {i: xyz} of who stands there already."""
+        at = dict(people)
+        for i in bots:
+            spot = self.choose(team_of(i), at, team_of)
+            if spot is None:
+                return {}
+            at[i] = spot
+        return {i: at[i] for i in bots}
+
+    def choose(self, team, players, team_of, seen=None):
+        """players: {i: xyz} of living players. seen(points, enemies): which of the points an enemy can see ([bool]), where somebody can say.
+        -> (x, y, z) or None (no map knowledge yet)."""
+        c = every = self.candidates()
         if len(c) < 3:
             return None
         enemies = [xyz for i, xyz in players.items() if team_of(i) != team]
@@ -154,19 +166,25 @@ class SpawnMap:
                 self.flips = getattr(self, 'flips', 0) + (1 if held >= 2 else 0)
                 if len(pool) >= 1:
                     c = pool
+        # (a side with no safe point left takes one of the other's)
+        if c is not every and all(any(math.dist(pt, e) < ENEMY_M for e in enemies) for pt in c):
+            c = every
+        sights = seen(c, enemies) if seen and enemies else ()
         scored = []
-        for pt in c:
+        for k, pt in enumerate(c):
             de = min((math.dist(pt, e) for e in enemies), default=60.0)
             df = min((math.dist(pt, f) for f in friends), default=20.0)
             score = min(de, 45.0) - 0.25 * min(df, 40.0) + random.uniform(0, 3)
-            if de < 12:
+            if de < ENEMY_M:
+                score -= 200 - de                 # (and with nothing else, as far as it goes)
+            elif k < len(sights) and sights[k]:
                 score -= 100
             if df < 3:
                 score -= 20                       # (not in a teammate, while there is another)
             scored.append((score, pt))
         scored.sort(reverse=True)
-        clear = [s for s in scored if s[0] > -50] or scored           # (within 12 m of an enemy only when there is nothing else)
-        return random.choice(clear[:3])[1]
+        clear = [s for s in scored if s[0] > -50]                     # (near an enemy or in his sight only when there is nothing else)
+        return random.choice(clear[:3])[1] if clear else scored[0][1]
 
     def save(self):
         try:

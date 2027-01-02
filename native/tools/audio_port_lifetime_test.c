@@ -117,6 +117,28 @@ static void steady_pace(void) {
     sceAudioOutClose(h1);
     sceAudioOutClose(h2);
 }
+// A device that stood still for three seconds leaves them queued: thrown away within 32 buffers, and a usual level never is.
+static int cleared;
+static bool count_clear(void* s) { level = 0; cleared++; return true; }
+static int as_it_is(void* s) { return level; }
+static bool keep_level(void* s, const void* d, int bytes) { if (bytes == 3 * 1024) level = bytes; return true; }
+static void catches_up(void) {
+    static s16 buffer[256];
+    sdl_audio = 1;
+    opened = 0;
+    aSDL_PutAudioStreamData = keep_level;
+    aSDL_GetAudioStreamQueued = as_it_is;
+    aSDL_ClearAudioStream = count_clear;
+    h1 = sceAudioOutOpen(0, 0, 0, 256, 48000, 0);
+    level = 12 * 1024;
+    for (int i = 0; i < 64; i++) sceAudioOutOutput(h1, buffer);
+    assert(!cleared);
+    level = 3 * 48000 * (int)sizeof(float);
+    for (int i = 0; i < 64; i++) sceAudioOutOutput(h1, buffer);
+    assert(cleared == 1 && level == 3 * 1024);
+    sceAudioOutClose(h1);
+    aSDL_ClearAudioStream = NULL;
+}
 int main(void) {
     alarm(8); // Bound every wait, including joins, if a lock regresses.
     sdl_audio = 1;
@@ -149,6 +171,7 @@ int main(void) {
     assert(opened == 3 && atomic_load(&destroyed) == 3);
     starvation();
     steady_pace();
+    catches_up();
     puts("audio_port_lifetime_test: PASS");
     return 0;
 }

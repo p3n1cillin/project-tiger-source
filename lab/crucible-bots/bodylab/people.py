@@ -76,6 +76,9 @@ GUNS = {
 
 HEAD_UP = 0.23                   # m from the chest the bots aim at (brain.GOD_AIM_Z, 1.15) to where precision hits were counted (1.38, README)
 WOBBLE_S = 0.35                  # s a hand keeps drifting the same way
+SWING = 4.0                      # times the error more, for each radian a second the line to the target swings (up to one)
+IN_THE_AIR = 2.5                 # times the error, for whoever shoots in a jump
+TURNED = 0.25                    # rad: so near to somebody the aim takes hold of them
 MOOD_HALF_S = 60.0
 
 
@@ -117,6 +120,7 @@ class Player:
         self.kills = self.deaths = 0
         self.hand, self.hand_t = [0.0, 0.0], None  # the aim's error, radians: to the side, up
         self.target_t, self.head = -99.0, False
+        self.holds = False                         # the aim is on somebody, and follows
 
     # -- how it goes for them --
     def _mood(self, now, change=0.0):
@@ -150,7 +154,7 @@ class Player:
 
     def new_target(self, now):
         """The first flick at somebody is off by more than the aim that follows; whether it goes for the head is settled here, too."""
-        self.target_t = now
+        self.target_t, self.holds = now, False
         self.hand = [self.rng.gauss(0.0, 5.0 * self.error(now)) for _ in range(2)]
         self.hand_t = now
         self.head = self.rng.random() < 2.0 * (self.skill(now) - 0.5)
@@ -159,14 +163,29 @@ class Player:
         """The aim's error once it has settled: radians, standard deviation."""
         return 0.004 + 0.030 * (1.0 - self.skill(now)) ** 1.5
 
-    def off_target(self, now, dist, across=0.0, primary=True):
-        """(m to the side, m up) the aim is off at this distance: a hand that drifts, and settles on a target. It follows worse who runs across (m/s),
-        and only the primary goes for the head: a sniper rifle or a shotgun there is a kill a shot."""
+    def turn(self, now):
+        """How fast they turn to somebody, radians a second: about 170 to 370 degrees."""
+        return lerp(3.0, 6.5, self.skill(now))
+
+    def on_target(self, now, off):
+        """Does the aim hold somebody who is `off` radians (positive: too far left) from where they look? Not before they have turned nearly all the way, and what is
+        left of it the hand still has to make up."""
+        if abs(off) > TURNED:
+            self.holds = False
+        elif not self.holds:
+            self.holds = True
+            self.hand[0] += off
+        return self.holds
+
+    def off_target(self, now, dist, across=0.0, primary=True, air=False):
+        """(m to the side, m up) the aim is off at this distance: a hand that drifts, and settles on a target. It follows worse the faster the line between the
+        two swings (across: m/s, of both of them together), and far worse in the air. Only the primary goes for the head: a sniper rifle or a shotgun there is
+        a kill a shot."""
         dt = min(0.2, max(0.0, now - self.hand_t)) if self.hand_t is not None else 0.0
         self.hand_t = now
         tau = lerp(0.9, 0.25, self.skill(now)) if now - self.target_t < 1.5 else WOBBLE_S
         keep = math.exp(-dt / tau)
-        push = self.error(now) * (1.0 + min(across, 8.0) / 4.0) * math.sqrt(1.0 - keep * keep)
+        push = self.error(now) * (1.0 + SWING * min(across / max(dist, 1.0), 1.0)) * (IN_THE_AIR if air else 1.0) * math.sqrt(1.0 - keep * keep)
         self.hand = [keep * h + self.rng.gauss(0.0, push) for h in self.hand]
         return self.hand[0] * dist, self.hand[1] * dist + (HEAD_UP if self.head and primary else 0.0)
 
