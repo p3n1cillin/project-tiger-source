@@ -8929,7 +8929,7 @@ fn played_store(cmd: &Command) -> Option<&'static Mutex<Store>> {
     }
 }
 
-fn run_command(cmd: Command) -> anyhow::Result<String> {
+pub(crate) fn run_command(cmd: Command) -> anyhow::Result<String> {
     let played = played_store(&cmd);
     // `Complete` records the completion inside; an aside or a restored one is recorded after, and hands out there.
     let completed = matches!(cmd, Command::Complete(_));
@@ -8989,6 +8989,9 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
             return crate::players::run_as(who, || run_command((**inner).clone()));
         }
         Command::Medal(name, playlist) => {
+            if name == "arrived" {
+                return Ok("medal arrived".to_string() + &crate::investment::starter_quest::on_arrived(*playlist).unwrap_or_default());
+            }
             let counted = crate::investment::starter_quest::on_counted(crate::investment::counts::Event::Medal(name), *playlist);
             return Ok(format!("medal {name}") + &counted.unwrap_or_default());
         }

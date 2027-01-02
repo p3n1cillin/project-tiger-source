@@ -373,6 +373,13 @@ fn answer(service: u16, job: Job, version: u32) -> Served {
             }
         });
     }
+    if let (Job::Request(Request::VendorInteract { .. }), true) = (&job, result.is_ok()) {
+        crate::vendor::spawn_as_player(|| {
+            if let Some(n) = starter_quest::on_talked() {
+                tracing::info!("a step taken where it asks to be{n}");
+            }
+        });
+    }
     if let (Job::Request(Request::Infuse { target, .. }), true) = (&job, result.is_ok()) {
         let target = *target;
         crate::vendor::spawn_as_player(move || {
@@ -491,6 +498,54 @@ mod tests {
         let mut spent = seeded.clone();
         spent.take(MOTE as u16, 1).unwrap();
         assert_ne!(after.profile, spent.profile, "more than the Mote's removal: {}", served.what);
+    }
+
+    /// In the Presents of Friends (0x4057ab02), whole: the box on the plaza is in no content, so being in the Tower opens it.
+    #[test]
+    fn evas_gifts_are_opened_carried_and_answered_once() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        if test_store().is_none() { return }
+        let was: Vec<_> = [starter_quest::VALUES_KNOB, "D1_BOUNTY_COUNTS"].into_iter().map(|k| (k, std::env::var_os(k))).collect();
+        for (k, _) in &was {
+            std::env::set_var(k, "1");
+        }
+        let talk = |vendor, a| {
+            let served = answer(904, Job::Request(Request::VendorInteract { vendor, a, b: 0, sale: -1 }), 5);
+            starter_quest::on_talked();
+            served.what
+        };
+        let step = || starter_quest::held_line(&store_io::load(&[], 0).unwrap(), 0x4057_ab02).map(|h| h.1);
+        let arrive = |line: &str| crate::player_store::run_command(crate::player_store::parse_command(line).unwrap()).unwrap();
+
+        // Taken before the host said where: it waits for the next arrival, and not one on the Reef.
+        talk(6, 17);
+        assert_eq!(step(), Some(0));
+        arrive("medal arrived in=0x52dc2b59");
+        assert_eq!(step(), Some(0));
+        let what = arrive("medal arrived in=0x352ee663");
+        assert_eq!(step(), Some(1), "{what}");
+        for (vendor, a) in [(11, 25), (9, 48)] {
+            let what = talk(vendor, a);
+            assert_eq!(step(), Some(1), "{what}");
+        }
+        let what = talk(10, 36);
+        assert_eq!(step(), Some(2), "{what}");
+        let what = talk(6, 6);
+        assert_eq!(step(), None, "{what}");
+        let what = talk(6, 17);
+        assert!(step().is_none() && what.contains("finished"), "{what}");
+
+        // Another Guardian, taking it while in the Tower: the box is open at once.
+        test_store();
+        talk(6, 17);
+        assert_eq!(step(), Some(1));
+        for (k, v) in was {
+            match v {
+                Some(v) => std::env::set_var(k, v),
+                None => std::env::remove_var(k),
+            }
+        }
+        crate::player_store::TEST_STORE.with(|t| t.set(None));
     }
 
     /// Each is gone once used, and its faction has the reputation in the save.

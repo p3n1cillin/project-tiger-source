@@ -549,6 +549,10 @@ pub fn interaction_place(image: &[u8]) -> Option<[f32; 3]> {
 
 /// The client's `interaction` incident (56578 index 3569, name hash `0xE882D22F`).
 pub const INCIDENT_INTERACTION: u32 = 3569;
+
+/// The activities of type `ACTIVITY_TYPE_SOCIAL`: the Towers, the Reef, the Lighthouse, the Iron Temple. No script runs there
+/// whose start the store hears of, so the join tells it of the arrival some quest steps wait for.
+const SOCIAL_SPACES: [u16; 20] = [0, 1, 2, 3, 4, 5, 6, 7, 39, 40, 162, 383, 397, 398, 399, 550, 551, 552, 553, 554];
 /// The client's `capture` incident (56578 index 1338, name hash `0x5AA6AA6D`): a zone to capture is full.
 pub const INCIDENT_CAPTURE: u32 = 1338;
 /// `vex_block_sacrifice`: a Vex gave himself up at a conflux.
@@ -3273,6 +3277,9 @@ impl ActivityInstance {
                 // Kept for `udt 17`: a membership is an echo of these bytes, so a refresh that did
                 // not have them would have to fabricate an identity.
                 self.join_request_image = Some(struct_image.clone());
+                if let Some((hash, index)) = self.followed.filter(|f| SOCIAL_SPACES.contains(&f.1)) {
+                    self.keep("the arrival in social space", index, |r, who| r.medal(who, "arrived", hash));
+                }
                 let mut out = vec![AhPush::new(recipient, AhMessage::JoinResult(result))];
 
                 // ⭐⭐ ALL FOUR, IN ONE BREATH - `FUN_00298EF0` is a conjunction, not a sequence.
@@ -5504,6 +5511,38 @@ mod tests {
         };
         std::fs::remove_file(path).unwrap();
         assert_eq!(line.trim(), crate::reward_forward::kill_line(&crate::reward_forward::GrantTarget::Identity(id), 1, &[]).unwrap());
+    }
+
+    /// The arrival in the Tower, and in every other social space, is told to the store; a mission's start is its script's to tell.
+    #[test]
+    fn a_join_in_a_social_space_is_an_arrival_there() {
+        let social: Vec<u16> = include_str!("../../../../fixtures/56578/worlds/activities.tsv").lines()
+            .filter(|l| l.contains("\tACTIVITY_TYPE_SOCIAL\t")).map(|l| l.split('\t').next().unwrap().parse().unwrap()).collect();
+        assert_eq!(social, SOCIAL_SPACES);
+        let (mut i, now) = instance();
+        let base = std::env::temp_dir().join(format!("d1-arrival-{}", std::process::id()));
+        let (launched, told) = (base.with_extension("hash"), base.with_extension("lines"));
+        i.set_activity_follow(launched.clone(), [(0x352E_E663, 7), (0x8A43_DBA2, 398), (0x6EAF_0959, 169)].into());
+        i.set_step_forwarder(crate::reward_forward::GrantForwarder::new(&told).with_kill_xp(true));
+        let mut image = vec![0; 0x100];
+        image[0x28..0x30].copy_from_slice(&[1, 2, 3, 4, 5, 6, 7, 8]);
+        for hash in [0x352E_E663u32, 0x6EAF_0959, 0x8A43_DBA2] {
+            std::fs::write(&launched, hash.to_string()).unwrap();
+            i.on_client_message(&ClientMessage::JoinRequest { struct_image: image.clone() }, now);
+        }
+        let until = Instant::now() + Duration::from_secs(5);
+        let text = loop {
+            let text = std::fs::read_to_string(&told).unwrap_or_default();
+            if text.matches('\n').count() >= 2 { break text; }
+            assert!(Instant::now() < until, "{text:?}");
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        for f in [launched, told] {
+            std::fs::remove_file(f).unwrap();
+        }
+        let [tower, temple] = text.trim().lines().collect::<Vec<_>>()[..] else { panic!("{text}") };
+        assert!(tower.starts_with("as ") && tower.ends_with(" medal arrived in=0x352ee663"), "{tower}");
+        assert!(temple.ends_with(" medal arrived in=0x8a43dba2"), "{temple}");
     }
 
     #[test]

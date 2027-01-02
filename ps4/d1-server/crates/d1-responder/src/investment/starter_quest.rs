@@ -1326,6 +1326,25 @@ pub fn on_counted(event: super::counts::Event, hash: u32) -> Option<String> {
     }
 }
 
+/// The activity hash of the social space each account last arrived in.
+static SPACES: Mutex<BTreeMap<u64, u32>> = Mutex::new(BTreeMap::new());
+
+/// The current player arrived in the activity `hash`, as the activity host says for every social space.
+pub fn on_arrived(hash: u32) -> Option<String> {
+    let account = crate::players::current().unwrap_or_else(crate::players::primary).account;
+    if let Ok(mut all) = SPACES.lock() {
+        all.insert(account, hash);
+    }
+    on_counted(super::counts::Event::Medal("arrived"), hash)
+}
+
+/// The current player talked to a vendor: a step taken there that asks for coming to this place has been there already.
+pub fn on_talked() -> Option<String> {
+    let account = crate::players::current().unwrap_or_else(crate::players::primary).account;
+    let hash = SPACES.lock().ok()?.get(&account).copied()?;
+    on_counted(super::counts::Event::Medal("arrived"), hash)
+}
+
 /// The store's completion of `activity` (a `Complete`, `CompleteAside` or `Recomplete`), for the
 /// current player: the step it ends is swapped, and the profile the completion then edits already
 /// holds the swap. The push (deletion, new item, profile) is queued for the connection ahead of the

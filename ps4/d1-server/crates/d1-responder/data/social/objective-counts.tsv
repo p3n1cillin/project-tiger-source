@@ -26,7 +26,7 @@
 #   chest    the large chest of the Prison of Elders     event:gold   a public event that ended in gold
 #   medal:NAME   a strike medal, or `orb`: an Orb of Light (names: `MEDALS` in the activity host's script_bridge.rs, `/` or)
 #            `=N` behind it: each counts N
-#   also medal: chest, chest_fallen, node (opened in the open world), salvage_KIND (weapon-kinds.tsv), mote, calcified_fragment, strike_hoard, engram (one taken up), arrived (in an activity),
+#   also medal: chest, chest_fallen, node (opened in the open world), salvage_KIND (weapon-kinds.tsv), mote, calcified_fragment, strike_hoard, engram (one taken up), arrived (in an activity or a social space),
 #            infused_N (the item with content index N), brutal_efficiency (150 kills in a finished strike), indestructible (finished without a
 #            death); telemetry_KIND in a kill: that telemetry is on
 #   reputation:NAME   reputation earned, by its progression's name      rank:NAME=N   reputation earned at rank N or above
