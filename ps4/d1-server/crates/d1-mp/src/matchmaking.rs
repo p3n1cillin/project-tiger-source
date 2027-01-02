@@ -31,11 +31,9 @@
 //!   decides answers with that instance's advertisement ([`Directory::handle_placed`]).
 //! * **The score** (`f3`, 0.906-1.0 live) and `f5` (0.99 or 1.0): `[U]` meaning. We send
 //!   `1.0 - 0.005 * open slots` and 1.0.
-//! * **The search level** (`f3.2`): bubble searches always got 400; activity searches got 100,
-//!   then 200 from about 10 s and 300 from about 15 s, and 400 from about 20 s of the search's own
-//!   elapsed time (`f13`). [`RelaxationRule`] reproduces that from the elapsed time; the step and
-//!   the ceiling are its parameters, not constants, and the 5 s step matches the configuration's
-//!   own `f4.1.4 = 5` / `f4.1.7 = 5` [I].
+//! * **The ping limit** (`f3.2`, milliseconds): the client measures its ping to each session offered and passes over one above this
+//!   (`0xB106F0`, "median ping [467] outside the valid latency, 100"). Live, bubble searches got 400, activity searches 100 and
+//!   100 more every 5 s up to 400: with players enough nearby. Ours are few and all over the world, so it is [`PING_LIMIT_MS`] at once.
 //! * **Playlists and Crucible**: the live client's search keys are activity hashes, so the
 //!   playlist's choice of activity happened before the directory. [`Matchmaker`] makes that choice
 //!   and groups fireteams; its rules are ours and documented on it. Crucible teams are **not**
@@ -57,29 +55,9 @@ use d1_bap::XetrovDecodeError;
 
 use crate::identity::{ConnectionId, FireteamId};
 
-/// How the `f3.2` level of an activity search rises with the search's elapsed time.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct RelaxationRule {
-    pub step_ms: u64,
-    pub unit: u64,
-    pub max_level: u64,
-}
-
-impl Default for RelaxationRule {
-    fn default() -> Self {
-        Self { step_ms: 5_000, unit: 100, max_level: 4 }
-    }
-}
-
-impl RelaxationRule {
-    pub fn level(&self, slot: u32, elapsed_ms: Option<u64>) -> u64 {
-        if slot == SLOT_BUBBLE {
-            return self.unit * self.max_level;
-        }
-        let steps = elapsed_ms.unwrap_or(0) / self.step_ms.max(1);
-        self.unit * steps.clamp(1, self.max_level)
-    }
-}
+/// The highest ping at which the client joins a session it was offered. Testers' logs of 2 January 2027 have pings of 116 to 567 ms,
+/// and half of the visits to somebody's Tower ended in a Tower of one's own.
+pub const PING_LIMIT_MS: u64 = 1_000;
 
 /// One advertised session.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -327,7 +305,6 @@ pub struct Directory {
     /// advertised an instance of it yet: the next one to go there waits for theirs.
     setting_off: BTreeMap<ConnectionId, (u32, u64)>,
     next_id: u64,
-    pub relaxation: RelaxationRule,
     pub configurations: ConfigTable,
     /// Activities one player may start: `D1_PVP_BOT_FILL`'s Crucible playlists, whose empty seats the match host gives to
     /// bots once the match is up. With the captured minimum (6) a lone player's game never starts one.
@@ -338,7 +315,7 @@ pub struct Directory {
 
 impl Default for Directory {
     fn default() -> Self {
-        Self { ads: BTreeMap::new(), setting_off: BTreeMap::new(), next_id: 1, relaxation: RelaxationRule::default(), configurations: ConfigTable::default(), start_alone: Default::default(), max_candidates: 1 }
+        Self { ads: BTreeMap::new(), setting_off: BTreeMap::new(), next_id: 1, configurations: ConfigTable::default(), start_alone: Default::default(), max_candidates: 1 }
     }
 }
 
@@ -407,7 +384,7 @@ impl Directory {
                         score_5: 1.0,
                     })
                     .collect();
-                let level = self.relaxation.level(slot, attrs.elapsed_ms);
+                let level = PING_LIMIT_MS;
                 let results = encode_search_results(&candidates, level).expect("max_candidates is capped below the descriptor's 50");
                 let body = MatchmakingCoreResponse { kind: Some(MM_KIND_SESSION_SEARCH), nonce: Some(nonce), search_results: Some(results), ..Default::default() }.encode();
                 Ok(DirectoryReply { body, action: DirectoryAction::Searched { slot, set_id, needed, found: found.iter().map(|a| a.id).collect(), level } })
@@ -986,7 +963,7 @@ mod tests {
         assert_eq!(cands.len(), 1);
         assert_eq!(cands[0].name, b"Alpha");
         assert_eq!(cands[0].session, d.advertisement(id).unwrap().session);
-        assert_eq!(level, Some(100));
+        assert_eq!(level, Some(1_000), "a player on the other side of the world is joined at the first search");
         // A does not find its own session.
         let s = d.handle(A, &search(5, 0, STRIKE, None, 0), &[], 1, 4).unwrap();
         assert!(matches!(&s.action, DirectoryAction::Searched { found, .. } if found.is_empty()));
@@ -1008,7 +985,7 @@ mod tests {
         let s = d.handle(ConnectionId(9), &search(4, SLOT_BUBBLE, BUBBLE, Some(3), 0), &[], 1, 3).unwrap();
         let (c, level) = decode_search_results(&s.body).unwrap().unwrap();
         assert_eq!(c[0].name, b"A");
-        assert_eq!(level, Some(400), "bubble searches were always answered at 400");
+        assert_eq!(level, Some(1_000));
         // Needs 4: only A has room.
         let s = d.handle(ConnectionId(9), &search(5, SLOT_BUBBLE, BUBBLE, Some(4), 0), &[], 1, 4).unwrap();
         assert_eq!(decode_search_results(&s.body).unwrap().unwrap().0[0].name, b"A");
@@ -1037,16 +1014,6 @@ mod tests {
         // No placement: the directory's own ranking.
         let s = d.handle_placed(ConnectionId(9), &search(5, SLOT_BUBBLE, BUBBLE, Some(1), 0), &[], 1, 4, &mut |_| None).unwrap();
         assert_eq!(decode_search_results(&s.body).unwrap().unwrap().0[0].name, b"A");
-    }
-
-    #[test]
-    fn the_activity_search_level_rises_with_its_elapsed_time() {
-        let r = RelaxationRule::default();
-        // The live pairs (elapsed ms -> level) from The Summoning Pits and The Devil's Lair.
-        for (elapsed, level) in [(1, 100), (5_200, 100), (10_404, 200), (15_033, 300), (20_241, 400), (60_000, 400)] {
-            assert_eq!(r.level(0, Some(elapsed)), level, "{elapsed} ms");
-        }
-        assert_eq!(r.level(SLOT_BUBBLE, Some(0)), 400);
     }
 
     #[test]
