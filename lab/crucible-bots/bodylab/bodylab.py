@@ -629,7 +629,7 @@ def main():
                     try:
                         got_ = together.Together(game, say).ask(together.LOOK)
                         people_ = [i2_ for i2_ in range(together.MOST) if got_['players'] >> i2_ & 1 and i2_ not in got_['bots']] if not got_['why'] else [0]
-                        ids_ = [i2_ for i2_ in range(together.MOST) if i2_ not in people_][:n_]
+                        ids_ = (got_['bots'] + [i2_ for i2_ in range(together.MOST) if i2_ not in people_ + got_['bots']])[:n_]
                         _br.seat_sides(ids_, people_)
                     except OSError as exc_:
                         say(f'bots: who is there is not known ({exc_})')

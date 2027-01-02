@@ -53,14 +53,51 @@ class Assignment(unittest.TestCase):
         app.ensure_places.assert_called_with('pvp_factory', 'default')
         self.assertEqual([c.args[1] for c in stop.call_args_list].count(start.return_value), 1)
         self.assertEqual([call.args for call in app.py.call_args_list], [
-            ('together.py', 'join'), ('bodylab.py', '--attach', '--do', 'bots:5'),
+            ('together.py', 'join'), ('together.py', 'join'), ('bodylab.py', '--attach', '--do', 'bots:5'),
             ('together.py', 'release'), ('together.py', 'join')])
+
+    def test_who_joins_or_leaves_changes_one_bot_and_not_all(self):
+        mode, other = (next(m for m in self.modes if m['id'] == i) for i in ('control', 'clash'))
+        five, four = (6, mode, 5, (1, 0, 1, 0, 1)), (6, mode, 4, (1, 0, 1, 0))
+        follow = (6, mode, 0, ())
+        orders = lambda rows: self.orders([r for r in rows for _ in (0, 1)])        # (asked twice where bots are placed)
+        put = lambda n: ('bodylab.py', f'bots:{n}')
+        out = ('together.py', 'release')
+        self.assertEqual(orders([five, four, five]), [put(5), put(4), put(5)])
+        self.assertEqual(orders([five, (7, mode, 5, ())]), [put(5), out, put(5)], 'another match')
+        self.assertEqual(orders([five, (6, other, 5, ())]), [put(5), out, put(5)])
+        self.assertEqual(self.orders([five, five, four, follow, follow]), [put(5), out], 'another PC has them now: none stays behind')
+        self.assertEqual(self.orders([five, five, None]), [put(5), out], 'over, or the people fill it')
+
+    def orders(self, rows):
+        """What the watcher asks for about the bots while the server says these, one after the other."""
+        app = Mock(CRUCIBLE=ROOT / 'ps4/fixtures/56578/activities/crucible.json', MOD='.', HERE='.', NO_WINDOW={})
+        left = list(rows)
+        app.newest_watcher.side_effect = lambda: bool(left)
+        app.client.return_value = ('activity:in_world', 'pvp_factory')
+        app.mode_env.return_value = {}
+        app.py.return_value = (0, '')
+        with patch.object(fill.time, 'sleep'), patch.object(fill.subprocess, 'Popen') as start, patch.object(fill, 'stop'), \
+                patch.object(fill, 'current', side_effect=lambda *_: left.pop(0) if left else None):
+            start.return_value.poll.return_value = None
+            fill.watch(app)
+        return [(c.args[0], c.args[-1]) for c in app.py.call_args_list if c.args[-1] != 'join']
+
+    def test_a_game_lets_the_bots_in_before_it_joins_their_match(self):
+        app = Mock(CRUCIBLE=ROOT / 'ps4/fixtures/56578/activities/crucible.json')
+        app.newest_watcher.side_effect = [True] * 4 + [False]
+        app.client.side_effect = [('orbit', None)] + [('setup:matchmaking', None)] * 3
+        app.py.side_effect = [(1, 'not yet'), (0, '')]
+        with patch.object(fill.time, 'sleep'), patch.object(fill, 'current', return_value=None):
+            fill.watch(app)
+        self.assertEqual([c.args for c in app.py.call_args_list], [('together.py', 'join')] * 2)      # again after a no, and then once
 
     def test_a_lone_player_gets_past_the_team_pick_once(self):
         app = Mock(CRUCIBLE=ROOT / 'ps4/fixtures/56578/activities/crucible.json')
         app.newest_watcher.side_effect = [True] * 5 + [False]
         app.client.return_value = ('setup:matchmaking', None)
         app.team_pick_refused.side_effect = [False, True]
+        app.py.return_value = (0, '')
         app.past_team_pick.side_effect = lambda search, since: search.update(mm_done=True)
         clock = iter([0, 2, 2, 2, 20, 20, 20, 31, 31, 31, 33, 33, 33, 35, 35, 35])
         with patch.object(fill.time, 'sleep'), patch.object(fill.time, 'time', lambda: next(clock)), patch.object(fill, 'current', return_value=None):
