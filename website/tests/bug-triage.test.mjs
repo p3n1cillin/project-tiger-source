@@ -62,9 +62,9 @@ test('reply text: fixed text and checked values only, newer release noted, ask f
  assert.match(text,/release 0\.1\.4 · setup checks 9 of 11 passed/);
  assert.match(text,/newest tester release is 0\.1\.5/);
  assert.doesNotMatch(text,/@everyone|<@999>|USERNAME|evil/);
- assert.match(triageText(facts([]),[],null,{zip:false,log:false}),/Save bug report/);
+ assert.match(triageText(facts([]),[],null,{zip:false,log:false}),/Send report/);
  const unread=triageText(facts([]),[],null,{zip:false,log:false,unread:1});
- assert.match(unread,/too big or damaged/);assert.doesNotMatch(unread,/Save bug report/);
+ assert.match(unread,/too big or damaged/);assert.doesNotMatch(unread,/Send report/);
  assert.ok(text.length<=1990);
 });
 
@@ -110,7 +110,7 @@ test('live flow: seeds first, replies once with no pings, tags, logs to moderati
  const posts=srv.calls.filter(c=>c.method==='POST');
  assert.equal(posts.length,2);
  assert.deepEqual(posts[0].body.allowed_mentions,{parse:[]});
- assert.match(posts[0].body.content,/Save bug report/);
+ assert.match(posts[0].body.content,/Send report/);
  assert.equal(posts[1].path,'/channels/40/messages');
  const tag=srv.calls.find(c=>c.method==='PATCH'&&c.path===`/channels/${srv.thread.id}`);
  assert.deepEqual(tag.body.applied_tags,['t-launcher','t-needs']);

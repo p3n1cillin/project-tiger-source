@@ -8,6 +8,7 @@ members = [
     "crates/d1-eboot",
     "crates/d1-forge",
     "crates/d1-harness",
+    "crates/d1-item-manager",
     "crates/d1-link",
     "crates/d1-live",
     "crates/d1-loadout",
@@ -36,7 +37,6 @@ anyhow = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 axum = "0.8"
-bytes = "1"
 clap = { version = "4", features = ["derive"] }
 prost = "0.14"
 prost-build = "0.13"
