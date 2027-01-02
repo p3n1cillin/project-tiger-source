@@ -86,6 +86,8 @@ second; write each command on its own line. With the knob off a `sandbox` line i
 | `sandbox reload [N]` | Reads the mission's script files again and starts phase N (or the running one) with them, without leaving the mission. Files that do not compile change nothing: the old scripts go on. |
 | `sandbox event NAME [OBJECT]` | Reports one of the game's events (a name, or a `0x…` hash) to the script as a client would, for example Voltage brought to a foundry: `sandbox event 0x06FBB745 station[1]`. |
 | `sandbox trigger NAME` | Fires a player trigger as if the player had crossed it. |
+| `sandbox do THREAD` | What that script waits for now counts as done: the trigger crossed, the group fallen, the object used. Once for each wait. |
+| `sandbox start INDEX [PHASE AREA]` | The next mission anybody launches is this activity, from phase PHASE on, in AREA (the phase's own, as its `@phase` line names it). Works while no mission runs. Used once; the Tower and patrols are left alone. |
 | `sandbox scale X` | Squads placed from now on get their member counts times X (0.25 to 4, rounded, at least 1 where they had members); 1 = off. |
 
 `SQUAD` and `NAME` are the names `list` shows (`PHASE.NAME`); the bare name works when only one row has it.

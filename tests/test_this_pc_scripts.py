@@ -98,6 +98,17 @@ class ThisPcScripts(unittest.TestCase):
         self.assertGreater(len(keys), 60)
         self.assertEqual({k: (here.get(k, ''), hosted.get(k, '')) for k in sorted(keys) if here.get(k, '') != hosted.get(k, '')}, {}, '(This PC, hosted)')
 
+    def test_the_game_is_told_which_missions_there_are(self):
+        rows = [line.split('\t') for line in T.mission_list().splitlines()]
+        self.assertGreater(len(rows), 250)
+        self.assertEqual(len({r[0] for r in rows}), len(rows))
+        vault = next(r for r in rows if r[0] == '12')
+        self.assertEqual(vault[1:3], ['Vault of Glass', 'raid'])
+        self.assertTrue(any(len(r) > 4 and r[2] == 'strike' for r in rows))
+        for r in rows:
+            self.assertTrue(r[1] and r[0].isdigit() and r[3].isdigit(), r)
+            self.assertTrue(all(re.fullmatch(r'\w+\|\w+', step) for step in r[4:]), r)
+
     def test_a_picked_mission_starts_in_it_with_a_ready_made_guardian(self):
         code, said, out = self.tool(lambda *_: self.got, '--activity', '213')
         self.assertEqual((code, said.strip()), (0, 'Mission scripts: on'))

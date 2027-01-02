@@ -28,13 +28,19 @@ function indexOf(name) {
   }
 }
 
-// Lines of tab-separated words: the mission, its activity (-1: not known) and step, then the steps' names and the waits.
-export function forGame(state, phases) {
+// Lines of tab-separated words: the mission, its activity (-1: not known) and step, then the steps' names, the waits (what for, and
+// whose: `sandbox do` takes that), what the last `sandbox` line came to, the groups of enemies, the triggers and the objects that are there.
+export function forGame(state, phases, said = "", groups = state.squads) {
   const word = (text) => String(text).replace(/\s+/g, " ");
+  const row = (kind, r, ...more) => [kind, word(r.name), ...more, ...r.key.split("/").filter((_, i) => i !== 1)].join("\t");
   return [
     `mission\t${word(state.world)}\t${state.activity ?? -1}\t${state.phase.index}`,
     ...phases.map((p) => `s\t${word(p.name)}`),
-    ...state.waits.map((w) => `w\t${word(w.on)}`),
+    ...state.waits.map((w) => `w\t${word(w.on)}\t${word(w.thread)}`),
+    ...(said ? [`m\t${word(said)}`] : []),
+    ...groups.map((q) => row("q", q, q.placed, q.alive)),
+    ...state.triggers.map((t) => row("t", t, Number(t.armed), Number(t.fired))),
+    ...state.objects.filter((o) => o.present).map((o) => row("o", o, 1, Number(o.usable))),
     "",
   ].join("\n");
 }
@@ -63,6 +69,8 @@ export class LiveState {
     this.mission = name.startsWith("ambient_") ? undefined : this.path.replace(/json$/, "txt");
     this.activity = indexOf(name);
     this.rows = new Map(listRows(session).map((r) => [r.key, r]));
+    this.groups = [...this.rows.values()].filter((r) => r.kind === "squad");
+    this.said = "";
     this.squads = new Map();
     this.objects = new Map();
     this.triggers = new Map();
@@ -101,7 +109,8 @@ export class LiveState {
   // A message to the host.
   output(msg) {
     this.safely(() => {
-      if (msg.type === "rows") for (const change of msg.changes) this.changed(change);
+      if (msg.type === "log" && msg.text.startsWith("sandbox: ")) this.said = msg.text.slice(9);
+      else if (msg.type === "rows") for (const change of msg.changes) this.changed(change);
       else if (msg.type === "rows_cleared") {
         for (const item of msg.items) {
           const key = rowKey(item.bundle, item.typeId, item.typeIndex);
@@ -173,11 +182,11 @@ export class LiveState {
     if (at - this.wrote < EVERY) return;
     this.safely(() => {
       const state = this.snapshot();
-      const text = JSON.stringify(state);
+      const text = JSON.stringify(state) + this.said;
       if (text !== this.written) {
         mkdirSync(this.dir, { recursive: true });
         this.replace(this.path, JSON.stringify({ v: 1, t: at, ...state }));
-        if (this.mission) this.replace(this.mission, forGame(state, this.session.activity.phases));
+        if (this.mission) this.replace(this.mission, forGame(state, this.session.activity.phases, this.said, this.allGroups(state)));
         this.written = text;
         this.wrote = this.touched = at;
       } else if (at - this.touched >= 2 * EVERY) {
@@ -185,6 +194,12 @@ export class LiveState {
         this.touched = at;
       }
     });
+  }
+
+  // The groups that stand first, then those that could.
+  allGroups({ squads }) {
+    const there = new Set(squads.map((q) => q.key));
+    return [...squads, ...this.groups.filter((r) => !there.has(r.key)).map((r) => ({ alive: 0, key: r.key, name: r.name, placed: 0 }))];
   }
 
   replace(path, text) {
