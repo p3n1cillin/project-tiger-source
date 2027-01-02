@@ -103,15 +103,6 @@ test('staff /tester-info: tester id <-> member, server-side permission check, on
  await DB.prepare('DELETE FROM tester_keys WHERE discord_user=?').bind(CAROL).run();
 });
 
-test('revoked keys are deleted 30 days after revocation',async()=>{
- await pruneTesterKeys(env,T0);const count=async()=>(await DB.prepare('SELECT COUNT(*) AS n FROM tester_keys WHERE revoked_at IS NOT NULL').first()).n;
- const n=await count();assert.ok(n>0);
- await pruneTesterKeys(env,T0+10*86400000);assert.equal(await count(),n,'not yet');
- await pruneTesterKeys(env,T0+40*86400000);assert.equal(await count(),0);
- assert.ok((await keysFeed(env)).keys.length>0,'active keys stay');
- await mf.dispose();
-});
-
 test('/tester-key gives a launcher that still asks for a key one of its own, only to who asked, three a day',async()=>{
  const at=nextDay(),carol='300000000000000003',get=()=>ask(carol,{},at),before=(await keysFeed(env)).keys.length;
  const r=await get(),key=r.data.content.match(/d1t_[0-9A-HJKMNP-TV-Z]{32}/)?.[0];
@@ -119,4 +110,13 @@ test('/tester-key gives a launcher that still asks for a key one of its own, onl
  const keys=(await keysFeed(env)).keys;assert.equal(keys.length,before+1);
  const hash=await sha256(key);assert.ok(keys.some(k=>k.key_sha256===hash));
  await get();await get();assert.ok((await get()).data.content.includes('3 keys in the last 24 hours'));
+});
+
+test('revoked keys are deleted 30 days after revocation',async()=>{
+ await pruneTesterKeys(env,T0);const count=async()=>(await DB.prepare('SELECT COUNT(*) AS n FROM tester_keys WHERE revoked_at IS NOT NULL').first()).n;
+ const n=await count();assert.ok(n>0);
+ await pruneTesterKeys(env,T0+10*86400000);assert.equal(await count(),n,'not yet');
+ await pruneTesterKeys(env,T0+40*86400000);assert.equal(await count(),0);
+ assert.ok((await keysFeed(env)).keys.length>0,'active keys stay');
+ await mf.dispose();
 });
