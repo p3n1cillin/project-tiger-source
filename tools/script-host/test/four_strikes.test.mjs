@@ -439,7 +439,7 @@ describe("The Will of Crota: Omnigul's first appearance (replay, assist off)", {
     tell("actor_alive", "sq_bossbattle_boss01__wizard01", { alive: true });
     wait(25);
     tell("actor_health", "sq_bossbattle_boss01__wizard01", { fraction: 0.6 });
-    wait(60);
+    wait(20); // the squads nobody reports are let go 60 s after the start, and the hillside is over
     assert.equal(bodies.get("sq_bossbattle_boss01"), 1, "still there at 0.6");
     tell("actor_health", "sq_bossbattle_boss01__wizard01", { fraction: 0.45 });
     wait(3);
