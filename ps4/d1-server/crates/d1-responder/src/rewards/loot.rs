@@ -155,7 +155,9 @@ pub fn grant_item(store: &mut dyn RewardStore, character: CharacterId, item_hash
         if let Some(content) = crate::content::item_index(item_hash) {
             // Below level 40 what drops at the Guardian's level drops with that level's Attack or Defense (`engram.level_band`).
             let band = if level < 40 { crate::content::level_primary(level as i32).and_then(|l| band_light(item_hash, l, level)) } else { None };
-            item.primary = band.unwrap_or_else(|| crate::content::band_drop_light(content, item.primary, level, || store.gear_light()));
+            // What the Guardian wears carries it further, as far as the item itself goes: a first white one stops at 30 or 35.
+            let worn = |b: u32| b.max(store.gear_light().unwrap_or(0).min(tables().items.get(&item_hash).map_or(0, |d| d.primary_max)));
+            item.primary = band.map(worn).unwrap_or_else(|| crate::content::band_drop_light(content, item.primary, level, || store.gear_light()));
             let def = tables().items.get(&item_hash).filter(|d| level >= 40 && d.primary_max > 0);
             if let Some((def, basis)) = def.zip(store.gear_light()) {
                 item.primary = given_light(&mut rng, basis, def);
@@ -432,13 +434,17 @@ mod tests {
         assert_eq!(given(40, OVERSOUL_EDICT, Some(350)), [140]);
     }
 
-    /// Below level 40 it has what its level gives, whatever the Guardian wears.
+    /// Below level 40 it has what its level gives, or what the Guardian wears where that is more, up to the item's own limit (a level 4
+    /// Hunter in gear of 26 got white gear of 10: a tester's report, 2 January 2027).
     #[test]
     fn a_named_item_below_level_40_has_its_bands_attack() {
         const RARE_WEAPON: u32 = 12_469_152; // from level 27 on 160 to 270, from 36 on 210 to 360
         let of_level = |level: i32, min, max| [crate::content::level_primary(level).unwrap().clamp(min, max)];
         assert_eq!(given(27, RARE_WEAPON, Some(100)), of_level(27, 160, 270));
         assert_eq!(given(36, RARE_WEAPON, Some(100)), of_level(36, 210, 360));
+        const WHITE_ARMOUR: u32 = 656_915_329; // 10 to 30, at level 4 20
+        assert_eq!([26, 90].map(|gear| given(4, WHITE_ARMOUR, Some(gear))), [[26], [30]]);
+        assert_eq!(given(4, WHITE_ARMOUR, Some(8)), [20]);
     }
 
     #[test]
