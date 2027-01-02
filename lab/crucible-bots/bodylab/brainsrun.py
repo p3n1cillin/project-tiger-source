@@ -6,7 +6,7 @@
 import os, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); MOD = os.path.dirname(HERE)
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(MOD, 'lab')); sys.path.insert(0, os.path.join(MOD, 'director'))
-import lab, brain, firetest, phantom
+import guest, lab, brain, firetest, phantom
 if 'pve' in sys.argv[2:] or 'pveonly' in sys.argv[2:]:
     brain.PVE = True
 if 'pveonly' in sys.argv[2:]:
@@ -217,6 +217,8 @@ if os.environ.get('CB_AIMLOG') == '1' and ('pveonly' in sys.argv[2:] or brain.PV
         say(f'aim trace: {os.path.basename(_al)}')
     except OSError as _e:
         say(f'no aim trace: {_e}')
+guest.share_reads(g.p)
+guest.behind_the_game()
 ROSTER = None
 if 'people' in sys.argv[2:]:       # each bot is somebody (people.py): a character, a mood, and what they remember of you
     import people
